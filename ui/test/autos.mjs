@@ -144,4 +144,4 @@ await withEdge(async (p) => {
     await p.key('Escape'); await there('.au-row')
     const bare = await p.run(`[...document.querySelectorAll('main button, main input, main textarea')].filter((e) => !(e.getAttribute('aria-label') || e.innerText || '').trim()).length`); assert.equal(bare, 0, 'every button has a name')
   })
-})
+}, { windows: true })

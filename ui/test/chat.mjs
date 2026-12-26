@@ -584,5 +584,5 @@ await withEdge(async (p) => {
     const e = () => p.run(() => document.querySelector('.effort-s [aria-checked=true]').title)
     const k = await p.run(() => document.querySelector('[aria-label^=Model]').getAttribute('aria-label'))
     if (/high/i.test(k) && /Opus|Sonnet/.test(k)) assert.match(await e(), /about 4 min a turn/); else assert.ok(!/about/.test(await e()), await e())
-  })})
+  })}, { windows: true })
 process.exitCode = failed.length ? 1 : 0

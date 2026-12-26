@@ -208,5 +208,5 @@ await withEdge(async (p) => {
     await p.key('z', { ctrl: true }); await until(p, `!document.querySelector('[data-line=later]')`, 'all back')
     await p.key('k', { ctrl: true }); await until(p, `document.querySelector('.find input')`, 'search'); await p.type('archive'); await until(p, `[...document.querySelectorAll('.hit')].some((x) => x.innerText.includes('Later'))`, 'Later is found')
   })
-}).catch((e) => { failed.push(e.message); console.log(e) })
+}, { windows: true }).catch((e) => { failed.push(e.message); console.log(e) })
 if (failed.length) { console.log(`${failed.length} failed`); process.exit(1) }

@@ -45,5 +45,5 @@ await withEdge(async (p) => {
   assert.equal(await p.run(() => window.opened.length), 2, 'one draft per explicit click')
   await click('.feed .b', 'Copy the picture'); assert.equal(typeof (await p.run(`copies`)).at(-1), 'number'); await click('.feed .b', 'Done'); await click('.feed-l', 'Send'); assert.deepEqual((await all()).slice(0, 2), ['', ''])
   assert.ok(!/sam|tidepool/i.test(url.href + long.href)); assert.deepEqual(p.errors, [])
-})
+}, { windows: true })
 console.log('Feedback is right')

@@ -8,7 +8,9 @@ import { extname, join, normalize, resolve } from 'node:path'
 
 const root = resolve(process.env.JETTO_DEMO ?? join(import.meta.dirname, '../node_modules/.demo'))
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.woff2': 'font/woff2', '.wasm': 'application/wasm' }
-const exe = ['C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Microsoft/Edge/Application/msedge.exe', '/usr/bin/microsoft-edge', '/usr/bin/google-chrome'].find(existsSync)
+const exe = ['C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Microsoft/Edge/Application/msedge.exe', '/usr/bin/microsoft-edge', '/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium'].find(existsSync)
+/// Outside Windows a headless browser says that there is no mouse, and then what waits for the pointer is always there.
+const MOUSE = '--blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4'
 export const wait = (ms) => new Promise((r) => setTimeout(r, ms))
 
 const alive = (pid) => { try { process.kill(pid, 0); return true } catch (e) { return e.code === 'EPERM' } }
@@ -29,6 +31,7 @@ async function place() {
 
 /// `csp`: the page comes with the policy of the real window. `apart`: a frame can get a program of its own, as in the real window.
 /// `limit`: how many milliseconds one request to the browser may take. Only the test of that limit changes it.
+/// `windows`: the page thinks that it is on Windows, also elsewhere, for a test that reads the words of Windows.
 /// `more`, in `how`: answers addresses that the demo doesn't have. Gives true when it did. Also hears of every page, to add headers to it.
 export async function withEdge(use, how = {}) {
   if (!exe) throw new Error('Edge is needed for this test')
@@ -62,7 +65,7 @@ async function drive(use, how) {
   // Edge talks through a pipe instead of a port: nothing else on this computer can reach it, and it closes by itself when this process is gone.
   // Without the skip, Edge starts itself a second time, and that one would stay behind after the test.
   // Test machines have motion off, and then nobody sees a fault of something that moves. A test that wants it off says so with `p.media`.
-  const edge = spawn(exe, ['--headless=new', '--edge-skip-compat-layer-relaunch', '--remote-debugging-pipe', `--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check', '--disable-extensions', '--disable-sync', '--disable-background-networking', '--disable-component-update', '--disable-features=msEdgeSidebarV2,Translate', '--force-color-profile=srgb', '--force-prefers-no-reduced-motion', ...(how.apart ? [] : ['--renderer-process-limit=1']), 'about:blank'], { windowsHide: true, stdio: ['ignore', 'ignore', 'pipe', 'pipe', 'pipe'] })
+  const edge = spawn(exe, ['--headless=new', '--edge-skip-compat-layer-relaunch', '--remote-debugging-pipe', `--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check', '--disable-extensions', '--disable-sync', '--disable-background-networking', '--disable-component-update', '--disable-features=msEdgeSidebarV2,Translate', '--force-color-profile=srgb', '--force-prefers-no-reduced-motion', ...(process.platform === 'win32' ? [] : [MOUSE]), ...(how.apart ? [] : ['--renderer-process-limit=1']), 'about:blank'], { windowsHide: true, stdio: ['ignore', 'ignore', 'pipe', 'pipe', 'pipe'] })
   // What it said last goes along in the error when it closes by itself. On a test machine with Ubuntu 24.04 it says that it has no sandbox:
   // `sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0` in the job lets it make one. Never start it without its sandbox.
   let heard = ''; edge.stderr.setEncoding('utf8'); edge.stderr.on('data', (d) => { heard = (heard + d).slice(-20_000) }); edge.stderr.on('error', () => {}); edge.stderr.unref?.()
@@ -131,6 +134,7 @@ async function drive(use, how) {
     }
     // The same clock and dates on every computer. A test can choose others with `locale`.
     await ask('Emulation.setLocaleOverride', { locale: 'en-GB' })
+    if (how.windows && process.platform !== 'win32') await ask('Emulation.setUserAgentOverride', { userAgent: (await run('navigator.userAgent')).replace(/\((X11|Macintosh)[^)]*\)/, '(Windows NT 10.0; Win64; x64)'), platform: 'Win32', userAgentMetadata: { platform: 'Windows', platformVersion: '15.0.0', architecture: 'x86', model: '', mobile: false } })
     await use({
       cdp: ask, run, errors,
       /// Hears an event of the browser, such as the frames of a screencast. Without `f` it stops hearing it.

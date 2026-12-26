@@ -262,4 +262,4 @@ await withEdge(async (p) => {
     await task('Fix double charge'); await there('.ghost'); const at = await p.run('window.ghost'); assert.ok(at > 280 && at < 600, `grey lines after 0.3 s, not at once: ${at}`)
     await there('.review .dl', 6000); await until(p, `!document.querySelector('.ghost')`, 'and then the real ones', 6000)
   })
-})
+}, { windows: true })

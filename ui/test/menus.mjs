@@ -56,4 +56,4 @@ await withEdge(async (p) => {
   if (shots) for (const scheme of ['dark', 'light']) {
     await open([1366, 820], scheme); await menuOf(); await shot(`menu-side-${scheme}`); await press('.menu .mi', 'Open in'); await shot(`menu-side-open-${scheme}`); await p.key('ArrowLeft'); await press('.menu .mi', 'Copy or save'); await shot(`menu-side-copy-${scheme}`)
   }
-})
+}, { windows: true })

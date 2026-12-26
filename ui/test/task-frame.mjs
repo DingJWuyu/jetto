@@ -123,4 +123,4 @@ await withEdge(async (p) => {
     await open('pair', 'Upgrade to Vite', { w, theme }); await shot(pre + 'clash')
     await open('clash', 'Fix double', { w, theme }); await shot(pre + 'clash-main')
   }
-})
+}, { windows: true })

@@ -204,5 +204,5 @@ await withEdge(async (p) => {
     await open('?full&still'); await p.key(',', { ctrl: true }); await there('.set-find'); await p.run(() => [...document.querySelectorAll('.side-l .nav')].find((b) => b.innerText.trim() === 'General').click()); await sees('Open files in'); await photo('editor')
     await p.run(() => document.querySelector('[aria-label^="Open files in"]').click()); await there('[role=menu], [role=listbox]'); await pick('WebStorm'); assert.equal(await p.run(() => JSON.parse(localStorage.getItem('editor'))), 'webstorm')
   })
-}, { more })
+}, { more, windows: true })
 if (failed.length) { console.log(`\n${failed.length} failed`); process.exit(1) }
