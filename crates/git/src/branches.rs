@@ -56,7 +56,7 @@ impl Git {
         let said: Vec<&[u8]> = said.split(|b| *b == 0).collect();
         let text = |b: &[u8]| std::str::from_utf8(b).ok().map(|s| s.trim_start_matches('\n').to_string());
         let (mut here, mut there) = (vec![], vec![]);
-        for one in said.chunks_exact(4) {
+        for one in said.as_chunks::<4>().0 {
             let (Some(name), Some(upstream)) = (text(one[0]), text(one[1])) else { continue };
             // Such as `origin/HEAD`, which only says which one is the main one.
             if !one[2].is_empty() {
@@ -245,7 +245,7 @@ impl Git {
         let to = self.commit_of(&top, &from)?.ok_or_else(|| gone(&branch.name))?;
         let ask = ["diff-tree", "-r", "-z", "--no-renames", "--raw", &at, &to];
         let files = self.git.user(&top).args(ask).list()?;
-        let files: Vec<Entry> = files.chunks_exact(2).filter_map(|c| Entry::new(&c[0], &c[1])).collect();
+        let files: Vec<Entry> = files.as_chunks::<2>().0.iter().filter_map(|c| Entry::new(&c[0], &c[1])).collect();
         run::both(
             || self.nothing_lost(&top, &branch.name, &files, &changed),
             || self.all_here(&top, &branch.name, &files),

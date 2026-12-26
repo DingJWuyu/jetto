@@ -58,7 +58,7 @@ pub fn read(bytes: &[u8]) -> Option<(String, TextForm)> {
 }
 
 fn wide(bytes: &[u8], of: fn([u8; 2]) -> u16) -> Option<String> {
-    let units: Vec<u16> = bytes.chunks_exact(2).map(|b| of([b[0], b[1]])).collect();
+    let units: Vec<u16> = bytes.as_chunks().0.iter().map(|b| of(*b)).collect();
     String::from_utf16(&units).ok()
 }
 

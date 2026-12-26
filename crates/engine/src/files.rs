@@ -234,8 +234,10 @@ pub fn decode(bytes: &[u8]) -> String {
     let wide = |of: fn([u8; 2]) -> u16, bytes: &[u8]| {
         String::from_utf16_lossy(
             &bytes
-                .chunks_exact(2)
-                .map(|b| of([b[0], b[1]]))
+                .as_chunks()
+                .0
+                .iter()
+                .map(|b| of(*b))
                 .collect::<Vec<_>>(),
         )
     };

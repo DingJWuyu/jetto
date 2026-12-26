@@ -556,7 +556,7 @@ fn child_copies() {
         works: None,
     };
     let c = git.copy(&project, &task).unwrap();
-    for i in 0.. {
+    for i in 0..=usize::MAX {
         write(&c.folder, "by the child.txt", i.to_string());
         git.snapshot(&task).unwrap();
     }

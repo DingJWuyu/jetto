@@ -18,8 +18,8 @@ const SILENCE: f32 = 0.002;
 const VOICE: f32 = 0.006;
 
 fn loudness(sound: &[f32]) -> Vec<f32> {
-    let of = |s: &[f32]| (s.iter().map(|x| x * x).sum::<f32>() / s.len() as f32).sqrt();
-    sound.chunks_exact(STEP).map(of).collect()
+    let of = |s: &[f32; STEP]| (s.iter().map(|x| x * x).sum::<f32>() / s.len() as f32).sqrt();
+    sound.as_chunks().0.iter().map(of).collect()
 }
 
 /// How many samples the next part has. None: go on listening.

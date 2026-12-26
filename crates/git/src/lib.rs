@@ -366,7 +366,8 @@ impl Git {
         if !plain && has_word(&t, &found.rules, &["eol=crlf", "ident", "encoding"]) {
             let ask = ["check-attr", "--cached", "-z", "--stdin", "eol", "ident", "working-tree-encoding"];
             let says = self.git.own(&t.copy).hold(&t.hold).args(ask).names(tracked.names.keys()).list()?;
-            let other = says.chunks_exact(3).filter(|c| !["unspecified", "unset", "lf"].contains(&c[2].as_str()));
+            let other =
+                says.as_chunks::<3>().0.iter().filter(|c| !["unspecified", "unset", "lf"].contains(&c[2].as_str()));
             let mut other: Vec<String> = other.map(|c| c[0].clone()).collect();
             other.dedup();
             // Git only reads a file again that it doesn't know. By name, because `add` skips what is ignored now.
@@ -544,7 +545,7 @@ impl Git {
         let renamed = ["diff-tree", "-r", "-z", "-M", "--diff-filter=R", "--raw", from, now];
         // Of each one: what happened, the old name, the new name.
         let renamed = tree.look().args(renamed).list()?;
-        let old = renamed.chunks_exact(3).find(|c| c[2] == file).map(|c| c[1].clone());
+        let old = renamed.as_chunks::<3>().0.iter().find(|c| c[2] == file).map(|c| c[1].clone());
         let names = std::iter::once(file.to_string()).chain(old);
         let show = ["diff-tree", "-p", "-r", "-M", "--no-color", "--no-ext-diff", "--no-textconv", from, now, "--"];
         let run = tree.run().env("GIT_LITERAL_PATHSPECS", "1").set("core.quotePath", "false");

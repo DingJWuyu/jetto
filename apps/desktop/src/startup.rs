@@ -161,8 +161,10 @@ mod real {
         fn line(&self) -> Option<String> {
             let bytes = read(RUN, RRF_RT_REG_SZ)?;
             let all: Vec<u16> = bytes
-                .chunks_exact(2)
-                .map(|b| u16::from_le_bytes([b[0], b[1]]))
+                .as_chunks()
+                .0
+                .iter()
+                .map(|b| u16::from_le_bytes(*b))
                 .take_while(|c| *c != 0)
                 .collect();
             Some(String::from_utf16_lossy(&all))

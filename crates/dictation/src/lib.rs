@@ -83,8 +83,8 @@ fn say(h: &Heard) {
 }
 
 fn samples(bytes: &[u8]) -> Vec<f32> {
-    let one = |b: &[u8]| f32::from(i16::from_le_bytes([b[0], b[1]])) / 32768.;
-    bytes.chunks_exact(2).map(one).collect()
+    let one = |b: &[u8; 2]| f32::from(i16::from_le_bytes(*b)) / 32768.;
+    bytes.as_chunks().0.iter().map(one).collect()
 }
 
 /// Until the end of the sound. A part that is written down leaves the memory.

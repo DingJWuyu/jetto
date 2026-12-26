@@ -362,7 +362,7 @@ impl Git {
         let ask = self.clean(t).env("GIT_ATTR_SOURCE", &plan.tree).args(["check-attr", "-z", "--stdin", "filter"]);
         let out = ask.names(plan.files.iter().filter(|e| e.state != 'D').map(|e| &e.path)).list()?;
         let has = |name: &str| settings.keys().any(|k| k.starts_with(&format!("filter.{name}.")));
-        let cant: Vec<String> = out.chunks_exact(3).filter(|c| has(&c[2])).map(|c| c[0].clone()).collect();
+        let cant: Vec<String> = out.as_chunks::<3>().0.iter().filter(|c| has(&c[2])).map(|c| c[0].clone()).collect();
         if cant.is_empty() {
             return Ok(());
         }
@@ -386,7 +386,7 @@ impl Git {
         let ask = || self.git.user(top).hold(hold).args(["check-attr", "-z", "--stdin", "filter"]).names(&names);
         let new = commit.map(|c| ask().env("GIT_ATTR_SOURCE", c).list()).transpose()?;
         for said in [new.unwrap_or_default(), ask().list()?] {
-            let hit: Vec<&[String]> = said.chunks_exact(3).filter(|c| found.filters.contains(&c[2])).collect();
+            let hit: Vec<&[String; 3]> = said.as_chunks().0.iter().filter(|c| found.filters.contains(&c[2])).collect();
             if let Some(first) = hit.first() {
                 let files: Vec<String> = hit.iter().filter(|c| c[2] == first[2]).map(|c| c[0].clone()).collect();
                 return Err(planted::stopped(&first[2], &files));

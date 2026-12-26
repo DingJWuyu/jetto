@@ -300,11 +300,9 @@ fn in_package(top: &Path, exe: &str) -> Option<PathBuf> {
 /// Skip unfinished installations early in PATH. Windows app execution aliases are reparse
 /// points and can have no readable executable header of their own.
 fn direct_program(file: &Path) -> bool {
-    if !computer::runs(file) || !computer::allowed(file) {
-        return false;
-    }
+    let allowed = computer::runs(file) && computer::allowed(file);
     #[cfg(windows)]
-    {
+    if allowed {
         use std::os::windows::fs::MetadataExt;
         const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x400;
         let plain = |m: std::fs::Metadata| m.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT == 0;
@@ -312,7 +310,7 @@ fn direct_program(file: &Path) -> bool {
             return has_header(file);
         }
     }
-    true
+    allowed
 }
 
 /// Not the text that Claude's package has in the place of its program until its own script ran.

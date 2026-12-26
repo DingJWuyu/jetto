@@ -320,7 +320,12 @@ fn framed(rgba: &[u8], size: usize, edge: usize, to: &mut [u8]) {
     to.fill(0);
     for (y, row) in rgba.chunks_exact(size * 4).enumerate() {
         let at = ((y + edge) * whole + edge) * 4;
-        for (from, into) in row.chunks_exact(4).zip(to[at..].chunks_exact_mut(4)) {
+        for (from, into) in row
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .zip(to[at..].as_chunks_mut::<4>().0)
+        {
             let alpha = u16::from(from[3]);
             for c in 0..3 {
                 into[c] = (u16::from(from[c]) * alpha / 255) as u8;

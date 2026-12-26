@@ -193,7 +193,7 @@ impl Git {
         let renamed = ["diff-tree", "-r", "-z", "-M", "--diff-filter=R", "--raw", was, now];
         let renamed = tree.look().args(renamed).list()?;
         let names = names.map(|n| to_tree(&n));
-        let old = renamed.chunks_exact(3).find(|c| c[2] == names[0]).map(|c| c[1].clone());
+        let old = renamed.as_chunks::<3>().0.iter().find(|c| c[2] == names[0]).map(|c| c[1].clone());
         let show = ["diff-tree", "-p", "-r", "-M", "--no-color", "--no-ext-diff", "--no-textconv", was, now, "--"];
         let run = tree.run().env("GIT_LITERAL_PATHSPECS", "1").set("core.quotePath", "false");
         let text = run.args(show).args(names.into_iter().chain(old)).ok()?;

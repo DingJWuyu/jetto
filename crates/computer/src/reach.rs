@@ -331,7 +331,7 @@ pub fn as_text(bytes: &[u8]) -> String {
     if !wide {
         return String::from_utf8_lossy(bytes).into_owned();
     }
-    let letters: Vec<u16> = bytes.chunks_exact(2).map(|b| u16::from_le_bytes([b[0], b[1]])).collect();
+    let letters: Vec<u16> = bytes.as_chunks().0.iter().map(|b| u16::from_le_bytes(*b)).collect();
     String::from_utf16_lossy(&letters)
 }
 

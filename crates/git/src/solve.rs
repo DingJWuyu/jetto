@@ -542,7 +542,7 @@ impl Git {
         // What Git mixes by itself and shouldn't, or what can't be in a folder.
         let changed = |a: &str, b: &str| -> Result<HashMap<String, Entry>, Problem> {
             let out = git().args(["diff-tree", "-r", "-z", "--no-renames", "--raw", a, b]).list()?;
-            let all = out.chunks_exact(2).filter_map(|c| Entry::new(&c[0], &c[1]));
+            let all = out.as_chunks::<2>().0.iter().filter_map(|c| Entry::new(&c[0], &c[1]));
             Ok(all.map(|e| (e.path.clone(), e)).collect())
         };
         let (there, here) = (changed(s.base, &s.tip.tree)?, changed(s.base, s.task)?);

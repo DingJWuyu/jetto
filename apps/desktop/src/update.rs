@@ -822,7 +822,7 @@ impl Updates {
         self.first(app);
         let mut away = 0;
         // Not in the busy first moments.
-        for round in 0u64.. {
+        for round in 0..=u64::MAX {
             let i = self.inner();
             let waits = i.says.doing == Some("waiting");
             let rest = if waits {

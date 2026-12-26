@@ -712,7 +712,7 @@ fn child_saves_until_killed() {
         s.put_task(&still, &Extra::default()).unwrap();
     }
     let mut out = std::io::stdout();
-    for i in 0.. {
+    for i in 0..=usize::MAX {
         // Small and very large lines, flushed and not.
         let text = format!("{i}:{}", "x".repeat(if i % 3 == 0 { 3_000_000 } else { 50 * (i % 40) }));
         let e = add(&s, if i % 2 == 0 { said(&text) } else { step(&text) });

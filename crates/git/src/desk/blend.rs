@@ -131,7 +131,7 @@ pub fn elsewhere(git: &dyn Fn() -> Run<'static>, paths: &[&str]) -> Result<std::
         return Ok(Default::default());
     }
     let says = git().args(["check-attr", "-z", "--stdin", "filter"]).names(paths).list()?;
-    let set = says.chunks_exact(3).filter(|c| !["unspecified", "unset"].contains(&c[2].as_str()));
+    let set = says.as_chunks::<3>().0.iter().filter(|c| !["unspecified", "unset"].contains(&c[2].as_str()));
     Ok(set.map(|c| c[0].clone()).collect())
 }
 

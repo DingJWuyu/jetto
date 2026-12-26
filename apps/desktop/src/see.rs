@@ -256,7 +256,7 @@ fn rules(here: &str, nonce: &str, scripts: bool, net: bool) -> String {
 /// that too far down.
 fn letters(bytes: &[u8]) -> (Vec<u8>, &'static str) {
     let wide = |b: &[u8], join: fn([u8; 2]) -> u16| {
-        let units = b.chunks_exact(2).map(|c| join([c[0], c[1]]));
+        let units = b.as_chunks().0.iter().map(|c| join(*c));
         char::decode_utf16(units)
             .map(|c| c.unwrap_or('\u{fffd}'))
             .collect::<String>()

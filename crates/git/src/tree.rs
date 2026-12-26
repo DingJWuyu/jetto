@@ -201,7 +201,7 @@ impl Tree<'_> {
     /// The files that differ between two trees, as Git sees them: no renames, with kind and number of both sides.
     pub fn between(&self, a: &str, b: &str) -> Result<Vec<Entry>, Problem> {
         let out = self.look().args(["diff-tree", "-r", "-z", "--no-renames", "--raw", a, b]).list()?;
-        Ok(out.chunks_exact(2).filter_map(|c| Entry::new(&c[0], &c[1])).collect())
+        Ok(out.as_chunks::<2>().0.iter().filter_map(|c| Entry::new(&c[0], &c[1])).collect())
     }
 
     pub fn changes(&self, a: &str, b: &str) -> Result<Vec<FileChange>, Problem> {

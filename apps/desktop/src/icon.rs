@@ -294,7 +294,7 @@ fn entry(rgba: &[u8], size: u32) -> Vec<u8> {
         out.extend(n.to_le_bytes());
     }
     for row in rgba.chunks_exact(size as usize * 4).rev() {
-        for p in row.chunks_exact(4) {
+        for p in row.as_chunks::<4>().0 {
             out.extend([p[2], p[1], p[0], p[3]]);
         }
     }
