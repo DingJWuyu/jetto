@@ -64,7 +64,11 @@ cargo fmt --all --check
 cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo build --workspace --examples --locked        # the pretend agents for the tests
 cargo test --workspace --locked
+npm --prefix ui run test:click                     # the interface in Chrome or Edge, headless
+npm --prefix ui run sizes                          # and in every window size
 ```
+
+Run `node packaging/test.mjs --real` only on a machine you can throw away: it removes the data of Jetto.
 
 More in [AGENTS.md](AGENTS.md), which coding agents read too.
 

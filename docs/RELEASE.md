@@ -129,7 +129,7 @@ gh release edit v$V --repo $R --prerelease --latest=false
 gh release edit v0.2.0 --repo $R --latest
 ```
 
-**11. Coordinator: see it work.** Let a separate copy of the version before it, never the owner's own, find the update with **Settings → General → Check now**. Only then change the version in the links of `README.md`, `docs/guide/start.md`, `docs/guide/faq.md`, `docs/guide/download-windows.svg` and the website.
+**11. Coordinator: see it work.** Let a separate copy of the version before it, never the owner's own, find the update with **Settings → General → Check now**. Only then change the version in the links of `README.md`, `docs/guide/start.md`, `docs/guide/faq.md` and the website.
 
 ### The check of a release
 
@@ -261,7 +261,7 @@ If the programs match and only the installer differs, look at NSIS and file time
 
 ### Publisher signing later
 
-The `sign` job in `release.yml` is a switched-off placeholder for [SignPath Foundation](https://signpath.org). Before switching it on: an environment `release` with the owner as required reviewer, only for `v*` tags, holding the SignPath token; `setup.nsi` and `build.mjs` split into two rounds (programs and uninstaller first, then the installer around the signed files); the SignPath action pinned by commit ID; and provenance for the signed files. The draft policy is [CODE_SIGNING_POLICY.md](../CODE_SIGNING_POLICY.md). The update key stays off GitHub.
+The `sign` job in `release.yml` is a switched-off placeholder for [SignPath Foundation](https://signpath.org). Before switching it on: an environment `release` with the owner as required reviewer, only for `v*` tags, holding the SignPath token; `setup.nsi` and `build.mjs` split into two rounds (programs and uninstaller first, then the installer around the signed files); the SignPath action pinned by commit ID; and provenance for the signed files. SignPath also asks for a public code signing policy, which Jetto doesn’t have. The update key stays off GitHub.
 
 ## Build a verifiable installer on GitHub
 

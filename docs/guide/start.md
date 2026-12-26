@@ -29,9 +29,7 @@ A first chat needs no folder or Git. Projects and Undo need Git 2.45.1 or newer.
 
 **Full access** lets an agent run commands and change files outside your project without asking.
 
-![The first task screen defaults to Full access. Choose Ask me before opening a folder.](first-task.png)
-
-*Full access is selected by default. Choose Ask me before opening a folder.*
+It is selected by default. Choose **Ask me** before opening a folder.
 
 Under the message box, open the folder menu (**No folder**), select **Choose a folder**, then your spare project. Jetto may ask **Do you trust this folder?** twice for different reasons.
 
