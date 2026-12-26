@@ -111,6 +111,14 @@ pub async fn git_guard(top: &Path, real: bool) -> Vec<(String, String)> {
         return refuse();
     }
     let mut off = planted(&said);
+    // `git diff` saves the list of files again when only a time changed. That reads every changed file through its filter,
+    // and Git 2.98 ends with an error when that one is off, also after a diff of other files.
+    if off
+        .iter()
+        .any(|(key, value)| key.starts_with("filter.") && value.is_empty())
+    {
+        off.push(("diff.autoRefreshIndex".into(), "false".into()));
+    }
     // These apply even when there were no local settings at startup.
     let fixed = [
         ("core.fsmonitor", "false"),
