@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { until, withEdge } from './edge.mjs'
+import { until, wait, withEdge } from './edge.mjs'
 
 await withEdge(async p => {
   await p.size(1440, 900)
@@ -36,6 +36,8 @@ await withEdge(async p => {
   // The pending merge has its own row in Review. Leaving Review makes the countdown visible here.
   await p.run(() => document.querySelector('.nav.task[title^="Fix double"]').click())
   await until(p, `[...document.querySelectorAll('.review .bar .b')].some(b => b.innerText.startsWith('Merge into') && b.ariaDisabled !== 'true')`, 'merge ready')
+  // The buttons rest at first, see second-press.mjs.
+  await wait(700)
   await p.run(() => [...document.querySelectorAll('.review .bar .b')].find(b => b.innerText.startsWith('Merge into')).click())
   await until(p, "document.body.innerText.includes('Nothing is merged yet')", 'countdown in Review')
   assert.equal(await p.run(() => document.querySelectorAll('.toast-m').length), 0, 'no duplicate in Review')

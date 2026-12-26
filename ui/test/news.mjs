@@ -67,6 +67,8 @@ await withEdge(async (p) => {
 
   // A normal chat ends as answered, or as done when it changed files in your own folder. A screen reader hears both.
   t = await start()
+  // What reads it out is drawn after the rest, and only tells what changes from then on.
+  await until(p, `document.querySelector('.hidden[aria-live=polite]')`, 'what reads it out')
   const heard = () => p.run(() => document.querySelector('.hidden[aria-live=polite]').textContent), put = (title, state) => p.run((t, s) => jettoDemo.put(t, s), title, state)
   // The page hears changes once per drawn frame, so what comes within one frame is one change.
   const drawn = () => p.run(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(() => r(1), 50)))))

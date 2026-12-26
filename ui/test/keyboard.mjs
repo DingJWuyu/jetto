@@ -23,6 +23,8 @@ await withEdge(async (p) => {
     await p.media({ 'prefers-color-scheme': theme, 'prefers-reduced-motion': 'reduce' })
     await p.open('?full&still')
     await until(p, () => document.querySelector('.side-b .nav'), 'sidebar')
+    // What reads the news out is drawn after the rest. From then on nothing new comes between two steps.
+    await until(p, `document.documentElement.dataset.parts !== undefined && document.querySelector('.hidden[aria-live=polite]')`, 'the parts')
     await p.run(inPage)
     assert.equal(await p.run('getComputedStyle(document.documentElement).colorScheme'), theme, 'theme ' + theme)
 

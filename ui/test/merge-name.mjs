@@ -1,6 +1,6 @@
 // A copy needs a commit author too. The demo never reads or writes real Git settings.
 import assert from 'node:assert/strict'
-import { until, withEdge } from './edge.mjs'
+import { until, wait, withEdge } from './edge.mjs'
 
 await withEdge(async (p) => {
   const click = async (selector, title) => {
@@ -38,7 +38,8 @@ await withEdge(async (p) => {
     }
     assert.doesNotMatch(await p.run('document.body.innerText'), /Files changed since|Show the first one/)
     const setup = () => click(chat ? '.to-main' : '.review .bar .b', 'Set Git name')
-    await setup()
+    // The buttons rest at first, see second-press.mjs.
+    await wait(700); await setup()
     const name = () => until(p, 'document.activeElement?.matches(".com-i[type=text]")', 'name first')
     await name()
     await p.key('Escape')
