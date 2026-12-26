@@ -51,7 +51,7 @@ pub enum Starts {
     /// A task of the project is done, or only when it's merged. Tasks that an automation started don't count, so
     /// automations never start each other in a circle.
     Task { merged: bool },
-    /// Something new in the project's repository on GitHub. Savrion asks for it now and then, see `AutoGitHub::every`.
+    /// Something new in the project's repository on GitHub. Jetto asks for it now and then, see `AutoGitHub::every`.
     /// `anyone`: also when somebody without write rights there did it. Accounts of programs (bots) never count, and
     /// neither does what an automation made itself.
     #[serde(rename = "github")] GitHub { event: GitHubEvent, anyone: bool },
@@ -92,7 +92,7 @@ pub struct Automation {
     pub waiting: u32,
     /// Failures in a row.
     pub fails: u32,
-    /// Why Savrion switched it off, in our words. None: the user did, or it's on.
+    /// Why Jetto switched it off, in our words. None: the user did, or it's on.
     pub paused: Option<String>,
     /// When the user deleted it. `auto.bring_back` works for 30 days.
     pub deleted: Option<Time>,

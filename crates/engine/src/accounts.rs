@@ -1,8 +1,8 @@
 //! More than one account of Claude Code or Codex. The usual one is what the agent has by itself. Each other one is a folder
-//! where the agent's own program keeps its sign-in, its settings and its chats: Savrion only says which folder, and never
+//! where the agent's own program keeps its sign-in, its settings and its chats: Jetto only says which folder, and never
 //! looks in it for a sign-in. Work never moves to another account by itself.
 //!
-//! The list is in `accounts.json`, folders that Savrion makes are in `accounts`.
+//! The list is in `accounts.json`, folders that Jetto makes are in `accounts`.
 
 use crate::engine::{Asker, Engine, blocking, disk};
 use crate::hub::{busy, lock};
@@ -502,7 +502,7 @@ impl Accounts {
         })
     }
 
-    /// Only one that is off the list, and only a folder that Savrion made.
+    /// Only one that is off the list, and only a folder that Jetto made.
     async fn wipe(&self, e: &Arc<Engine>, agent: AgentKind, id: &Id) -> Result<(), Problem> {
         let one = lock(&self.kept)
             .gone
@@ -513,7 +513,7 @@ impl Accounts {
         let top = self.data.join("accounts");
         if !one.ours || one.folder.parent() != Some(&top) {
             return Err(problem(
-                "Savrion didn’t make this folder, so it doesn’t delete it.",
+                "Jetto didn’t make this folder, so it doesn’t delete it.",
                 Some(one.folder.to_string_lossy().into_owned()),
             ));
         }

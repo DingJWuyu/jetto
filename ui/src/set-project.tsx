@@ -95,7 +95,7 @@ function Copies({ p }: { p: P }) {
     ui: <B k="gho" className="end-b" after={<Icon n="chevron-right" z={12} className="dim" />} onClick={() => go({ at: 'settings', page: 'resources' })}>Manage</B> }} />
 }
 
-/// Where pull requests go, from what Savrion already knows of GitHub. Nothing is asked of GitHub for this page.
+/// Where pull requests go, from what Jetto already knows of GitHub. Nothing is asked of GitHub for this page.
 function Hub({ id, small }: { id: Id; small?: boolean }) {
   useSignal(sHub); useEffect(() => { if (!hubs.has(id)) void readHub(id, 'pulls', 'kept') }, [id])
   const g = hubs.get(id), none = g?.problem?.kind === 'github_none' || (g && !g.repo)
@@ -126,7 +126,7 @@ function Remove({ p, tasks, leave }: { p: P; tasks: number; leave: () => void })
     say(`${p.name} is off the list${tasks ? `, with ${count(tasks, 'task')}` : ''}. The folder stays`, { undo: () => void ask({ cmd: 'project.add', args: { folder: p.folder } }).catch((e: Problem) => say(e.text, { bad: true })) })
   }
   return <section className={cx('pro-danger', sure && 'sure')} aria-label="Remove">
-    <div><b>Remove from Savrion</b><p>{sure ? `${shownName(p.name)} and ${tasks ? count(tasks, 'task') : 'its tasks'} leave the list. Your folder, its branches and the chats in it stay, and Undo brings it back.` : 'Your folder, branches and chats stay where they are.'}</p></div>
+    <div><b>Remove from Jetto</b><p>{sure ? `${shownName(p.name)} and ${tasks ? count(tasks, 'task') : 'its tasks'} leave the list. Your folder, its branches and the chats in it stay, and Undo brings it back.` : 'Your folder, branches and chats stay where they are.'}</p></div>
     {sure ? <span className="pro-danger-b"><B k="gho" onClick={() => setSure(false)}>Cancel</B><B className="red" off={busy} onClick={() => void remove()}>{busy ? 'Removing' : `Remove ${shownName(p.name)}`}</B></span> : <B k="gho" onClick={() => setSure(true)}>Remove…</B>}
   </section>
 }

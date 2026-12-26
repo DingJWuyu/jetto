@@ -41,7 +41,7 @@ jobs:
           sw_vers; uname -m
           for tag in $TAGS; do
             mkdir -p "released/$tag"
-            for name in "Savrion-macos-$ARCH.tar.gz" SHA256SUMS.txt; do
+            for name in "Jetto-macos-$ARCH.tar.gz" SHA256SUMS.txt; do
               curl --proto '=https' --tlsv1.2 -fsSL --retry 3 -o "released/$tag/$name" "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$tag/$name"
             done
           done
@@ -56,29 +56,29 @@ jobs:
           rustup default "$RUST"
           npm --prefix ui ci --no-audit --no-fund
           npm --prefix ui run build
-          cargo build --release --locked -j 4 -p engine -p savrion --target "$TRIPLE"
+          cargo build --release --locked -j 4 -p engine -p jetto --target "$TRIPLE"
           node packaging/speech.mjs build --target "$TRIPLE"
-          work=$(mktemp -d "$RUNNER_TEMP/savrion.XXXXXXXX"); mkdir "$work/app" "$work/new"
-          node packaging/mac/bundle.mjs build --reviewed --applications --with "target/$TRIPLE/release" --out "$work/app/Savrion.app"
-          bash packaging/mac/package.sh "$work/app/Savrion.app" "$ARCH" "$work/new"
+          work=$(mktemp -d "$RUNNER_TEMP/jetto.XXXXXXXX"); mkdir "$work/app" "$work/new"
+          node packaging/mac/bundle.mjs build --reviewed --applications --with "target/$TRIPLE/release" --out "$work/app/Jetto.app"
+          bash packaging/mac/package.sh "$work/app/Jetto.app" "$ARCH" "$work/new"
           echo "NEW=$work/new" >> "$GITHUB_ENV"
       - name: Each release updates itself to this version
         timeout-minutes: 40
         run: |
           # Short, because a socket has a name of at most 104 letters there.
-          TMPDIR=$(mktemp -d /private/tmp/sav-tests.XXXXXXXX); export TMPDIR
+          TMPDIR=$(mktemp -d /private/tmp/jet-tests.XXXXXXXX); export TMPDIR
           clang -Wall -Wextra -Wno-unused-parameter -fobjc-arc -dynamiclib -framework WebKit -framework AppKit \
             -o "$RUNNER_TEMP/drive.dylib" ui/test/window/mac-drive.m
           failed=0
           for tag in $TAGS; do
             echo "::group::$tag"
-            E2E_OUT="$GITHUB_WORKSPACE/out/$tag" SAVRION_DRIVE_LIBRARY="$RUNNER_TEMP/drive.dylib" node packaging/test-self-update.mjs app \
-              "released/$tag/Savrion-macos-$ARCH.tar.gz" "$NEW/Savrion-macos-$ARCH.tar.gz" || { failed=1; echo "::error::$tag"; }
+            E2E_OUT="$GITHUB_WORKSPACE/out/$tag" JETTO_DRIVE_LIBRARY="$RUNNER_TEMP/drive.dylib" node packaging/test-self-update.mjs app \
+              "released/$tag/Jetto-macos-$ARCH.tar.gz" "$NEW/Jetto-macos-$ARCH.tar.gz" || { failed=1; echo "::error::$tag"; }
             echo '::endgroup::'
             # The new version put in its place by hand, while the old engine works.
             echo "::group::$tag by hand"
-            E2E_OUT="$GITHUB_WORKSPACE/out/$tag-by-hand" SAVRION_DRIVE_LIBRARY="$RUNNER_TEMP/drive.dylib" node packaging/test-self-update.mjs app \
-              "released/$tag/Savrion-macos-$ARCH.tar.gz" "$NEW/Savrion-macos-$ARCH.tar.gz" by-hand || { failed=1; echo "::error::$tag by hand"; }
+            E2E_OUT="$GITHUB_WORKSPACE/out/$tag-by-hand" JETTO_DRIVE_LIBRARY="$RUNNER_TEMP/drive.dylib" node packaging/test-self-update.mjs app \
+              "released/$tag/Jetto-macos-$ARCH.tar.gz" "$NEW/Jetto-macos-$ARCH.tar.gz" by-hand || { failed=1; echo "::error::$tag by hand"; }
             echo '::endgroup::'
           done
           exit "$failed"

@@ -71,7 +71,7 @@ export function Usage() {
   const graphed = new Set([...(data?.limits ?? []), ...(data?.rows ?? [])].map((x) => x.agent))
   const listed = [...plans, ...w.agents.filter((a) => graphed.has(a.kind) && !plans.some((p) => p.kind === a.kind))]
   return <div className="set-in use-p">
-    <section aria-label="Plans"><div className="use-h"><h2 title="Reported by each agent. Savrion doesn’t buy extra usage">Accounts</h2><AddCap at={cap} setAt={setCap} /></div>
+    <section aria-label="Plans"><div className="use-h"><h2 title="Reported by each agent. Jetto doesn’t buy extra usage">Accounts</h2><AddCap at={cap} setAt={setCap} /></div>
       {listed.length ? <>
         {listed.map((a) => <Fragment key={rateKey(a)}><Plan a={a} /><SavedResets a={a} /></Fragment>)}
       </> : <p className="nothing-s">{w.agents.some(a => a.version !== null) ? 'No agent has reported a plan.' : <>No agent is installed yet. <Open /></>}</p>}
@@ -94,6 +94,6 @@ export function Usage() {
           })}</Fragment>)}
           {list.length > 8 && <B k="gho" className="more-b" aria-expanded={more} onClick={() => setMore(!more)}>{more ? 'Show less' : `${list.length - 8} more`}</B>}</div>
           : <p className="nothing-s">{!data.rows.length ? 'Nothing yet. What your tasks use shows here.' : span === '1' ? 'Nothing was used today.' : `No task used anything in the last ${span} days.`}</p>}</section>
-    {data && data.rows.length > 0 && <More t="What counts here"><p>Counted from {count(new Set(data.rows.map((r) => r.task)).size, 'chat')} in Savrion. What you use in other programs is in the plans above, not in this list.</p></More>}
+    {data && data.rows.length > 0 && <More t="What counts here"><p>Counted from {count(new Set(data.rows.map((r) => r.task)).size, 'chat')} in Jetto. What you use in other programs is in the plans above, not in this list.</p></More>}
   </div>
 }

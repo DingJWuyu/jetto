@@ -100,7 +100,7 @@ pub fn make(o: &Order, bytes: &[u8]) -> Result<Made, String> {
         return Ok(Made {
             state: State::Unread,
             count: Some(all as u32),
-            line: Some("There is no text in it that Savrion can read.".into()),
+            line: Some("There is no text in it that Jetto can read.".into()),
             made: None,
         });
     }

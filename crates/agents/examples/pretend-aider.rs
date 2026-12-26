@@ -1,5 +1,5 @@
 //! A pretend Aider, for tests: it prints and asks as `aider --message-file` does, without a model or the internet. Copied
-//! as `aider.exe`, Savrion takes it for Aider. What it does comes from the first word of the message:
+//! as `aider.exe`, Jetto takes it for Aider. What it does comes from the first word of the message:
 //!
 //! `hello` answers. `edit NAME TEXT` writes the file; a file that isn't there is asked about first, as Aider asks
 //! "Create new file?". `sneaky` asks a question that a terminal user might say yes to: to open a page in the browser.
@@ -7,7 +7,7 @@
 //! `remember` says the first message of its history file. Anything else is said back.
 //!
 //! It refuses to start without the flags that keep Aider from committing, asking in a terminal or going online, and
-//! with `--yes-always`, which would answer its questions for Savrion.
+//! with `--yes-always`, which would answer its questions for Jetto.
 
 use std::io::{BufRead, Write};
 use std::path::PathBuf;
@@ -128,7 +128,7 @@ fn main() {
         say("Restored previous conversation history.\n");
     }
     say("\n");
-    // Savrion's notes can come first: the last line is the user's.
+    // Jetto's notes can come first: the last line is the user's.
     let last = message.lines().last().unwrap_or_default().to_string();
     let mut words = last.split_whitespace();
     match words.next().unwrap_or_default() {

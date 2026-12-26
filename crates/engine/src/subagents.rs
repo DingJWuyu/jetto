@@ -233,7 +233,7 @@ impl Subagents {
         shown.filter(|s| s.state == SubagentState::Working)
     }
 
-    /// `alive`: some of them can still work. If not, one without an end was cut off with Savrion itself.
+    /// `alive`: some of them can still work. If not, one without an end was cut off with Jetto itself.
     pub fn list(self, alive: bool) -> Vec<Subagent> {
         let mut all: Vec<Subagent> = self.0.into_iter().map(|o| o.shown).collect();
         for s in all

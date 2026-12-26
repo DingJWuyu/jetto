@@ -1,6 +1,6 @@
 // Pictures of the sidebar and of Search, dark and light, wide and at 900. Headless, nothing opens on the screen.
 // `npx vite build --mode demo --outDir node_modules/.demo-look --emptyOutDir`, then
-// `SAVRION_DEMO=<that folder> SHOTS=<folder> node test/sidebar-shots.mjs`.
+// `JETTO_DEMO=<that folder> SHOTS=<folder> node test/sidebar-shots.mjs`.
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { until, withEdge, wait } from './edge.mjs'

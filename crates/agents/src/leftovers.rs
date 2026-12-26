@@ -3,18 +3,18 @@
 //!
 //! **Windows** needs nothing here: every agent runs in a [`crate::job::Job`], and Windows ends what is in it when the
 //! engine's last handle closes, however the engine ends. The engine itself isn't in such a job on purpose: a sign-in
-//! opens the user's browser and Git can too, and those must not end with Savrion.
+//! opens the user's browser and Git can too, and those must not end with Jetto.
 //!
 //! **Linux** has nothing like it without cgroups, so the next engine of the same data folder ends the agents that are
-//! left. Only the programs that Savrion started itself as an agent, never what those started: that can be the user's
+//! left. Only the programs that Jetto started itself as an agent, never what those started: that can be the user's
 //! browser, editor or tmux by now, with work in it, and nothing in a program tells those apart. An agent gets SIGTERM
 //! first, so it can end its own commands as it does at any other end.
 //!
 //! A program is only ended when all of this fits, and it's looked at through a pidfd, so the signal can't reach another:
-//! - `started.json` in the data folder has its number and the moment it began, written right after Savrion started it,
+//! - `started.json` in the data folder has its number and the moment it began, written right after Jetto started it,
 //!   and this is still the same start of the computer. Two programs never share those three.
-//! - Its own environment has the mark of that run: `SAVRION_RUN`, a random id of the run and which data folder it has (the
-//!   disk and number of the folder itself). So a list that is damaged, made up or copied from another Savrion points at
+//! - Its own environment has the mark of that run: `JETTO_RUN`, a random id of the run and which data folder it has (the
+//!   disk and number of the folder itself). So a list that is damaged, made up or copied from another Jetto points at
 //!   nothing. What an agent started has the mark too, and that alone is not enough.
 //! - It leads its own process group, as every agent does, and it's a program of this user.
 //!
@@ -23,7 +23,7 @@
 //! *thread* ends, and Tokio ends its blocking threads.
 //!
 //! **macOS** has no pidfd, and its own programs hide their environment, so the next engine can't tell for sure what is left.
-//! There a small program of Savrion ([`guard`]) waits beside the engine and knows its agents. A pipe tells it that the engine
+//! There a small program of Jetto ([`guard`]) waits beside the engine and knows its agents. A pipe tells it that the engine
 //! is gone, however that ended, and then it ends those agents at once, and only those. A look and a signal are two steps, but
 //! nothing fits in between: a number only comes back after about 99,000 other programs started, and the moment it began has
 //! to be the same to the microsecond. What an agent started itself isn't ended by us, as on Linux.
@@ -101,7 +101,7 @@ mod choice {
         pub agents: Vec<Agent>,
     }
 
-    /// A program that Savrion started itself.
+    /// A program that Jetto started itself.
     #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
     pub struct Agent {
         pub id: u32,
@@ -109,7 +109,7 @@ mod choice {
         pub start: u64,
     }
 
-    /// The value of `SAVRION_RUN`. `place`: the disk and number of the data folder.
+    /// The value of `JETTO_RUN`. `place`: the disk and number of the data folder.
     pub fn mark_of(run: &str, place: &str) -> String {
         format!("{run}.{place}")
     }
@@ -120,7 +120,7 @@ mod choice {
         pub id: u32,
         pub group: u32,
         pub start: u64,
-        /// Its `SAVRION_RUN`.
+        /// Its `JETTO_RUN`.
         pub mark: Option<String>,
     }
 
@@ -129,12 +129,12 @@ mod choice {
         pub place: &'a str,
         pub boot: &'a str,
         pub me: u32,
-        /// The mark this engine was started with. If it's an old run's, Savrion itself was opened from something that the
+        /// The mark this engine was started with. If it's an old run's, Jetto itself was opened from something that the
         /// old engine started, such as a command of an agent. That agent may still work with it, so nothing ends.
         pub mine: Option<&'a str>,
     }
 
-    /// The agents of these runs that still are what Savrion started. `look`: the program with this number now.
+    /// The agents of these runs that still are what Jetto started. `look`: the program with this number now.
     pub fn chosen(runs: &[Run], here: &Here, look: impl Fn(u32) -> Option<Seen>) -> Vec<Seen> {
         if runs
             .iter()
@@ -171,7 +171,7 @@ mod linux {
     use std::time::{Duration, Instant};
 
     /// In the environment of every program that the engine starts for an agent.
-    pub const VAR: &str = "SAVRION_RUN";
+    pub const VAR: &str = "JETTO_RUN";
 
     struct Now {
         data: PathBuf,
@@ -670,10 +670,10 @@ mod tests {
         }
     }
 
-    /// A second Savrion with another data folder runs. Its `started.json` was copied here with the rest of its folder,
+    /// A second Jetto with another data folder runs. Its `started.json` was copied here with the rest of its folder,
     /// or somebody wrote its run in ours by hand.
     #[test]
-    fn a_list_from_another_savrion_ends_nothing_of_it() {
+    fn a_list_from_another_jetto_ends_nothing_of_it() {
         let other = mark_of("theirs", "10.2b");
         let now = [seen(100, 100, 1000, Some(&other))];
         for made_up in ["theirs", "theirs.10.2b", "", ".", "theirs.10"] {
@@ -690,9 +690,9 @@ mod tests {
         );
     }
 
-    /// Savrion was opened again by a command of an agent, which still works.
+    /// Jetto was opened again by a command of an agent, which still works.
     #[test]
-    fn a_savrion_opened_by_an_old_agent_does_not_end_it() {
+    fn a_jetto_opened_by_an_old_agent_does_not_end_it() {
         let old = mark_of("old", HERE);
         let now = [seen(40, 40, 900, Some(&old)), seen(50, 50, 901, Some(&old))];
         let runs = [run("old", &[(40, 900)])];
@@ -740,8 +740,8 @@ mod tests {
         use super::linux::{VAR, end_old, one, place, read};
         use std::process::Stdio;
         use std::time::{Duration, Instant};
-        const ROLE: &str = "SAVRION_TEST_LEFTOVER_ROLE";
-        const DATA: &str = "SAVRION_TEST_LEFTOVER_DATA";
+        const ROLE: &str = "JETTO_TEST_LEFTOVER_ROLE";
+        const DATA: &str = "JETTO_TEST_LEFTOVER_DATA";
         const NAME: &str = "leftovers::tests::the_agent_of_a_crashed_engine_ends_at_the_next_start_and_the_users_programs_do_not";
         let again = |mut c: tokio::process::Command, role: &str, data: &std::path::Path| {
             c.args([NAME, "--exact", "--nocapture", "--test-threads=1"])
@@ -754,7 +754,7 @@ mod tests {
             c
         };
         let me = std::env::current_exe().unwrap();
-        // As an agent starts a program: it knows nothing of Savrion, and passes on what it has.
+        // As an agent starts a program: it knows nothing of Jetto, and passes on what it has.
         let plain = || crate::job::command_for_session(&me);
         let says = |data: &std::path::Path, role: &str| {
             let new = data.join(format!("{role}.new"));
@@ -867,8 +867,8 @@ mod tests {
         use super::mac::began;
         use std::process::Stdio;
         use std::time::{Duration, Instant};
-        const ROLE: &str = "SAVRION_TEST_GUARD_ROLE";
-        const DATA: &str = "SAVRION_TEST_GUARD_DATA";
+        const ROLE: &str = "JETTO_TEST_GUARD_ROLE";
+        const DATA: &str = "JETTO_TEST_GUARD_DATA";
         const NAME: &str =
             "leftovers::tests::the_guard_ends_the_agent_of_a_crashed_engine_and_nothing_else";
         const ARGS: [&str; 4] = [NAME, "--exact", "--nocapture", "--test-threads=1"];
@@ -980,7 +980,7 @@ mod tests {
         use std::process::Stdio;
         use windows_sys::Win32::Foundation::{CloseHandle, WAIT_OBJECT_0};
         use windows_sys::Win32::System::Threading::*;
-        const ROLE: &str = "SAVRION_TEST_LEFTOVER_ROLE";
+        const ROLE: &str = "JETTO_TEST_LEFTOVER_ROLE";
         const NAME: &str =
             "leftovers::tests::agents_end_when_the_engine_is_killed_and_a_browser_does_not";
         let again = |role: &str, out: Stdio| {

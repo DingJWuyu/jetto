@@ -1,4 +1,4 @@
-# Installs real agents from their own packages, at a fixed version, and tries each the way Savrion does: find it, start
+# Installs real agents from their own packages, at a fixed version, and tries each the way Jetto does: find it, start
 # it, say hello, ask for a chat. Nobody signs in and no message reaches a model, so this costs no usage. No secrets.
 name: Real agents
 on:

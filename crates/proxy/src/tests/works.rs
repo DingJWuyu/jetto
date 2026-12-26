@@ -110,7 +110,7 @@ async fn only_this_task_can_use_it() {
     let server = fake(HI).await;
     t.at("shop.nl", &server);
     let get = "GET http://shop.nl/ HTTP/1.1\r\n\r\n";
-    let basic = |s: &str| company::base64(format!("savrion:{s}").as_bytes());
+    let basic = |s: &str| company::base64(format!("jetto:{s}").as_bytes());
     let line = |v: &str| get.replacen("\r\n", &format!("\r\nProxy-Authorization: {v}\r\n"), 1);
     let right = basic(&t.proxy.secret);
     let mut wrong = t.proxy.secret.clone();

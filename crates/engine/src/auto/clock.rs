@@ -1,4 +1,4 @@
-//! The clock of this computer, with its time zone. With `--fake`, `SAVRION_FAKE_CLOCK` names a file that pretends one.
+//! The clock of this computer, with its time zone. With `--fake`, `JETTO_FAKE_CLOCK` names a file that pretends one.
 
 #[cfg(any(windows, test))]
 use super::when;
@@ -13,7 +13,7 @@ pub enum Clock {
 
 impl Clock {
     pub fn new(fake: bool) -> Self {
-        match std::env::var_os("SAVRION_FAKE_CLOCK") {
+        match std::env::var_os("JETTO_FAKE_CLOCK") {
             Some(file) if fake => Self::Pretend(file.into()),
             _ => Self::Real,
         }

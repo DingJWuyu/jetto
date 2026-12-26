@@ -18,11 +18,11 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 const GONE: &str = "This file isn't there anymore.";
-const LINK: &str = "This is a link to another place, so Savrion leaves it alone.";
+const LINK: &str = "This is a link to another place, so Jetto leaves it alone.";
 const TAKEN: &str = "Something here already has this name.";
 const OPEN: &str = "Another program has it open. Close it there and try again.";
 const SECRET: &str =
-    "This file holds secrets, so Savrion doesn't open it. You can change it in your own editor.";
+    "This file holds secrets, so Jetto doesn't open it. You can change it in your own editor.";
 const BIN: &str = if cfg!(windows) {
     "Recycle Bin"
 } else {
@@ -242,11 +242,11 @@ fn told(what: &str, e: &Error) -> Problem {
         _ if cfg!(windows) && matches!(e.raw_os_error(), Some(32 | 33)) => OPEN.into(),
         ErrorKind::PermissionDenied if cfg!(windows) => {
             format!(
-                "Savrion can't {what} it. Another program may have it open, or you don't have the rights."
+                "Jetto can't {what} it. Another program may have it open, or you don't have the rights."
             )
         }
         ErrorKind::PermissionDenied => format!("You don't have the rights to {what} it."),
-        _ => format!("Savrion can't {what} it."),
+        _ => format!("Jetto can't {what} it."),
     };
     problem(&text, Some(e.to_string()))
 }
@@ -447,10 +447,9 @@ fn put(at: &Spot, bytes: &[u8], was: Option<Opened>) -> Result<Reply, Problem> {
 fn swap(at: &Spot, bytes: &[u8], was: Option<Opened>) -> Io<bool> {
     let name = at.path.file_name().unwrap_or_default().to_string_lossy();
     // The same name each time: what a crash left behind goes with the next save.
-    let half = at.path.with_file_name(format!(
-        ".savrion-{}.part",
-        &state_of(name.as_bytes())[..12]
-    ));
+    let half = at
+        .path
+        .with_file_name(format!(".jetto-{}.part", &state_of(name.as_bytes())[..12]));
     if fs::symlink_metadata(&half).is_ok_and(|m| m.is_file()) {
         let _ = fs::remove_file(&half);
     }
@@ -580,7 +579,7 @@ pub fn make(top: &Path, path: &str, folder: bool) -> Result<(), Problem> {
     }
     if !folder && path.split('/').any(git::is_env) {
         let text =
-            "Savrion doesn't make files for secrets. You can make this one in your own editor.";
+            "Jetto doesn't make files for secrets. You can make this one in your own editor.";
         return Err(problem(text, None));
     }
     folders(top, path)?;
@@ -596,7 +595,7 @@ pub fn rename(top: &Path, from: &str, to: &str) -> Result<(), Problem> {
     let hidden = |p: &str| p.rsplit('/').next().is_some_and(git::is_env);
     if hidden(from) || hidden(to) {
         let text =
-            "Files with secrets keep their name here. You can rename this one outside Savrion.";
+            "Files with secrets keep their name here. You can rename this one outside Jetto.";
         return Err(problem(text, None));
     }
     if to

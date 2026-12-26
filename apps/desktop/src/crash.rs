@@ -23,7 +23,7 @@ pub const PLAIN: &str = if cfg!(target_os = "macos") {
 };
 
 /// Said by a window that took the place of one whose WebView2 was gone: how many times that happened in a row.
-const AGAIN: &str = "SAVRION_AGAIN";
+const AGAIN: &str = "JETTO_AGAIN";
 /// A crash that long ago has nothing to do with this one.
 const OLD: Duration = Duration::from_secs(120);
 const WAITS: [Duration; 3] = [
@@ -53,7 +53,7 @@ pub struct Crash {
     back: AtomicBool,
     /// This window took the place of another one, and hasn't said so yet.
     heir: AtomicBool,
-    /// Only one window may keep Savrion's data. Given back before another one takes our place.
+    /// Only one window may keep Jetto's data. Given back before another one takes our place.
     lock: Mutex<Option<std::fs::File>>,
 }
 
@@ -160,14 +160,14 @@ fn ask(app: &AppHandle) {
     if crate::seam("the window keeps stopping").is_some() {
         return;
     }
-    let buttons = MessageDialogButtons::OkCancelCustom("Try again".into(), "Quit Savrion".into());
+    let buttons = MessageDialogButtons::OkCancelCustom("Try again".into(), "Quit Jetto".into());
     let done = app.clone();
     app.dialog()
         .message(format!(
-            "Savrion's window keeps stopping. Your chats and files are safe, and agents go on.\n\nStarting {} again or updating the graphics driver often helps.",
+            "Jetto's window keeps stopping. Your chats and files are safe, and agents go on.\n\nStarting {} again or updating the graphics driver often helps.",
             if cfg!(windows) { "Windows" } else { "this computer" }
         ))
-        .title("Savrion")
+        .title("Jetto")
         .buttons(buttons)
         .show(move |yes| match yes {
             // One more try, and not again from the beginning.

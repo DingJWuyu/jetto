@@ -1,5 +1,5 @@
 // Pictures of every state of the first start, dark and light, wide and narrow. Headless, with the demo.
-// SAVRION_DEMO=<demo build> OUT=<folder> node test/firstrun-shots.mjs [name]
+// JETTO_DEMO=<demo build> OUT=<folder> node test/firstrun-shots.mjs [name]
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { until, wait, withEdge } from './edge.mjs'

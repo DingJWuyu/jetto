@@ -324,10 +324,10 @@ async fn a_task_for_later_begins_at_its_branch() {
     assert_eq!(read(&copy, "RELEASE.md"), "release\n");
 }
 
-/// Savrion 0.1.2 doesn't show such a task and removes the files of tasks that it doesn't know, unless their list has an
+/// Jetto 0.1.2 doesn't show such a task and removes the files of tasks that it doesn't know, unless their list has an
 /// empty line. That is there at once: after a power cut nothing can write it anymore.
 #[tokio::test]
-async fn an_older_savrion_keeps_what_was_sent_to_a_task_of_another_branch() {
+async fn an_older_jetto_keeps_what_was_sent_to_a_task_of_another_branch() {
     let p = Place::new();
     release(&p);
     let _engine = p.start("50");

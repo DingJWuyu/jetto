@@ -82,7 +82,7 @@ await withEdge(async (p) => {
   await say('Why?'); await until(p, `(() => { const l = [...document.querySelectorAll('.side-l .nav')], i = l.findIndex((b) => b.title?.startsWith('Faster photo')), f = l.findIndex((b) => b.classList.contains('quiet')); return i >= 0 && (f < 0 || i < f) })()`, 'back among the others'); console.log('Merged, two days later, works')
 
   // A file that changed after the agent was done never slips in with a merge from the chat.
-  await p.open('?full&speed=6'); await there('.app > main'); await until(p, `innerWidth < 800 || document.querySelector('.nav.task')`, 'the tasks'); await wait(300); await toChat('Fix double'); await until(p, `document.querySelector('.b.to-main')?.getAttribute('aria-disabled') !== 'true'`, 'Merge'); await p.run(() => window.savrionDemo.sneak('Fix double charge', 'payments/keys.ts'))
+  await p.open('?full&speed=6'); await there('.app > main'); await until(p, `innerWidth < 800 || document.querySelector('.nav.task')`, 'the tasks'); await wait(300); await toChat('Fix double'); await until(p, `document.querySelector('.b.to-main')?.getAttribute('aria-disabled') !== 'true'`, 'Merge'); await p.run(() => window.jettoDemo.sneak('Fix double charge', 'payments/keys.ts'))
   await press('.b.to-main', 'Merge')
   await sees('Look at them before you merge'); assert.ok(!(await p.run(has('Nothing is merged yet')))); await shot('changed-later')
   assert.deepEqual(p.errors, [])

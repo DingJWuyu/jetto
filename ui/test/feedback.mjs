@@ -15,7 +15,7 @@ await withEdge(async (p) => {
 
   await load('?full&still&repo'); assert.ok((await find('report a problem')).includes('Send feedback')); await click('[role=dialog] [role=option]', 'Send feedback'); await until(p, `document.querySelector('.feed-k')`, 'the window from Ctrl K')
   await p.key('Escape'); await wait(200); await settings(); await until(p, `document.querySelector('.feed-l')`, 'the line in Settings'); await click('.feed-l', 'Send')
-  await until(p, `document.querySelector('.feed-a input')?.value`, 'the versions'); const about = await p.run(`document.querySelector('.feed-a input').value`); assert.match(about, /^Savrion \d+\.\d+\.\d+, Windows/)
+  await until(p, `document.querySelector('.feed-a input')?.value`, 'the versions'); const about = await p.run(`document.querySelector('.feed-a input').value`); assert.match(about, /^Jetto \d+\.\d+\.\d+, Windows/)
   // Nothing happens without a title, and nothing is filled in that you can't see.
   const all = () => p.run(`[...document.querySelectorAll('.feed input:not([type=radio]):not([type=file]), .feed textarea')].map((x) => x.value)`); assert.deepEqual(await all(), ['', '', about])
   await click('.feed .b', 'Open on GitHub'); assert.equal(await p.run(`(window.opened ?? []).length`), 0)
@@ -31,7 +31,7 @@ await withEdge(async (p) => {
   assert.match(notice, /Select Create on GitHub to make the issue public/)
   assert.equal(await p.run(() => (window.opened ?? []).length), 0, 'review before opening GitHub')
   await click('.feed .b', 'Open on GitHub')
-  const url = new URL((await p.run(`window.opened`)).at(-1)); assert.equal(url.origin + url.pathname, 'https://github.com/savrion-example/savrion/issues/new')
+  const url = new URL((await p.run(`window.opened`)).at(-1)); assert.equal(url.origin + url.pathname, 'https://github.com/jetto-example/jetto/issues/new')
   assert.deepEqual([...url.searchParams], [['title', 'A map & more'], ['body', `So I can see\n#1 at once\n\n${about}`]]); assert.ok((await p.run(`copies`))[0] > 50)
   const followUp = () => p.run(() => document.querySelector('.feed').innerText)
   assert.match(await followUp(), /Only selecting Create on GitHub publishes the issue[\s\S]*Ctrl V to add your picture/)

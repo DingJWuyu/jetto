@@ -1,6 +1,6 @@
 // Pictures of Review and Overview for the owner: dark and light, 1366 and 900 wide, with comments, Run it, long names, clashes,
 // failed checks, many tasks, nothing at all, keyboard focus, the merge with Undo and discarding. Headless Edge, the demo, no window.
-// SAVRION_DEMO=<demo build> node test/review-shots.mjs [only-this-name]   OUT=<folder> THEMES=dark WIDTHS=1366
+// JETTO_DEMO=<demo build> node test/review-shots.mjs [only-this-name]   OUT=<folder> THEMES=dark WIDTHS=1366
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { until, wait, withEdge } from './edge.mjs'

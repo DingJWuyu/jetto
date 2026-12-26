@@ -7,7 +7,7 @@ import type { Account, AgentInfo, Brought, BroughtItem, Cap, Change, Id, Questio
 
 type Needs = { on: (k: string) => boolean; wait: (ms: number) => Promise<unknown>; no: (text: string) => never; long: (s: string) => string; changes: (c: Change) => void; world: World; agents: AgentInfo[]; id: (p: string) => Id; set: (t: Task, c: Partial<Task>) => void }
 export function accountsDemo({ on, wait, no, long, changes, world, agents, id, set }: Needs) {
-  const account = (agent: string, aid: Id, name: string, x: Partial<Account> = {}): Account => ({ id: aid, name: long(name), folder: `C:\\Users\\Sam\\AppData\\Local\\Savrion\\accounts\\${agent}-${name.toLowerCase()}`, ours: true, signed_in: true, models: [], limits: [], same: false, has: { skills: 0, plugins: 0, servers: 0, rules: false, lacks: [] }, projects: [], ...x })
+  const account = (agent: string, aid: Id, name: string, x: Partial<Account> = {}): Account => ({ id: aid, name: long(name), folder: `C:\\Users\\Sam\\AppData\\Local\\Jetto\\accounts\\${agent}-${name.toLowerCase()}`, ours: true, signed_in: true, models: [], limits: [], same: false, has: { skills: 0, plugins: 0, servers: 0, rules: false, lacks: [] }, projects: [], ...x })
   const of = (k: string) => agents.find((a) => a.kind === k)!
   for (const a of agents) if (a.kind === 'claude' || a.kind === 'codex') Object.assign(a, { accounts: [], usual: null, counts: on('keyonly') || on('key') ? ['tokens', 'money'] : ['tokens'] })
   const shared = { skills: 12, plugins: 3, servers: 2, rules: true, lacks: ['Not here, because there is a key in its settings: sentry. Set it up in this account too, if you need it.'] }

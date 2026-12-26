@@ -1,4 +1,4 @@
-// What only a Mac and Linux need: Savrion that starts with the short PATH of the Dock or a menu, and still finds what the
+// What only a Mac and Linux need: Jetto that starts with the short PATH of the Dock or a menu, and still finds what the
 // user's shell adds; and a computer that stays awake while an agent works. Windows has none of this, so nothing runs there.
 import { execFileSync } from 'node:child_process'
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -44,7 +44,7 @@ export default windows ? [] : [
 
   ['awake while an agent works', async (t) => {
     const log = join(t.top, 'home/awake')
-    const held = () => mac ? /PreventUserIdleSystemSleep.*Savrion: an agent works/.test(execFileSync('pmset', ['-g', 'assertions'], { encoding: 'utf8' })) : /^held/.test(read(log).trim().split('\n').at(-1))
+    const held = () => mac ? /PreventUserIdleSystemSleep.*Jetto: an agent works/.test(execFileSync('pmset', ['-g', 'assertions'], { encoding: 'utf8' })) : /^held/.test(read(log).trim().split('\n').at(-1))
     if (!mac && !existsSync('/run/systemd/seats')) { fact('not tried: no logind on this machine'); return }
     await begin(t); await t.engine('awake.set', { on: true, battery: true })
     assert.ok(!held(), 'nothing works yet')
@@ -52,7 +52,7 @@ export default windows ? [] : [
     await t.wait(held, 'it stays awake while the agent works', 15_000)
     await answered(t, /Done sleeping/, 1)
     await t.wait(() => !held(), 'it lets go after that', 15_000)
-    if (!mac) assert.match(read(log), /--what=sleep:idle.*--who=Savrion/)
+    if (!mac) assert.match(read(log), /--what=sleep:idle.*--who=Jetto/)
     fact('kept awake during the turn, and not after it')
   }, { seed: (at) => home(at) }],
 ]

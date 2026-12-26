@@ -19,7 +19,7 @@ import { onRight } from './theme'
 import { act, narrow, say, speak, useUi } from './ui'
 
 /// The first start: one line for the agent of the box when it needs you, the other agents one step away, examples for a
-/// first message, and what each agent asks of you. Only loaded while Savrion is new to you.
+/// first message, and what each agent asks of you. Only loaded while Jetto is new to you.
 
 /// With another account than the usual one, its name too: "Claude Code, Work".
 const nameOf = (a: Seen) => fullName(a.kind, agentName(a.kind)) + (a.account ? `, ${accountName(a.kind, a.account)}` : '')
@@ -87,7 +87,7 @@ export function AgentsAtStart({ chosen, account, waiting, use }: { chosen: Agent
     <div className="fr-a fr-off" role="status"><span className="fr-l"><Icon n="globe" z={18} /></span><span className="fr-t"><b>You’re offline</b><small>{waiting ? 'Your message goes once you’re back online and the agent is ready.' : WAITS}</small></span>{s !== 'ready' && <span className="fr-x"><OtherAgents chosen={a?.kind ?? chosen} use={use} /></span>}</div>
   </section>
   if (finding && waiting) return <section ref={me} className="fr" aria-label={`Your agents. ${said}`} data-ready={ready}>
-    <div className="fr-a" role="status"><span className="fr-l"><AgentLogo a={chosen} z={20} /></span><span className="fr-t"><b>Your message goes once {fullName(chosen, agentName(chosen))} is found</b><small>Savrion is still looking for it on this computer.</small></span><span className="fr-x"><OtherAgents chosen={chosen} use={use} /></span></div>
+    <div className="fr-a" role="status"><span className="fr-l"><AgentLogo a={chosen} z={20} /></span><span className="fr-t"><b>Your message goes once {fullName(chosen, agentName(chosen))} is found</b><small>Jetto is still looking for it on this computer.</small></span><span className="fr-x"><OtherAgents chosen={chosen} use={use} /></span></div>
   </section>
   if (!show) return <section ref={me} className="fr" aria-label={`Your agents. ${said}`} data-ready={ready} hidden />
   const name = nameOf(a)
@@ -129,7 +129,7 @@ function useAside() {
 }
 /// The other agents, each with where it stands and its one action, and what each needs. One step away from the first start.
 function Others({ close, chosen, use, looked = 0 }: { close: () => void; chosen?: AgentKind; use?: (k: AgentKind, account?: Id) => void; looked?: number }) {
-  // What was open in the browser, and how often Savrion had looked by then.
+  // What was open in the browser, and how often Jetto had looked by then.
   const [went, setWent] = useState<Record<string, number>>({})
   const all = shownAgents(useWorld().all), list: Seen[] = chosen ? all.filter((a) => a.kind !== chosen) : all.flatMap(eachAccount), [compare, setCompare] = useState<boolean | null>(null)
   const keyOf = (a: Seen) => a.kind + ' ' + (a.account ?? ''), [open, setOpen] = useState<string[]>([]), signNow = (a: Seen) => { setOpen((o) => [...o, keyOf(a)]); void import('./signin').then((m) => m.signIn(a.kind, a.account)) }
@@ -173,7 +173,7 @@ export function Compare({ close }: { close: () => void }) {
   const list = shownAgents(useWorld().all).filter((a) => factsOf(a))
   return <Dialog label="What each agent needs" close={close} className="cmp-d">
     <h2>What each agent needs</h2>
-    <p className="cmp-p">Each agent uses its own account and plan. Savrion starts the ones on this computer.</p>
+    <p className="cmp-p">Each agent uses its own account and plan. Jetto starts the ones on this computer.</p>
     <div className="cmp-w"><div className="cmp" style={{ '--n': list.length } as React.CSSProperties}>
       <span className="cmp-c" aria-hidden />
       {list.map((a) => { const s = standOf(a); return <span key={a.kind} className="cmp-a" data-stand={s}><span className="fr-l"><AgentLogo a={a.kind} z={18} /></span><b>{nameOf(a)}</b><small>{wordOf(a, s).replace(/^is /, '')}</small></span> })}

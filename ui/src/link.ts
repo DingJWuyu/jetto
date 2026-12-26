@@ -48,7 +48,7 @@ export interface Link {
   notificationSounds?(edit?: SoundEdit): Promise<SoundChoices | null>
   /// The sound of a notification, once, if the user turned it on for one of these.
   newsSound?(kinds: News['kind'][]): void
-  /// Whether Savrion starts with Windows, in the tray. Null: this system can't do it.
+  /// Whether Jetto starts with Windows, in the tray. Null: this system can't do it.
   startup(): Promise<boolean | null>
   setStartup(on: boolean): Promise<void>
   /// How this computer writes a time. Null: not known, then the language decides.
@@ -89,7 +89,7 @@ export interface Link {
 async function tauri(): Promise<Link> {
   const [{ invoke, Channel, convertFileSrc }, { getCurrentWindow }, { getCurrentWebview }] = await Promise.all([
     import('@tauri-apps/api/core'), import('@tauri-apps/api/window'), import('@tauri-apps/api/webview')])
-  // Where the engine keeps pasted files: the window knows it, also when SAVRION_DATA points elsewhere.
+  // Where the engine keeps pasted files: the window knows it, also when JETTO_DATA points elsewhere.
   void invoke<string>('data_folder').then(home).catch(() => {})
   // WebKit uses pic://localhost/. Keep the validated path segments encoded individually.
   const pictureRoot = convertFileSrc('', 'pic')
@@ -146,7 +146,7 @@ async function tauri(): Promise<Link> {
     windows: (what) => invoke('windows', { what }),
     onWindows(f) {
       const ready = win.listen<Win[]>('chats', (e) => f({ is: 'list', all: e.payload })); void win.listen<Extract<WinSaid, { is: 'left' }>>('chats-left', (e) => f({ ...e.payload, is: 'left' }))
-      void win.listen<number>('savrion-close', (e) => f({ is: 'close', attempt: e.payload })); void win.listen<News>('savrion-news', (e) => f({ is: 'news', news: e.payload })); void win.listen<Extract<WinSaid, { is: 'go' }>['go']>('savrion-go', (e) => f({ is: 'go', go: e.payload }))
+      void win.listen<number>('jetto-close', (e) => f({ is: 'close', attempt: e.payload })); void win.listen<News>('jetto-news', (e) => f({ is: 'news', news: e.payload })); void win.listen<Extract<WinSaid, { is: 'go' }>['go']>('jetto-go', (e) => f({ is: 'go', go: e.payload }))
       return ready.then(() => {})
     },
     updates: (what) => invoke('updates', { what }), onUpdates(f) { void win.listen<Updates>('updates', (e) => f(e.payload)); void win.listen<number>('updates-typed', (e) => f(null, e.payload)) },
@@ -154,7 +154,7 @@ async function tauri(): Promise<Link> {
     dictation: (what) => invoke('dictation', { what }), onDictation(f) { void win.listen<Dictation>('dictation', (e) => f(e.payload)) },
     listen(id, speaks, hear) { const ch = new Channel<Dictated>(); ch.onmessage = hear; return invoke('dictation_listen', { ch, id, speaks }) },
     sound: (part) => invoke('dictation_sound', part),
-    onSpelling: (f) => void win.listen<string[]>('savrion-spelling', (e) => f(e.payload)),
+    onSpelling: (f) => void win.listen<string[]>('jetto-spelling', (e) => f(e.payload)),
   }
 }
 

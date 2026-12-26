@@ -100,7 +100,7 @@ pub fn head(file: &Path, names: &HashMap<String, String>, show: impl FnOnce(&str
             meta = Some(Meta {
                 session: str(p, "id").into(),
                 cwd: str(p, "cwd").into(),
-                ours: p["originator"] == "savrion",
+                ours: p["originator"] == "jetto",
                 helper: p["source"].get("subagent").is_some() || p["thread_source"] == "subagent",
                 began: text::millis(str(p, "timestamp")).or_else(|| text::millis(str(&v, "timestamp"))),
             });

@@ -585,7 +585,7 @@ async fn a_merge_that_waits_ends_with_the_engine() {
         (TaskState::Ready, &None)
     );
     // The screen says what happened.
-    let said = "The merge stopped because the engine of Savrion stopped. Nothing was merged.";
+    let said = "The merge stopped because the engine of Jetto stopped. Nothing was merged.";
     assert_eq!(
         w.chat(&task).await.last().unwrap().body,
         Body::MergeStopped { text: said.into() }
@@ -1085,7 +1085,7 @@ async fn values_of_env_files_are_never_saved() {
             Setting::AskMe,
         )
         .await;
-    // Savrion first asks if these files may come along. Also without them their values stay out of the chat.
+    // Jetto first asks if these files may come along. Also without them their values stay out of the chat.
     w.state(&task, TaskState::Question).await;
     // At this point the queue is already on disk, but the agent hasn't started.
     let list = std::fs::read_to_string(p.data().join("list.jsonl")).unwrap();

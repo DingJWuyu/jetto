@@ -1,7 +1,7 @@
 # Builds the Linux downloads (AppImage, .deb, .rpm, .tar.gz) and keeps them as workflow artifacts. Then starts them, with the
 # pretend agent on a virtual screen, in clean containers of the systems that they are for.
 # Manual, plus pushes to the test/next test branch, and a pushed v1.2.3 tag when the repository variable
-# SAVRION_BUILD_ON_TAG is 'true' (as release.yml). Never makes a release, never publishes, uses no secrets.
+# JETTO_BUILD_ON_TAG is 'true' (as release.yml). Never makes a release, never publishes, uses no secrets.
 # The default GITHUB_TOKEN can only read. Only the program for speech is started, without a model or
 # microphone. See packaging/linux/TESTING.md.
 name: Linux downloads (test build)
@@ -45,7 +45,7 @@ env:
 jobs:
   scripts:
     name: Check the packaging scripts and the list maker
-    if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/test/next' || (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && vars.SAVRION_BUILD_ON_TAG == 'true')
+    if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/test/next' || (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && vars.JETTO_BUILD_ON_TAG == 'true')
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -73,7 +73,7 @@ jobs:
 
   tests:
     name: Rust and interface tests on Linux
-    if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/test/next' || (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && vars.SAVRION_BUILD_ON_TAG == 'true')
+    if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/test/next' || (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && vars.JETTO_BUILD_ON_TAG == 'true')
     needs: scripts
     runs-on: ubuntu-24.04
     timeout-minutes: 75
@@ -111,7 +111,7 @@ jobs:
 
   build:
     name: Build and pack AppImage, .deb, .rpm and .tar.gz
-    if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/test/next' || (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && vars.SAVRION_BUILD_ON_TAG == 'true')
+    if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/test/next' || (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && vars.JETTO_BUILD_ON_TAG == 'true')
     needs: scripts
     runs-on: ubuntu-24.04
     # A program needs at least the C library that it was built with. That of Ubuntu 22.04 (2.35) is older than the one of
@@ -155,7 +155,7 @@ jobs:
           npm --prefix ui run build
           test -s ui/dist/index.html
       - name: Build the engine and the window
-        run: cargo build --release --locked -j 4 -p engine -p savrion
+        run: cargo build --release --locked -j 4 -p engine -p jetto
       - name: Build the program for speech
         run: |
           cmake --version
@@ -164,13 +164,13 @@ jobs:
       - name: Assemble the folder with its notices
         run: |
           set -euo pipefail
-          work=$(mktemp -d "$RUNNER_TEMP/savrion.XXXXXXXX")
+          work=$(mktemp -d "$RUNNER_TEMP/jetto.XXXXXXXX")
           mkdir "$work/out"
           cargo metadata --offline --locked --format-version 1 --features dictation/speech \
             --filter-platform x86_64-unknown-linux-gnu > "$work/metadata.json"
-          python3 -I -B -S packaging/linux/package.py target/release "$work/metadata.json" "$work/Savrion"
-          for bin in savrion savrion-engine savrion-dictation; do
-            cmp "target/release/$bin" "$work/Savrion/$bin"
+          python3 -I -B -S packaging/linux/package.py target/release "$work/metadata.json" "$work/Jetto"
+          for bin in jetto jetto-engine jetto-dictation; do
+            cmp "target/release/$bin" "$work/Jetto/$bin"
           done
           version=$(node --input-type=module -e "import { workspaceVersion } from './packaging/mac/manifest.mjs'; import { readFileSync } from 'node:fs'; console.log(workspaceVersion(readFileSync('Cargo.toml', 'utf8')))")
           {
@@ -185,44 +185,44 @@ jobs:
           curl --proto '=https' --tlsv1.2 -fsSL --retry 3 -o "$WORK/runtime" "$APPIMAGE_RUNTIME_URL"
           echo "$APPIMAGE_RUNTIME_SHA256  $WORK/runtime" | sha256sum --check --strict
       - name: Pack
-        run: bash packaging/linux/bundle.sh "$WORK/Savrion" "$VERSION" "$WORK/runtime" "$OUT"
+        run: bash packaging/linux/bundle.sh "$WORK/Jetto" "$VERSION" "$WORK/runtime" "$OUT"
       - name: Check the packages without starting the window or the engine
         run: |
           set -euo pipefail
           cd "$OUT"
-          dpkg-deb --info "savrion_${VERSION}_amd64.deb"
-          dpkg-deb --contents "savrion_${VERSION}_amd64.deb"
-          tar -tzvf Savrion-linux-x64.tar.gz
-          head -c 4 Savrion-linux-x64.AppImage | cmp - <(printf '\177ELF')
+          dpkg-deb --info "jetto_${VERSION}_amd64.deb"
+          dpkg-deb --contents "jetto_${VERSION}_amd64.deb"
+          tar -tzvf Jetto-linux-x64.tar.gz
+          head -c 4 Jetto-linux-x64.AppImage | cmp - <(printf '\177ELF')
           # The container is thrown away afterwards: install the .deb to check its dependencies resolve, then remove it.
-          apt-get install --yes --no-install-recommends "./savrion_${VERSION}_amd64.deb"
-          test "$(readlink -f /usr/bin/savrion)" = /opt/savrion/savrion
-          test -x /opt/savrion/savrion-engine
+          apt-get install --yes --no-install-recommends "./jetto_${VERSION}_amd64.deb"
+          test "$(readlink -f /usr/bin/jetto)" = /opt/jetto/jetto
+          test -x /opt/jetto/jetto-engine
           # Its own C++ library comes with the system. Nothing else may be asked of it.
-          readelf --dynamic --wide /opt/savrion/savrion-dictation | grep NEEDED
-          if readelf --dynamic --wide /opt/savrion/savrion-dictation | grep NEEDED | grep -Ev '\[(libstdc\+\+\.so\.6|libgcc_s\.so\.1|libm\.so\.6|libc\.so\.6|libdl\.so\.2|libpthread\.so\.0|ld-linux-x86-64\.so\.2)\]'; then
+          readelf --dynamic --wide /opt/jetto/jetto-dictation | grep NEEDED
+          if readelf --dynamic --wide /opt/jetto/jetto-dictation | grep NEEDED | grep -Ev '\[(libstdc\+\+\.so\.6|libgcc_s\.so\.1|libm\.so\.6|libc\.so\.6|libdl\.so\.2|libpthread\.so\.0|ld-linux-x86-64\.so\.2)\]'; then
             echo '::error::The program for speech needs a library that not every system has'; exit 1
           fi
-          node "$GITHUB_WORKSPACE/packaging/speech.mjs" check /opt/savrion/savrion-dictation
-          cmp /opt/savrion/savrion "$WORK/Savrion/savrion"
-          desktop-file-validate /usr/share/applications/dev.savrion.desktop
-          apt-get remove --yes savrion
-          test ! -e /opt/savrion/savrion
+          node "$GITHUB_WORKSPACE/packaging/speech.mjs" check /opt/jetto/jetto-dictation
+          cmp /opt/jetto/jetto "$WORK/Jetto/jetto"
+          desktop-file-validate /usr/share/applications/dev.jetto.desktop
+          apt-get remove --yes jetto
+          test ! -e /opt/jetto/jetto
           ls -l
       - name: Write the unsigned update list
         env:
-          NEWS: ${{ inputs.news || (startsWith(github.ref, 'refs/tags/v') && format('Savrion {0}', github.ref_name)) || 'Test build from GitHub Actions. Not a release.' }}
+          NEWS: ${{ inputs.news || (startsWith(github.ref, 'refs/tags/v') && format('Jetto {0}', github.ref_name)) || 'Test build from GitHub Actions. Not a release.' }}
         run: |
           set -euo pipefail
           news=$(mktemp "$RUNNER_TEMP/news.XXXXXXXX")
           printf '%s\n' "$NEWS" > "$news"
-          node packaging/linux/manifest.mjs --archive "$OUT/Savrion-linux-x64.tar.gz" \
+          node packaging/linux/manifest.mjs --archive "$OUT/Jetto-linux-x64.tar.gz" \
             --news "$news" --out "$OUT/linux-x64.unsigned.json"
           cat "$OUT/linux-x64.unsigned.json"
       - name: Summary
         run: |
           {
-            echo "### Savrion for Linux x64 $VERSION (unsigned test build, not a release)"
+            echo "### Jetto for Linux x64 $VERSION (unsigned test build, not a release)"
             echo "Source $GITHUB_SHA"
             echo '```'
             cat "$OUT/SHA256SUMS.txt"
@@ -230,7 +230,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: savrion-linux-x64-${{ github.sha }}
+          name: jetto-linux-x64-${{ github.sha }}
           path: ${{ env.OUT }}/
           if-no-files-found: error
           retention-days: 7
@@ -252,7 +252,7 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: savrion-linux-x64-${{ github.sha }}
+          name: jetto-linux-x64-${{ github.sha }}
           path: downloads
       - name: Install and start every download
         env:

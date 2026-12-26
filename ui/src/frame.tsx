@@ -38,7 +38,7 @@ export const Arrows = () => { useView(); return <><B k="gho" h={26} icon="arrow-
 /// stand at the start of the title bar, and the button that hides the sidebar on the side of the work.
 export function SideTop() {
   const right = useSettings().sidebar === 'right', lights = useLights() && !right, hide = <B k="gho" h={26} icon={right ? 'panel-right' : 'panel-left'} lab={`Hide the sidebar, ${keyOf('side')}`} onClick={toggleSide} />
-  return <div className={cx('side-t', lights && 'lit')} data-tauri-drag-region>{lights && <Lights />}{right && hide}<Logo /><b data-tauri-drag-region>Savrion</b>{right ? <WindowButtons snap /> : <><Arrows />{hide}</>}</div>
+  return <div className={cx('side-t', lights && 'lit')} data-tauri-drag-region>{lights && <Lights />}{right && hide}<Logo /><b data-tauri-drag-region>Jetto</b>{right ? <WindowButtons snap /> : <><Arrows />{hide}</>}</div>
 }
 
 /// Full screen hides the clock of Windows, so there it stands in the title bar, if you want it. The window says when it
@@ -95,7 +95,7 @@ export function undoLast(): boolean {
   if (s && !(t && Date.parse(t.since) > s.at)) { unsay(s.id); s.undo!() } else if (t) undoMerge(t)
   return !!(s || t)
 }
-/// All small words stand together in this one place, also the work Savrion waits for. It moves to where it is seen best.
+/// All small words stand together in this one place, also the work Jetto waits for. It moves to where it is seen best.
 let made: HTMLDivElement | null = null
 export const toastPlace = () => made ??= (() => {
   const a = document.createElement('div'); a.className = 'toast-a'; a.setAttribute('role', 'status'); new ResizeObserver(fit).observe(a); return a

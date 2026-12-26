@@ -16,12 +16,12 @@ export function updatesOf(on: (k: string) => boolean, title: () => string | unde
   const long = state === 'long'
   const ready = long ? { version: '0.12.0-beta.3+windows-x64', news: [...news, 'Demo note: a long line, to show how the list wraps when one change needs more words than fit on a line, also in a narrow window.', 'Demo note: a second long line, so that the list is longer than the dialog and scrolls inside it instead of pushing the buttons away.', 'Demo note: very long words likeaveryveryveryveryveryveryveryveryverylongpathwithoutanyspacesinit wrap instead of pushing the window wider.'] } : { version: '0.2.0', news }
   const all = ['newversion', 'updated', 'looks', 'noinstall'].some(on) || (!!state && state !== 'cant')
-  const failure = (version: string) => `Savrion ${version} couldn’t be installed. You still have 0.1.0, and nothing changed.`
+  const failure = (version: string) => `Jetto ${version} couldn’t be installed. You still have 0.1.0, and nothing changed.`
   const problems: Record<string, string> = {
-    offline: 'There is no connection to the list of versions now. Savrion tries it again later.',
-    pending: 'The installer isn’t available yet. Savrion will try again later.',
-    broken: 'The new version didn’t come in whole, so it was thrown away. Savrion tries it again tomorrow.',
-    unsigned: 'What came in wasn’t signed by the makers of Savrion, so it was thrown away. Nothing of it ran.',
+    offline: 'There is no connection to the list of versions now. Jetto tries it again later.',
+    pending: 'The installer isn’t available yet. Jetto will try again later.',
+    broken: 'The new version didn’t come in whole, so it was thrown away. Jetto tries it again tomorrow.',
+    unsigned: 'What came in wasn’t signed by the makers of Jetto, so it was thrown away. Nothing of it ran.',
     room: 'There is not enough room on this disk for the new version.',
     failed: failure('0.2.0'), gone: failure('0.2.0'),
     drafts: 'A draft hasn’t been saved yet. Try again in a moment.',

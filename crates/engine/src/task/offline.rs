@@ -49,7 +49,7 @@ impl Worker {
     }
 
     /// A message that starts something waits here. A turn that goes on gets its messages as always: the agent tries again by
-    /// itself, and "stop that" may not wait. True: nothing can start now, because Savrion still looks.
+    /// itself, and "stop that" may not wait. True: nothing can start now, because Jetto still looks.
     pub(super) fn waits_for_net(&mut self) -> bool {
         let starts = !self.turn && self.sent.is_empty() && self.nudge.is_none();
         let new = |w: &Self| {

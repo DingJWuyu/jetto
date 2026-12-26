@@ -1,7 +1,7 @@
 // Pictures of the task marks and the plan rings in the sidebar: dark and light, at 1366 and 900, close-ups, the rings on hover,
 // and strips of frames that show how the marks move. Headless, nothing opens on the screen.
 // `npx vite build --mode demo --outDir node_modules/.demo-look --emptyOutDir`, then
-// `SAVRION_DEMO=<that folder> SHOTS=<folder> TAG=after node test/status-shots.mjs`.
+// `JETTO_DEMO=<that folder> SHOTS=<folder> TAG=after node test/status-shots.mjs`.
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { until, withEdge, wait } from './edge.mjs'

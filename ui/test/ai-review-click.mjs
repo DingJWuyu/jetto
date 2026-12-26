@@ -1,5 +1,5 @@
 // A second opinion by an agent: choose who looks, the list, a line in the code, Fix this, Ignore with Undo, Fix all, Stop, and an answer without a list.
-// Run it with a demo build: SAVRION_DEMO=<folder> node test/ai-review-click.mjs
+// Run it with a demo build: JETTO_DEMO=<folder> node test/ai-review-click.mjs
 import assert from 'node:assert/strict'
 import { until, wait, withEdge } from './edge.mjs'
 

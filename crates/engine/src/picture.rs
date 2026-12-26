@@ -42,7 +42,7 @@ impl No {
         match self {
             No::Kind => "not a whole PNG, JPEG, GIF or WebP",
             No::Large => "too large",
-            No::Address => "only its address came, and Savrion doesn't open that",
+            No::Address => "only its address came, and Jetto doesn't open that",
             No::Many => "more than 20 came at once",
             No::Disk => "it couldn't be saved",
         }
@@ -50,7 +50,7 @@ impl No {
 }
 
 /// Saves the bytes of a picture for this task. Gives the whole path, for `Body::Pictures`. This is the way in for every
-/// picture that Savrion shows and didn't get from the user.
+/// picture that Jetto shows and didn't get from the user.
 pub fn keep(data: &Path, task: &Id, bytes: &[u8]) -> Result<String, No> {
     let name = format!("picture.{}", look(bytes)?);
     files::keep_shown(data, task, &name, bytes).map_err(|_| No::Disk)
@@ -273,7 +273,7 @@ pub mod tests {
         let why = why.unwrap();
         assert_eq!(
             why,
-            "4 pictures aren't shown: not a whole PNG, JPEG, GIF or WebP; only its address came, and Savrion doesn't open that; too large."
+            "4 pictures aren't shown: not a whole PNG, JPEG, GIF or WebP; only its address came, and Jetto doesn't open that; too large."
         );
         assert_eq!(keep_all(data, &task, &all[..3]).1, None);
 

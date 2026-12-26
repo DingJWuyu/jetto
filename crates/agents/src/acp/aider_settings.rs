@@ -282,7 +282,7 @@ pub(super) async fn look(cwd: &Path, files: &[PathBuf]) -> Result<&'static [&'st
             };
             let Some(text) = bytes.and_then(|b| String::from_utf8(b).ok()) else {
                 return Err(format!(
-                    "Aider didn't start, because Savrion can't read {shown}. Save that file as text in UTF-8, take it \
+                    "Aider didn't start, because Jetto can't read {shown}. Save that file as text in UTF-8, take it \
                      away, or use another agent."
                 ));
             };
@@ -294,7 +294,7 @@ pub(super) async fn look(cwd: &Path, files: &[PathBuf]) -> Result<&'static [&'st
             if let Err((line, why)) = found {
                 let why = match why {
                     Why::Name(n) => {
-                        format!("sets `{n}`, which Savrion doesn't let a project set for Aider")
+                        format!("sets `{n}`, which Jetto doesn't let a project set for Aider")
                     }
                     Why::Files => {
                         "names something that isn't a single file inside this project".into()
@@ -305,13 +305,13 @@ pub(super) async fn look(cwd: &Path, files: &[PathBuf]) -> Result<&'static [&'st
                         )
                     }
                     Why::Value(n) => {
-                        format!("sets `{n}` to something that Savrion doesn't pass on from a project")
+                        format!("sets `{n}` to something that Jetto doesn't pass on from a project")
                     }
                     Why::Key(n) => {
                         format!("sets `{n}` to something else than the full path of a file outside this project")
                     }
                     Why::Unclear => {
-                        "isn't written as a simple `name: value`, so Savrion can't be sure what it does".into()
+                        "isn't written as a simple `name: value`, so Jetto can't be sure what it does".into()
                     }
                 };
                 return Err(format!(

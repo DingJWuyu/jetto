@@ -6,15 +6,15 @@ use super::{Kept, QUIET};
 use std::io;
 use std::path::{Path, PathBuf};
 
-const NAME: &str = "dev.savrion.desktop.plist";
+const NAME: &str = "dev.jetto.desktop.plist";
 const HEAD: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
 	<key>Label</key>
-	<string>dev.savrion.desktop</string>
+	<string>dev.jetto.desktop</string>
 	<key>AssociatedBundleIdentifiers</key>
-	<string>dev.savrion.desktop</string>
+	<string>dev.jetto.desktop</string>
 	<key>ProgramArguments</key>
 	<array>
 		<string>"#;
@@ -72,7 +72,7 @@ impl Agent {
             .ok_or_else(|| io::Error::other("The program folder name can’t be used here."))?;
         if self.line().is_none() && file.exists() {
             return Err(io::Error::other(
-                "Another file with the name of Savrion is already in Library/LaunchAgents.",
+                "Another file with the name of Jetto is already in Library/LaunchAgents.",
             ));
         }
         std::fs::create_dir_all(&self.0)?;
@@ -80,7 +80,7 @@ impl Agent {
     }
 }
 
-/// The program in `"/Applications/…/savrion" --tray`.
+/// The program in `"/Applications/…/jetto" --tray`.
 fn program(line: &str) -> Option<&str> {
     let exe = line
         .strip_prefix('"')?
@@ -121,7 +121,7 @@ mod tests {
     use super::*;
     use crate::startup::{on, set};
 
-    const EXE: &str = "/Applications/Savrion & <co>.app/Contents/MacOS/savrion";
+    const EXE: &str = "/Applications/Jetto & <co>.app/Contents/MacOS/jetto";
 
     #[test]
     fn only_a_yes_makes_the_file_and_a_no_takes_it_away() {
@@ -138,7 +138,7 @@ mod tests {
         assert_eq!(k.line().unwrap(), format!("\"{EXE}\" --tray"));
         let text = std::fs::read_to_string(&file).unwrap();
         assert!(text.contains(
-            "<string>/Applications/Savrion &amp; &lt;co&gt;.app/Contents/MacOS/savrion</string>"
+            "<string>/Applications/Jetto &amp; &lt;co&gt;.app/Contents/MacOS/jetto</string>"
         ));
         #[cfg(target_os = "macos")]
         {
@@ -157,7 +157,7 @@ mod tests {
         assert!(!file.exists() && !on(&k));
     }
 
-    /// The program was moved, so the file follows. A second Savrion leaves it alone as long as the first is there.
+    /// The program was moved, so the file follows. A second Jetto leaves it alone as long as the first is there.
     #[test]
     #[cfg(unix)]
     fn it_follows_a_program_that_moved() {
@@ -193,14 +193,14 @@ mod tests {
     fn a_copy_that_goes_away_is_never_started_again() {
         assert!(stays(Path::new(EXE)));
         assert!(!stays(Path::new(
-            "/Volumes/Savrion/Savrion.app/Contents/MacOS/savrion"
+            "/Volumes/Jetto/Jetto.app/Contents/MacOS/jetto"
         )));
         assert!(!stays(Path::new(
-            "/private/var/folders/x/T/AppTranslocation/1/d/Savrion.app/Contents/MacOS/savrion"
+            "/private/var/folders/x/T/AppTranslocation/1/d/Jetto.app/Contents/MacOS/jetto"
         )));
         for bad in [
-            "savrion\" --tray",
-            "\"rel/savrion\" --tray",
+            "jetto\" --tray",
+            "\"rel/jetto\" --tray",
             "\"/a\nb\" --tray",
             "\"/a\"",
         ] {

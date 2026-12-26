@@ -48,21 +48,21 @@ class DirectoryTests(unittest.TestCase):
         area = tempfile.TemporaryDirectory(dir=Path(__file__).resolve().parent)
         self.addCleanup(area.cleanup)
         self.root = root = Path(area.name)
-        self.out = root / 'Équipe 4' / 'Savrion beta'
+        self.out = root / 'Équipe 4' / 'Jetto beta'
         self.out.parent.mkdir()
         self.bin = root / 'release'
         self.bin.mkdir()
         self.meta = root / 'metadata.json'
-        self.graph = {'packages': [], 'resolve': {'nodes': []}, 'workspace_members': ['savrion', 'engine', 'dictation']}
+        self.graph = {'packages': [], 'resolve': {'nodes': []}, 'workspace_members': ['jetto', 'engine', 'dictation']}
         text = '### Rust\n\n**In the Mac and Linux app: 2**\n'
-        for name in ['savrion', 'engine', 'dictation', 'webkit2gtk', 'transcribe-cpp-sys', 'test-only']:
+        for name in ['jetto', 'engine', 'dictation', 'webkit2gtk', 'transcribe-cpp-sys', 'test-only']:
             folder = root / (name + '-1.0.0')
             folder.mkdir()
             local = name in self.graph['workspace_members']
             self.graph['packages'].append(dict(name=name, id=name, source=None if local else CRATES_IO,
                 version='1.0.0', license='MIT', manifest_path=str(folder / 'Cargo.toml')))
             deps = []
-            if name == 'savrion':
+            if name == 'jetto':
                 deps = [dict(pkg='webkit2gtk', dep_kinds=[dict(kind=None)]),
                         dict(pkg='test-only', dep_kinds=[dict(kind='dev')])]
             if name == 'dictation':
@@ -91,7 +91,7 @@ class DirectoryTests(unittest.TestCase):
         self.icon = root / 'apps/desktop/icons/icon.png'
         self.icon.parent.mkdir(parents=True)
         self.icon.write_bytes((Path(__file__).resolve().parents[2] / 'apps/desktop/icons/icon.png').read_bytes())
-        for name in ('savrion', 'savrion-engine', 'savrion-dictation'):
+        for name in ('jetto', 'jetto-engine', 'jetto-dictation'):
             h = bytearray(64)
             h[:7] = b'\x7fELF\x02\x01\x01'
             h[16:20] = b'\x03\0\x3e\0'
@@ -109,17 +109,17 @@ class DirectoryTests(unittest.TestCase):
     def test_self_contained_folder(self):
         self.build()
         self.assertEqual({f.name for f in self.out.iterdir()},
-            {'savrion', 'savrion-engine', 'savrion-dictation', 'LICENSE.txt', 'third-party.txt', 'THIRD_PARTY.md',
-             'dev.savrion.desktop', 'savrion.png'})
-        for name in ('savrion', 'savrion-engine', 'savrion-dictation'):
+            {'jetto', 'jetto-engine', 'jetto-dictation', 'LICENSE.txt', 'third-party.txt', 'THIRD_PARTY.md',
+             'dev.jetto.desktop', 'jetto.png'})
+        for name in ('jetto', 'jetto-engine', 'jetto-dictation'):
             self.assertEqual((self.out / name).read_bytes(), (self.bin / name).read_bytes())
             if os.name == 'posix':
                 self.assertEqual((self.out / name).stat().st_mode & 0o777, 0o755)
-        entry = (self.out / 'dev.savrion.desktop').read_text(encoding='utf8').splitlines()
-        self.assertIn(f'Exec="{self.out.as_posix()}/savrion"', entry)
-        self.assertIn(f'Icon={self.out.as_posix()}/savrion.png', entry)
+        entry = (self.out / 'dev.jetto.desktop').read_text(encoding='utf8').splitlines()
+        self.assertIn(f'Exec="{self.out.as_posix()}/jetto"', entry)
+        self.assertIn(f'Icon={self.out.as_posix()}/jetto.png', entry)
         self.assertIn('Terminal=false', entry)
-        self.assertEqual((self.out / 'savrion.png').read_bytes(), self.icon.read_bytes())
+        self.assertEqual((self.out / 'jetto.png').read_bytes(), self.icon.read_bytes())
         self.assertEqual((self.out / 'LICENSE.txt').read_text(), 'app licence')
         notices = (self.out / 'third-party.txt').read_text(encoding='utf8')
         for part in ('icon notice', 'Linux component', 'interface component', 'speech component ggml',
@@ -172,14 +172,14 @@ class DirectoryTests(unittest.TestCase):
         self.assertFalse(self.out.exists())
 
     def test_engine_must_not_be_another_copy_of_the_window(self):
-        (self.bin / 'savrion-engine').write_bytes((self.bin / 'savrion').read_bytes())
+        (self.bin / 'jetto-engine').write_bytes((self.bin / 'jetto').read_bytes())
         with self.assertRaisesRegex(ValueError, 'identical'):
             self.build()
         self.assertFalse(self.out.exists())
 
     def test_speech_program_must_be_there_and_be_its_own(self):
-        speech = self.bin / 'savrion-dictation'
-        speech.write_bytes((self.bin / 'savrion-engine').read_bytes())
+        speech = self.bin / 'jetto-dictation'
+        speech.write_bytes((self.bin / 'jetto-engine').read_bytes())
         with self.assertRaisesRegex(ValueError, 'identical'):
             self.build()
         speech.unlink()
@@ -198,7 +198,7 @@ class DirectoryTests(unittest.TestCase):
 
     def test_existing_folder_untouched(self):
         self.out.mkdir()
-        marker = self.out / 'savrion'
+        marker = self.out / 'jetto'
         marker.write_text('leave me')
         with self.assertRaises(FileExistsError):
             self.build()
@@ -212,7 +212,7 @@ class DirectoryTests(unittest.TestCase):
                 self.build()
 
     def test_truncated_engine_cannot_be_packaged(self):
-        engine = self.bin / 'savrion-engine'
+        engine = self.bin / 'jetto-engine'
         body = engine.read_bytes()
         for length in (64, 119, len(body) - 1):
             with self.subTest(length=length):
@@ -222,7 +222,7 @@ class DirectoryTests(unittest.TestCase):
                 self.assertFalse(self.out.exists())
 
     def test_truncated_data_segment_after_valid_entry(self):
-        desktop = self.bin / 'savrion'
+        desktop = self.bin / 'jetto'
         body = bytearray(desktop.read_bytes())
         struct.pack_into('<H', body, 56, 2)
         struct.pack_into('<Q', body, 24, 0x400000 + 176)
@@ -234,7 +234,7 @@ class DirectoryTests(unittest.TestCase):
         self.assertFalse(self.out.exists())
 
     def test_engine_needs_executable_file_bytes_at_entry(self):
-        engine = self.bin / 'savrion-engine'
+        engine = self.bin / 'jetto-engine'
         body = engine.read_bytes()
         for offset, value in ((68, 4), (24, len(body)), (56, 0)):
             with self.subTest(offset=offset):
@@ -244,7 +244,7 @@ class DirectoryTests(unittest.TestCase):
                 self.assertFalse(self.out.exists())
 
     def test_wrong_platform_or_missing_engine(self):
-        engine = self.bin / 'savrion-engine'
+        engine = self.bin / 'jetto-engine'
         for body in (b'MZ', b'\x7fELF', engine.read_bytes().replace(b'\x3e\x00', b'\xb7\x00')):
             engine.write_bytes(body)
             with self.assertRaises(ValueError):
@@ -299,7 +299,7 @@ class DirectoryTests(unittest.TestCase):
                     list(dependencies(self.graph, reviewed))
 
     def test_two_desktop_members_cannot_replace_the_engine(self):
-        self.graph['packages'][1]['name'] = 'savrion'
+        self.graph['packages'][1]['name'] = 'jetto'
         with self.assertRaises(ValueError):
             self.build()
         self.assertFalse(self.out.exists())

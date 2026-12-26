@@ -76,7 +76,7 @@ jobs:
           git --version | awk -F '[ .]' '{exit !($3 > 2 || ($3 == 2 && $4 >= 45))}'
           node --version | awk -F. '{exit !($1 == "v24" && $2 >= 11)}'
           # Keep native socket fixtures below Darwin's Unix socket name limit.
-          echo "TMPDIR=$(mktemp -d /private/tmp/sav-tests.XXXXXXXX)" >> "$GITHUB_ENV"
+          echo "TMPDIR=$(mktemp -d /private/tmp/jet-tests.XXXXXXXX)" >> "$GITHUB_ENV"
           rustup toolchain install "$RUST" --profile minimal
           rustup default "$RUST"
           rustc -vV
@@ -90,14 +90,14 @@ jobs:
           grep -qF "\"$say\"" apps/desktop/src/shell.rs
           grep -qF 'command("/usr/bin/osascript")' apps/desktop/src/shell.rs
           grep -qF 'format!("\u{2060}{text}")' apps/desktop/src/shell.rs
-          marker=$(mktemp -u /private/tmp/sav-pwned.XXXXXXXX)
+          marker=$(mktemp -u /private/tmp/jet-pwned.XXXXXXXX)
           evil="-eproperty p : (do shell script \"touch $marker\")"
           notify() { /usr/bin/osascript -e 'on run argv' -e "$say" -e 'end run' "$1" 'Done' >/dev/null 2>&1 || true; }
           # Without the word joiner the title is one more line of the script, and it runs.
           notify "$evil"
           test -e "$marker" || { echo "The unguarded title ran nothing here, so this check would prove nothing"; exit 1; }
           rm -f "$marker"
-          # With it, as Savrion sends it, the title stays a title.
+          # With it, as Jetto sends it, the title stays a title.
           notify "$(printf '\342\201\240')$evil"
           if test -e "$marker"; then echo "A title starting with -e ran a command"; rm -f "$marker"; exit 1; fi
           echo "A title starting with -e stays a title"
@@ -237,7 +237,7 @@ jobs:
           grep -F 'test programs::tests::mac_git_skips_projects_and_finds_tools_installed_after_start ... ok' "$RUNNER_TEMP/mac-computer.log"
           cargo test --release --locked -j 4 -p agents --lib -- --format pretty --color never --test-threads=1 installed::tests::an_agent_skips_a_non_executable_first_copy | tee "$RUNNER_TEMP/mac-agents.log"
           grep -F 'test installed::tests::an_agent_skips_a_non_executable_first_copy ... ok' "$RUNNER_TEMP/mac-agents.log"
-          cargo test --release --locked -j 4 -p savrion --bin savrion -- \
+          cargo test --release --locked -j 4 -p jetto --bin jetto -- \
             --format pretty --color never --test-threads=1 mac_profile::tests:: mac_menu:: quitting:: mac_quit::tests:: mac_reopen::tests:: place::tests:: link::tests:: files::tests::only_pictures_of_our_own_folders files::tests::a_chosen_picture_is_kept_and_can_be_shown files::tests::a_huge_picture_is_not_read | tee "$RUNNER_TEMP/mac-tests.log"
           grep -F 'test files::tests::only_pictures_of_our_own_folders ... ok' "$RUNNER_TEMP/mac-tests.log"
           grep -F 'test files::tests::a_chosen_picture_is_kept_and_can_be_shown ... ok' "$RUNNER_TEMP/mac-tests.log"
@@ -249,7 +249,7 @@ jobs:
           grep -F 'test mac_quit::tests::quit_asks_first_and_the_end_of_the_session_is_never_refused_at_once ... ok' "$RUNNER_TEMP/mac-tests.log"
           grep -F 'test mac_profile::tests::an_unknown_or_older_version_cannot_silently_share_the_default_store ... ok' "$RUNNER_TEMP/mac-tests.log"
           grep -F 'test mac_profile::tests::detached_windows_and_restarts_share_only_their_own_profile ... ok' "$RUNNER_TEMP/mac-tests.log"
-          cargo build --release --locked -j 4 -p engine -p savrion
+          cargo build --release --locked -j 4 -p engine -p jetto
           node packaging/speech.mjs build
       - name: Compile the hidden WebKit check and run offline fixtures
         timeout-minutes: 20
@@ -391,17 +391,17 @@ jobs:
           fn main() {
               std::panic::set_hook(Box::new(|_| std::process::exit(2)));
               let env = |k| std::env::var(k).unwrap();
-              assert!(env("SAVRION_WEBKIT_PROBE") == "disposable" && env("SAVRION_POS") == "-6000,60");
+              assert!(env("JETTO_WEBKIT_PROBE") == "disposable" && env("JETTO_POS") == "-6000,60");
               assert!(std::env::args().skip(1).eq(["--tray", "--fake"]));
               let home = PathBuf::from(env("HOME")).canonicalize().unwrap();
-              let data = PathBuf::from(env("SAVRION_DATA")).canonicalize().unwrap();
+              let data = PathBuf::from(env("JETTO_DATA")).canonicalize().unwrap();
               assert!(home.parent() == Some(std::path::Path::new("/private/tmp")));
               assert!(
                   home.file_name()
                       .unwrap()
                       .to_str()
                       .unwrap()
-                      .starts_with("sav51-")
+                      .starts_with("jet51-")
               );
               assert!(data == home.join("A") || data == home.join("B"));
               let profile = mac_profile::Profile::new(&data).unwrap();
@@ -608,7 +608,7 @@ jobs:
               if (system != "Darwin" or not version or int(version.split(".")[0]) < 14 or
                       env.get("GITHUB_ACTIONS") != "true" or env.get("RUNNER_OS") != "macOS" or
                       env.get("PROBE_HOST") != "github-hosted" or
-                      env.get("SAVRION_WEBKIT_PROBE") != "disposable"):
+                      env.get("JETTO_WEBKIT_PROBE") != "disposable"):
                   raise ValueError("A fresh hosted Mac runner with explicit opt-in is required.")
 
           def verify(rows, ids):
@@ -657,7 +657,7 @@ jobs:
                   raise ValueError("Use the dedicated test binary under RUNNER_TEMP.")
               key = secrets.token_hex(16)
               rows, ids = [], {}
-              with tempfile.TemporaryDirectory(dir="/private/tmp", prefix="sav51-") as temp:
+              with tempfile.TemporaryDirectory(dir="/private/tmp", prefix="jet51-") as temp:
                   home = Path(temp)
                   for i, name in enumerate(PHASES):
                       data = home / ("A" if name == "fresh" else name)
@@ -668,8 +668,8 @@ jobs:
                       if actual != ids.setdefault(name, actual) or len(set(ids.values())) != len(ids):
                           raise ValueError("Unexpected profile reuse or identity change.")
                       env = dict(HOME=temp, TMPDIR=temp+"/", PATH="/usr/bin:/bin",
-                                 SAVRION_DATA=str(data), SAVRION_POS="-6000,60",
-                                 SAVRION_WEBKIT_PROBE="disposable", PROBE_EXPECT=actual,
+                                 JETTO_DATA=str(data), JETTO_POS="-6000,60",
+                                 JETTO_WEBKIT_PROBE="disposable", PROBE_EXPECT=actual,
                                  PROBE_KEY=key, PROBE_TAG=name+str(i))
                       result = subprocess.run([binary, "--tray", "--fake"], cwd=temp, env=env,
                                               stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
@@ -734,7 +734,7 @@ jobs:
 
               def test_host_gate(self):
                   good = dict(GITHUB_ACTIONS="true", PROBE_HOST="github-hosted",
-                              RUNNER_OS="macOS", SAVRION_WEBKIT_PROBE="disposable")
+                              RUNNER_OS="macOS", JETTO_WEBKIT_PROBE="disposable")
                   probe.require_ci(good, "Darwin", "14.1")
                   for key in good:
                       with self.assertRaises(ValueError):
@@ -751,7 +751,7 @@ jobs:
           mkdir apps/desktop/src/bin
           cp "$probe/mac_webkit_probe.rs" "$probe/marker.js" apps/desktop/src/bin/
           printf '%s\n' '<!doctype html><meta charset="utf-8"><title>Hidden storage check</title>' > ui/dist/webkit-probe.html
-          cargo build --offline --locked --release -j 4 -p savrion --bin mac_webkit_probe
+          cargo build --offline --locked --release -j 4 -p jetto --bin mac_webkit_probe
           cp target/release/mac_webkit_probe "$probe/"
           test -x "$probe/mac_webkit_probe"
           xcrun lipo "$probe/mac_webkit_probe" -verify_arch "$(uname -m)"
@@ -763,14 +763,14 @@ jobs:
         if: (inputs.run_hidden || github.event_name == 'push') && runner.environment == 'github-hosted' && runner.os == 'macOS'
         env:
           PROBE_HOST: ${{ runner.environment }}
-          SAVRION_WEBKIT_PROBE: disposable
+          JETTO_WEBKIT_PROBE: disposable
         timeout-minutes: 4
         run: |
           set -euo pipefail
           test "$GITHUB_ACTIONS" = true
           test "$PROBE_HOST" = github-hosted
           test "$RUNNER_OS" = macOS
-          test "$SAVRION_WEBKIT_PROBE" = disposable
+          test "$JETTO_WEBKIT_PROBE" = disposable
           test "$(sw_vers -productVersion | cut -d. -f1)" -ge 14
           for py in python3.14 python3.13 python3.12 python3; do
             if command -v "$py" >/dev/null && "$py" -I -B -c 'import os, sys; sys.exit(sys.version_info < (3,12))'; then
@@ -789,12 +789,12 @@ jobs:
       - name: Assemble and verify unsigned app on the runner
         run: |
           set -eu
-          out=$(mktemp -d "$RUNNER_TEMP/savrion.XXXXXXXX")
-          app="$out/Savrion.app"
+          out=$(mktemp -d "$RUNNER_TEMP/jetto.XXXXXXXX")
+          app="$out/Jetto.app"
           node packaging/mac/bundle.mjs build --reviewed --with target/release --out "$app"
           node packaging/mac/bundle.mjs check --reviewed --with target/release --out "$app"
           plutil -lint "$app/Contents/Info.plist"
-          for name in savrion savrion-engine savrion-dictation; do
+          for name in jetto jetto-engine jetto-dictation; do
             bin="$app/Contents/MacOS/$name"
             test -x "$bin"
             xcrun lipo "$bin" -verify_arch "$(uname -m)"
@@ -805,7 +805,7 @@ jobs:
         if: (inputs.run_hidden || github.event_name == 'push') && runner.environment == 'github-hosted' && runner.os == 'macOS'
         env:
           PROBE_HOST: ${{ runner.environment }}
-          SAVRION_WEBKIT_PROBE: disposable
+          JETTO_WEBKIT_PROBE: disposable
         timeout-minutes: 3
         run: |
           python3 -I - <<'PY'
@@ -814,23 +814,23 @@ jobs:
 
           if (platform.system() != "Darwin" or os.getenv("GITHUB_ACTIONS") != "true" or
                   os.getenv("PROBE_HOST") != "github-hosted" or
-                  os.getenv("SAVRION_WEBKIT_PROBE") != "disposable"):
+                  os.getenv("JETTO_WEBKIT_PROBE") != "disposable"):
               raise SystemExit("Use a disposable hosted Mac runner.")
           binaries = Path(os.environ["MAC_APP"]) / "Contents" / "MacOS"
           # A short private path avoids the Darwin Unix socket path limit.
-          with tempfile.TemporaryDirectory(dir="/private/tmp", prefix="sav-") as temp:
+          with tempfile.TemporaryDirectory(dir="/private/tmp", prefix="jet-") as temp:
               home = Path(temp)
               data = home / "data"
               data.mkdir(mode=0o700)
               env = dict(HOME=temp, TMPDIR=temp + "/", PATH="/usr/bin:/bin:/usr/sbin:/sbin",
-                         SAVRION_DATA=str(data), SAVRION_POS="-6000,60",
+                         JETTO_DATA=str(data), JETTO_POS="-6000,60",
                          GIT_CONFIG_GLOBAL="/dev/null", GIT_CONFIG_NOSYSTEM="1",
                          GIT_TERMINAL_PROMPT="0")
-              # --tray keeps the webview hidden. SAVRION_POS replaces tray and opener calls.
+              # --tray keeps the webview hidden. JETTO_POS replaces tray and opener calls.
               # No logs or connection secrets are read or uploaded.
               settings = dict(cwd=temp, env=env, stdin=subprocess.DEVNULL,
                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-              proc = subprocess.Popen([binaries / "savrion", "--tray", "--fake"], **settings)
+              proc = subprocess.Popen([binaries / "jetto", "--tray", "--fake"], **settings)
               try:
                   until = time.monotonic() + 45
                   while True:
@@ -869,7 +869,7 @@ jobs:
                           proc.kill()
                           proc.wait(timeout=5)
                   # Stop only the engine belonging to this newly created profile.
-                  subprocess.run([binaries / "savrion-engine", "--stop"], **settings,
+                  subprocess.run([binaries / "jetto-engine", "--stop"], **settings,
                                  check=True, timeout=30)
           print("The bundled desktop created a hidden window and started its engine.")
           PY

@@ -66,7 +66,7 @@ export function limitNow(kind: string, l: Limit, now = usageNow()): LimitNow {
   return { state, pct, tone, out, back, line, short }
 }
 /// Why a plan that is there has no number to show. Null: there is a number, or no plan to speak of (an agent that is off, signed
-/// out, added by you or paid per use). Only what Savrion really saw: an old number from before the reset isn't shown as now.
+/// out, added by you or paid per use). Only what Jetto really saw: an old number from before the reset isn't shown as now.
 export function unknownWhy(a: Pick<AgentInfo, 'kind' | 'limits' | 'version' | 'found' | 'signed_in' | 'acp' | 'key'>): string | null {
   if (fullest(a) || a.acp || a.kind === 'fake' || !a.found || a.version === null || a.signed_in === false || (a.key?.used && !a.key.plan)) return null
   const gone = a.limits.map((l) => l.resets).filter((x): x is string => !!x).sort().at(-1)

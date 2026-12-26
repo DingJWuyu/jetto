@@ -2,7 +2,7 @@
 //! that is going on, and that look still knows of it.
 //!
 //! The order of the lines counts, and not only their times: the clock of the computer can go back. So each look has a line
-//! here too, and when the clock went back that has one. An older Savrion skips those two.
+//! here too, and when the clock went back that has one. An older Jetto skips those two.
 
 use super::book::{failed, now};
 use super::clock;
@@ -245,10 +245,10 @@ mod tests {
         let steps: Vec<Step> = steps.into_iter().chain(later).collect();
         assert_eq!(since(&steps, 20), (vec![15, 30, 7], true));
         assert_eq!(since(&steps, 5), (vec![15, 7], false), "z was over, although its time is later");
-        // As an older Savrion wrote it: only by time.
+        // As an older Jetto wrote it: only by time.
         let old: Vec<Step> = steps.iter().filter(|s| !matches!(s, Step::Look { .. })).cloned().collect();
         assert_eq!(since(&old, 20), (vec![30, 7], false));
-        // Savrion saw it, and by then the clock was past where it was.
+        // Jetto saw it, and by then the clock was past where it was.
         let steps = [look_at(20), begin_at(30, "x"), Step::Back { at: 34 * SECOND }, end_at(35, "x")];
         assert_eq!(since(&steps, 20), (vec![30], true));
         // Two that began at the same moment, written down in the other order.

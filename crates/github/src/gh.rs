@@ -1,5 +1,5 @@
 //! GitHub through the user's own `gh` program. It keeps the sign-in (in the password store of Windows) and adds it to
-//! each request itself. Savrion never asks it for the token and never runs a command of it that prints one.
+//! each request itself. Jetto never asks it for the token and never runs a command of it that prints one.
 
 use crate::{Answer, Ask, Way, hidden, problem, signed_out};
 use protocol::{Problem, ProblemKind};
@@ -65,7 +65,8 @@ impl Gh {
 
     fn command(&self) -> Result<Command, Problem> {
         let Some(exe) = self.find() else {
-            let text = "Savrion works with GitHub through GitHub's own program, gh. That isn't installed on this computer yet.";
+            let text =
+                "Jetto works with GitHub through GitHub's own program, gh. That isn't installed on this computer yet.";
             return Err(problem(ProblemKind::GithubMissing, text, None));
         };
         let mut c = hidden::command(exe);

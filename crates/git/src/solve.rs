@@ -48,7 +48,7 @@ pub fn made_again_with(path: &str) -> Option<&'static str> {
 }
 
 /// In the copy: both versions of every file that clashes (`project` and `task`), and what it was `before`.
-pub const SIDES: &str = ".git/savrion";
+pub const SIDES: &str = ".git/jetto";
 
 /// With what the work has to fit.
 pub enum Onto<'a> {
@@ -392,7 +392,7 @@ impl Git {
     /// The work is merged or pushed, so there is no way back to before anymore.
     pub fn solve_over(&self, task: &Id) -> Result<(), Problem> {
         match std::fs::remove_file(self.solving_file(task)) {
-            Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(other("Savrion can't use its own folder.", e)),
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(other("Jetto can't use its own folder.", e)),
             _ => Ok(()),
         }
     }
@@ -441,7 +441,7 @@ impl Git {
         let tree = self.tree(t);
         let mut names: Vec<String> = match self.solving(&t.id)? {
             Some(s) if !s.ready => {
-                let text = "Savrion stopped while it put this task and the newest code together. Put it back first.";
+                let text = "Jetto stopped while it put this task and the newest code together. Put it back first.";
                 return Err(problem(ProblemKind::MergeConflict, text, None));
             }
             Some(s) => unsolved(&tree, &s, now)?.into_iter().map(|(p, _)| p).collect(),
@@ -464,16 +464,16 @@ impl Git {
 
     pub(crate) fn solving(&self, task: &Id) -> Result<Option<Solving>, Problem> {
         match std::fs::read(self.solving_file(task)) {
-            Ok(b) => serde_json::from_slice(&b)
-                .map(Some)
-                .map_err(|e| other("Savrion's own data of this task is damaged.", e)),
+            Ok(b) => {
+                serde_json::from_slice(&b).map(Some).map_err(|e| other("Jetto's own data of this task is damaged.", e))
+            }
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
-            Err(e) => Err(other("Savrion can't read its own data of this task.", e)),
+            Err(e) => Err(other("Jetto can't read its own data of this task.", e)),
         }
     }
 
     fn save_solving(&self, task: &Id, s: &Solving) -> Result<(), Problem> {
-        let json = serde_json::to_string(s).map_err(|e| other("Savrion can't save the task.", e))?;
+        let json = serde_json::to_string(s).map_err(|e| other("Jetto can't save the task.", e))?;
         text_file(&self.solving_file(task), &json)
     }
 
@@ -491,7 +491,7 @@ impl Git {
     fn there(&self, p: &Project, name: &str, net: &Net, url: &str, branch: &str, hold: &Hold) -> Result<Tip, Problem> {
         crate::branch_name(branch)?;
         let mirror = self.mirror(p);
-        let here = format!("refs/savrion/github/{name}");
+        let here = format!("refs/jetto/github/{name}");
         self.get(&mirror, net, url, &[format!("+refs/heads/{branch}:{here}")], hold)?;
         let ask = ["rev-parse", &here, &format!("{here}^{{tree}}")];
         let said = self.git.own(&mirror).env("GIT_DIR", &mirror).args(ask).text()?;

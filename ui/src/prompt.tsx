@@ -295,13 +295,13 @@ const known = (host: Host) => {
   const l = skills.filter((x) => x.agent === host.value.agent), here = l.find((x) => x.project === host.project)
   return here ? here.skills : (l[0]?.skills ?? []).filter((s) => (l[1] ? l.every((x) => x.skills.some((y) => y.name === s.name)) : s.name.startsWith('/')))
 }
-/// The agent's commands that Savrion does itself are left out: its own item does the same, and stands where you know it.
+/// The agent's commands that Jetto does itself are left out: its own item does the same, and stands where you know it.
 const OWN = new Set(['compact', 'model', 'effort', 'fast', 'clear', 'new', 'reset', 'context', 'permissions', 'approvals', 'plan', 'diff', 'mention', 'status',
   // What `does` has. Not `schedule`: Claude's own starts work in the cloud, which an automation doesn't.
   'rename', 'fork', 'branch', 'btw', 'side', 'copy', 'agents', 'tasks', 'resume', 'continue', 'mcp', 'plugins', 'plugin', 'skills', 'usage', 'cost', 'stats', 'config', 'settings', 'theme', 'keybindings', 'import', 'login', 'logout', 'feedback', 'bug'])
 const agentCommands = (host: Host) => known(host).filter((s) => s.name.startsWith('/') && !OWN.has(s.name.slice(1).toLowerCase()))
 const PROGRAMS = 'A program that goes on after the answer is above the message box, with Stop', BEGUN = 'This works in a chat that has an answer'
-/// What Savrion does itself, by the names that Claude Code and Codex have for it. Only there once you type such a name at the
+/// What Jetto does itself, by the names that Claude Code and Codex have for it. Only there once you type such a name at the
 /// start of the message, so the list stays short. With words behind it, only a new name for the chat is taken: with any other
 /// words it is a message, and "/delete the old files" must never delete the chat.
 type Does = Cmd & { names: string[] }
@@ -327,12 +327,12 @@ function does(t: Task | undefined, words: string): Does[] {
     { id: 'does autos', names: ['schedule', 'routines'], t: 'Automations', s: 'Tasks that start by themselves', icon: 'clock', do: () => go({ at: 'autos' }) },
     { id: 'does plugins', names: ['mcp', 'plugins', 'plugin', 'skills', 'apps'], t: 'Plugins', s: 'Skills and tools for your agents', icon: 'bolt', do: () => go({ at: 'plugins' }) },
     page('usage cost stats', 'usage', 'Usage', 'What is left of your limits', 'db'),
-    page('config settings', 'general', 'Settings', 'How Savrion works', 'memory'),
+    page('config settings', 'general', 'Settings', 'How Jetto works', 'memory'),
     page('theme', 'look', 'Appearance', 'Colours and text size', 'photo'),
     page('keymap keybindings', 'keys', 'Shortcuts', 'See and change them', 'edit'),
     page('import', 'old', 'Bring chats over', 'From Claude Code and Codex', 'folder'),
     page('login logout', 'agents', 'Agents and models', 'Sign in or out', 'shield'),
-    ...(repo ? [{ id: 'does feedback', names: ['feedback', 'bug'], t: 'Send feedback', s: 'About Savrion', icon: 'chat' as const, do: openFeedback }] : []),
+    ...(repo ? [{ id: 'does feedback', names: ['feedback', 'bug'], t: 'Send feedback', s: 'About Jetto', icon: 'chat' as const, do: openFeedback }] : []),
   ]
   return words ? all.filter((d) => d.names[0] === 'rename' || d.names[0] === 'btw') : all
 }
@@ -343,7 +343,7 @@ function lastAnswer(t: Task) {
 }
 /// Codex's commands that only its own apps have. Through the app-server they would reach the model as plain words.
 const CODEX_ONLY = new Set('presets daybreak ide vim setup-default-sandbox experimental memories hooks app voice persistent dot export raw tui daemon rc remote warnings debug-config title statusline pets quit exit personality'.split(' '))
-/// Codex's commands whose work goes another way in Savrion: where to find it.
+/// Codex's commands whose work goes another way in Jetto: where to find it.
 const CODEX_ELSE: Record<string, string> = {
   approve: 'Codex asks you in the chat, with Allow and Decline', init: 'Ask for it in your own words, such as: write an AGENTS.md for this project', recap: 'Ask for it in your own words, such as: sum up what we did',
   worktree: 'Choose “In its own copy” when you start a new task', cd: 'Choose the folder when you start a new task', pwd: 'The folder is next to the title of the chat', cwd: 'The folder is next to the title of the chat',
@@ -353,7 +353,7 @@ const CODEX_ELSE: Record<string, string> = {
 /// One short line for a command that can't work here, instead of sending it and nothing happening.
 export function noteOf(agent: string, name: string): string | null {
   const n = name.toLowerCase()
-  if (n === 'goal') return agent === 'claude' ? 'Goals need Claude Code’s hooks, which Savrion turns off so that it asks you before each step' : agent === 'codex' ? 'Codex goals are off in Savrion. Say in your message when the work is done' : null
+  if (n === 'goal') return agent === 'claude' ? 'Goals need Claude Code’s hooks, which Jetto turns off so that it asks you before each step' : agent === 'codex' ? 'Codex goals are off in Jetto. Say in your message when the work is done' : null
   return agent !== 'codex' ? null : Object.hasOwn(CODEX_ELSE, n) ? CODEX_ELSE[n] : CODEX_ONLY.has(n) ? `/${n} works only in Codex’s own apps` : null
 }
 /// The plus opens with only what you add to a message: the rest has a place of its own on the screen. A letter searches all of it, and

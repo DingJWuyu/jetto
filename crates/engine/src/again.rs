@@ -1,8 +1,8 @@
-//! Work that a restart of Savrion cut off goes on by itself, if the user switched that on. Off until then.
+//! Work that a restart of Jetto cut off goes on by itself, if the user switched that on. Off until then.
 //!
 //! Two things have to hold. Nothing the user said is given to the agent twice, or lost: only a turn whose message is in the
 //! agent's own file of the chat goes on, with "continue where you stopped", and the rest waits as before. That an agent said
-//! it has the message isn't enough, because it can end before it saved it. And work that breaks Savrion each time
+//! it has the message isn't enough, because it can end before it saved it. And work that breaks Jetto each time
 //! doesn't start over forever: each time is written down on the disk before the agent starts, and work that is cut off
 //! again soon after waits for the user.
 
@@ -136,7 +136,7 @@ impl Again {
         Then::Goes
     }
 
-    /// The user pressed Stop in this turn, or before it began. Savrion can end before the agent did.
+    /// The user pressed Stop in this turn, or before it began. Jetto can end before the agent did.
     pub fn stopped(&self, task: &Id, turn: u32) {
         let mut kept = lock(&self.kept);
         if kept.on && kept.stopped.insert(task.clone(), turn) != Some(turn) {

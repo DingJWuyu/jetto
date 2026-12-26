@@ -84,7 +84,7 @@ fn parts(path: &str) -> Vec<String> {
 fn whole(top: &Path, path: &str) -> Result<Vec<u8>, Problem> {
     let pdf = ending(path) == "pdf";
     if !pdf && plays(path).is_none() {
-        return Err(no("Savrion can't show this kind of file."));
+        return Err(no("Jetto can't show this kind of file."));
     }
     let (file, size) = files::opened(top, &parts(path)).ok_or_else(|| no(GONE))?;
     if size == 0 {
@@ -96,7 +96,7 @@ fn whole(top: &Path, path: &str) -> Result<Vec<u8>, Problem> {
     let mut bytes = Vec::with_capacity(size as usize);
     file.take(LARGEST)
         .read_to_end(&mut bytes)
-        .map_err(|_| no("Savrion can't read this file."))?;
+        .map_err(|_| no("Jetto can't read this file."))?;
     let start = &bytes[..bytes.len().min(1024)];
     if pdf && !start.windows(5).any(|w| w == b"%PDF-") {
         return Err(no("This isn't a PDF, whatever its name says."));
@@ -114,7 +114,7 @@ pub async fn see_file(
     let top = top.ok_or_else(|| no(GONE))?;
     tauri::async_runtime::spawn_blocking(move || whole(&top, &path))
         .await
-        .unwrap_or_else(|_| Err(no("Savrion can't read this file.")))
+        .unwrap_or_else(|_| Err(no("Jetto can't read this file.")))
         .map(tauri::ipc::Response::new)
 }
 
@@ -152,7 +152,7 @@ impl Pages {
         if size > LARGEST_PAGE {
             return Err(no("This page is too large to show here."));
         }
-        let word = word().ok_or_else(|| no("Savrion can't show this page now."))?;
+        let word = word().ok_or_else(|| no("Jetto can't show this page now."))?;
         let mut url = tauri::Url::parse("http://x/").map_err(|_| no(GONE))?;
         if let Ok(mut s) = url.path_segments_mut() {
             s.clear().push("page").push(&word).extend(&names);
@@ -223,9 +223,9 @@ impl Pages {
 
 const PAGE: &str = include_str!("see/page.js");
 /// The name of our own script in a page. No file has it: names with a dot in front are never given out.
-const OURS: &str = ".savrion.js";
+const OURS: &str = ".jetto.js";
 /// What stands before the path of a page to get it as text.
-const TEXT: &str = ".savrion/";
+const TEXT: &str = ".jetto/";
 /// The rules are a file, so that the test with a real browser checks these very words.
 const POLICY: &str = include_str!("see/policy.txt");
 fn rules(here: &str, nonce: &str, scripts: bool, net: bool) -> String {
@@ -513,7 +513,7 @@ mod tests {
             "{text}"
         );
         // Nothing of the page itself stands in there. It comes as text, which no browser runs.
-        let text = ask(".savrion/site/a%20b.html");
+        let text = ask(".jetto/site/a%20b.html");
         assert_eq!(text.kind(), "text/plain; charset=utf-8");
         assert_eq!(text.bytes, b"<!doctype html><p>Hi");
         for never in [
@@ -522,10 +522,10 @@ mod tests {
             "site/notes.txt",
             "top.css",
             "site/../top.css",
-            ".savrion.js",
+            ".jetto.js",
             "",
         ] {
-            assert_eq!(ask(&format!(".savrion/{never}")).status, 404, "{never}");
+            assert_eq!(ask(&format!(".jetto/{never}")).status, 404, "{never}");
         }
         assert_ne!(
             header(&ask("site/a%20b.html"), "Content-Security-Policy"),
@@ -611,7 +611,7 @@ mod tests {
             let (bytes, kind) = letters(b);
             let bytes = with_ours(&bytes, "h/", "n");
             let text = String::from_utf8_lossy(&bytes).into_owned();
-            let ours = "<script nonce=\"n\" src=\"h/.savrion.js\"></script>";
+            let ours = "<script nonce=\"n\" src=\"h/.jetto.js\"></script>";
             assert_eq!(text.matches(ours).count(), 1);
             (text.replace(ours, "|"), kind.contains("utf-8"))
         };

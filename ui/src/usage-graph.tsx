@@ -60,7 +60,7 @@ export function UsageGraph({ plans, history }: { plans: Seen[]; history: UsageLi
       // drawn), or how several accounts go on after each other.
       const rough = p.lines.some((l) => l.rough), said = early && dashed ? '' : p.lines.length > 1 || early || rough ? story(p) : ''
       return <div className="burn-p" key={p.kind}>
-        <div className={p.lines.length > 1 ? 'burn-h many' : 'burn-h'}><p><AgentLogo a={p.kind} z={16} /><b>{agentName(p.kind)}</b>{said && <span title={rough ? 'From the average of this window. It gets better after 10 minutes of use' : p.end.is === 'unknown' ? 'Savrion tells the pace after 10 minutes and a few percent of use in this window' : undefined}>{said}</span>}</p>
+        <div className={p.lines.length > 1 ? 'burn-h many' : 'burn-h'}><p><AgentLogo a={p.kind} z={16} /><b>{agentName(p.kind)}</b>{said && <span title={rough ? 'From the average of this window. It gets better after 10 minutes of use' : p.end.is === 'unknown' ? 'Jetto tells the pace after 10 minutes and a few percent of use in this window' : undefined}>{said}</span>}</p>
           {view === 'graph' && (i === 0 || p.lines.length > 1) && <div className="burn-k" aria-hidden>
             {p.lines.length > 1 && p.lines.map((l) => <span key={l.key}><i style={{ background: colour(l) }} />{l.who}</span>)}
             {i === 0 && <>{panels.some((x) => x.lines.some((l) => l.ahead.length)) && <span><i className="dash" />At this pace</span>}<span><i className="tick" />Starts again</span></>}</div>}</div>

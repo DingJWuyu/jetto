@@ -11,7 +11,7 @@ await withEdge(async (p) => {
   const test = async (name, f) => { if (only && !name.includes(only)) return; await p.size(1440, 900); p.errors.length = 0; try { await f(); assert.deepEqual(p.errors, []); console.log('ok   ' + name) } catch (e) { failed.push(name); console.log(`NOT  ${name}: ${e.message}`, p.errors.slice(0, 2).map((x) => x.slice(0, 400))) } }
 
   await test('the first task asks, shows every command and file, and begins only after a yes', async () => {
-    await start('full&copies&getready'); await until(p, has('May Savrion get this copy of'), 'the question'); await until(p, `document.querySelector('.ready')`, 'the steps above it')
+    await start('full&copies&getready'); await until(p, has('May Jetto get this copy of'), 'the question'); await until(p, `document.querySelector('.ready')`, 'the steps above it')
     const t = await text(); for (const x of ['npm ci', 'cargo fetch', '.env', 'packages/api/.env.local', '7 values', 'also passwords and keys', 'with your rights']) assert.ok(t.includes(x), x)
     assert.ok(!t.includes('Installing packages'), 'nothing runs yet')
     // Your own message stands above it, once.
@@ -27,7 +27,7 @@ await withEdge(async (p) => {
   await test('a task in your own folder never asks and gets nothing ready', async () => {
     await p.open('?full&getready'); await until(p, `document.querySelector('[aria-label^="Folder:"]')`, 'the box'); await p.run(() => document.querySelector('[aria-label^="Folder:"]').click()); await until(p, `document.querySelector('.menu.projects')`, 'the folders')
     await by('.menu .mi', 'tidepool'); await until(p, `document.querySelector('.where')?.innerText.includes('In the folder itself')`, 'in the folder'); await p.type('Build a page'); await p.key('Enter'); await until(p, `document.querySelector('.chat .bubble')`, 'the chat'); await wait(1500); const t = await text()
-    assert.ok(!/May Savrion get|Getting the task ready|npm ci/.test(t), t.slice(0, 300)); assert.equal(await p.run(() => document.querySelectorAll('.ready, .setup-w').length), 0)
+    assert.ok(!/May Jetto get|Getting the task ready|npm ci/.test(t), t.slice(0, 300)); assert.equal(await p.run(() => document.querySelectorAll('.ready, .setup-w').length), 0)
   })
   await test('start without it: no step runs', async () => {
     await start('full&copies&getready'); await until(p, has('Start without it'), 'the question'); await wait(700); await by('.answer', 'Start without it'); await until(p, has('I’ll first look at how'), 'the agent', 10000)

@@ -1,4 +1,4 @@
-//! The skills that come with Savrion. We wrote them ourselves. Nobody has one until they press Add. Each is here because it does
+//! The skills that come with Jetto. We wrote them ourselves. Nobody has one until they press Add. Each is here because it does
 //! something that a normal message doesn't: a fixed order of looking, a form that the answer always has, or a brake before
 //! something is changed. A skill that would only say "do it well" isn't one of them.
 

@@ -21,5 +21,5 @@ export default [
     await t.click('aside[aria-label=Tasks] .nav', 'New task'); await t.until(`!!document.querySelector('.start .box textarea')`, 'New task')
     await t.folder(shop(join(t.top, 'shop')), 'shop'); await first('in a project', 'fix the total')
   // The pretend agent works at the speed of a real one.
-  }, { env: { SAVRION_FAKE_SPEED: '1' } }],
+  }, { env: { JETTO_FAKE_SPEED: '1' } }],
 ]

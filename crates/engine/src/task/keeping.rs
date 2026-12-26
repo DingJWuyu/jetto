@@ -103,7 +103,7 @@ impl Keeps {
             })
         }));
         let broke =
-            |e: tokio::task::JoinError| problem("Something in Savrion broke.", Some(e.to_string()));
+            |e: tokio::task::JoinError| problem("Something in Jetto broke.", Some(e.to_string()));
         let done = match tokio::time::timeout(SHOW, &mut work).await {
             Ok(done) => done,
             Err(_) => {
@@ -163,7 +163,7 @@ pub fn nothing(step: &Id, p: &Problem) -> Kept {
         ran: false,
     };
     let no = format!(
-        "Savrion didn't run this step. Before anything changes in this folder it keeps a copy of the user's files, and that \
+        "Jetto didn't run this step. Before anything changes in this folder it keeps a copy of the user's files, and that \
          didn't work: {} Nothing was changed. Try it once more. If it stays like this, don't change files in another way: go \
          on with what only reads, and tell the user what is left and why.",
         p.text
@@ -184,7 +184,7 @@ fn without_a_copy(files: &[LeftAlone]) -> String {
         names.push(format!("- and {} more", files.len() - NAMES));
     }
     format!(
-        "Savrion didn't run this command yet. Before a command it keeps a copy of every file in this folder, so that the user \
+        "Jetto didn't run this command yet. Before a command it keeps a copy of every file in this folder, so that the user \
          can undo everything. These files have no copy, so what changes in them is gone for good:\n{}\nIf this command leaves \
          them alone, run it again as it is: it goes now, and you won't hear this again about these files. If it changes them, \
          let it write to new files instead, or copy them first. Don't wait for the user.",
@@ -234,7 +234,7 @@ mod tests {
     fn the_agent_hears_which_files_and_what_to_do() {
         let one = |n: usize| LeftAlone {
             path: format!("film {n}.mov"),
-            why: "It's larger than 100 MB, so Savrion keeps no copy of it.".into(),
+            why: "It's larger than 100 MB, so Jetto keeps no copy of it.".into(),
         };
         let says = without_a_copy(&(1..=25).map(one).collect::<Vec<_>>());
         assert!(

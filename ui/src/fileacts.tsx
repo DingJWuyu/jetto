@@ -150,7 +150,7 @@ export function FileQuestions({ t }: { t: Tree }) {
   if (a.is === 'move') return <MoveBox t={t} paths={a.paths} close={close} />
   const it = a.paths.length === 1 ? 'it' : 'them'
   return a.is === 'forever'
-    ? <Dialog label="Delete for good?" className="ask" close={close}><h2>Delete {called(a.paths)} for good?</h2><p>{BIN === 'Trash' ? 'Savrion can’t put this in the Trash' : 'This place has no Recycle Bin, or it doesn’t fit in there'}. When you delete {it} now, you can’t get {it} back.</p>
+    ? <Dialog label="Delete for good?" className="ask" close={close}><h2>Delete {called(a.paths)} for good?</h2><p>{BIN === 'Trash' ? 'Jetto can’t put this in the Trash' : 'This place has no Recycle Bin, or it doesn’t fit in there'}. When you delete {it} now, you can’t get {it} back.</p>
         <div className="acts"><B h={32} onClick={() => { close(); void removeFiles(t, a.paths, { forever: true }) }}>Delete for good</B><B data-first k="pri" h={32} keys="Esc" onClick={close}>Keep {it}</B></div></Dialog>
     : <Dialog label="Delete a file with unsaved text?" className="ask" close={close}><h2>Delete {called(a.paths)}?</h2><p>{a.n === 1 ? 'There is text you didn’t save yet' : `${a.n} files have text you didn’t save yet`}. That goes for good. The rest goes to the {BIN}.</p>
         <div className="acts"><B h={32} onClick={() => { close(); void removeFiles(t, a.paths, { unsaved: true }) }}>Delete</B><B data-first k="pri" h={32} keys="Esc" onClick={close}>Keep {it}</B></div></Dialog>

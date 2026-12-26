@@ -10,7 +10,7 @@ import { until, wait, withEdge } from './edge.mjs'
 const crcs = Array.from({ length: 256 }, (_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? 0xedb88320 ^ (n >>> 1) : n >>> 1; return n >>> 0 })
 const part = (t, d) => { const b = Buffer.concat([Buffer.from(t), d]); let c = ~0; for (const x of b) c = crcs[(c ^ x) & 255] ^ (c >>> 8); const n = Buffer.alloc(4), e = Buffer.alloc(4); n.writeUInt32BE(d.length); e.writeUInt32BE(~c >>> 0); return Buffer.concat([n, b, e]) }
 const png = (w, h) => { const head = Buffer.alloc(13); head.writeUInt32BE(w, 0); head.writeUInt32BE(h, 4); head[8] = 8; head[9] = 2; const row = Buffer.alloc(1 + w * 3); for (let x = 0; x < w; x++) row.set(x < w / 2 ? [255, 255, 255] : [200, 30, 90], 1 + x * 3); return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), part('IHDR', head), part('IDAT', deflateSync(Buffer.concat(Array(h).fill(row)))), part('IEND', Buffer.alloc(0))]) }
-const dir = mkdtempSync(join(tmpdir(), 'savrion-set-')), pic = join(dir, 'a photo.png'), bad = join(dir, 'broken.png')
+const dir = mkdtempSync(join(tmpdir(), 'jetto-set-')), pic = join(dir, 'a photo.png'), bad = join(dir, 'broken.png')
 writeFileSync(pic, png(3000, 1800)); writeFileSync(bad, 'this is no picture')
 
 let n = 0
@@ -28,11 +28,11 @@ try {
     await start(); await settings('Privacy')
     await until(p, () => document.querySelector('.set-in')?.innerText.includes('Leaves this computer'), 'privacy details')
     const privacy = await text('.set-in')
-    assert.match(privacy, /when Savrion starts[^.]*contact[^.]*usage limits/i)
+    assert.match(privacy, /when Jetto starts[^.]*contact[^.]*usage limits/i)
     assert.match(privacy, /drafts[\s\S]*unencrypted[\s\S]*\.env/i)
-    assert.match(privacy, /sign-in codes[^.]*pass through Savrion/i)
-    assert.match(privacy, /passwords or keys[^.]*pass through Savrion/i)
-    assert.doesNotMatch(privacy, /Only for a task|Savrion doesn’t read them|Not read/)
+    assert.match(privacy, /sign-in codes[^.]*pass through Jetto/i)
+    assert.match(privacy, /passwords or keys[^.]*pass through Jetto/i)
+    assert.doesNotMatch(privacy, /Only for a task|Jetto doesn’t read them|Not read/)
     assert.deepEqual(p.errors, [])
     did('privacy covers automatic checks, drafts and sign-in details')
     if (process.argv[2] === 'privacy') return
@@ -215,7 +215,7 @@ try {
     await click(mine); assert.deepEqual(await p.run("[...document.querySelectorAll('.menu .mi')].map((x) => x.innerText.trim()).filter((x) => x.endsWith('effort'))"), ['Low effort', 'Medium effort', 'High effort'], 'only the efforts of this model'); await p.key('Escape'); await wait(150)
     if (/Claude/.test(await text('[aria-label="Ready to work"] .block-n'))) { await named('.side > .nav', 'Back'); await wait(200); await click('.side > .nav', 0); await until(p, "document.querySelector('.start [aria-label^=\"Model:\"]')", 'new task'); assert.match(await p.run("document.querySelector('.start [aria-label^=\"Model:\"]').getAttribute('aria-label')"), /Sonnet 5\.5, low/i); await settings('Agents and models') }
     did('the model and effort per agent are what new tasks start with')
-    await named('.side-l .nav', 'Storage and memory'); await until(p, "document.querySelectorAll('.res .tab-r').length > 3", 'resources'); assert.match(await text('.res'), /Savrion itself/); await click('.res button.tab-r'); await until(p, "document.querySelector('.chat')", 'the chat'); did('a row of Storage and memory opens its task')
+    await named('.side-l .nav', 'Storage and memory'); await until(p, "document.querySelectorAll('.res .tab-r').length > 3", 'resources'); assert.match(await text('.res'), /Jetto itself/); await click('.res button.tab-r'); await until(p, "document.querySelector('.chat')", 'the chat'); did('a row of Storage and memory opens its task')
 
     // ---------- the rescued files
     const helds = async (q) => { await start('full&still&' + q); await settings('Storage and memory'); await until(p, "document.querySelector('.helds .helds-p') && document.querySelector('.res-d .val')?.innerText !== '…'", 'rescued'); assert.ok(await p.run("document.querySelector('.set-in > *').matches('.helds')"), 'on top'); await wait(100) }, rows = () => p.run("document.querySelectorAll('li.held').length"), gone = (n) => until(p, `document.querySelectorAll('li.held').length === ${n}`, n + ' left'), toast = () => p.run("[...document.querySelectorAll('.toast')].at(-1)?.innerText ?? ''")

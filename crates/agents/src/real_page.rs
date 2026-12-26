@@ -5,7 +5,7 @@ use super::*;
 const JPEG: &str = "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDACgcHiMeGSgjISMtKygwPGRBPDc3PHtYXUlkkYCZlo+AjIqgtObDoKrarYqMyP/L2u71////m8H////6/+b9//j/2wBDASstLTw1PHZBQXb4pYyl+Pj4+Pj4+Pj4+Pj4+Pj4+Pj4+Pj4+Pj4+Pj4+Pj4+Pj4+Pj4+Pj4+Pj4+Pj4+Pj4+Pj/wAARCAAIAAgDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwCtRRRWR6B//9k=";
 
 fn page(input: Value) -> Says {
-    says(vec![tool("mcp__savrion__page", input)])
+    says(vec![tool("mcp__jetto__page", input)])
 }
 
 fn said(line: &str, text: &str) -> PageSaid {
@@ -124,14 +124,14 @@ async fn claude_uses_the_page() {
     );
     // What it costs when it isn't used.
     let first = &asked[0];
-    let its = |t: &&Value| t["name"] == "mcp__savrion__page";
+    let its = |t: &&Value| t["name"] == "mcp__jetto__page";
     let told = first["tools"].as_array().unwrap().iter().find(its);
     println!("as a tool: {told:?}");
     println!(
         "in the messages: {}",
         first["messages"]
             .to_string()
-            .matches("mcp__savrion__page")
+            .matches("mcp__jetto__page")
             .count()
     );
 }

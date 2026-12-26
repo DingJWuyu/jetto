@@ -94,7 +94,7 @@ export function Troubles({ again, at }: { again: () => void; /** When the list w
   return <><OfflineRow text={kept} />{list.filter((t) => on || t.kind !== 'offline').map((t) => {
     const name = t.of.length === 1 ? shownText(w.projects.get(t.of[0])?.name ?? '') : count(t.of.length, 'project')
     const [icon, title, text, act] = ({
-      missing: [<GhLogo z={14} />, 'GitHub’s own program isn’t installed', `${kept}. Savrion reaches GitHub through it`, <B k="gho" h={26} onClick={connect}>How to get it</B>],
+      missing: [<GhLogo z={14} />, 'GitHub’s own program isn’t installed', `${kept}. Jetto reaches GitHub through it`, <B k="gho" h={26} onClick={connect}>How to get it</B>],
       out: [<GhLogo z={14} />, 'You’re signed out of GitHub', kept, <B k="gho" h={26} onClick={connect}>Sign in</B>],
       offline: [<GhIcon n="off" z={14} />, 'GitHub can’t be reached', kept, retry],
       wait: [<Icon n="clock" z={14} />, 'GitHub asks for a break', `${t.until ? `Until ${clock(t.until)}. ` : ''}${kept}`, null],

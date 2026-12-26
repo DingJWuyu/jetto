@@ -1,6 +1,6 @@
 // Pictures of the usage graph on Settings, Usage: one account, two accounts of one agent, Claude and Codex, and a plan whose pace
 // isn't known yet. Dark and light, 1366 and 900 wide, plus the hover and the table. Headless Edge with the demo; nothing opens on the screen.
-// SAVRION_DEMO=<demo build> OUT=<folder> TAG=<r1> [ONLY=<substring>] node ui/test/usagegraph-shots.mjs
+// JETTO_DEMO=<demo build> OUT=<folder> TAG=<r1> [ONLY=<substring>] node ui/test/usagegraph-shots.mjs
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { until, wait, withEdge } from './edge.mjs'

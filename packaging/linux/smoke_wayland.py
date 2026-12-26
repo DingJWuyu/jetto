@@ -1,6 +1,6 @@
 """Opt-in native Wayland smoke for an offline disposable Linux VM.
 
-Run python3 -I -B -S smoke_wayland.py --disposable-offline-vm /opt/savrion-check/a/Savrion
+Run python3 -I -B -S smoke_wayland.py --disposable-offline-vm /opt/jetto-check/a/Jetto
 from a clean guest console. This checks mapping and attachment, not WebKit interactivity.
 """
 import json
@@ -14,8 +14,8 @@ import tempfile
 import time
 
 
-FILES = ('savrion', 'savrion-engine', 'savrion-dictation', 'LICENSE.txt', 'third-party.txt', 'THIRD_PARTY.md',
-         'savrion.png', 'dev.savrion.desktop')
+FILES = ('jetto', 'jetto-engine', 'jetto-dictation', 'LICENSE.txt', 'third-party.txt', 'THIRD_PARTY.md',
+         'jetto.png', 'dev.jetto.desktop')
 
 
 class Stop(Exception):
@@ -73,23 +73,23 @@ def check_package(folder):
     path = folder.as_posix()
     if re.search(r'[\x00-\x1f\x7f"\\`$%=]', path):
         raise ValueError('Choose a simpler package path.')
-    expected = ('[Desktop Entry]\nType=Application\nName=Savrion\nComment=Work with coding agents\n'
-                f'Exec="{path}/savrion"\nIcon={path}/savrion.png\nTerminal=false\nCategories=Development;\n').encode()
-    with (folder / 'dev.savrion.desktop').open('rb') as stream:
+    expected = ('[Desktop Entry]\nType=Application\nName=Jetto\nComment=Work with coding agents\n'
+                f'Exec="{path}/jetto"\nIcon={path}/jetto.png\nTerminal=false\nCategories=Development;\n').encode()
+    with (folder / 'dev.jetto.desktop').open('rb') as stream:
         if stream.read(len(expected) + 1) != expected:
             raise ValueError('Repackage for this folder. The Linux desktop entry does not match.')
 
 
 def environment(home):
     return dict(PATH='/usr/bin:/bin', HOME=str(home), LANG='C.UTF-8',
-                XDG_RUNTIME_DIR=str(home / 'runtime'), SAVRION_DATA=str(home / 'data'),
-                SAVRION_POS='-6000,60', GDK_BACKEND='wayland', LIBGL_ALWAYS_SOFTWARE='1',
+                XDG_RUNTIME_DIR=str(home / 'runtime'), JETTO_DATA=str(home / 'data'),
+                JETTO_POS='-6000,60', GDK_BACKEND='wayland', LIBGL_ALWAYS_SOFTWARE='1',
                 WLR_BACKENDS='headless', WLR_HEADLESS_OUTPUTS='1', WLR_RENDERER='pixman')
 
 
 def visible(tree, pid):
     # https://man.archlinux.org/man/sway-ipc.7.en describes the GET_TREE fields.
-    if (tree.get('pid') == pid and tree.get('name') == 'Savrion'
+    if (tree.get('pid') == pid and tree.get('name') == 'Jetto'
             and tree.get('visible') is True and tree.get('shell') == 'xdg_shell'):
         return True
     return any(visible(child, pid) for key in ('nodes', 'floating_nodes')
@@ -138,7 +138,7 @@ def first_open(folder, home):
 
         # Absolute paths inside this new runtime prevent fallback to the user's display.
         options['env']['WAYLAND_DISPLAY'] = str(display)
-        window = sp.Popen([folder / 'savrion', '--fake'], **options)
+        window = sp.Popen([folder / 'jetto', '--fake'], **options)
         try:
             deadline = time.monotonic() + 60
             stable = None
@@ -161,7 +161,7 @@ def first_open(folder, home):
             raise RuntimeError('No stable native Wayland window with a connected engine.')
         finally:
             stop(window)
-            sp.run([folder / 'savrion-engine', '--stop'], **options, timeout=30, check=True)
+            sp.run([folder / 'jetto-engine', '--stop'], **options, timeout=30, check=True)
     finally:
         stop(compositor)
 
@@ -171,19 +171,19 @@ def main(args):
 
 
 def trial(args, run, tools):
-    require(args == ['--disposable-offline-vm', '/opt/savrion-check/a/Savrion'],
+    require(args == ['--disposable-offline-vm', '/opt/jetto-check/a/Jetto'],
             'No launch. See NATIVE.md for the isolated guest procedure.')
     require(sys.platform == 'linux', 'Use a disposable Linux VM.')
     guard(sys.platform, os.getuid(), os.environ, set(os.listdir('/sys/class/net')))
     check_vm()
     folder = Path(args[1])
     check_package(folder)
-    for binary in [folder / 'savrion', folder / 'savrion-engine', folder / 'savrion-dictation',
+    for binary in [folder / 'jetto', folder / 'jetto-engine', folder / 'jetto-dictation',
                    *(Path('/usr/bin') / tool for tool in tools)]:
         require(binary.is_file() and os.access(binary, os.X_OK), 'Check executables in the VM.')
     previous = os.umask(0o077)
     try:
-        with tempfile.TemporaryDirectory(dir='/tmp', prefix='sav-') as name:
+        with tempfile.TemporaryDirectory(dir='/tmp', prefix='jet-') as name:
             run(folder, Path(name))
     finally:
         os.umask(previous)

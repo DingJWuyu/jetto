@@ -1,4 +1,4 @@
-//! `savrion-engine --held` and `--held-delete`, for the uninstaller: what Savrion moved away before a command deleted it. An
+//! `jetto-engine --held` and `--held-delete`, for the uninstaller: what Jetto moved away before a command deleted it. An
 //! engine can run meanwhile, so this touches nothing but those files.
 
 use std::path::Path;

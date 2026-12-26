@@ -352,7 +352,7 @@ impl Git {
         would_lose(to, mine, taken(top, files).into_iter().collect()).map_or(Ok(()), Err)
     }
 
-    /// A clone can leave files out until they are needed (`--filter=blob:none`), and Savrion doesn't download anything here.
+    /// A clone can leave files out until they are needed (`--filter=blob:none`), and Jetto doesn't download anything here.
     /// Git would then open the branch, take the old files away and leave these out. Stops at the first one: with many it takes
     /// long to look for all, and the chats in this folder wait.
     fn all_here(&self, top: &Path, branch: &str, files: &[Entry]) -> Result<(), Problem> {
@@ -547,7 +547,7 @@ fn not_downloaded(branch: &str) -> String {
         true => format!("Open it once in a terminal with internet, with \"git switch {branch}\"."),
         false => "Open it once with Git in a terminal with internet.".to_string(),
     };
-    format!("Git hasn't downloaded all files of {branch} yet. {how} After that Savrion can open it too.")
+    format!("Git hasn't downloaded all files of {branch} yet. {how} After that Jetto can open it too.")
 }
 
 fn is_there(top: &Path, path: &str) -> bool {

@@ -296,7 +296,7 @@ fn notebook(input: &Value, file: &str, now: Option<String>) -> (String, Vec<Stri
     }];
     let notebook = now.and_then(|t| serde_json::from_str::<Value>(&t).ok());
     let Some(mut cells) = notebook.and_then(|n| n["cells"].as_array().cloned()) else {
-        more.push("Savrion didn't read this notebook, so only the new text is shown.".into());
+        more.push("Jetto didn't read this notebook, so only the new text is shown.".into());
         let new = if mode == "delete" { "" } else { &new };
         return (unified(file, "", new), more);
     };
@@ -897,7 +897,7 @@ pub mod tests {
         use std::time::Duration;
         use tokio::net::windows::named_pipe::ServerOptions;
         let (_dir, root) = project();
-        let name = format!("savrion-test-{}", std::process::id());
+        let name = format!("jetto-test-{}", std::process::id());
         let server = ServerOptions::new()
             .reject_remote_clients(false)
             .create(format!(r"\\.\pipe\{name}"))

@@ -30,15 +30,15 @@ for (const r of rows) {
   const s = r.session ?? {};
   const shake = h.protocolVersion != null
     ? `v${h.protocolVersion} ${h.agent?.name ?? ''} ${h.agent?.version ?? ''}`.trim()
-    : h.error ? `no: ${JSON.stringify(h.error)}` : r.savrion?.version ? `version ${r.savrion.version}` : '';
-  const signIn = s.ok ? 'no' : s.signIn != null ? yes(s.signIn) : yes(r.savrion?.signedIn === false ? true : r.savrion?.signedIn === true ? false : undefined);
+    : h.error ? `no: ${JSON.stringify(h.error)}` : r.jetto?.version ? `version ${r.jetto.version}` : '';
+  const signIn = s.ok ? 'no' : s.signIn != null ? yes(s.signIn) : yes(r.jetto?.signedIn === false ? true : r.jetto?.signedIn === true ? false : undefined);
   const notes = [
     r.notes,
     r.program?.missing,
-    r.savrion?.trouble && `Savrion: ${r.savrion.trouble}`,
+    r.jetto?.trouble && `Jetto: ${r.jetto.trouble}`,
     s.error && `session/new: ${JSON.stringify(s.error)}`,
     h.authMethods?.length && `auth: ${h.authMethods.map((m) => m.id).join(', ')}`,
   ].filter(Boolean).join('; ');
-  console.log(`| ${cell(r.agent)} | ${cell(r.os)} | ${yes(r.detected)} | ${cell(shake)} | ${cell(list(s.modes))} | ${cell(list(s.models ?? r.savrion?.models))} | ${signIn} | ${r.ok ? 'pass' : 'FAIL'} | ${cell(notes)} |`);
+  console.log(`| ${cell(r.agent)} | ${cell(r.os)} | ${yes(r.detected)} | ${cell(shake)} | ${cell(list(s.modes))} | ${cell(list(s.models ?? r.jetto?.models))} | ${signIn} | ${r.ok ? 'pass' : 'FAIL'} | ${cell(notes)} |`);
 }
 if (!rows.length) console.log('| (no results) | | | | | | | | |');

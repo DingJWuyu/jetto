@@ -109,8 +109,8 @@ pub fn head(file: &Path, show: impl FnOnce(&str) -> String) -> Head {
         }
     }
     let last = end.iter().find(|v| says(v));
-    // A chat that Savrion began and that went on in Claude itself isn't ours anymore.
-    if last.map(|v| str(v, "entrypoint")).filter(|b| !b.is_empty()).unwrap_or(&top.by) == "savrion" {
+    // A chat that Jetto began and that went on in Claude itself isn't ours anymore.
+    if last.map(|v| str(v, "entrypoint")).filter(|b| !b.is_empty()).unwrap_or(&top.by) == "jetto" {
         return Head::Ours;
     }
     let at = last.and_then(|v| text::millis(str(v, "timestamp"))).unwrap_or(modified);

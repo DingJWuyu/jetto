@@ -17,7 +17,7 @@ pub fn version(text: &str) -> Option<Version> {
 
 #[derive(Deserialize, Clone, Debug, PartialEq)]
 pub struct Release {
-    /// `savrion ` and the platform, such as `savrion windows-x64`, so that a list for another program or system with the
+    /// `jetto ` and the platform, such as `jetto windows-x64`, so that a list for another program or system with the
     /// same key is no use here.
     what: String,
     pub version: String,
@@ -30,7 +30,7 @@ pub struct Release {
 }
 
 #[cfg(test)]
-pub const WHAT: &str = "savrion windows-x64";
+pub const WHAT: &str = "jetto windows-x64";
 
 /// Every platform with a list of its own (`Source::list`), and how its file ends.
 pub const PLATFORMS: [(&str, &str); 6] = [
@@ -62,7 +62,7 @@ pub fn read(
         .bytes()
         .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'.');
     let ending = PLATFORMS.iter().find(|(p, _)| *p == platform)?.1;
-    let good = r.what.strip_prefix("savrion ") == Some(platform)
+    let good = r.what.strip_prefix("jetto ") == Some(platform)
         && version(&r.version).is_some()
         && name
         && r.file.ends_with(ending)
@@ -75,7 +75,7 @@ pub fn read(
 mod tests {
     use super::*;
 
-    const LIST: &str = r#"{"what":"savrion windows-x64","version":"0.2.0","file":"Savrion-0.2.0-setup.exe","size":5,"sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","news":["Faster"]}"#;
+    const LIST: &str = r#"{"what":"jetto windows-x64","version":"0.2.0","file":"Jetto-0.2.0-setup.exe","size":5,"sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","news":["Faster"]}"#;
 
     #[test]
     fn versions_are_three_numbers() {
@@ -128,10 +128,10 @@ mod tests {
             "another system"
         );
         for (from, to) in [
-            ("savrion windows-x64", "another program"),
+            ("jetto windows-x64", "another program"),
             ("0.2.0\"", "newest\""),
-            ("Savrion-0.2.0-setup.exe", "../../setup.exe"),
-            ("Savrion-0.2.0-setup.exe", "setup.bat"),
+            ("Jetto-0.2.0-setup.exe", "../../setup.exe"),
+            ("Jetto-0.2.0-setup.exe", "setup.bat"),
             ("aaaa", "a"),
             ("\"size\":5,", ""),
         ] {
@@ -150,16 +150,16 @@ mod tests {
         let list = |platform: &str, file: &str| {
             format!(
                 r#"sig
-{{"what":"savrion {platform}","version":"0.2.0","file":"{file}","size":5,"sha256":"{}","news":["Faster"]}}"#,
+{{"what":"jetto {platform}","version":"0.2.0","file":"{file}","size":5,"sha256":"{}","news":["Faster"]}}"#,
                 "a".repeat(64)
             )
         };
         for (platform, file) in [
-            ("macos-arm64", "Savrion-macos-arm64.tar.gz"),
-            ("macos-x64", "Savrion-macos-x64.tar.gz"),
-            ("linux-x64", "Savrion-linux-x64.tar.gz"),
-            ("linux-x64-appimage", "Savrion-linux-x64.AppImage"),
-            ("linux-x64-deb", "Savrion-linux-x64.deb"),
+            ("macos-arm64", "Jetto-macos-arm64.tar.gz"),
+            ("macos-x64", "Jetto-macos-x64.tar.gz"),
+            ("linux-x64", "Jetto-linux-x64.tar.gz"),
+            ("linux-x64-appimage", "Jetto-linux-x64.AppImage"),
+            ("linux-x64-deb", "Jetto-linux-x64.deb"),
         ] {
             let text = list(platform, file);
             assert_eq!(

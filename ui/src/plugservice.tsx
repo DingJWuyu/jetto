@@ -91,12 +91,12 @@ export function AddService({ of, place, again, put, close }: { of: ConnectServic
     if (el.current) el.current.value = ''
     say(again ? `New key for ${f.name} saved` : `${f.name} added`); close()
   }
-  const told: [IconName, string][] = again ? [] : [['circle-dot', `${f.name} bills you, not Savrion. An agent asks before each ${of === 'elevenlabs' ? 'speech' : 'picture'}, except with Full access`], ['globe', sees[of]]]
+  const told: [IconName, string][] = again ? [] : [['circle-dot', `${f.name} bills you, not Jetto. An agent asks before each ${of === 'elevenlabs' ? 'speech' : 'picture'}, except with Full access`], ['globe', sees[of]]]
   return <Dialog label={title} className="pl-add" close={() => { if (!busy) close() }}>
     <form className="cn-k" onSubmit={(e) => { e.preventDefault(); void add() }}>
       <div className="pl-addh"><Logo of={of} z={36} /><h2>{title}</h2></div>
       {!again && <p>{f.does}. Add it once, and most agents here can use it.</p>}
-      <ul className="pl-facts">{[...told, ['lock', `Your key is kept in ${place} and only sent to ${f.site}. Savrion doesn’t give it to agents`] as const].map(([icon, t]) => <li key={t}><Icon n={icon as IconName} z={16} /><span>{t}.</span></li>)}</ul>
+      <ul className="pl-facts">{[...told, ['lock', `Your key is kept in ${place} and only sent to ${f.site}. Jetto doesn’t give it to agents`] as const].map(([icon, t]) => <li key={t}><Icon n={icon as IconName} z={16} /><span>{t}.</span></li>)}</ul>
       <input ref={el} data-first type="password" autoComplete="off" spellCheck={false} aria-label={`Your ${f.name} key`} placeholder={`Paste your ${f.name} key`} aria-invalid={!!err || undefined} aria-describedby={`${id}-e ${id}-w`} onChange={() => { if (err) setErr('') }} />
       <p id={`${id}-e`} role="alert" className="cn-e" hidden={!err}>{err}</p>
       <p id={`${id}-w`}>No key yet? <button type="button" className="a" onClick={() => void shell()?.openUrl(f.key)}>Make one at {f.name}</button></p>
@@ -176,16 +176,16 @@ export function ServicePage({ c, all, put, add }: { c: Connection; all: All; put
 
     <Sec t="What it costs">
       {on && <>
-        <Ln t={c.limit?.per === 'day' ? 'Used today' : 'Used this month'} note={c.about ? 'Counted here from the published prices. The bill of the service is what counts' : 'Only what went through Savrion'}><span className="pl-v">{money(c)}</span></Ln>
+        <Ln t={c.limit?.per === 'day' ? 'Used today' : 'Used this month'} note={c.about ? 'Counted here from the published prices. The bill of the service is what counts' : 'Only what went through Jetto'}><span className="pl-v">{money(c)}</span></Ln>
         {c.unpriced > 0 && <p className="cn-np"><Mark s="warn" z={12} /><span>{count(c.unpriced, 'request')} {during(c)} gave no price, such as an answer that was stopped halfway. {c.unpriced === 1 ? 'It isn’t' : 'They aren’t'} counted here. {f.name} has all your costs.</span></p>}
         <Ln ctl t="Your limit" note={`${c.credits ? 'In credits' : 'In dollars'}. At this amount nothing new begins`}><Limit key={`${c.limit?.amount} ${c.limit?.per}`} c={c} put={put} /></Ln>
         <Ln t={`Costs at ${f.name}`} open={() => void shell()?.openUrl(f.costs)} /></>}
-      <p className="pl-note">{f.name} bills you, not Savrion. An agent asks before each {voice ? 'speech' : 'picture'}, except with Full access.{on && ' Without a limit of yours there is none. What is stopped halfway gives no price, so it can’t be counted for a limit.'}</p>
+      <p className="pl-note">{f.name} bills you, not Jetto. An agent asks before each {voice ? 'speech' : 'picture'}, except with Full access.{on && ' Without a limit of yours there is none. What is stopped halfway gives no price, so it can’t be counted for a limit.'}</p>
     </Sec>
 
     <Sec t="What it can reach">
       <Ln t={`Connects to ${f.site}`} note={`${sees[c.service]}.`} />
-      <Ln ctl t="Your key" note={`${on ? 'Kept in' : 'It will be kept in'} ${all.place}. Savrion doesn’t give it to agents.`}>{on && <B k="gho" onClick={() => add(true)}>Replace the key</B>}</Ln>
+      <Ln ctl t="Your key" note={`${on ? 'Kept in' : 'It will be kept in'} ${all.place}. Jetto doesn’t give it to agents.`}>{on && <B k="gho" onClick={() => add(true)}>Replace the key</B>}</Ln>
     </Sec>
 
     {on && <footer className="pl-end"><B k="gho" icon="trash" onClick={() => setSure(true)}>Remove</B><small>Pictures and speech you have stay.</small></footer>}

@@ -34,6 +34,6 @@ export function real(n: Needs) {
   me(game, 'make a snake game'); did(game, n.step('command', 'dir', { why: 'See what is in the folder' }), 400, ' Volume in drive C is Windows\n Directory of C:\\Users\\sam\\OneDrive\\Desktop\\nieuwe map (2)\\dsfgdsfg\n\n               0 File(s)              0 bytes'); did(game, n.edit(f), 900); put(game, [f])
   says(game, 'I made a snake game in `snake.html`. Open the file in your browser and use the arrow keys.'); done(game, 41_000); set(game, { state: git ? 'ready' : 'done', context: { used: 171_000, max: 200_000 } }); pass(500)
   const bad = task(p, 'make it faster', 'codex', { ...here, model: 'gpt-6.2-sol' }); me(bad, 'make it faster'); ev(bad, { type: 'note', data: { text: `There is a mistake in the settings of Codex, so it uses its standard ones and not yours. ${LINE}` } })
-  const why: Problem = { kind: 'agent_old', text: "Codex can't read its settings file, so Savrion didn't start it. Update Codex, or repair the line in Details.", detail: LINE }; ev(bad, { type: 'turn.failed', data: { problem: why } }); set(bad, { state: 'failed', problem: why }); pass(200)
+  const why: Problem = { kind: 'agent_old', text: "Codex can't read its settings file, so Jetto didn't start it. Update Codex, or repair the line in Details.", detail: LINE }; ev(bad, { type: 'turn.failed', data: { problem: why } }); set(bad, { state: 'failed', problem: why }); pass(200)
   short(task(p, 'd', 'claude', { ...here, model: 'sonnet', effort: 'low' }), 'd', 'I got “d”. Do you want me to change something in the snake game?')
 }

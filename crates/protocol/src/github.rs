@@ -7,7 +7,7 @@ types! {
 /// How old an answer may be.
 #[derive(Copy, Eq)] #[serde(rename_all = "snake_case")]
 pub enum GitHubAge {
-    /// What Savrion knows already. Never goes to the internet.
+    /// What Jetto knows already. Never goes to the internet.
     Kept,
     /// Asks GitHub if something changed, for a screen that someone looks at.
     Looked,
@@ -17,7 +17,7 @@ pub enum GitHubAge {
 #[derive(Copy, Eq)] #[serde(rename_all = "snake_case")]
 pub enum GitHubWhat { Pulls, Issues }
 
-/// What Savrion knows about one project on GitHub.
+/// What Jetto knows about one project on GitHub.
 pub struct GitHub {
     pub project: Id,
     /// `owner/name` where pull requests go. Name it in every click that posts something. None: not on GitHub.

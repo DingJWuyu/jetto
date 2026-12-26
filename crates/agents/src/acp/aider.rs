@@ -1,11 +1,11 @@
-//! Aider has no Agent Client Protocol, so this part of Savrion speaks it for Aider: each message starts
+//! Aider has no Agent Client Protocol, so this part of Jetto speaks it for Aider: each message starts
 //! `aider --message-file` in the folder of the task, and what Aider prints becomes text and steps.
 //!
 //! Aider 0.86 (aider.chat/docs/scripting.html). Without `--yes-always` Aider asks its questions on standard input, and
-//! Savrion answers each one: an edit of a file that isn't in Aider's chat yet, or a new file, goes to the user like any
+//! Jetto answers each one: an edit of a file that isn't in Aider's chat yet, or a new file, goes to the user like any
 //! other step; adding a file to its chat or fixing its own lint errors is a yes; anything else is a no, such as a sign-in
 //! in the browser, installing packages or running a command. Edits of files that are already in its chat happen without
-//! a question, so Savrion marks Aider as an agent that acts without asking.
+//! a question, so Jetto marks Aider as an agent that acts without asking.
 //!
 //! The chat of a task goes on through Aider's own history file, kept in the temporary folder of Windows.
 
@@ -22,7 +22,7 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt, BufReader, DuplexStream};
 use tokio::process::Command;
 use tokio::sync::{mpsc, oneshot};
 
-/// What Savrion gives Aider each time, besides the files of its chat. No commits of its own, no questions in a
+/// What Jetto gives Aider each time, besides the files of its chat. No commits of its own, no questions in a
 /// terminal, nothing from the internet that nobody asked for, and no files of Aider in `.gitignore`. No lint or test
 /// command after an edit either: a cloned project can name its own in `.aider.conf.yml`, and Aider runs it in a shell.
 pub(super) const FLAGS: &[&str] = &[
@@ -52,7 +52,7 @@ pub(super) const FLAGS: &[&str] = &[
 /// After this long without output, the last line is shown.
 const QUIET: Duration = Duration::from_millis(200);
 
-/// How to start Aider, as `acp.rs` made the command: the program, its words, what Savrion adds to its environment.
+/// How to start Aider, as `acp.rs` made the command: the program, its words, what Jetto adds to its environment.
 #[derive(Clone)]
 struct How {
     exe: OsString,
@@ -105,9 +105,9 @@ pub(super) fn spawn(c: Command) -> Result<Ran, Error> {
     })
 }
 
-/// Where Aider keeps the chats that Savrion started.
+/// Where Aider keeps the chats that Jetto started.
 fn folder() -> PathBuf {
-    std::env::temp_dir().join("savrion-aider")
+    std::env::temp_dir().join("jetto-aider")
 }
 
 fn history(id: &str) -> PathBuf {
@@ -332,7 +332,7 @@ impl Bridge {
                 Some(event) = heard.recv() => self.event(event).await,
             }
         }
-        // Savrion hung up: Aider ends with the turn.
+        // Jetto hung up: Aider ends with the turn.
         if let Some(turn) = self.turn.take() {
             let _ = std::fs::remove_file(&turn.message);
         }
@@ -440,7 +440,7 @@ impl Bridge {
             }
             "session/prompt" => self.prompt(id, params, events).await,
             _ => {
-                let why = "Aider can't do this through Savrion.";
+                let why = "Aider can't do this through Jetto.";
                 self.fail(&id, -32601, why, None).await;
             }
         }
@@ -454,7 +454,7 @@ impl Bridge {
             .unwrap_or_else(std::env::temp_dir)
     }
 
-    /// `aider --version`, the only thing that Savrion starts before the first message.
+    /// `aider --version`, the only thing that Jetto starts before the first message.
     async fn version(&self) -> Result<String, String> {
         let cwd = self.how.cwd.clone().unwrap_or_else(std::env::temp_dir);
         let mut c = self.how.command(&cwd);
@@ -504,7 +504,7 @@ impl Bridge {
         let written =
             std::fs::create_dir_all(folder()).and_then(|_| std::fs::write(&message, text));
         if let Err(e) = written {
-            let why = "Savrion couldn't give Aider the message.";
+            let why = "Jetto couldn't give Aider the message.";
             return self.fail(&id, -32603, why, Some(e.to_string())).await;
         }
         let mut c = self.how.command(&chat.cwd);
@@ -584,7 +584,7 @@ impl Bridge {
                     (Kind::Fine, _) => drop(answer.send(true)),
                     _ => {
                         let text = format!(
-                            "\n(Savrion answered no to Aider's question: {})\n",
+                            "\n(Jetto answered no to Aider's question: {})\n",
                             one_line(&text)
                         );
                         let update = json!({ "sessionUpdate": "agent_message_chunk", "content": { "type": "text", "text": text } });

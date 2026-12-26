@@ -10,10 +10,10 @@ fn var(name: &str) -> Option<PathBuf> {
 
 #[cfg(not(unix))]
 pub fn data() -> PathBuf {
-    let folder = var("SAVRION_DATA").unwrap_or_else(|| {
+    let folder = var("JETTO_DATA").unwrap_or_else(|| {
         var("LOCALAPPDATA")
             .unwrap_or_else(std::env::temp_dir)
-            .join("Savrion")
+            .join("Jetto")
     });
     std::path::absolute(&folder).unwrap_or(folder)
 }
@@ -23,8 +23,8 @@ pub fn data() -> PathBuf {
 pub fn checked_data() -> Result<PathBuf, String> {
     static DATA: std::sync::OnceLock<Result<PathBuf, String>> = std::sync::OnceLock::new();
     DATA.get_or_init(|| {
-        private_data(var("SAVRION_DATA"), var("HOME"))
-            .map_err(|why| format!("Savrion can't open a private data folder. {why}"))
+        private_data(var("JETTO_DATA"), var("HOME"))
+            .map_err(|why| format!("Jetto can't open a private data folder. {why}"))
     })
     .clone()
 }
@@ -60,7 +60,7 @@ fn without_links(path: &Path) -> std::io::Result<PathBuf> {
 fn denied() -> std::io::Error {
     std::io::Error::new(
         std::io::ErrorKind::PermissionDenied,
-        "Choose a private Savrion folder without shared files or links.",
+        "Choose a private Jetto folder without shared files or links.",
     )
 }
 
@@ -81,8 +81,8 @@ fn private_data(given: Option<PathBuf>, home: Option<PathBuf>) -> std::io::Resul
         Some(path) => std::path::absolute(path)?,
         None => home
             .filter(|p| p.is_absolute())
-            .ok_or_else(|| Error::new(ErrorKind::NotFound, "Set HOME or SAVRION_DATA."))?
-            .join(".savrion"),
+            .ok_or_else(|| Error::new(ErrorKind::NotFound, "Set HOME or JETTO_DATA."))?
+            .join(".jetto"),
     };
     let user = current_user();
     let parent = data.parent().ok_or_else(denied)?;
@@ -171,7 +171,7 @@ fn private_data(given: Option<PathBuf>, home: Option<PathBuf>) -> std::io::Resul
     Ok(data)
 }
 
-/// An existing .Savrion can answer a lookup for .savrion on some volumes.
+/// An existing .Jetto can answer a lookup for .jetto on some volumes.
 /// Check the actual directory entry without guessing a case or normalization rule.
 #[cfg(unix)]
 fn exact_spelling(path: &Path) -> std::io::Result<()> {
@@ -314,7 +314,7 @@ mod tests {
     }
 
     fn sandbox() -> tempfile::TempDir {
-        // Linkless, as Savrion returns it (/var is a link on macOS).
+        // Linkless, as Jetto returns it (/var is a link on macOS).
         let tmp = tempfile::tempdir_in(fs::canonicalize(std::env::temp_dir()).unwrap()).unwrap();
         set_mode(tmp.path(), 0o700);
         tmp
@@ -339,7 +339,7 @@ mod tests {
     fn old_default_folder_becomes_private_without_losing_chats() {
         let tmp = sandbox();
         let home = tmp.path();
-        let data = home.join(".savrion");
+        let data = home.join(".jetto");
         fs::create_dir(&data).unwrap();
         fs::create_dir(data.join("chats")).unwrap();
         fs::write(data.join("list.jsonl"), "synthetic").unwrap();
@@ -361,7 +361,7 @@ mod tests {
     #[test]
     fn unrelated_or_incomplete_folders_keep_their_mode_and_contents() {
         let tmp = sandbox();
-        let data = tmp.path().join(".savrion");
+        let data = tmp.path().join(".jetto");
         fs::create_dir(&data).unwrap();
         fs::write(data.join("list.jsonl"), "kept").unwrap();
         set_mode(&data.join("list.jsonl"), 0o644);
@@ -375,7 +375,7 @@ mod tests {
     #[test]
     fn profile_migration_validates_recovery_accounts_and_automation_paths() {
         let tmp = sandbox();
-        let data = tmp.path().join(".savrion");
+        let data = tmp.path().join(".jetto");
         fs::create_dir_all(data.join("chats")).unwrap();
         fs::write(data.join("list.jsonl"), "synthetic").unwrap();
         set_mode(&data, 0o755);
@@ -407,7 +407,7 @@ mod tests {
     #[test]
     fn unsafe_migration_stops_before_chmod() {
         let tmp = sandbox();
-        let data = tmp.path().join(".savrion");
+        let data = tmp.path().join(".jetto");
         fs::create_dir_all(data.join("chats")).unwrap();
         fs::write(data.join("list.jsonl"), "kept").unwrap();
         set_mode(&data.join("list.jsonl"), 0o644);
@@ -510,10 +510,10 @@ mod tests {
     #[test]
     fn a_different_default_spelling_keeps_its_mode() {
         let tmp = sandbox();
-        let other = tmp.path().join(".Savrion");
+        let other = tmp.path().join(".Jetto");
         fs::create_dir(&other).unwrap();
         set_mode(&other, 0o755);
-        let folded = tmp.path().join(".savrion").try_exists().unwrap();
+        let folded = tmp.path().join(".jetto").try_exists().unwrap();
         let result = private_data(None, Some(tmp.path().into()));
         assert_eq!(result.is_err(), folded);
         assert_eq!(mode(&other), 0o755);
@@ -536,7 +536,7 @@ mod tests {
     #[test]
     fn a_directory_in_a_file_slot_stops_migration() {
         let tmp = sandbox();
-        let data = tmp.path().join(".savrion");
+        let data = tmp.path().join(".jetto");
         fs::create_dir_all(data.join("chats")).unwrap();
         fs::write(data.join("list.jsonl"), "kept").unwrap();
         fs::create_dir(data.join("window.json")).unwrap();
@@ -549,7 +549,7 @@ mod tests {
     #[test]
     fn migration_preserves_special_mode_bits() {
         let tmp = sandbox();
-        let data = tmp.path().join(".savrion");
+        let data = tmp.path().join(".jetto");
         fs::create_dir(&data).unwrap();
         set_mode(&data, 0o1755);
         assert!(private_data(None, Some(tmp.path().into())).is_err());
@@ -574,7 +574,7 @@ mod tests {
         let target = tmp.path().join("other");
         fs::create_dir(&target).unwrap();
         set_mode(&target, 0o755);
-        let data = tmp.path().join(".savrion");
+        let data = tmp.path().join(".jetto");
         symlink(&target, &data).unwrap();
         assert!(private_data(None, Some(tmp.path().into())).is_err());
         assert_eq!(mode(&target), 0o755);
@@ -599,7 +599,7 @@ mod tests {
     #[test]
     fn a_regular_file_is_left_alone() {
         let tmp = sandbox();
-        let data = tmp.path().join(".savrion");
+        let data = tmp.path().join(".jetto");
         fs::write(&data, "kept").unwrap();
         set_mode(&data, 0o700);
         assert!(private_data(None, Some(tmp.path().into())).is_err());
@@ -615,7 +615,7 @@ mod tests {
         let home = tmp.path().join("home");
         symlink(&real, &home).unwrap();
         let data = private_data(None, Some(home.clone())).unwrap();
-        assert_eq!(data, fs::canonicalize(&real).unwrap().join(".savrion"));
+        assert_eq!(data, fs::canonicalize(&real).unwrap().join(".jetto"));
         assert_eq!(mode(&data), 0o700);
         let explicit = private_data(Some(home.join("nested/data")), None).unwrap();
         assert_eq!(
@@ -627,7 +627,7 @@ mod tests {
     #[test]
     fn an_old_folder_with_only_a_log_and_lock_becomes_private() {
         let tmp = sandbox();
-        let data = tmp.path().join(".savrion");
+        let data = tmp.path().join(".jetto");
         fs::create_dir(&data).unwrap();
         for name in ["engine.log", "engine.lock"] {
             fs::write(data.join(name), "").unwrap();
@@ -645,7 +645,7 @@ mod tests {
         fs::create_dir(&home).unwrap();
         set_mode(&home, 0o777);
         assert!(private_data(None, Some(home.clone())).is_err());
-        assert!(!home.join(".savrion").exists());
+        assert!(!home.join(".jetto").exists());
         assert!(private_data(Some(home.join("nested/data")), None).is_err());
         assert!(!home.join("nested").exists());
     }

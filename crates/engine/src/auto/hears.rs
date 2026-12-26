@@ -354,7 +354,7 @@ mod sys {
                 if stream.is_null() {
                     return None;
                 }
-                let queue = dispatch_queue_create(c"savrion.watch".as_ptr(), null());
+                let queue = dispatch_queue_create(c"jetto.watch".as_ptr(), null());
                 FSEventStreamSetDispatchQueue(stream, queue);
                 let started = FSEventStreamStart(stream) != 0;
                 let new = Self {

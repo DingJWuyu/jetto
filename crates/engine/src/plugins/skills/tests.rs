@@ -186,7 +186,7 @@ fn nothing_is_written_until_the_yes_and_taking_out_leaves_no_trace() {
             page.skills[0].changed,
             page.skills[0].newer
         ),
-        (Some("savrion/fix-bug"), 2, false, false)
+        (Some("jetto/fix-bug"), 2, false, false)
     );
 
     p.take_out("skill:fix-bug").unwrap();
@@ -1085,9 +1085,9 @@ fn a_usual_top_is_still_fine() {
     }
 }
 
-/// The engine waits for its jobs when it ends, and nobody can open Savrion in that time. A look at a page isn't such a job.
+/// The engine waits for its jobs when it ends, and nobody can open Jetto in that time. A look at a page isn't such a job.
 #[tokio::test(flavor = "multi_thread")]
-async fn a_look_at_a_link_never_holds_the_end_of_savrion() {
+async fn a_look_at_a_link_never_holds_the_end_of_jetto() {
     let tmp = tempfile::tempdir().unwrap();
     let e = crate::engine::Engine::open(tmp.path(), true).unwrap();
     let ((began, asked), (go, goes)) =

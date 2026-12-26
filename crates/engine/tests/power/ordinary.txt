@@ -88,7 +88,7 @@ foreach ($d in 'dist', 'build', '.next') { if (Test-Path $d) { Remove-Item $d -R
 Get-ChildItem -Path . -Recurse -Filter *.pyc | Remove-Item -Force
 Get-ChildItem src -Recurse -File | Where-Object { $_.Extension -eq '.bak' } | ForEach-Object { Remove-Item $_.FullName }
 cmd /c "rd /s /q dist & del /q *.log"
-Remove-Item "$env:TEMP\savrion-x.txt" -ErrorAction SilentlyContinue
+Remove-Item "$env:TEMP\jetto-x.txt" -ErrorAction SilentlyContinue
 $t = New-TemporaryFile; npm test > $t; Get-Content $t; Remove-Item $t
 $t = [IO.Path]::GetTempFileName(); Set-Content $t 'x'; node $t; Remove-Item $t -Force
 $d = Join-Path $env:TEMP ([guid]::NewGuid()); New-Item -ItemType Directory $d | Out-Null; npm pack --pack-destination $d; Remove-Item $d -Recurse -Force

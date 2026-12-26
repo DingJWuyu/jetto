@@ -1,4 +1,4 @@
-//! A folder that someone else made, with programs in the settings of its repository. Savrion's own Git starts none of them,
+//! A folder that someone else made, with programs in the settings of its repository. Jetto's own Git starts none of them,
 //! and never saves a file in the wrong form because of that.
 
 mod common;

@@ -16,8 +16,8 @@ export function facts(p: SkillPlan, o?: Offer): Fact[] {
   const runs = of((s) => s.runs), allows = of((s) => s.allows), scripts = of((s) => s.scripts), free = allows.some((a) => /^(Bash|PowerShell)(\((\*|\*:\*|:\*)?\))?$/.test(a) || a === '*'), it = all.length > 1 ? 'They' : 'It'
   const by = p.maker ? shownName(p.maker) : ''
   if (o?.by === 'official') l.push({ icon: 'shield-check', t: `Made by ${by}${p.licence ? `. Its licence is ${shownName(p.licence)}` : ''}` })
-  else if (by) l.push({ icon: 'shield-alert', t: `From ${by}, and not checked by Savrion. ${p.licence ? `Its licence is ${shownName(p.licence)}` : 'It has no licence that Savrion knows'}` })
-  else if (/^([a-z]:|\/|\\)/i.test(p.source)) l.push({ icon: 'folder', t: 'From a folder on this computer. Savrion can’t see who made it' })
+  else if (by) l.push({ icon: 'shield-alert', t: `From ${by}, and not checked by Jetto. ${p.licence ? `Its licence is ${shownName(p.licence)}` : 'It has no licence that Jetto knows'}` })
+  else if (/^([a-z]:|\/|\\)/i.test(p.source)) l.push({ icon: 'folder', t: 'From a folder on this computer. Jetto can’t see who made it' })
   else if (stranger(p)) l.push({ icon: 'triangle-alert', t: stranger(p)!.replace(/\.$/, '') })
   if (p.says && p.says.toLowerCase() !== p.maker?.toLowerCase()) l.push({ icon: 'pencil', t: `It says that ${shownName(p.says)} made it. Nobody checked that` })
   if (runs.length) l.push({ icon: 'triangle-alert', t: `${it} ${all.length > 1 ? 'run' : 'runs'} ${count(runs.length, 'command')} without asking, each time an agent uses ${all.length > 1 ? 'them' : 'it'}`, list: runs })

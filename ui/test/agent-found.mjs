@@ -1,4 +1,4 @@
-// Agents that Savrion knows and found on this computer: one click turns one on, with its own logo. Only the browser demo
+// Agents that Jetto knows and found on this computer: one click turns one on, with its own logo. Only the browser demo
 // answers here, so nothing is installed or started.
 import assert from 'node:assert/strict'
 import { until, wait, withEdge } from './edge.mjs'
@@ -9,7 +9,7 @@ await withEdge(async (p) => {
   const calls = () => p.run(() => window.said.filter((r) => r.cmd.startsWith('agent.')).map(({ cmd, args }) => ({ cmd, args })))
   const open = async (q) => {
     await p.open(`?full&still&${q}`, true)
-    await until(p, 'window.savrionDemo && document.querySelector(".box textarea")', 'demo')
+    await until(p, 'window.jettoDemo && document.querySelector(".box textarea")', 'demo')
     await p.run(() => [...document.querySelectorAll('.side-b .nav')].at(-1).click())
     await until(p, `[...document.querySelectorAll('.side-l .nav')].some((b) => b.innerText.startsWith('Agents'))`, 'the pages')
     await p.run(() => [...document.querySelectorAll('.side-l .nav')].find((b) => b.innerText.startsWith('Agents')).click())
@@ -29,7 +29,7 @@ await withEdge(async (p) => {
   const text = await more()
   assert.match(text, /Copilot CLI[\s\S]*Asks before each step\. copilot --acp --stdio/)
   assert.match(text, /Grok Build[\s\S]*It can do a step without asking first\. grok agent stdio/)
-  // Aider has no ACP: Savrion runs it itself, and says that it acts without asking.
+  // Aider has no ACP: Jetto runs it itself, and says that it acts without asking.
   assert.match(text, /Aider[\s\S]*Acts without asking\. aider/)
   assert.ok(await p.run(() => !!document.querySelector('.ag.found[data-known=aider]')))
   assert.deepEqual(await calls(), [], 'nothing starts by looking')
@@ -42,7 +42,7 @@ await withEdge(async (p) => {
   assert.match(await more(), /Qwen Code[\s\S]*It asks before each step/)
   console.log('ok   a found agent is turned on with one click and keeps its logo')
 
-  // All that Savrion knows are presets too, each with its logo, its command and its instructions.
+  // All that Jetto knows are presets too, each with its logo, its command and its instructions.
   await p.run(() => [...document.querySelectorAll('.block .b')].find((b) => b.innerText.startsWith('Add an agent')).click())
   await until(p, 'document.querySelectorAll(".agent-presets .b").length >= 35', 'all presets')
   await p.run(() => [...document.querySelectorAll('.agent-presets .b')].find((b) => b.innerText.startsWith('Goose')).click())

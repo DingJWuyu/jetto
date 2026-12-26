@@ -1,19 +1,19 @@
 #!/bin/sh
-# Starts Savrion inside its AppImage. The engine outlives the window, and it runs from this
+# Starts Jetto inside its AppImage. The engine outlives the window, and it runs from this
 # AppImage's temporary mount, which ends when this script ends. So after the window is gone
 # this script waits, without a window, until that engine has ended too.
 set -u
 here=${APPDIR:-$(dirname "$(readlink -f "$0")")}
-lib="$here/usr/lib/savrion"
+lib="$here/usr/lib/jetto"
 case ${1:-} in
   --add-to-menu | --remove-from-menu)
     if [ -z "${APPIMAGE:-}" ]; then echo 'Only the AppImage itself can do this.' >&2; exit 1; fi
     if [ "$1" = --add-to-menu ]; then set --; else set -- --remove; fi
-    SAVRION_MENU_PROGRAM=$APPIMAGE SAVRION_MENU_ICON="$here/dev.savrion.png" exec sh "$lib/add-to-menu" "$@" ;;
+    JETTO_MENU_PROGRAM=$APPIMAGE JETTO_MENU_ICON="$here/dev.jetto.png" exec sh "$lib/add-to-menu" "$@" ;;
 esac
-"$lib/savrion" "$@"
+"$lib/jetto" "$@"
 status=$?
-engine="$lib/savrion-engine"
+engine="$lib/jetto-engine"
 running() {
   for exe in /proc/[0-9]*/exe; do
     [ "$(readlink "$exe" 2>/dev/null)" = "$engine" ] && return 0

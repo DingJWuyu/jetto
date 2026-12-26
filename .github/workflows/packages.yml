@@ -1,12 +1,9 @@
-# Looks for packages with a known weakness and licences that don't fit. Every morning too, because a weakness is often
-# found in a package that didn't change. Reads only, and needs no secrets.
+# Looks for packages with a known weakness and licences that don't fit. Runs by hand, and on a push to test/next. A weakness is often
+# found in a package that didn't change, so start it now and then, or give it a schedule. Reads only, and needs no secrets.
 name: Packages
 on:
-  schedule:
-    - cron: '17 5 * * *'
   push:
-    branches: [main, test/next]
-  pull_request:
+    branches: [test/next]
   workflow_dispatch:
 
 permissions:

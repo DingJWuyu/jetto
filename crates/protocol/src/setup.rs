@@ -4,7 +4,7 @@
 use super::*;
 
 types! {
-/// Kept by Savrion and never in the project or the copy, so an agent can't change it. First the files, then the
+/// Kept by Jetto and never in the project or the copy, so an agent can't change it. First the files, then the
 /// commands, in this order. An empty list is an answer too: new tasks start as they are.
 #[derive(Eq, Default)]
 pub struct SetupList {
@@ -18,7 +18,7 @@ pub struct SetupList {
 pub struct ProjectSetup {
     /// None: the user never answered. Then nothing runs and no file is copied.
     pub saved: Option<SetupList>,
-    /// What Savrion read in the project's own files. Nothing ran for that.
+    /// What Jetto read in the project's own files. Nothing ran for that.
     pub found: Vec<SetupFound>,
     /// The files of the user's folder that no copy gets by itself.
     pub files: Vec<SetupFile>,
@@ -79,7 +79,7 @@ pub struct SetupNow {
 #[derive(Eq)]
 pub struct SetupAsk {
     pub question: Id, pub list: SetupList,
-    /// Why Savrion asks again, when the user already said yes to this list.
+    /// Why Jetto asks again, when the user already said yes to this list.
     pub changed: Vec<SetupChanged>,
     /// The code comes from a pull request on GitHub and not from the user's own branch. Then `run` can't be chosen.
     pub pull: Option<u32>,

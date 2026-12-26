@@ -32,10 +32,10 @@ fn start_with(p: &Place, more: &[(&str, &str)]) -> Engine {
     c.env("CLAUDE_CODE_ENTRYPOINT", "cli")
         .env("CLAUDECODE", "1");
     // Whoever writes in a chat has a lock there, and nobody begins when another one has it.
-    c.env("SAVRION_FAKE_WRITER", &home);
-    c.env("SAVRION_OLD_CLAUDE", &home)
-        .env("SAVRION_OLD_CODEX", &home);
-    c.env("SAVRION_FAKE_TERMINAL", pretend())
+    c.env("JETTO_FAKE_WRITER", &home);
+    c.env("JETTO_OLD_CLAUDE", &home)
+        .env("JETTO_OLD_CODEX", &home);
+    c.env("JETTO_FAKE_TERMINAL", pretend())
         .envs(more.iter().copied());
     Engine(c.spawn().unwrap())
 }
@@ -44,7 +44,7 @@ fn start(p: &Place) -> Engine {
     start_with(p, &[])
 }
 
-/// Where the pretend programs keep their chats, and where Savrion looks for old ones.
+/// Where the pretend programs keep their chats, and where Jetto looks for old ones.
 fn home(p: &Place) -> PathBuf {
     p.data().join("pretend")
 }
@@ -66,7 +66,7 @@ async fn ready(p: &Place, w: &mut Window) -> (Id, PathBuf) {
     let file = folder.join(format!("{}.jsonl", session(p)));
     let first = serde_json::json!({
         "type": "user", "uuid": "first", "parentUuid": null, "isSidechain": false, "timestamp": "2026-11-16T03:00:00.000Z",
-        "cwd": p.project(), "entrypoint": "savrion", "message": { "role": "user", "content": "fix it" }
+        "cwd": p.project(), "entrypoint": "jetto", "message": { "role": "user", "content": "fix it" }
     });
     std::fs::write(&file, format!("{first}\n")).unwrap();
     (task, file)
@@ -100,7 +100,7 @@ async fn type_in(w: &mut Window, term: &Id, line: &str) {
     assert_eq!(w.ask(Call::TermInput { term, data }).await, Ok(Reply::Done));
 }
 
-/// What was said in the chat and what Savrion notes there, in short.
+/// What was said in the chat and what Jetto notes there, in short.
 fn told(chat: &[Event]) -> Vec<String> {
     let one = |e: &Event| match &e.body {
         Body::User { text, .. } => Some(format!("you: {text}")),
@@ -260,7 +260,7 @@ async fn a_chat_that_cant_come_back_doesnt_leave() {
     let mut w = p.window().await;
     let (task, file) = ready(&p, &mut w).await;
     let whole = std::fs::read(&file).unwrap();
-    // A file that Savrion doesn't understand, or none at all.
+    // A file that Jetto doesn't understand, or none at all.
     std::fs::write(&file, "{\"new\":\"way\"}\n").unwrap();
     let no = w.ask(call(&task)).await.unwrap_err();
     assert!(no.text.contains("couldn't come back"), "{}", no.text);
@@ -363,7 +363,7 @@ async fn another_chat_in_the_terminal_is_noticed_and_said() {
 #[tokio::test]
 async fn without_a_word_of_the_agent_nothing_is_promised() {
     let p = Place::new();
-    let _engine = start_with(&p, &[("SAVRION_PRETEND_MUTE", "1")]);
+    let _engine = start_with(&p, &[("JETTO_PRETEND_MUTE", "1")]);
     let mut w = p.window().await;
     let (task, _) = ready(&p, &mut w).await;
     let term = open(&mut w, &task).await;
@@ -438,7 +438,7 @@ async fn a_chat_that_was_in_the_terminal_isnt_offered_as_an_old_one() {
     let (task, file) = ready(&p, &mut w).await;
     let term = open(&mut w, &task).await;
     type_in(&mut w, &term, "hello").await;
-    // One that isn't of Savrion: it stays in the list.
+    // One that isn't of Jetto: it stays in the list.
     type_in(&mut w, &term, "/clear").await;
     type_in(&mut w, &term, "only over there").await;
     type_in(&mut w, &term, "/exit").await;
@@ -500,7 +500,7 @@ async fn codex_goes_there_and_back_and_never_has_two_writers() {
     let line = |kind: &str, payload: serde_json::Value| {
         serde_json::json!({ "timestamp": "2026-11-16T03:00:00.000Z", "type": kind, "payload": payload }).to_string()
     };
-    let meta = serde_json::json!({ "id": session, "cwd": p.project(), "originator": "savrion", "source": "vscode" });
+    let meta = serde_json::json!({ "id": session, "cwd": p.project(), "originator": "jetto", "source": "vscode" });
     let first = serde_json::json!({ "type": "user_message", "message": "fix it" });
     let file = folder.join(format!("rollout-2026-12-22T09-00-00-{session}.jsonl"));
     std::fs::write(

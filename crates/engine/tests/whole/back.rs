@@ -423,7 +423,7 @@ async fn a_crash_at_any_moment_leaves_one_whole_chat_with_its_files() {
     let start = || {
         let mut c = p.command("100", &["--fake"]);
         Engine(
-            c.env("SAVRION_FAKE_MEMORY", p.data().join("memory"))
+            c.env("JETTO_FAKE_MEMORY", p.data().join("memory"))
                 .spawn()
                 .unwrap(),
         )
@@ -669,7 +669,7 @@ async fn after_a_limit_it_goes_on_by_itself_also_after_a_restart() {
     let start = || {
         let mut c = p.command("50", &["--fake"]);
         Engine(
-            c.env("SAVRION_FAKE_LIMITS", "5 hours=100@25s;Week=40")
+            c.env("JETTO_FAKE_LIMITS", "5 hours=100@25s;Week=40")
                 .spawn()
                 .unwrap(),
         )

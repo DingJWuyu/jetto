@@ -81,10 +81,10 @@ test('an error stays next to an ordinary message, and only errors push out error
 
 test('the name of the window is one short line', async () => {
   const { headOf, headNow } = await load('windows.tsx')
-  assert.equal(headOf('Fix the login'), 'Fix the login - Savrion'); assert.equal(headOf('  Fix\r\n\tthe\0 login\u2028now '), 'Fix the login now - Savrion')
-  assert.equal(headOf('Fix \u202Egnp.exe\u202C\u200F \u2066x\u2069'), 'Fix gnp.exe x - Savrion'); assert.equal(headOf('\u200E \n'), 'Savrion')
-  const long = headOf('👩‍💻 '.repeat(80)); assert.ok([...long].length <= 70 && long.endsWith('… - Savrion'))
-  assert.equal(headNow({ at: 'settings', page: 'general' }), 'Settings - Savrion'); assert.equal(headNow({ at: 'pull', project: 'p', number: 12 }), 'Pull request #12 - Savrion'); assert.equal(headNow({ at: 'chat', task: 'gone' }), 'Savrion')
+  assert.equal(headOf('Fix the login'), 'Fix the login - Jetto'); assert.equal(headOf('  Fix\r\n\tthe\0 login\u2028now '), 'Fix the login now - Jetto')
+  assert.equal(headOf('Fix \u202Egnp.exe\u202C\u200F \u2066x\u2069'), 'Fix gnp.exe x - Jetto'); assert.equal(headOf('\u200E \n'), 'Jetto')
+  const long = headOf('👩‍💻 '.repeat(80)); assert.ok([...long].length <= 70 && long.endsWith('… - Jetto'))
+  assert.equal(headNow({ at: 'settings', page: 'general' }), 'Settings - Jetto'); assert.equal(headNow({ at: 'pull', project: 'p', number: 12 }), 'Pull request #12 - Jetto'); assert.equal(headNow({ at: 'chat', task: 'gone' }), 'Jetto')
 })
 
 let seq = 0
@@ -94,7 +94,7 @@ const kinds = (r) => r.list.map((x) => x.k)
 
 test('only your own Stop says that you stopped it', () => {
   const said = (data) => { const r = new Rows(); r.add(e('message.user', { id: 'm', text: 'x', files: [] })); r.add(e('turn.started')); r.add(e('turn.stopped', data)); return r.list.filter((x) => x.k === 'line').map((x) => x.soft + x.text) }
-  assert.deepEqual(said({ ms: 5, text: null }), ['You stopped it']); assert.deepEqual(said({ ms: 5, text: 'Savrion restarted; the command was interrupted.' }), ['Savrion restarted; the command was interrupted.'])
+  assert.deepEqual(said({ ms: 5, text: null }), ['You stopped it']); assert.deepEqual(said({ ms: 5, text: 'Jetto restarted; the command was interrupted.' }), ['Jetto restarted; the command was interrupted.'])
 })
 test('a switch in the middle of the work leaves one piece, that folds at the end', () => {
   const r = new Rows(), done = (id) => { r.add(e('step.started', { step: step(id) })); r.add(e('step.done', { step: step(id), ok: true, ms: 1, output: '', full: null })) }
@@ -135,7 +135,7 @@ test('getting the copy ready is one row, under your first message, and late outp
   // Later, after a turn, it stands where it happened.
   r.add(e('turn.started')); r.add(e('turn.done', { ms: 1, lines: { files: 0, added: 0, removed: 0 } })); r.add(e('setup.started', { step: step('c', 'npm ci'), what: 'packages' })); r.add(e('message.user', { id: 'n', text: 'y', files: [] })); assert.deepEqual([r.list[0].k, r.list.at(-2).k, r.list.at(-1).k], ['me', 'ready', 'me'])
 })
-test('a note of Savrion is a quiet line, not the agent', () => {
+test('a note of Jetto is a quiet line, not the agent', () => {
   const r = new Rows(); r.add(e('note', { text: 'Links to folders outside the project are not in the copy.' }))
   assert.deepEqual(r.list.map((x) => [x.k, x.k === 'line' && x.text]), [['line', 'Links to folders outside the project are not in the copy.']])
 })
@@ -446,7 +446,7 @@ test('a picture in an answer is a file of the task, or nothing', async () => {
   for (const [href, at, path] of [
     ['chart.png', own, 'chart.png'], ['./out/chart.png', own, 'out/chart.png'], ['out\\chart.png', own, 'out/chart.png'], ['my%20chart.png', own, 'my chart.png'], ['a/../b.png', own, 'b.png'],
     ['C:\\Work\\my app\\out\\a.png', own, 'out/a.png'], ['c:/work/MY APP/a.png', own, 'a.png'], ['file:///C:/Work/my%20app/a.png', own, 'a.png'], ['/c/Work/my app/a.png', own, 'a.png'], ['chart.png?v=2', own, 'chart.png'], ['chart.svg#top', own, 'chart.svg'], ['chart%20%231.png', own, 'chart #1.png'],
-    ['C:\\Users\\a\\AppData\\Local\\Savrion\\copies\\T1\\a.png', copy, 'a.png'], ['a.png', copy, 'a.png'], ['/home/a/app/a.png', unix, 'a.png'], ['file:///home/a/app/a.png', unix, 'a.png'], ['\\\\nas\\work\\app\\a.png', share, 'a.png'],
+    ['C:\\Users\\a\\AppData\\Local\\Jetto\\copies\\T1\\a.png', copy, 'a.png'], ['a.png', copy, 'a.png'], ['/home/a/app/a.png', unix, 'a.png'], ['file:///home/a/app/a.png', unix, 'a.png'], ['\\\\nas\\work\\app\\a.png', share, 'a.png'],
   ]) assert.equal(pictureAt(href, at), path, href)
   for (const [href, at] of [
     ['https://example.com/a.png', own], ['//example.com/a.png', own], ['\\\\server\\share\\a.png', own], ['file://server/share/a.png', own], ['data:image/png;base64,AAAA', own], ['blob:x', own], ['javascript:alert(1)', own], ['\\\\?\\C:\\Work\\my app\\a.png', own], ['\\\\.\\C:\\a.png', own],
@@ -455,16 +455,16 @@ test('a picture in an answer is a file of the task, or nothing', async () => {
   ]) assert.equal(pictureAt(href, at), null, href)
 })
 test('only our own folders become addresses for pictures, with the same rules as the window', async () => {
-  const { address, learn } = await load('pics.ts'), d = 'C:\\Users\\a\\AppData\\Local\\Savrion'
-  assert.equal(address(`${d}\\files\\01AB\\a b.png`, undefined, 'C:/Users/a/AppData/Local/Savrion'), 'http://pic.localhost/files/01AB/a%20b.png')
-  assert.equal(address(`c:\\users\\A\\appdata\\local\\savrion\\files\\01AB\\x.JPG`, undefined, 'C:/Users/a/AppData/Local/Savrion'), 'http://pic.localhost/files/01AB/x.JPG')
-  assert.equal(address(`${d}\\copies\\T1\\docs\\x.png`, undefined, 'C:/Users/a/AppData/Local/Savrion'), 'http://pic.localhost/copies/T1/docs/x.png', 'a picture of a copy, in a message')
+  const { address, learn } = await load('pics.ts'), d = 'C:\\Users\\a\\AppData\\Local\\Jetto'
+  assert.equal(address(`${d}\\files\\01AB\\a b.png`, undefined, 'C:/Users/a/AppData/Local/Jetto'), 'http://pic.localhost/files/01AB/a%20b.png')
+  assert.equal(address(`c:\\users\\A\\appdata\\local\\jetto\\files\\01AB\\x.JPG`, undefined, 'C:/Users/a/AppData/Local/Jetto'), 'http://pic.localhost/files/01AB/x.JPG')
+  assert.equal(address(`${d}\\copies\\T1\\docs\\x.png`, undefined, 'C:/Users/a/AppData/Local/Jetto'), 'http://pic.localhost/copies/T1/docs/x.png', 'a picture of a copy, in a message')
   assert.equal(address('docs/shots/new #1.webp', 'T1'), 'http://pic.localhost/copies/T1/docs/shots/new%20%231.webp')
   assert.equal(address('docs/logo.SVG', 'T1'), 'http://pic.localhost/copies/T1/docs/logo.SVG')
   for (const [f, t] of [['../secret.png', 'T1'], ['docs/../../x.png', 'T1'], ['C:/Users/a/x.png', 'T1'], ['/etc/x.png', 'T1'], ['docs\\x.png', 'T1'], ['.git/x.png', 'T1'], ['x.svg.html', 'T1'], ['notes.txt', 'T1'], ['x.png', '../T1'], ['x.png', ''], ['a::$DATA.png', 'T1']])
     assert.equal(address(f, t), null, `${f} in ${t}`)
   for (const f of ['C:\\Users\\a\\Pictures\\x.png', `${d}\\files\\01AB\\..\\..\\x.png`, `${d}\\files\\x.png`, `${d}\\copies\\T1\\..\\x.png`, `${d}\\files\\01-AB\\x.png`, `${d}\\filesX\\01AB\\x.png`])
-    assert.equal(address(f, undefined, 'C:/Users/a/AppData/Local/Savrion'), null, f)
+    assert.equal(address(f, undefined, 'C:/Users/a/AppData/Local/Jetto'), null, f)
   assert.equal(address(`${d}\\files\\01AB\\x.png`, undefined, null), null, 'nothing before the folder is known')
   learn('D:\\Data\\files\\K1\\p.png'); assert.equal(address('D:\\Data\\files\\K2\\q.png'), 'http://pic.localhost/files/K2/q.png')
 })
@@ -604,7 +604,7 @@ test('a step that never began doesn’t look done, and neither like something th
   assert.match(html, /Didn’t change/); assert.match(html, /not done/); assert.ok(!/failed|Changed/.test(html), html)
 })
 test('pictures of a tool stay with their step, and those of an answer stand where it showed them', () => {
-  const r = new Rows(), s = step('s', 'tool', { title: 'browser: shot' }), at = (n) => `C:\\Savrion\\files\\01AB\\${n}.png`, pictures = (step, files, why = null) => e('pictures', { step, files, why })
+  const r = new Rows(), s = step('s', 'tool', { title: 'browser: shot' }), at = (n) => `C:\\Jetto\\files\\01AB\\${n}.png`, pictures = (step, files, why = null) => e('pictures', { step, files, why })
   for (const x of [e('message.user', { id: 'm', text: 'x', files: [] }), e('turn.started'), e('step.started', { step: s }), pictures('s', [at('a'), at('b')], '1 picture isn’t shown: too large.'), e('step.done', { step: s, ok: true, ms: 5, output: 'Took it', full: null }),
     e('message.agent', { id: '1', text: 'Before' }), pictures(null, [at('c')]), e('message.agent', { id: '2', text: 'After' })]) r.add(x)
   assert.deepEqual(kinds(r), ['me', 'work', 'say', 'pics', 'say'])
@@ -632,12 +632,12 @@ test('Full access while you were away: what was moved, who chose, and what is le
   // A next turn begins with nothing left.
   for (const x of [e('turn.started'), e('turn.done', { ms: 5, lines: { files: 0, added: 0, removed: 0 } })]) r.add(x); assert.equal(r.list.filter((x) => x.k === 'line').length, 4)
 })
-test('what Savrion has no copy of: one line, and the work stays one piece', () => {
+test('what Jetto has no copy of: one line, and the work stays one piece', () => {
   const r = new Rows(), step = (id) => ({ id, kind: 'command', title: 'x', why: null, more: [], file: null, diff: null }), run = (id) => [e('step.started', { step: step(id) }), e('step.done', { step: step(id), ok: true, ms: 1, output: null, full: null })]
   const no = (o) => e('step.unkept', { step: 's', files: [], count: 0, why: null, ran: true, ...o }), lines = () => r.list.filter((x) => x.k === 'line')
   for (const x of [e('turn.started'), ...run('a'), no({ files: [{ path: 'a.mov', why: 'Large.' }], count: 1 }), ...run('b'), no({ why: 'The disk is full.', ran: false }), no({ why: 'The disk is full.', ran: false }), ...run('c')]) r.add(x)
   assert.equal(r.list.at(-1).k, 'work'); assert.deepEqual(r.list.filter((x) => x.k === 'work').map((x) => x.items.length), [3]); assert.equal(lines().length, 2)
-  assert.equal(lines()[0].text, 'Savrion has no copy of a.mov, so changes in it can’t be undone'); assert.match(lines()[1].text, /didn’t run.*The disk is full\.$/)
+  assert.equal(lines()[0].text, 'Jetto has no copy of a.mov, so changes in it can’t be undone'); assert.match(lines()[1].text, /didn’t run.*The disk is full\.$/)
   r.add(no({ files: [{ path: 'a', why: '' }], count: 240 })); assert.equal(lines()[2].left.at(-1).why, 'And 239 more')
   r.add(e('turn.done', { ms: 5, lines: { files: 0, added: 0, removed: 0 } })); assert.ok(r.list.every((x) => x.k !== 'work' || !x.run))
 })
@@ -1066,8 +1066,8 @@ test('an installed copy that updates itself says when it installs', async () => 
   const { looksWords, untilWords } = await load('updates.ts')
   // Windows, a Mac, an AppImage and a .tar.gz. A desktop window older than `admin` sends nothing.
   for (const u of [{ admin: false, kind: null }, {}]) {
-    assert.deepEqual(looksWords(u), { note: 'Once a day from GitHub. It can install when you quit or when Savrion is idle in the tray', hint: 'It downloads in the background' })
-    assert.equal(untilWords(u), 'Nothing changes until you restart or quit Savrion.')
+    assert.deepEqual(looksWords(u), { note: 'Once a day from GitHub. It can install when you quit or when Jetto is idle in the tray', hint: 'It downloads in the background' })
+    assert.equal(untilWords(u), 'Nothing changes until you restart or quit Jetto.')
   }
 })
 
@@ -1080,7 +1080,7 @@ test('a .deb says that the Restart button installs, not Quit or the tray', async
 test('a copy that can’t replace itself, such as an .rpm, says that you install it', async () => {
   const { looksWords } = await load('updates.ts')
   // The first is what the desktop window says before a newer version is out, the second comes from one older than `manual`.
-  for (const u of [{ admin: false, manual: true, kind: null }, { admin: false, kind: 'manual' }]) assert.deepEqual(looksWords(u), { note: 'Once a day from GitHub. Savrion only tells you, and you install it yourself' }, 'it downloads nothing either')
+  for (const u of [{ admin: false, manual: true, kind: null }, { admin: false, kind: 'manual' }]) assert.deepEqual(looksWords(u), { note: 'Once a day from GitHub. Jetto only tells you, and you install it yourself' }, 'it downloads nothing either')
 })
 
 test('every update state has one meaning, and each failure one safe step', async () => {
@@ -1094,22 +1094,22 @@ test('every update state has one meaning, and each failure one safe step', async
   assert.equal(phase({ done: ready }), 'installed'); assert.equal(phase({ ready, problem: 'x' }), 'failed')
   // The kinds of apps/desktop/src/update.rs, each with its words. The kind decides; the words only for a window older than `kind`.
   const said = {
-    offline: 'There is no connection to the list of versions now. Savrion tries it again later.',
-    pending: 'The installer isn’t available yet. Savrion will try again later.',
-    unlisted: 'Savrion couldn’t check for updates right now. Try again later.',
-    broken: 'The new version didn’t come in whole, so it was thrown away. Savrion tries it again tomorrow.',
-    unsigned: 'What came in wasn’t signed by the makers of Savrion, so it was thrown away. Nothing of it ran.',
+    offline: 'There is no connection to the list of versions now. Jetto tries it again later.',
+    pending: 'The installer isn’t available yet. Jetto will try again later.',
+    unlisted: 'Jetto couldn’t check for updates right now. Try again later.',
+    broken: 'The new version didn’t come in whole, so it was thrown away. Jetto tries it again tomorrow.',
+    unsigned: 'What came in wasn’t signed by the makers of Jetto, so it was thrown away. Nothing of it ran.',
     room: 'There is not enough room on this disk for the new version.',
     save: 'The new version couldn’t be saved: Access is denied. (os error 5)',
-    install: 'Savrion 0.2.0 couldn’t be installed. You still have 0.1.0, and nothing changed.',
+    install: 'Jetto 0.2.0 couldn’t be installed. You still have 0.1.0, and nothing changed.',
     drafts: 'A draft hasn’t been saved yet. Try again in a moment.',
-    engine: 'Savrion’s engine doesn’t answer, so nothing was installed. Try it again.',
-    quitting: 'Savrion is busy quitting. Finish or cancel that first, then try the update again.',
+    engine: 'Jetto’s engine doesn’t answer, so nothing was installed. Try it again.',
+    quitting: 'Jetto is busy quitting. Finish or cancel that first, then try the update again.',
     gone: 'There is no new version anymore.',
     changed: 'The new version on this disk was changed, so it was thrown away. Nothing of it ran.',
     start: 'The new version couldn’t be started: Access is denied. (os error 5)',
-    uninstalled: 'This copy of Savrion wasn’t installed, so it can’t be updated.',
-    manual: 'Savrion 0.2.0 is out. This copy can’t replace itself, so download the new version from GitHub and install it.',
+    uninstalled: 'This copy of Jetto wasn’t installed, so it can’t be updated.',
+    manual: 'Jetto 0.2.0 is out. This copy can’t replace itself, so download the new version from GitHub and install it.',
   }
   // What the words alone told apart before `kind`. The rest was "The update stopped".
   const byWords = ['offline', 'pending', 'broken', 'unsigned', 'room', 'save', 'install', 'drafts', 'engine']
@@ -1124,23 +1124,23 @@ test('every update state has one meaning, and each failure one safe step', async
   assert.equal(whyOf(said.offline, { ...base, kind: null }).kind, 'offline', 'no kind: the words')
   assert.deepEqual(whyOf(said.start, { ...base, ready, kind: 'start' }).step, { t: 'Try again', do: 'install' }, 'the download is still there')
   assert.ok(['gone', 'changed'].every((k) => whyOf(said[k], { ...base, kind: k }).step?.do === 'look'))
-  assert.equal(whyOf(said.manual, { ...base, kind: 'manual' }).title, 'Savrion 0.2.0 is out')
+  assert.equal(whyOf(said.manual, { ...base, kind: 'manual' }).title, 'Jetto 0.2.0 is out')
   assert.ok(whyOf(said.manual, { ...base, kind: 'manual' }).calm, 'a new version is good news')
   // A .deb needs the password, so it never installs by itself, and no text promises that.
-  const failed = 'Savrion 0.2.0 couldn’t be installed. You still have 0.1.1, and nothing changed.'
+  const failed = 'Jetto 0.2.0 couldn’t be installed. You still have 0.1.1, and nothing changed.'
   assert.match(whyOf(failed, { ...base, kind: 'install' }).text, /by itself tomorrow/)
   assert.doesNotMatch(whyOf(failed, { ...base, kind: 'install', admin: true }).text, /by itself/)
-  const refused = whyOf('Savrion 0.2.0 couldn’t be installed, because another program was using Savrion’s files. You still have 0.1.1, and nothing changed.', { ...base, ready, kind: 'install' })
-  assert.match(refused.text, /^Another program was using Savrion’s files\. Nothing on this computer changed\./, 'the reason of setup comes first')
-  assert.equal(refused.title, 'Savrion 0.2.0 didn’t install'); assert.equal(refused.step?.do, 'install')
+  const refused = whyOf('Jetto 0.2.0 couldn’t be installed, because another program was using Jetto’s files. You still have 0.1.1, and nothing changed.', { ...base, ready, kind: 'install' })
+  assert.match(refused.text, /^Another program was using Jetto’s files\. Nothing on this computer changed\./, 'the reason of setup comes first')
+  assert.equal(refused.title, 'Jetto 0.2.0 didn’t install'); assert.equal(refused.step?.do, 'install')
   assert.match(whyOf(failed, { ...base, kind: 'install' }).text, /^Nothing on this computer changed/, 'no reason, no guess')
-  assert.equal(whyOf('Reworded', { ...base, ready, kind: 'install' }).title, 'Savrion 0.2.0 didn’t install', 'the version without the words')
+  assert.equal(whyOf('Reworded', { ...base, ready, kind: 'install' }).title, 'Jetto 0.2.0 didn’t install', 'the version without the words')
   assert.ok(['offline', 'pending', 'broken', 'unlisted', 'drafts', 'quitting'].every((k) => whyOf(said[k], { ...base, kind: k }).calm), 'waiting is not an alarm')
   assert.ok(['offline', 'pending', 'broken'].every((k) => whyOf(said[k], base).calm), 'waiting is not an alarm')
   assert.deepEqual(whyOf(said.install, { ...base, ready }).step, { t: 'Try again', do: 'install' })
   assert.deepEqual(whyOf(said.install, base).step, { t: 'Check again', do: 'look' }, 'without the download, look again')
-  assert.equal(whyOf(said.install, base).title, 'Savrion 0.2.0 didn’t install')
-  assert.equal(notesOf('v0.2.0'), 'https://github.com/savrion-app/savrion/releases/tag/v0.2.0')
+  assert.equal(whyOf(said.install, base).title, 'Jetto 0.2.0 didn’t install')
+  assert.ok(notesOf('v0.2.0').endsWith('/releases/tag/v0.2.0'))
 })
 
 test('the same plugin in Claude Code and Codex is one item, with a switch for each', async () => {
@@ -1259,7 +1259,7 @@ test('after a restart in the middle of a send, the card goes when the message ar
   const t = [...store.world.tasks.values()].find((x) => x.title.startsWith('Where do we round prices')), c = new store.Chat(t)
   assert.ok(await c.recheck(), 'read')
   const me = c.events.findLast((e) => e.type === 'message.user'), ago = (ms) => new Date(Date.now() + ms).toISOString()
-  const unsure = (o) => ({ key: 'u' + Math.random(), text: me.data.text, files: me.data.files, at: ago(-1000), waits: false, when: 'now', ...o, failed: { why: 'Savrion’s engine was restarted', tries: 1, last: ago(-500), unsure: true, ...o.failed } })
+  const unsure = (o) => ({ key: 'u' + Math.random(), text: me.data.text, files: me.data.files, at: ago(-1000), waits: false, when: 'now', ...o, failed: { why: 'Jetto’s engine was restarted', tries: 1, last: ago(-500), unsure: true, ...o.failed } })
   // It came in before the failure did: no card at all.
   c.unsent(unsure({ seq: me.seq - 1 })); assert.deepEqual(c.mine, [])
   // Nothing newer in the chat, and no reading since the failure: nobody can tell yet, also after a restart of the window.
@@ -1340,7 +1340,7 @@ test('a kept first message finds only the task it started', async () => {
     // Older, in another folder, minutes later, or for another agent: no task began with it, so it wasn't sent.
     assert.equal(startedBy({ ...copy, where: { project: 'p1', agent: 'claude' } }), null, 'older, other folder, too late or other agent')
     world.tasks.delete('codex')
-    // A task from that moment and place with other words, maybe renamed since, or one deleted since: Savrion can't tell.
+    // A task from that moment and place with other words, maybe renamed since, or one deleted since: Jetto can't tell.
     task('gone', 'On mobile, the menu covers the headline and everything below…', at + 2000, { deleted: new Date(at).toISOString() })
     assert.equal(startedBy(copy), undefined, 'deleted since')
     world.tasks.delete('gone')
@@ -1379,7 +1379,7 @@ test('a kept first message finds its task by the send ID first', async () => {
     const { id: _, ...noId } = copy
     assert.equal(startedBy(noId)?.id, 'older-engine', 'a copy from before send IDs')
     world.tasks.set('older-engine', { ...world.tasks.get('older-engine'), title: 'Something else' })
-    assert.equal(startedBy(copy), undefined, 'a renamed task without an ID: Savrion can’t tell')
+    assert.equal(startedBy(copy), undefined, 'a renamed task without an ID: Jetto can’t tell')
     task('by-id', 'Something else too', at + 1500, { send: 'send-1', deleted: new Date(at + 9000).toISOString() })
     assert.equal(startedBy(copy)?.id, 'by-id', 'the ID is sure, even for a deleted task')
     world.ready = false

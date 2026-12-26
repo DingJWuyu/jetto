@@ -33,7 +33,7 @@ function linked(name, command = 0xc) {
   b.write(name, 80 + offset)
   return b
 }
-function fat(name = 'savrion') {
+function fat(name = 'jetto') {
   const b = Buffer.alloc(12288)
   ;[0xcafebabe, 2, intel, 3, 4096, 96, 12, arm, 0, 8192, 96, 12]
     .forEach((value, i) => b.writeUInt32BE(value, 4 * i))
@@ -59,22 +59,22 @@ function png() {
 function fixture(t) {
   const root = mkdtempSync(join(import.meta.dirname, '.fixture-'))
   t.after(() => rmSync(root, { recursive: true, force: true }))
-  const bin = join(root, 'two programs é'), out = join(root, 'Savrion.app')
+  const bin = join(root, 'two programs é'), out = join(root, 'Jetto.app')
   const file = (name) => join(out, 'Contents', name)
   const desktop = join(root, 'apps/desktop')
   mkdirSync(join(desktop, 'icons'), { recursive: true })
   mkdirSync(join(root, 'packaging'))
   mkdirSync(bin)
   writeFileSync(join(desktop, 'icons/icon.png'), png())
-  writeFileSync(join(desktop, 'tauri.conf.json'), JSON.stringify({ productName: 'Savrion', identifier: 'dev.savrion.desktop' }))
+  writeFileSync(join(desktop, 'tauri.conf.json'), JSON.stringify({ productName: 'Jetto', identifier: 'dev.jetto.desktop' }))
   writeFileSync(join(root, 'Cargo.toml'), '[workspace.package]\r\nversion = "0.12.3"\r\n')
   writeFileSync(join(root, 'LICENSE'), 'Synthetic licence')
   writeFileSync(join(root, 'packaging/notices.txt'), 'Synthetic notices')
-  writeFileSync(join(bin, 'savrion'), thin())
-  writeFileSync(join(bin, 'savrion-engine'), thin(arm, 0x0c0102))
+  writeFileSync(join(bin, 'jetto'), thin())
+  writeFileSync(join(bin, 'jetto-engine'), thin(arm, 0x0c0102))
   const speech = thin(arm, 0x0b0000)
   speech.write('speech', 80)
-  writeFileSync(join(bin, 'savrion-dictation'), speech)
+  writeFileSync(join(bin, 'jetto-dictation'), speech)
   writeFileSync(join(bin, 'not-requested'), 'unrelated')
   return { root, bin, out, file }
 }
@@ -85,21 +85,21 @@ test('assembles a Finder bundle with its engine and speech program beside the de
   assert.deepEqual(mac.check(f).architectures, ['arm64'])
   const plist = readFileSync(f.file('Info.plist'), 'utf8')
   for (const [k, v] of Object.entries({
-    CFBundleExecutable: 'savrion', CFBundleName: 'Savrion', CFBundlePackageType: 'APPL',
-    CFBundleIdentifier: 'dev.savrion.desktop', CFBundleShortVersionString: '0.12.3',
-    CFBundleVersion: '0.12.3', LSMinimumSystemVersion: '12.1.2', CFBundleIconFile: 'Savrion.icns',
+    CFBundleExecutable: 'jetto', CFBundleName: 'Jetto', CFBundlePackageType: 'APPL',
+    CFBundleIdentifier: 'dev.jetto.desktop', CFBundleShortVersionString: '0.12.3',
+    CFBundleVersion: '0.12.3', LSMinimumSystemVersion: '12.1.2', CFBundleIconFile: 'Jetto.icns',
   })) assert.ok(plist.includes('<key>' + k + '</key><string>' + v + '</string>'), k)
   assert.match(plist, /<key>NSMicrophoneUsageDescription<\/key><string>[^<]+<\/string>/)
   for (const place of ['DocumentsFolder', 'DesktopFolder', 'DownloadsFolder', 'RemovableVolumes', 'NetworkVolumes'])
     assert.match(plist, new RegExp('<key>NS' + place + 'UsageDescription</key><string>So agents can [^<&]+</string>'), place)
   assert.ok(!plist.includes(f.root))
-  assert.deepEqual(readdirSync(f.file('MacOS')).sort(), ['savrion', 'savrion-dictation', 'savrion-engine'])
-  for (const program of ['savrion', 'savrion-engine', 'savrion-dictation']) {
+  assert.deepEqual(readdirSync(f.file('MacOS')).sort(), ['jetto', 'jetto-dictation', 'jetto-engine'])
+  for (const program of ['jetto', 'jetto-engine', 'jetto-dictation']) {
     const path = f.file('MacOS/' + program)
     assert.deepEqual(readFileSync(path), readFileSync(join(f.bin, program)))
     if (process.platform !== 'win32') assert.equal(statSync(path).mode & 0o7777, 0o755)
   }
-  const icon = readFileSync(f.file('Resources/Savrion.icns'))
+  const icon = readFileSync(f.file('Resources/Jetto.icns'))
   assert.equal(icon.toString('ascii', 0, 4), 'icns')
   assert.equal(icon.readUInt32BE(4), icon.length)
   assert.equal(icon.toString('ascii', 8, 12), 'ic08')
@@ -127,7 +127,7 @@ test('the oldest macOS is the same in the message, the page, the program for spe
 test('only the program for speech may need a newer macOS than the app says', t => {
   const f = fixture(t), speech = thin(arm, 0x0d0300)
   speech.write('speech', 80)
-  writeFileSync(join(f.bin, 'savrion-dictation'), speech)
+  writeFileSync(join(f.bin, 'jetto-dictation'), speech)
   mac.build(f)
   assert.match(readFileSync(f.file('Info.plist'), 'utf8'), /<key>LSMinimumSystemVersion<\/key><string>12\.1\.2<\/string>/)
 })
@@ -179,7 +179,7 @@ test('check refuses writable bundle directories without repairing them', { skip:
 
 test('prepared Mac notices accompany the project notices in a universal build', t => {
   const f = fixture(t)
-  for (const name of ['savrion', 'savrion-engine', 'savrion-dictation']) writeFileSync(join(f.bin, name), fat(name))
+  for (const name of ['jetto', 'jetto-engine', 'jetto-dictation']) writeFileSync(join(f.bin, name), fat(name))
   const notices = join(f.root, 'mac-extra.txt')
   writeFileSync(notices, 'Additional Mac licences')
   mac.build({ ...f, notices })
@@ -195,8 +195,8 @@ test('accepts a legacy Intel deployment target from LC_VERSION_MIN_MACOSX', t =>
   b.writeUInt32LE(16, 36)
   b.writeUInt32LE(0x0a0f00, 40)
   b.copy(b, 48, 56, 80)
-  for (const name of ['savrion', 'savrion-engine', 'savrion-dictation']) {
-    b.fill(0, 80).write(name.slice(0, 16).replace('savrion-', ''), 80)
+  for (const name of ['jetto', 'jetto-engine', 'jetto-dictation']) {
+    b.fill(0, 80).write(name.slice(0, 16).replace('jetto-', ''), 80)
     writeFileSync(join(f.bin, name), b)
   }
   assert.deepEqual(mac.build(f).architectures, ['x86_64'])
@@ -207,67 +207,67 @@ test('rejects an arm64e engine paired with a generic arm64 desktop', t => {
   const f = fixture(t)
   const engine = thin(arm, 0x0c0102)
   engine.writeUInt32LE(2, 8)
-  writeFileSync(join(f.bin, 'savrion-engine'), engine)
+  writeFileSync(join(f.bin, 'jetto-engine'), engine)
   assert.throws(() => mac.build(f), /CPU subtype/)
   assert.equal(existsSync(f.out), false)
 })
 
 test('rejects an Intel universal entry whose subtype differs from its slice', t => {
   const f = fixture(t)
-  const engine = fat('savrion-engine')
+  const engine = fat('jetto-engine')
   engine.writeUInt32BE(8, 12) // x86_64h in the table, generic x86_64 in the slice.
-  writeFileSync(join(f.bin, 'savrion'), fat())
-  writeFileSync(join(f.bin, 'savrion-dictation'), fat('savrion-dictation'))
-  writeFileSync(join(f.bin, 'savrion-engine'), engine)
+  writeFileSync(join(f.bin, 'jetto'), fat())
+  writeFileSync(join(f.bin, 'jetto-dictation'), fat('jetto-dictation'))
+  writeFileSync(join(f.bin, 'jetto-engine'), engine)
   assert.throws(() => mac.build(f), /CPU subtype/)
   assert.equal(existsSync(f.out), false)
 })
 
 test('Intel capability bits do not change the CPU subtype', t => {
   const f = fixture(t)
-  const engine = fat('savrion-engine')
+  const engine = fat('jetto-engine')
   engine.writeUInt32LE(0x80000003, 4096 + 8)
-  writeFileSync(join(f.bin, 'savrion-dictation'), fat('savrion-dictation'))
-  writeFileSync(join(f.bin, 'savrion'), fat())
-  writeFileSync(join(f.bin, 'savrion-engine'), engine)
+  writeFileSync(join(f.bin, 'jetto-dictation'), fat('jetto-dictation'))
+  writeFileSync(join(f.bin, 'jetto'), fat())
+  writeFileSync(join(f.bin, 'jetto-engine'), engine)
   assert.deepEqual(mac.build(f).architectures, ['arm64', 'x86_64'])
 })
 
 test('rejects a second copy of the desktop in place of its engine', t => {
   const f = fixture(t)
-  copyFileSync(join(f.bin, 'savrion'), join(f.bin, 'savrion-engine'))
+  copyFileSync(join(f.bin, 'jetto'), join(f.bin, 'jetto-engine'))
   assert.throws(() => mac.build(f), /identical.*arm64/)
   assert.equal(existsSync(f.out), false)
 })
 
 test('rejects a universal bundle even when only the Intel slice is duplicated', t => {
-  const f = fixture(t), desktop = fat(), engine = fat('savrion-engine')
+  const f = fixture(t), desktop = fat(), engine = fat('jetto-engine')
   desktop.copy(engine, 4096, 4096, 4096 + 96)
-  writeFileSync(join(f.bin, 'savrion-dictation'), fat('savrion-dictation'))
-  writeFileSync(join(f.bin, 'savrion'), desktop)
-  writeFileSync(join(f.bin, 'savrion-engine'), engine)
+  writeFileSync(join(f.bin, 'jetto-dictation'), fat('jetto-dictation'))
+  writeFileSync(join(f.bin, 'jetto'), desktop)
+  writeFileSync(join(f.bin, 'jetto-engine'), engine)
   assert.throws(() => mac.build(f), /identical.*x86_64/)
   assert.equal(existsSync(f.out), false)
 })
 
 for (const [label, change] of [
   ['missing engine', f => {
-    renameSync(join(f.bin, 'savrion-engine'), join(f.bin, 'old-engine'))
-    assert.deepEqual(readdirSync(f.bin).sort(), ['not-requested', 'old-engine', 'savrion', 'savrion-dictation'])
+    renameSync(join(f.bin, 'jetto-engine'), join(f.bin, 'old-engine'))
+    assert.deepEqual(readdirSync(f.bin).sort(), ['jetto', 'jetto-dictation', 'not-requested', 'old-engine'])
   }],
-  ['missing speech program', f => renameSync(join(f.bin, 'savrion-dictation'), join(f.bin, 'old-speech'))],
-  ['engine in place of the speech program', f => copyFileSync(join(f.bin, 'savrion-engine'), join(f.bin, 'savrion-dictation'))],
+  ['missing speech program', f => renameSync(join(f.bin, 'jetto-dictation'), join(f.bin, 'old-speech'))],
+  ['engine in place of the speech program', f => copyFileSync(join(f.bin, 'jetto-engine'), join(f.bin, 'jetto-dictation'))],
   ['empty notices', f => writeFileSync(join(f.root, 'packaging/notices.txt'), '  ')],
   ['missing licence', f => rmSync(join(f.root, 'LICENSE'))],
   ['invalid version', f => writeFileSync(join(f.root, 'Cargo.toml'), '[workspace.package]\nversion = "1.0&"')],
   ['wrong icon size', f => { const b = png(); b.writeUInt32BE(64, 16); writeFileSync(join(f.root, 'apps/desktop/icons/icon.png'), b) }],
-  ['Windows executable', f => writeFileSync(join(f.bin, 'savrion'), 'MZ')],
-  ['mismatched architecture', f => writeFileSync(join(f.bin, 'savrion-engine'), thin(intel))],
-  ['iOS executable', f => writeFileSync(join(f.bin, 'savrion-engine'), thin(arm, 0x0b0000, 2))],
-  ['dynamic library', f => { const b = thin(); b.writeUInt32LE(6, 12); writeFileSync(join(f.bin, 'savrion'), b) }],
-  ['truncated load commands', f => writeFileSync(join(f.bin, 'savrion'), thin().subarray(0, 60))],
+  ['Windows executable', f => writeFileSync(join(f.bin, 'jetto'), 'MZ')],
+  ['mismatched architecture', f => writeFileSync(join(f.bin, 'jetto-engine'), thin(intel))],
+  ['iOS executable', f => writeFileSync(join(f.bin, 'jetto-engine'), thin(arm, 0x0b0000, 2))],
+  ['dynamic library', f => { const b = thin(); b.writeUInt32LE(6, 12); writeFileSync(join(f.bin, 'jetto'), b) }],
+  ['truncated load commands', f => writeFileSync(join(f.bin, 'jetto'), thin().subarray(0, 60))],
   ['overlapping slices', f => {
-    for (const name of ['savrion', 'savrion-engine', 'savrion-dictation']) {
+    for (const name of ['jetto', 'jetto-engine', 'jetto-dictation']) {
       const b = fat(name)
       b.writeUInt32BE(4096, 36)
       writeFileSync(join(f.bin, name), b)
@@ -281,13 +281,13 @@ for (const [label, change] of [
 })
 
 for (const [source, path, command] of [
-  ['savrion', '/opt/homebrew/opt/dependency/lib/libexample.dylib', 0xc],
-  ['savrion-engine', '/usr/local/lib/libexample.dylib', 0xc],
-  ['savrion', '/Library/Developer/CommandLineTools/usr/lib/libexample.dylib', 0x8000001f],
-  ['savrion-engine', '@executable_path/../Frameworks/libexample.dylib', 0x20],
-  ['savrion', '@rpath/libexample.dylib', 0x80000023],
-  ['savrion-engine', '/usr/lib/../../opt/libexample.dylib', 0xc],
-  ['savrion', '/opt/local/dyld', 0xe],
+  ['jetto', '/opt/homebrew/opt/dependency/lib/libexample.dylib', 0xc],
+  ['jetto-engine', '/usr/local/lib/libexample.dylib', 0xc],
+  ['jetto', '/Library/Developer/CommandLineTools/usr/lib/libexample.dylib', 0x8000001f],
+  ['jetto-engine', '@executable_path/../Frameworks/libexample.dylib', 0x20],
+  ['jetto', '@rpath/libexample.dylib', 0x80000023],
+  ['jetto-engine', '/usr/lib/../../opt/libexample.dylib', 0xc],
+  ['jetto', '/opt/local/dyld', 0xe],
 ]) test('rejects a machine-specific dependency in ' + source + ' at ' + path, t => {
   const f = fixture(t)
   writeFileSync(join(f.bin, source), linked(path, command))
@@ -297,18 +297,18 @@ for (const [source, path, command] of [
 
 test('accepts system libraries, frameworks and the macOS loader', t => {
   const f = fixture(t)
-  for (const [name, path] of [['savrion', '/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit'],
-    ['savrion-engine', '/usr/lib/libSystem.B.dylib']]) writeFileSync(join(f.bin, name), linked(path))
+  for (const [name, path] of [['jetto', '/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit'],
+    ['jetto-engine', '/usr/lib/libSystem.B.dylib']]) writeFileSync(join(f.bin, name), linked(path))
   mac.build(f)
   mac.check(f)
-  writeFileSync(join(f.bin, 'savrion-engine'), linked('/usr/lib/dyld', 0xe))
+  writeFileSync(join(f.bin, 'jetto-engine'), linked('/usr/lib/dyld', 0xe))
   assert.throws(() => mac.check(f), /Bundle differs/)
 })
 
 test('requires a terminated dependency name inside its own load command', t => {
   const f = fixture(t), b = linked('/usr/lib/libSystem.B.dylib')
   b.fill(65, 80 + 24, b.readUInt32LE(64))
-  writeFileSync(join(f.bin, 'savrion'), b)
+  writeFileSync(join(f.bin, 'jetto'), b)
   assert.throws(() => mac.build(f), /dependency/)
 })
 
@@ -317,7 +317,7 @@ test('the checked-in Mac icon source fits the packaged ICNS representation', t =
   const asset = readFileSync(new URL('../../apps/desktop/icons/icon.png', import.meta.url))
   writeFileSync(join(f.root, 'apps/desktop/icons/icon.png'), asset)
   mac.build(f)
-  assert.deepEqual(readFileSync(f.file('Resources/Savrion.icns')).subarray(16), asset)
+  assert.deepEqual(readFileSync(f.file('Resources/Jetto.icns')).subarray(16), asset)
 })
 
 test('an existing app and its contents stay untouched', t => {
@@ -332,16 +332,16 @@ test('an existing app and its contents stay untouched', t => {
 test('check detects a changed executable, missing notice, modified plist and unexpected files', t => {
   const f = fixture(t)
   mac.build(f)
-  for (const path of ['Info.plist', 'MacOS/savrion-engine', 'MacOS/savrion-dictation', 'Resources/third-party.txt']) {
+  for (const path of ['Info.plist', 'MacOS/jetto-engine', 'MacOS/jetto-dictation', 'Resources/third-party.txt']) {
     const old = readFileSync(f.file(path))
     writeFileSync(f.file(path), 'changed')
     assert.throws(() => mac.check(f))
     writeFileSync(f.file(path), old)
   }
   if (process.platform !== 'win32') {
-    chmodSync(f.file('MacOS/savrion'), 0o644)
+    chmodSync(f.file('MacOS/jetto'), 0o644)
     assert.throws(() => mac.check(f))
-    chmodSync(f.file('MacOS/savrion'), 0o755)
+    chmodSync(f.file('MacOS/jetto'), 0o755)
   }
   writeFileSync(f.file('Resources/unexpected'), 'extra')
   assert.throws(() => mac.check(f))
@@ -376,7 +376,7 @@ test('the CLI assembles and rechecks the synthetic bundle, never signing or star
   assert.match(built.stdout, /Mac dependency notices are pending/)
   assert.equal(cli('check').status, 0)
   assert.equal(cli('build').status, 1)
-  writeFileSync(f.file('MacOS/savrion'), 'edited')
+  writeFileSync(f.file('MacOS/jetto'), 'edited')
   assert.equal(cli('check').status, 1)
 })
 
@@ -403,12 +403,12 @@ test('Applications accepts a shared app root while keeping private and staging r
     assert.equal(statSync(f.out).mode & 0o7777, 0o755)
     assert.throws(() => mac.check(f), /directory permissions/)
   }
-  const install = join(f.root, 'Applications', 'Savrion.app')
+  const install = join(f.root, 'Applications', 'Jetto.app')
   mkdirSync(join(f.root, 'Applications'))
   drag(f.out, install)
   const installed = { ...shared, out: install }
   mac.check(installed)
-  for (const program of ['savrion', 'savrion-engine', 'savrion-dictation']) {
+  for (const program of ['jetto', 'jetto-engine', 'jetto-dictation']) {
     const path = join(install, 'Contents/MacOS', program)
     assert.deepEqual(readFileSync(path), readFileSync(join(f.bin, program)))
     if (process.platform !== 'win32') assert.equal(statSync(path).mode & 0o7777, 0o755)

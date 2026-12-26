@@ -26,7 +26,7 @@ let keys = 0
 export class Page {
   url = ''; file: string | null = null; title = ''; loading = false; error: string | null = null; back = false; forward = false
   alive = false; opening = false; asked = 0; lines: Line[] = []
-  zoom = 1; size: 'full' | 'tablet' | 'phone' = 'full'; scheme: 'savrion' | 'light' | 'dark' = 'savrion'
+  zoom = 1; size: 'full' | 'tablet' | 'phone' = 'full'; scheme: 'jetto' | 'light' | 'dark' = 'jetto'
   /// How much the page is made smaller to fit a size of a phone. The zoom that you chose comes on top of it.
   fit = 1
   picture: { src: string; at: number } | null = null

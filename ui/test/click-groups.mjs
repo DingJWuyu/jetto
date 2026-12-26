@@ -30,7 +30,7 @@ const group = (list ? part : mode) ?? '0/1'
 const [index, count] = group.split('/').map(Number)
 if (!/^\d+\/\d+$/.test(group) || index >= count || count > tests.length) throw Error('Invalid click test group')
 // edge.mjs writes this file when the browser itself reports net::ERR_NO_BUFFER_SPACE.
-const mark = join(tmpdir(), `savrion-no-room-${process.pid}`)
+const mark = join(tmpdir(), `jetto-no-room-${process.pid}`)
 for (const name of tests.filter((_, n) => n % count === index)) {
   const file = 'test/' + name + '.mjs'
   console.log(file)

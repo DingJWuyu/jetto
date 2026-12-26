@@ -59,7 +59,7 @@ impl Hold {
                     std::thread::sleep(Duration::from_millis(15));
                 }
                 Err(e) => {
-                    return Err(other("Savrion can't use its own folder.", format!("{}: {e}", path.display())));
+                    return Err(other("Jetto can't use its own folder.", format!("{}: {e}", path.display())));
                 }
             }
         }
@@ -77,7 +77,7 @@ pub struct Programs {
 
 /// For tests: as on a computer without Git.
 fn without() -> bool {
-    std::env::var_os("SAVRION_NO_GIT").is_some_and(|f| Path::new(&f).exists())
+    std::env::var_os("JETTO_NO_GIT").is_some_and(|f| Path::new(&f).exists())
 }
 
 #[derive(Clone)]
@@ -137,7 +137,7 @@ fn check_version(user: &Path, says: &str) -> Result<Offline, Problem> {
         _ => {}
     }
     let text = format!(
-        "Savrion needs Git 2.43 or newer. It found {}. Update that copy or put the newer Git first in PATH and restart Savrion.",
+        "Jetto needs Git 2.43 or newer. It found {}. Update that copy or put the newer Git first in PATH and restart Jetto.",
         user.display()
     );
     Err(problem(ProblemKind::GitMissing, &text, found_as(user, says)))
@@ -170,7 +170,7 @@ fn stays_offline(git: Run, user: &Path, home: &Path) -> Result<Option<bool>, Pro
     // Not about this Git. Still of this kind: a chat without a project goes on without Git.
     let made = made.map_err(|p| {
         let text = format!(
-            "Savrion couldn't try out Git in {}, because it can't write in its own folder. Is the disk full?",
+            "Jetto couldn't try out Git in {}, because it can't write in its own folder. Is the disk full?",
             user.display()
         );
         problem(ProblemKind::GitMissing, &text, p.detail)
@@ -195,13 +195,13 @@ fn stays_offline(git: Run, user: &Path, home: &Path) -> Result<Option<bool>, Pro
 }
 
 impl Programs {
-    /// Never fails: without Git, Savrion still works for chats without a project. Every call then says what is missing, and
+    /// Never fails: without Git, Jetto still works for chats without a project. Every call then says what is missing, and
     /// looks again, so it works right after Git is installed.
     pub fn new(empty: PathBuf) -> Programs {
         Programs { found: Mutex::default(), refused: Mutex::default(), empty }
     }
 
-    /// If there is a Git that Savrion can work with.
+    /// If there is a Git that Jetto can work with.
     pub fn ready(&self) -> Result<(), Problem> {
         self.get().map(drop)
     }
@@ -232,7 +232,7 @@ impl Programs {
                 Some(false) => *refused = Some(this),
                 None => {
                     let text = format!(
-                        "Savrion couldn't try out Git in {}. Check again, or install Git 2.45.1 or newer.",
+                        "Jetto couldn't try out Git in {}. Check again, or install Git 2.45.1 or newer.",
                         user.display()
                     );
                     return Err(problem(ProblemKind::GitMissing, &text, None));
@@ -246,7 +246,7 @@ impl Programs {
         // Never one in a folder of an agent.
         let user = if without() { None } else { computer::git() };
         let Some(user) = user else {
-            let text = "Git isn't installed on this computer. Savrion needs it for projects.";
+            let text = "Git isn't installed on this computer. Jetto needs it for projects.";
             return Err(problem(ProblemKind::GitMissing, text, None));
         };
         let home = self.empty.parent().unwrap_or(&self.empty);
@@ -298,10 +298,10 @@ impl Programs {
             .env("GIT_CONFIG_GLOBAL", &self.empty)
             .env("GIT_CONFIG_NOSYSTEM", "1")
             .env("GIT_ATTR_NOSYSTEM", "1")
-            .env("GIT_AUTHOR_NAME", "Savrion")
-            .env("GIT_AUTHOR_EMAIL", "savrion@localhost")
-            .env("GIT_COMMITTER_NAME", "Savrion")
-            .env("GIT_COMMITTER_EMAIL", "savrion@localhost")
+            .env("GIT_AUTHOR_NAME", "Jetto")
+            .env("GIT_AUTHOR_EMAIL", "jetto@localhost")
+            .env("GIT_COMMITTER_NAME", "Jetto")
+            .env("GIT_COMMITTER_EMAIL", "jetto@localhost")
             .set("core.fscache", "true")
             .set("core.safecrlf", "false")
             .set("core.filemode", if windows { "false" } else { "true" })
@@ -516,7 +516,7 @@ impl<'a> Run<'a> {
         new: &str,
         checkout: impl FnOnce() -> Result<(), Problem>,
     ) -> Result<(), Problem> {
-        let mut run = self.args(["update-ref", "-m", "Savrion: merge", "--stdin"]).input(Vec::new());
+        let mut run = self.args(["update-ref", "-m", "Jetto: merge", "--stdin"]).input(Vec::new());
         let hold = run.hold.expect("the project stays locked during checkout");
         let before = run.before();
         let (mut child, ours) = run.start()?;
@@ -753,9 +753,9 @@ impl<'a> Run<'a> {
 
 /// How long a Git that goes to the internet may say nothing. GitHub itself ends a connection sooner than this, so it's only
 /// for what hangs for good: a program for the sign-in that waits for someone, a VPN that swallows everything.
-/// `SAVRION_SILENT` (milliseconds) is for tests.
+/// `JETTO_SILENT` (milliseconds) is for tests.
 pub(crate) fn patience() -> Duration {
-    let said = std::env::var("SAVRION_SILENT").ok().and_then(|s| s.parse().ok());
+    let said = std::env::var("JETTO_SILENT").ok().and_then(|s| s.parse().ok());
     Duration::from_millis(said.unwrap_or(180_000))
 }
 
@@ -765,7 +765,7 @@ fn no_answer(most: Duration) -> Problem {
         s => format!("{} minutes", s.div_ceil(60)),
     };
     let text = format!(
-        "Git got no answer for {long}, so Savrion ended it. Check your internet connection or VPN, then try again."
+        "Git got no answer for {long}, so Jetto ended it. Check your internet connection or VPN, then try again."
     );
     problem(ProblemKind::Offline, &text, None)
 }
@@ -942,7 +942,7 @@ mod tests {
         std::fs::write(&empty, "").unwrap();
         let git = computer::git().unwrap();
         let ask = || Run::new(Ok(&git), dir.path(), &empty);
-        let old = std::env::var_os("SAVRION_TEST_OLD_GIT").is_some();
+        let old = std::env::var_os("JETTO_TEST_OLD_GIT").is_some();
         assert_eq!(stays_offline(ask(), &git, dir.path()).unwrap(), Some(!old));
         // How every Git without the switch behaves.
         let without = ask().env("GIT_NO_LAZY_FETCH", "0");

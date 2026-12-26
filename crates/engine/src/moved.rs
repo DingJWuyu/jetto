@@ -29,7 +29,7 @@ fn write(e: &Engine, all: &Moved) -> Result<(), Problem> {
     computer::save(&file(e), &json).map_err(disk)
 }
 
-/// The number of the project in this folder, also when it was taken out of Savrion.
+/// The number of the project in this folder, also when it was taken out of Jetto.
 pub fn number_of(e: &Engine, folder: &str) -> Result<Id, Problem> {
     let own = project_id(folder);
     let mut all = read(e);

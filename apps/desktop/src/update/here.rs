@@ -166,7 +166,7 @@ pub enum Miss {
     Away,
     /// It broke off, or the answer wasn't the file.
     Broken,
-    /// It isn't what the makers of Savrion signed.
+    /// It isn't what the makers of Jetto signed.
     Wrong,
     /// What came in couldn't be kept.
     Kept(io::Error),
@@ -195,7 +195,7 @@ pub fn get(address: &str, mut take: impl FnMut(&[u8]) -> io::Result<()>) -> Resu
         return Err(Miss::Broken);
     }
     let text = |s: &str| wide(s.as_ref());
-    let (name, host, verb, path) = (text("Savrion"), text(host), text("GET"), text(url.path()));
+    let (name, host, verb, path) = (text("Jetto"), text(host), text("GET"), text(url.path()));
     // SAFETY: all texts end with a 0 and live until the end, every handle is closed in the right order, and each length is that
     // of the memory next to it.
     unsafe {
@@ -284,25 +284,23 @@ mod tests {
     use std::net::TcpListener;
 
     /// Made once with Node, as packaging/release.mjs does. The other half of this key is nowhere.
-    const KEY: &str = "dcf14bc075d7a28c74a74b04f3a0426a4b11edcfb8ec5c20d43ed7f5e209f318f6a1777688b5960dbd51f135e9cf88644819407d032b1c5b5687005f9a304085";
-    const SIGNATURE: &str = "5b13ce4af9e9c52d9854a9e5498262f86c888524ffaf72c2e745fb07ea1584bab3b1927e7162f2a65f84000c98fa37d822a9421dfaa48f1706ffd1f849b057a1";
+    const KEY: &str = "e5f99ddf149d0890e6e7bb7f1bec1da7766382c394bae1ede3c2825bd98905e0016c461ab26ce401172c042aee83dc52129fbafc110b73370d77330a3d81e7de";
+    const SIGNATURE: &str = "52beea8554544e953baeb8ffb396621af9693fcf56f38a824bf2e99d087ceb1315760615ee3ed7a32938025837c2acbcba391bbe08ddd49954d2a2f550f94810";
 
     #[test]
     fn a_signature_of_node_counts_and_nothing_else() {
         let other = |text: &str| {
             text.replacen(&text[..1], if text.starts_with('1') { "2" } else { "1" }, 1)
         };
-        assert!(signed(KEY, b"Savrion 0.2.0", SIGNATURE));
-        assert!(!signed(KEY, b"Savrion 0.2.1", SIGNATURE));
-        assert!(!signed(KEY, b"Savrion 0.2.0", &other(SIGNATURE)));
+        assert!(signed(KEY, b"Jetto 0.2.0", SIGNATURE));
+        assert!(!signed(KEY, b"Jetto 0.2.1", SIGNATURE));
+        assert!(!signed(KEY, b"Jetto 0.2.0", &other(SIGNATURE)));
         assert!(
-            !signed(&other(KEY), b"Savrion 0.2.0", SIGNATURE),
+            !signed(&other(KEY), b"Jetto 0.2.0", SIGNATURE),
             "another key, or no point at all"
         );
         for bad in ["", "00", &"0".repeat(128), &"zz".repeat(64)] {
-            assert!(
-                !signed(KEY, b"Savrion 0.2.0", bad) && !signed(bad, b"Savrion 0.2.0", SIGNATURE)
-            );
+            assert!(!signed(KEY, b"Jetto 0.2.0", bad) && !signed(bad, b"Jetto 0.2.0", SIGNATURE));
         }
         let mut sum = Sum::new().unwrap();
         sum.add(b"ab");
@@ -353,7 +351,7 @@ mod tests {
             ["GET /list.txt HTTP/1.1", "Connection", "User-Agent", "Host"],
             "{asked}"
         );
-        assert!(asked.contains("User-Agent: Savrion\r\n"), "{asked}");
+        assert!(asked.contains("User-Agent: Jetto\r\n"), "{asked}");
 
         let (at, _t) =
             server("HTTP/1.1 404 Not Found\r\nContent-Length: 5\r\nConnection: close\r\n\r\nhello");

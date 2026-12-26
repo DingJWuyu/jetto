@@ -10,7 +10,7 @@ import { bigPanel, showFile, tabs } from './ui'
 /// A web page from a file, as it looks. It stands in a frame that can't reach the app, without scripts and without the internet. When the
 /// page wants one of those, a line above it says so and you can allow it for as long as you look at it. The rules themselves are
 /// in see.rs: what is said here only decides what is asked for.
-type FromPage = { savrion?: 'page'; held?: 'script' | 'net'; link?: string; esc?: boolean; here?: boolean | number; ready?: boolean; failed?: boolean }
+type FromPage = { jetto?: 'page'; held?: 'script' | 'net'; link?: string; esc?: boolean; here?: boolean | number; ready?: boolean; failed?: boolean }
 
 /// More messages than this in a second, or more milliseconds of it to read them, and the page is only there to hold the app up.
 const MOST = 200, BUSY = 300
@@ -37,7 +37,7 @@ export default function Page({ path, size, stamp, add }: Seen) {
       else if (++s.n > MOST || s.ms > BUSY) { clearTimeout(later.current); return flushSync(() => { setSrc(null); setNo('This page sent too much at once, so it was closed.') }) }
       const m = e.data
       sent.current.ms += performance.now() - now
-      if (m?.savrion !== 'page') return
+      if (m?.jetto !== 'page') return
       if (m.here === true) setThere(true)
       else if (typeof m.here === 'number') { if (!asked.current.open.delete(m.here)) return; heard.current = now; clearTimeout(later.current); if (m.ready) setThere(true) }
       else if (m.failed) { clearTimeout(later.current); setSrc(null); setNo('This page can’t be shown here.') }
@@ -73,7 +73,7 @@ export default function Page({ path, size, stamp, add }: Seen) {
   const once = see?.alone ? ' Once scripts run, the page can let a website know that you opened it.' : ''
   const script = held.script && !allow.scripts, net = held.net && !allow.net, says = script && net ? `Scripts and the internet are off for this page.${once}` : script ? `Scripts are off for this page.${once}` : 'This page wants something from the internet. That’s off.'
   return <>{(script || net) && !no && <div className="see-l" role="status"><Icon n="shield-check" z={14} /><span>{says}</span>
-    <div>{script && (see?.alone ? <B k="gho" h={26} title="Only for this page, until you close it. They can’t reach your files or Savrion." onClick={() => setAllow((a) => ({ ...a, scripts: true }))}>Run scripts</B> : <B k="gho" h={26} icon="external-link" title="On this system scripts only run in your browser" onClick={() => openOwn(task, path)}>Open in your browser</B>)}
+    <div>{script && (see?.alone ? <B k="gho" h={26} title="Only for this page, until you close it. They can’t reach your files or Jetto." onClick={() => setAllow((a) => ({ ...a, scripts: true }))}>Run scripts</B> : <B k="gho" h={26} icon="external-link" title="On this system scripts only run in your browser" onClick={() => openOwn(task, path)}>Open in your browser</B>)}
     {net && <B k="gho" h={26} icon="globe" title="Only for this page, until you close it. Sites can see that you opened it." onClick={() => setAllow((a) => ({ ...a, net: true }))}>Allow internet</B>}</div></div>}
     <div className="see-in">{src && !no && <iframe key={src} ref={el} className="see-f fp-s" src={src} sandbox="allow-scripts" referrerPolicy="no-referrer" onLoad={loaded} title={nameOf(path)} style={{ background: '#fff' }} />}
       {(no || !there) && <div className="see-over">{no ? <No path={path} more={allow.scripts && <B onClick={() => { setNo(null); setSrc(null); setAllow({ scripts: false, net: false }) }}>Show without scripts</B>}>{no}</No> : <div className="fp-g"><Ghost n={8} /></div>}</div>}</div>

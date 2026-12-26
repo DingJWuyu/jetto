@@ -170,7 +170,7 @@ fn the_list_says_what_each_one_does() {
         again.working().map(|s| s.id.as_str()).collect::<Vec<_>>(),
         ["b"]
     );
-    // Savrion ended before it was done.
+    // Jetto ended before it was done.
     assert_eq!(again.list(false)[1].state, SubagentState::Stopped);
 }
 

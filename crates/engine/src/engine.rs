@@ -95,7 +95,7 @@ pub struct Engine {
     pub serving: task::programs::Serving,
     /// An agent for the task that the user is writing now.
     pub spare: crate::spare::Spare,
-    /// The plan of the test agent with `--fake`, as `SAVRION_FAKE_LIMITS` says.
+    /// The plan of the test agent with `--fake`, as `JETTO_FAKE_LIMITS` says.
     pub pretend: Vec<Limit>,
 }
 
@@ -144,18 +144,15 @@ impl Asker {
 impl Drop for Asker {
     fn drop(&mut self) {
         if !self.replied {
-            self.send(Err(problem(
-                "Savrion couldn't do this. Try it again.",
-                None,
-            )));
+            self.send(Err(problem("Jetto couldn't do this. Try it again.", None)));
         }
     }
 }
 
-/// A problem with Savrion's own files.
+/// A problem with Jetto's own files.
 pub fn disk(e: impl std::fmt::Display) -> Problem {
     problem(
-        "Savrion can't read or write its own files. Is the disk full?",
+        "Jetto can't read or write its own files. Is the disk full?",
         Some(format!("{e:#}")),
     )
 }
@@ -276,7 +273,7 @@ async fn run_blocking<T: Send + 'static>(
 ) -> Result<T, Problem> {
     tokio::task::spawn_blocking(work)
         .await
-        .unwrap_or_else(|e| Err(problem("Something in Savrion broke.", Some(e.to_string()))))
+        .unwrap_or_else(|e| Err(problem("Something in Jetto broke.", Some(e.to_string()))))
 }
 
 impl Engine {
@@ -328,9 +325,7 @@ impl Engine {
             clashes: crate::clashes::Clashes::open(data),
             bring: crate::bring::Bring::open(fake),
             pretend: match fake {
-                true => {
-                    crate::pretend::limits(std::env::var("SAVRION_FAKE_LIMITS").ok().as_deref())
-                }
+                true => crate::pretend::limits(std::env::var("JETTO_FAKE_LIMITS").ok().as_deref()),
                 false => vec![],
             },
         });
@@ -416,7 +411,7 @@ impl Engine {
         let _ = self.store.check(chat, |seq| self.hub.set_seq(id, seq));
     }
 
-    /// Savrion stopped while this task moved between a folder and its own copy. The place that was saved counts. `there`:
+    /// Jetto stopped while this task moved between a folder and its own copy. The place that was saved counts. `there`:
     /// what is in the folders of tasks and copies, read once for all tasks.
     fn one_place(&self, t: &Task, there: &There) {
         match t.works {
@@ -445,7 +440,7 @@ impl Engine {
                 if task::schedule::repair_empty_revision(&mut t) {
                     self.store.put_task(&t, &x).map_err(disk)?;
                 }
-                // Checks that ran when Savrion closed ended with it.
+                // Checks that ran when Jetto closed ended with it.
                 if t.running_checks.take().is_some() {
                     self.store.put_task(&t, &x).map_err(disk)?;
                 }
@@ -821,7 +816,7 @@ impl Engine {
                 });
             }
             AgentsKnown {} => {
-                // A pretend Savrion finds nothing, so that nothing real can be turned on in it.
+                // A pretend Jetto finds nothing, so that nothing real can be turned on in it.
                 let fake = self.fake;
                 tokio::spawn(async move {
                     let look = move || Ok(agents::known::look(!fake));
@@ -843,7 +838,7 @@ impl Engine {
             AgentRemove { agent } => self.own_change(to, move |e| e.own.remove(agent)),
             // The test engine never opens a browser.
             AgentSignIn { .. } if self.fake => to.reply(Err(problem(
-                "This is a pretend Savrion, so there is nothing to sign in to.",
+                "This is a pretend Jetto, so there is nothing to sign in to.",
                 None,
             ))),
             AgentSignIn { agent, account } => {
@@ -1266,8 +1261,8 @@ impl Engine {
         );
     }
 
-    /// The files of tasks that Savrion 0.1.1 doesn't see stay when someone goes back to it. Also at the end, because after
-    /// that an older Savrion can start.
+    /// The files of tasks that Jetto 0.1.1 doesn't see stay when someone goes back to it. Also at the end, because after
+    /// that an older Jetto can start.
     pub fn hold_files(&self) {
         let tasks = self.store.listed().into_iter().map(|(t, _)| t);
         let tasks: Vec<Id> = tasks.filter(store::placed).map(|t| t.id).collect();
@@ -1429,10 +1424,10 @@ impl Engine {
                 stand_in.limits.clear();
                 // For a test: its Claude is old until this command wrote the new version in the file `updated`.
                 if kind == AgentKind::Claude
-                    && let Ok(line) = std::env::var("SAVRION_FAKE_OLD")
+                    && let Ok(line) = std::env::var("JETTO_FAKE_OLD")
                 {
                     let new = std::fs::read_to_string(self.data.join("updated")).ok();
-                    let newest = std::env::var("SAVRION_FAKE_NEWEST").ok();
+                    let newest = std::env::var("JETTO_FAKE_NEWEST").ok();
                     let still = match (&new, newest) {
                         (Some(new), Some(newest)) => agents::update::newer(&newest, new.trim()),
                         (new, _) => new.is_none(),
@@ -1945,7 +1940,7 @@ impl Engine {
         };
         if agent == AgentKind::Fake && !self.fake {
             return Err(problem(
-                "The test agent only works when Savrion is started with --fake.",
+                "The test agent only works when Jetto is started with --fake.",
                 None,
             ));
         }

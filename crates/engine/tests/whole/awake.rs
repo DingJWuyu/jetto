@@ -52,8 +52,8 @@ async fn it_stays_awake_while_an_agent_works_and_always_lets_go() {
     let start = |d: &Desk| {
         let mut c = d.p.command("50", &["--fake"]);
         Engine(
-            c.env("SAVRION_FAKE_CLOCK", d.file())
-                .env("SAVRION_FAKE_POWER", &power)
+            c.env("JETTO_FAKE_CLOCK", d.file())
+                .env("JETTO_FAKE_POWER", &power)
                 .spawn()
                 .unwrap(),
         )

@@ -18,9 +18,9 @@ pub enum PlugFrom {
     Plugin { name: String },
     /// The user's account at Claude. Only heard in a chat.
     Account,
-    /// Added in Savrion, and only for what Savrion starts.
-    Savrion,
-    /// Added in Savrion, and written with the agent's own command.
+    /// Added in Jetto, and only for what Jetto starts.
+    Jetto,
+    /// Added in Jetto, and written with the agent's own command.
     Written,
 }
 
@@ -31,7 +31,7 @@ pub enum PlugState {
     SignIn { how: String },
     Failed { why: String },
 }
-/// What Savrion knows of the sign-in of an agent at an online server. The sign-in itself is kept by the agent.
+/// What Jetto knows of the sign-in of an agent at an online server. The sign-in itself is kept by the agent.
 #[derive(Copy, Eq)] #[serde(rename_all = "snake_case")]
 pub enum PlugSign { /** Signed in from here. */ In, /** It worked before, and now it asks for a sign-in. */ Expired, /** The last try ended with no. */ Refused }
 
@@ -44,11 +44,11 @@ pub struct PlugSeen {
 /// One agent that has it.
 pub struct PlugOf {
     pub agent: AgentKind, pub from: PlugFrom,
-    /// Why Savrion can't start this agent without it, or never starts it with it. None: the switch counts.
+    /// Why Jetto can't start this agent without it, or never starts it with it. None: the switch counts.
     pub stuck: Option<String>,
-    /// Savrion never gives it to this agent, whatever the switch says.
+    /// Jetto never gives it to this agent, whatever the switch says.
     pub never: bool,
-    /// Switched off in the agent itself. Savrion leaves that.
+    /// Switched off in the agent itself. Jetto leaves that.
     pub off: bool,
     /// Servers: the program or the address, with "…" for everything that could be a secret.
     pub runs: Option<String>,
@@ -90,7 +90,7 @@ pub struct Plug {
     pub everywhere: bool,
     /// What the project that was asked for says. None: the same as everywhere.
     pub here: Option<bool>,
-    /// Added in Savrion, so it can be taken out here.
+    /// Added in Jetto, so it can be taken out here.
     pub added: bool,
 }
 
@@ -98,7 +98,7 @@ pub struct Plug {
 pub struct PlugTrouble { pub agent: AgentKind, pub file: String, pub why: String }
 pub struct PlugPage {
     pub plugs: Vec<Plug>, pub trouble: Vec<PlugTrouble>,
-    /// Skills that come with Savrion, also when they were added.
+    /// Skills that come with Jetto, also when they were added.
     pub ready: Vec<ReadySkill>,
     /// What was added here of skills and plugins.
     pub skills: Vec<SkillAdded>,

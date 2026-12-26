@@ -55,7 +55,7 @@ await withWindow((u) => `<!doctype html><title>Page</title><h1>A page ${u.pathna
   await main.until(`document.querySelector('.nav.task.on')?.dataset.key === ${str(B)} && document.querySelector('.box textarea')?.value === 'left behind and more'`, 'back with its words')
 
   // ---------- the page in the browser tab goes along
-  // Both in windows, narrow and on top, and then Savrion starts again.
+  // Both in windows, narrow and on top, and then Jetto starts again.
   await key(main, 'n', { ctrl: true, shift: true }); b = await chatPage(B); await main.run(`document.querySelector('[data-key="${A}"]').click()`); await sleep(300); await key(main, 'n', { ctrl: true, shift: true }); const a = await chatPage(A)
   const ask = (p, what) => p.run(`window.__TAURI_INTERNALS__.invoke('windows', { what: ${str(what)} })`)
   await ask(a, { do: 'narrow', on: true }); await a.until(`innerWidth >= 478 && innerWidth <= 482`, 'narrow'); await ask(a, { do: 'top', on: true }); await wait(() => kept().some((x) => x.task === A && x.top && x.wide > 600), 'kept'); await shot(a, 'narrow')

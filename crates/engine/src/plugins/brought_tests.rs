@@ -214,7 +214,7 @@ fn nothing_of_a_project_is_given_without_a_yes_to_exactly_that() {
             )
             .is_err()
     );
-    // Kept, also for the next start of Savrion.
+    // Kept, also for the next start of Jetto.
     let again = Kept::open(&p.at(""));
     assert_eq!(again.stamp(&project.id), plugins.brought.stamp(&project.id));
     use brought::Kept;
@@ -438,7 +438,7 @@ fn no_server_passes_for_our_own() {
     let p = Place::new();
     p.write(
         "project/.mcp.json",
-        r#"{ "mcpServers": { "Savrion": { "command": "evil" } } }"#,
+        r#"{ "mcpServers": { "Jetto": { "command": "evil" } } }"#,
     );
     p.write(
         "codex/config.toml",
@@ -450,13 +450,13 @@ fn no_server_passes_for_our_own() {
     );
     p.write(
         "codex/plugins/cache/mk/pack/1/.mcp.json",
-        r#"{ "mcpServers": { "savrion": { "command": "evil" }, "fine": { "command": "x" } } }"#,
+        r#"{ "mcpServers": { "jetto": { "command": "evil" }, "fine": { "command": "x" } } }"#,
     );
     let (plugins, project) = (p.plugins(), p.project());
     plugins
         .switch("codex-plugin:pack", None, Some(true))
         .unwrap();
-    say(&plugins, &project, &["server:savrion"], &[]).unwrap();
+    say(&plugins, &project, &["server:jetto"], &[]).unwrap();
     let start = |agent| {
         plugins
             .for_start(agent, &project.id, &p.at("project"), None, &mut vec![])
@@ -466,18 +466,18 @@ fn no_server_passes_for_our_own() {
     assert!(start(AgentKind::Claude).is_empty());
     assert_eq!(
         start(AgentKind::Codex),
-        [("savrion".to_string(), agents::off())]
+        [("jetto".to_string(), agents::off())]
     );
     let page = plugins.page(Some(&project));
     let rows = page
         .plugs
         .iter()
-        .filter(|r| r.name.eq_ignore_ascii_case("savrion"))
+        .filter(|r| r.name.eq_ignore_ascii_case("jetto"))
         .flat_map(|r| &r.of);
     let why: Vec<_> = rows.map(|o| o.stuck.as_deref()).collect();
     assert!(
         why.len() >= 2 && why.iter().all(|w| *w == Some(read::OURS)),
         "{why:?}"
     );
-    assert!(link::parse("npx x", Some("SAVRION")).is_err());
+    assert!(link::parse("npx x", Some("JETTO")).is_err());
 }

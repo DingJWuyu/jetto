@@ -2,7 +2,7 @@
 //! talks from there is in `crates/agents/src/there.rs`. Here is the list of computers, and what a task there can't do.
 //!
 //! Such a task has a folder on this computer too, as a chat without a project has, and it stays empty and hidden. What
-//! Savrion does with files (Undo, changes, checks, a terminal) would look at that folder and say something that isn't
+//! Jetto does with files (Undo, changes, checks, a terminal) would look at that folder and say something that isn't
 //! true, so all of it is refused here in plain words.
 
 use crate::allow::{self, Judged};
@@ -134,7 +134,7 @@ fn clean(kind: SpotKind, address: &str) -> Result<String, Problem> {
         SpotKind::Ssh => match Address::read(address) {
             Some(address) => Ok(address.text()),
             None => no(
-                "This isn't an address that Savrion can use. Type it like name@computer, or the name that you gave it in \
+                "This isn't an address that Jetto can use. Type it like name@computer, or the name that you gave it in \
                  your ssh settings.",
             ),
         },
@@ -192,7 +192,7 @@ fn way(of: &Computer) -> Result<Way, Problem> {
 
 /// Tests put a made-up `ssh` here. Only with `--fake`, so nothing can lead a real task to another program.
 fn pretend(e: &Engine) -> Option<PathBuf> {
-    std::env::var_os("SAVRION_FAKE_SSH")
+    std::env::var_os("JETTO_FAKE_SSH")
         .filter(|_| e.fake)
         .map(PathBuf::from)
 }
@@ -271,7 +271,7 @@ async fn show(e: &Engine, look: bool) -> protocol::Computers {
     }
 }
 
-/// Only Codex, and only one that has it in the way that Savrion uses. Claude Code has a cloud too, but no program can
+/// Only Codex, and only one that has it in the way that Jetto uses. Claude Code has a cloud too, but no program can
 /// start work there or follow it.
 fn can_cloud(a: &AgentInfo) -> bool {
     a.kind == AgentKind::Codex && a.version.as_deref().is_some_and(agents::has_cloud)
@@ -459,7 +459,7 @@ pub fn refuses(e: &Engine, call: &Call) -> Option<Problem> {
         ),
         TaskBack { task, .. } | TaskBackLook { task, .. } | TaskBackUndo { task, .. } => (
             task,
-            "This task runs somewhere else, so Savrion can't take it back to an earlier message.",
+            "This task runs somewhere else, so Jetto can't take it back to an earlier message.",
         ),
         TaskBranch { task, .. } => (
             task,
@@ -467,7 +467,7 @@ pub fn refuses(e: &Engine, call: &Call) -> Option<Problem> {
         ),
         TaskUndo { task, .. } | TaskRestore { task, .. } => (
             task,
-            "This task runs somewhere else, so Savrion has no earlier version of its files.",
+            "This task runs somewhere else, so Jetto has no earlier version of its files.",
         ),
         TaskCommitDraft { task, .. } | TaskCommit { task, .. } | TaskSave { task, .. } => (
             task,
@@ -482,7 +482,7 @@ pub fn refuses(e: &Engine, call: &Call) -> Option<Problem> {
         ),
         TaskChecksRun { task, .. } | TaskSetupRun { task, .. } => (
             task,
-            "This task runs somewhere else, and Savrion only runs checks on this computer. Ask the agent to run them.",
+            "This task runs somewhere else, and Jetto only runs checks on this computer. Ask the agent to run them.",
         ),
         // A copy of its chat, or another agent, would start here and look at files of this computer.
         AsideAsk { task, .. } => (
@@ -507,7 +507,7 @@ pub fn refuses(e: &Engine, call: &Call) -> Option<Problem> {
         ),
         TermOpen { task, .. } | TaskTerminal { task, .. } => (
             task,
-            "The terminal of Savrion is on this computer, and this task runs somewhere else.",
+            "The terminal of Jetto is on this computer, and this task runs somewhere else.",
         ),
         _ => return None,
     };
@@ -536,7 +536,7 @@ pub fn judge(
         |_| false,
         secret,
     );
-    j.never("The files are on another computer, so Savrion asks each time.");
+    j.never("The files are on another computer, so Jetto asks each time.");
     j
 }
 

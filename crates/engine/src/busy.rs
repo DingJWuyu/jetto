@@ -1,4 +1,4 @@
-//! Savrion's own small files, while another program has them open for a moment (a virus scanner, a backup, OneDrive), and
+//! Jetto's own small files, while another program has them open for a moment (a virus scanner, a backup, OneDrive), and
 //! after a power cut left one of them without its text.
 #![cfg(windows)]
 

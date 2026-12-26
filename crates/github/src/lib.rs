@@ -196,7 +196,7 @@ impl Github {
                 let text = "GitHub itself has a problem right now. Try again in a moment.";
                 problem(ProblemKind::Offline, text, Some(detail))
             }
-            _ => problem(ProblemKind::Other, "GitHub gave an answer that Savrion doesn't know.", Some(detail)),
+            _ => problem(ProblemKind::Other, "GitHub gave an answer that Jetto doesn't know.", Some(detail)),
         }
     }
 }
@@ -216,7 +216,7 @@ fn parse(body: &[u8]) -> Result<Value, Problem> {
         return Ok(Value::Null);
     }
     serde_json::from_slice(body)
-        .map_err(|e| problem(ProblemKind::Other, "GitHub gave an answer that Savrion can't read.", Some(e.to_string())))
+        .map_err(|e| problem(ProblemKind::Other, "GitHub gave an answer that Jetto can't read.", Some(e.to_string())))
 }
 
 fn text(v: &Value) -> String {
@@ -245,7 +245,7 @@ pub fn problem(kind: ProblemKind, text: &str, detail: Option<String>) -> Problem
 }
 
 fn waiting() -> Problem {
-    problem(ProblemKind::GithubWait, "GitHub asked Savrion to wait a while. It goes on by itself after that.", None)
+    problem(ProblemKind::GithubWait, "GitHub asked Jetto to wait a while. It goes on by itself after that.", None)
 }
 
 fn signed_out(detail: Option<String>) -> Problem {

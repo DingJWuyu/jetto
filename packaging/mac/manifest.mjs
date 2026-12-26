@@ -1,5 +1,5 @@
 // The unsigned body of a macOS update list, shaped like windows-x64.txt. Uploads and signs nothing.
-//   node packaging/mac/manifest.mjs --arch arm64 --archive <Savrion-macos-arm64.tar.gz> --app <Savrion.app> --news <news.txt> --out <macos-arm64.unsigned.json>
+//   node packaging/mac/manifest.mjs --arch arm64 --archive <Jetto-macos-arm64.tar.gz> --app <Jetto.app> --news <news.txt> --out <macos-arm64.unsigned.json>
 // windows-x64.txt is one line of signature (hex) and then this JSON, signed as a whole by
 // packaging/release.mjs with the offline key. The Mac list will be macos-<arch>.txt in the same
 // form. This file holds exactly the bytes to sign. `release.mjs sign-all` checks its own bytes against it.
@@ -30,14 +30,14 @@ export function newsLines(text) {
 export function manifest({ arch, archive, bytes, plist, cargoToml, news }) {
   if (!['arm64', 'x64'].includes(arch)) throw Error('The architecture is arm64 or x64.')
   const file = basename(archive)
-  if (file !== `Savrion-macos-${arch}.tar.gz`) throw Error(`Expected Savrion-macos-${arch}.tar.gz, not ${file}.`)
+  if (file !== `Jetto-macos-${arch}.tar.gz`) throw Error(`Expected Jetto-macos-${arch}.tar.gz, not ${file}.`)
   if (bytes.length < 2 || bytes[0] !== 0x1f || bytes[1] !== 0x8b) throw Error('The archive is not gzip.')
   const version = workspaceVersion(cargoToml)
   const shown = /<key>CFBundleShortVersionString<\/key>\s*<string>([^<]*)<\/string>/.exec(plist)?.[1]
   if (shown !== version) throw Error(`Info.plist says ${shown}, Cargo.toml says ${version}.`)
   // Same keys in the same order as windows-x64.txt.
   return Buffer.from(JSON.stringify({
-    what: `savrion macos-${arch}`, version, file, size: bytes.length,
+    what: `jetto macos-${arch}`, version, file, size: bytes.length,
     sha256: createHash('sha256').update(bytes).digest('hex'), news: newsLines(news),
   }))
 }
@@ -45,7 +45,7 @@ export function manifest({ arch, archive, bytes, plist, cargoToml, news }) {
 if (import.meta.main) {
   try {
     const { values: v } = parseArgs({ options: { arch: { type: 'string' }, archive: { type: 'string' }, app: { type: 'string' }, news: { type: 'string' }, out: { type: 'string' } } })
-    if (!v.arch || !v.archive || !v.app || !v.news || !v.out) throw Error('Use --arch <arm64|x64> --archive <tar.gz> --app <Savrion.app> --news <text file> --out <file>')
+    if (!v.arch || !v.archive || !v.app || !v.news || !v.out) throw Error('Use --arch <arm64|x64> --archive <tar.gz> --app <Jetto.app> --news <text file> --out <file>')
     const body = manifest({
       arch: v.arch, archive: v.archive, bytes: readFileSync(v.archive),
       plist: readFileSync(join(v.app, 'Contents/Info.plist'), 'utf8'),

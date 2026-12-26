@@ -5,7 +5,7 @@ export const mac = (platform: string) => /^Mac/i.test(platform)
 export const system = () => globalThis.navigator?.platform ?? ''
 export const selectMore = (e: { ctrlKey?: boolean; metaKey?: boolean }, platform = system()) => mac(platform) ? !!e.metaKey : !!e.ctrlKey
 const inside = (e: KeyboardEvent, selector: string) => !!(e.target as Element | null)?.closest?.(selector)
-// Native browser input keeps its keys. Savrion’s toolbar buttons still use the app shortcuts.
+// Native browser input keeps its keys. Jetto’s toolbar buttons still use the app shortcuts.
 const isolated = (e: KeyboardEvent) => inside(e, '[contenteditable],.cm-editor,.monaco-editor') ||
   (inside(e, '.web') && !inside(e, '.web-h button') && !inside(e, '.web-p'))
 const field = (e: KeyboardEvent) => inside(e, 'input,textarea')

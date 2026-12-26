@@ -185,7 +185,7 @@ impl Trouble {
             Self::Refused(why) if why.is_empty() => format!("{name} refused this."),
             Self::Refused(why) => format!("{name} refused this. It says: {why}"),
             Self::Odd(what) => {
-                format!("{name} sent back something that isn’t {what}, so Savrion threw it away.")
+                format!("{name} sent back something that isn’t {what}, so Jetto threw it away.")
             }
             Self::Here(why) => why.clone(),
         }

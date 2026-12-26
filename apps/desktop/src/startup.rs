@@ -1,4 +1,4 @@
-//! Starting Savrion at sign-in, quietly in the tray, so automations run. Off until the user
+//! Starting Jetto at sign-in, quietly in the tray, so automations run. Off until the user
 //! chooses it. Windows uses the user's Run key, Linux their XDG autostart folder and a Mac a file for launchd.
 //!
 //! Where that line is kept goes through [`Kept`], so that a test never touches the real one.
@@ -12,7 +12,7 @@ mod linux;
 #[path = "mac_startup.rs"]
 mod mac;
 
-/// Savrion starts without a window. It comes back from the tray.
+/// Jetto starts without a window. It comes back from the tray.
 pub const QUIET: &str = "--tray";
 /// For the uninstaller: takes the line out and ends.
 pub const CLEAN: &str = "--uninstall";
@@ -28,7 +28,7 @@ pub trait Kept {
     }
 }
 
-/// Instead of the real one, as soon as the data of Savrion is somewhere else, as in every test.
+/// Instead of the real one, as soon as the data of Jetto is somewhere else, as in every test.
 struct InFile(PathBuf);
 
 impl Kept for InFile {
@@ -50,7 +50,7 @@ impl Kept for InFile {
 
 /// None: this system can't do it yet.
 pub fn kept(data: &Path) -> Option<Box<dyn Kept>> {
-    let test = ["SAVRION_DATA", "SAVRION_POS"];
+    let test = ["JETTO_DATA", "JETTO_POS"];
     if cfg!(test) || test.iter().any(|t| std::env::var_os(t).is_some()) {
         return Some(Box::new(InFile(data.join("startup.txt"))));
     }
@@ -64,7 +64,7 @@ pub fn kept(data: &Path) -> Option<Box<dyn Kept>> {
     None
 }
 
-/// What starts Savrion the next time. An AppImage runs from a folder that is gone when it ends, so there it's the file itself.
+/// What starts Jetto the next time. An AppImage runs from a folder that is gone when it ends, so there it's the file itself.
 pub fn program() -> std::io::Result<PathBuf> {
     #[cfg(target_os = "linux")]
     if let Some(file) = linux::appimage() {
@@ -96,7 +96,7 @@ pub fn set(k: &dyn Kept, exe: &Path, on: bool) -> Result<(), String> {
     Ok(())
 }
 
-/// Savrion was moved, so the line points at nothing. A second Savrion elsewhere leaves the line of the first alone.
+/// Jetto was moved, so the line points at nothing. A second Jetto elsewhere leaves the line of the first alone.
 pub fn follow(k: &dyn Kept, exe: &Path) {
     if !k.follows_moves() {
         return;
@@ -122,7 +122,7 @@ mod real {
     const RUN: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
     /// Where Windows remembers what the user switched off. An odd first number means off.
     const ASKED: &str = r"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run";
-    const NAME: &str = "Savrion";
+    const NAME: &str = "Jetto";
 
     fn wide(s: &str) -> Vec<u16> {
         s.encode_utf16().chain([0]).collect()
@@ -207,7 +207,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         // A test never gets the real one.
         let k = kept(dir.path()).unwrap();
-        let exe = dir.path().join("my apps").join("savrion.exe");
+        let exe = dir.path().join("my apps").join("jetto.exe");
         std::fs::create_dir_all(exe.parent().unwrap()).unwrap();
         std::fs::write(&exe, "").unwrap();
         assert!(!on(&*k));
@@ -216,7 +216,7 @@ mod tests {
         set(&*k, &exe, true).unwrap();
         assert!(on(&*k));
         assert_eq!(k.line().unwrap(), format!("\"{}\" --tray", exe.display()));
-        // Another Savrion leaves it alone, until this one is gone.
+        // Another Jetto leaves it alone, until this one is gone.
         let other = dir.path().join("other.exe");
         follow(&*k, &other);
         assert_eq!(k.line().unwrap(), line(&exe));

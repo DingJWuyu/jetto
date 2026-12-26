@@ -31,7 +31,7 @@ struct One {
     name: String,
     command: String,
     on: bool,
-    /// It did a step without asking first, while Savrion wanted a question. Then Ask me can't hold its steps.
+    /// It did a step without asking first, while Jetto wanted a question. Then Ask me can't hold its steps.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     unasked: bool,
 }
@@ -215,7 +215,7 @@ impl OwnAgents {
         self.keep_unasked();
         let mut looks = vec![];
         for info in self.list() {
-            // A pretend Savrion starts no real agent, but one that a test added is as pretend as the rest.
+            // A pretend Jetto starts no real agent, but one that a test added is as pretend as the rest.
             if fake && info.kind == AgentKind::OpenCode {
                 looks.push(tokio::spawn(async move { info }));
                 continue;

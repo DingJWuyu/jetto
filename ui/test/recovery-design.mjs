@@ -144,7 +144,7 @@ await withEdge(async p => {
     await show({ theme, copies: [{ ...unsent, ago: 0, where: 'opencode' }] })
     assert.equal(await p.run(() => document.querySelector('[data-recovered-start] h3').textContent), 'Still starting')
     assert.deepEqual(await p.run(() => [...document.querySelectorAll('[data-recovered-start] .b')].map(b => b.innerText).filter(t => /Put back|Search/.test(t))), [])
-    // Savrion can't tell: the step searches every chat for the words, nothing is sent.
+    // Jetto can't tell: the step searches every chat for the words, nothing is sent.
     await show({ theme, copies: [legacy] })
     await p.run(() => document.querySelector('.rc .b.rc-go').click())
     await until(p, () => document.querySelector('.find-h input')?.value === 'Rename the settings page to Preferences everywhere.', 'search with the words')

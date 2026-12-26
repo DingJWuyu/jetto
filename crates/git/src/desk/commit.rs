@@ -51,7 +51,7 @@ const ELSEWHERE: &str = "It's outside the folder of the project, so it stays out
 const INSIDE: &str = "It's in another repository inside this one. Commit it there.";
 const PLACE: &str = "The branch has something else where this file goes, and this task didn't take that away.";
 const CONFLICT: &str = "Git still has a conflict in this file that you didn't solve.";
-const MAYBE: &str = "Savrion isn't sure that this task changed it.";
+const MAYBE: &str = "Jetto isn't sure that this task changed it.";
 const CHANGED: &str = "The branch or your staged files changed. Check them and try committing again.";
 
 #[test]

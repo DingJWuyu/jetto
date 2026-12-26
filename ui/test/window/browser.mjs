@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { sleep, withWindow } from './kit.mjs'
 
 const SHOTS = process.env.SHOTS; if (SHOTS) mkdirSync(SHOTS, { recursive: true })
-const pipe = `\\\\.\\pipe\\savrion-browser-test-${process.pid}`; let knocked = 0
+const pipe = `\\\\.\\pipe\\jetto-browser-test-${process.pid}`; let knocked = 0
 const bait = createServer((s) => { knocked++; s.destroy() }); await new Promise((r) => bait.listen(pipe, r))
 const shop = `<!doctype html><title>Shop</title><meta name=viewport content="width=device-width"><body style="margin:0;font:16px Segoe UI;background:#fbf7f0;height:3000px">
 <header style="background:#1f4d3a;color:#fff;padding:18px"><b>Tidepool</b></header><h1 id=h style="margin:20px">Your cart</h1><button id=order style="margin:20px;padding:12px 30px">Place order</button><input id=i>`
@@ -129,5 +129,5 @@ await withWindow(web, async (w) => {
   assert.equal(await g.run(`fetch('${site}/site/data.json').then((r) => r.text(), (e) => e.name)`), 'TypeError'); assert.match(await raw({ do: 'open', url: 'http://other.files.localhost/x.html' }), /ERR/); assert.match(await raw({ do: 'open', url: 'http://example.com/' }), /ERR/)
   console.log('ok  html files, and nothing else of the folder')
   assert.deepEqual(main.errors, [])
-}, { SAVRION_BROWSER_REST: '3000' })
+}, { JETTO_BROWSER_REST: '3000' })
 bait.close(); console.log('all good'); process.exit(0)

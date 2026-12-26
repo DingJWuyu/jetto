@@ -75,7 +75,7 @@ function Find() { useSignal(sSearch); return search.open ? <Safe part="extra" na
 const ComputerLater = part(() => import('./computer').then((m) => m.default))
 function Computer() { useSignal(sWorld); useSignal(sTrouble); return world.waits.length || trouble.now ? <Suspense fallback={null}><ComputerLater /></Suspense> : null }
 
-/// What is new in a new version of Savrion.
+/// What is new in a new version of Jetto.
 const NewVersion = part(() => import('./update').then((m) => m.NewVersion)), NewHost = () => <Suspense fallback={null}><NewVersion /></Suspense>
 
 /// Each of these by itself: when one can't be drawn it stays away until the next screen, and nothing else notices.
@@ -125,7 +125,7 @@ if (!CSS.supports('field-sizing', 'content')) void import('./growing').then((m) 
 requestIdleCallback(() => void import('./motion').then((m) => m.beginMotion()), { timeout: 1000 })
 // Whether this computer has a microphone. That only counts them, and opens none.
 requestIdleCallback(() => void import('./dictation').then((m) => m.begin(), () => {}), { timeout: 3000 })
-/// The clock setting of this computer can change while Savrion is open.
+/// The clock setting of this computer can change while Jetto is open.
 function followClock(l: Link) { const ask = () => void l.clockHours?.().then(toldHours, () => {}); ask(); addEventListener('focus', ask) }
 async function draw() {
   // Messages that wait for their agent go on waiting.

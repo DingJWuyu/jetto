@@ -1,6 +1,6 @@
 //! The window. Shows the page from `ui/dist` and connects it with the engine, which goes on when the window closes.
 //!
-//! `--tray` starts without a window (see startup.rs). `--fake` is passed on to the engine. `SAVRION_POS=x,y` is for tests: it opens there and leaves the focus alone.
+//! `--tray` starts without a window (see startup.rs). `--fake` is passed on to the engine. `JETTO_POS=x,y` is for tests: it opens there and leaves the focus alone.
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
 mod browser;
@@ -92,7 +92,7 @@ fn startup_problem(text: &str) {
     if seam(text).is_none() {
         use windows_sys::Win32::UI::WindowsAndMessaging::{MB_ICONERROR, MessageBoxW};
         let message: Vec<_> = text.encode_utf16().chain([0]).collect();
-        let title: Vec<_> = "Savrion".encode_utf16().chain([0]).collect();
+        let title: Vec<_> = "Jetto".encode_utf16().chain([0]).collect();
         // SAFETY: both zero-terminated buffers live until the dialog closes.
         unsafe {
             MessageBoxW(
@@ -111,7 +111,7 @@ fn startup_problem(text: &str) {
 fn no_start(text: &str) {
     eprintln!("{text}");
     // Tests run off screen and never open a window.
-    if std::env::var_os("SAVRION_POS").is_some() {
+    if std::env::var_os("JETTO_POS").is_some() {
         return;
     }
     let shown = |program: &str, args: &[&str]| hidden::command(program).args(args).status().is_ok();
@@ -122,7 +122,7 @@ fn no_start(text: &str) {
             "-e",
             "on run argv",
             "-e",
-            "display alert \"Savrion can’t start\" message (item 1 of argv) as critical",
+            "display alert \"Jetto can’t start\" message (item 1 of argv) as critical",
             "-e",
             "end run",
             text,
@@ -138,15 +138,15 @@ fn no_start(text: &str) {
         &[
             "--error",
             "--no-markup",
-            "--title=Savrion",
+            "--title=Jetto",
             format!("--text={text}").as_str(),
         ],
-    ) || shown("kdialog", &["--title", "Savrion", "--error", text])
-        || shown("notify-send", &["Savrion can’t start", text]);
+    ) || shown("kdialog", &["--title", "Jetto", "--error", text])
+        || shown("notify-send", &["Jetto can’t start", text]);
 }
 
 fn main() {
-    // The helper of an update on macOS and Linux: it waits until Savrion is gone, then swaps the new version in. No window.
+    // The helper of an update on macOS and Linux: it waits until Jetto is gone, then swaps the new version in. No window.
     #[cfg(unix)]
     {
         let args: Vec<String> = std::env::args().skip(1).collect();
@@ -194,7 +194,7 @@ fn main() {
         Ok(profile) => profile,
         Err(why) => {
             no_start(&format!(
-                "Savrion couldn't open a separate window profile. {why}"
+                "Jetto couldn't open a separate window profile. {why}"
             ));
             std::process::exit(1);
         }
@@ -209,7 +209,7 @@ fn main() {
         .open(data.join("window.lock"))
     else {
         return startup_problem(
-            "Savrion can't open its data folder. Check your permissions and try again.",
+            "Jetto can't open its data folder. Check your permissions and try again.",
         );
     };
     #[cfg(target_os = "linux")]
@@ -242,7 +242,7 @@ fn main() {
         && update::mend(program).is_err()
     {
         return startup_problem(
-            "Savrion couldn't finish restoring the previous version. Close any programs using its files and open Savrion again.",
+            "Jetto couldn't finish restoring the previous version. Close any programs using its files and open Jetto again.",
         );
     }
 
@@ -464,7 +464,7 @@ fn main() {
                     .and_then(|queue| mac_reopen::listen(app.handle(), queue))
                     .is_err()
             {
-                eprintln!("Use the Dock to reopen Savrion on this Mac.");
+                eprintln!("Use the Dock to reopen Jetto on this Mac.");
             }
             Ok(())
         })
@@ -511,7 +511,7 @@ fn waits_for(lock: &File) -> bool {
 
 /// Tests open their windows there, out of sight, and leave the focus alone.
 fn test_place() -> Option<(i32, i32)> {
-    let place = std::env::var("SAVRION_POS").ok()?;
+    let place = std::env::var("JETTO_POS").ok()?;
     let (x, y) = place.split_once(',')?;
     Some((x.parse().ok()?, y.parse().ok()?))
 }
@@ -542,7 +542,7 @@ fn open(
     let (new, other) = (app.handle().clone(), app.handle().clone());
     let (width, height) = screen::SMALLEST;
     let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::default())
-        .title("Savrion")
+        .title("Jetto")
         .decorations(false)
         // Print, reload, find, caret browsing and the zoom of the browser. The page has its own keys.
         .browser_accelerator_keys(false)
@@ -646,13 +646,13 @@ const SNAP: &str = r#"(() => {
     document.head.append(style)
     soon()
   })
-  addEventListener('savrion-snap', (e) => { const b = find(); if (b) b.dataset.snapState = e.detail })
+  addEventListener('jetto-snap', (e) => { const b = find(); if (b) b.dataset.snapState = e.detail })
 })()"#;
 
 /// Where the page has its maximise button now, in pixels of the window. Windows shows its snap layouts there.
 /// Explorer at a file or folder of a project, or of a task's copy, with it selected. `path` goes from the top of that
 /// folder; without it the folder itself opens. Nothing outside these, and no link that leads out.
-/// Where Savrion keeps its data, so the page can tell its own pictures by their path.
+/// Where Jetto keeps its data, so the page can tell its own pictures by their path.
 #[tauri::command]
 fn data_folder() -> String {
     place::data().to_string_lossy().into_owned()
@@ -728,7 +728,7 @@ async fn save_picture(
             .and_then(|p| p.into_path().ok());
         let Some(to) = to else { return Ok(None) };
         files::put(&bytes, &to).map_err(|e| {
-            let text = "Savrion can't save it there. Is the file open in another program?";
+            let text = "Jetto can't save it there. Is the file open in another program?";
             no(text, Some(e.to_string()))
         })?;
         Ok(to.file_name().map(|n| n.to_string_lossy().into_owned()))
@@ -767,7 +767,7 @@ async fn save_text(
             .and_then(|p| p.into_path().ok());
         let Some(to) = to else { return Ok(None) };
         files::put(text.as_bytes(), &to).map_err(|e| {
-            let text = "Savrion can't save it there. Is the file open in another program?";
+            let text = "Jetto can't save it there. Is the file open in another program?";
             no(text, Some(e.to_string()))
         })?;
         Ok(to.file_name().map(|n| n.to_string_lossy().into_owned()))
@@ -830,10 +830,10 @@ const FILES: &str = if cfg!(windows) {
 /// Tests see what would open in a file, and nothing opens on the screen. None: this is no test.
 pub fn seam(line: &str) -> Option<Result<(), protocol::Problem>> {
     use std::io::Write;
-    std::env::var_os("SAVRION_POS")?;
+    std::env::var_os("JETTO_POS")?;
     let broke = |e: std::io::Error| protocol::Problem {
         kind: protocol::ProblemKind::Other,
-        text: "Savrion can't write in its own folder.".into(),
+        text: "Jetto can't write in its own folder.".into(),
         detail: Some(e.to_string()),
     };
     let written = fs::OpenOptions::new()
@@ -983,7 +983,7 @@ fn on_event(window: &WebviewWindow, event: &WindowEvent) {
                 remember(window, &mut kept);
             }
         }
-        // From the tray, or from a second start of Savrion.
+        // From the tray, or from a second start of Jetto.
         WindowEvent::Focused(true) => {
             system::page_visible(window, true);
             let later = window.state::<shell::Later>();

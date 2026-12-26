@@ -139,9 +139,9 @@ impl Room<'_> {
         if code != 0 {
             return Err(run::failed(" fast-import", &run::Out { code, out: vec![], err }));
         }
-        let lost = || other("Savrion can't save in its own folder.", "fast-import gave no marks");
+        let lost = || other("Jetto can't save in its own folder.", "fast-import gave no marks");
         let marks: HashMap<usize, String> = fs::read_to_string(&marks)
-            .map_err(|e| other("Savrion can't save in its own folder.", e))?
+            .map_err(|e| other("Jetto can't save in its own folder.", e))?
             .lines()
             .filter_map(|l| l.strip_prefix(':')?.split_once(' '))
             .filter_map(|(n, id)| Some((n.parse::<usize>().ok()?, id.trim().to_string())))

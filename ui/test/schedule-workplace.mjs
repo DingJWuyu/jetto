@@ -1,4 +1,4 @@
-// Use SAVRION_DEMO for the private demo. Compare what is selected, stored, reviewed and sent.
+// Use JETTO_DEMO for the private demo. Compare what is selected, stored, reviewed and sent.
 import assert from 'node:assert/strict'
 import { until, withEdge } from './edge.mjs'
 

@@ -5,7 +5,7 @@ import { markOf, short } from './tasks'
 import type { Id, Task } from './types'
 import { cols, go, openTask, say, sView, told, unsayAs, view } from './ui'
 
-/// While Savrion is in front the system shows no notification (`in_window` in shell.rs). This says it in the window instead,
+/// While Jetto is in front the system shows no notification (`in_window` in shell.rs). This says it in the window instead,
 /// when you can't see it there: another chat is open, or Settings, which has no sidebar.
 
 /// `task`: `auto:` and an id for an automation. `first`: false for what was told before, so it makes no sound.

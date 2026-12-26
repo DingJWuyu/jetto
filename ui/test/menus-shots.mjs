@@ -1,5 +1,5 @@
 // Pictures of the menus, the narrow window, toasts and empty states, for the design notes. Headless, nothing shows on screen.
-// OUT=<folder> TAG=before|after SAVRION_DEMO=<demo build> node test/menus-shots.mjs
+// OUT=<folder> TAG=before|after JETTO_DEMO=<demo build> node test/menus-shots.mjs
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { until, withEdge, wait } from './edge.mjs'
 const out = (process.env.OUT ?? 'shots/menus/') + (process.env.TAG ?? 'after') + '/'

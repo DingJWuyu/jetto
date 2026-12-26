@@ -19,7 +19,7 @@ await withEdge(async (p) => {
   const open = async (t) => { await p.run((t) => [...document.querySelectorAll('.nav.task')].find((b) => b.title.startsWith(t)).click(), t); await until(p, `document.querySelector('.title h1')?.innerText.startsWith('${t}')`, t) }
   const clip = async () => { await until(p, `clips.length`, 'something is copied'); return p.run(() => clips.splice(0).at(-1)) }
   await open('Where do')
-  await p.run((a) => savrionDemo.stream('Where do', a, 400, 1), ANSWER)
+  await p.run((a) => jettoDemo.stream('Where do', a, 400, 1), ANSWER)
   await until(p, `[...document.querySelectorAll('[aria-label="Copy the answer"]')].length && document.body.innerText.includes('What I did')`, 'the answer'); await wait(300)
   await p.run(() => [...document.querySelectorAll('[aria-label="Copy the answer"]')].at(-1).click())
   const one = await clip()

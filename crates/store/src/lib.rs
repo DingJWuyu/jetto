@@ -192,7 +192,7 @@ enum Item {
     },
     DropProject(Id),
     DropTask(Id),
-    /// A task that `placed` is about. Savrion 0.1.1 would drop what makes it one and then merge into the wrong branch. It
+    /// A task that `placed` is about. Jetto 0.1.1 would drop what makes it one and then merge into the wrong branch. It
     /// doesn't know this row, so it keeps it as it is and doesn't show the task.
     Placed {
         task: Task,
@@ -200,12 +200,12 @@ enum Item {
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         scheduled: Vec<protocol::Queued>,
     },
-    /// Only for such a row, and `DropTask` only for the other kind. Savrion 0.1.1 writes the rows that it doesn't know
+    /// Only for such a row, and `DropTask` only for the other kind. Jetto 0.1.1 writes the rows that it doesn't know
     /// first, so an old one needs its own end or it would come back.
     DropPlaced(Id),
 }
 
-/// It runs on another computer, or it began at another branch than usual. Savrion 0.1.1 doesn't have these in its list.
+/// It runs on another computer, or it began at another branch than usual. Jetto 0.1.1 doesn't have these in its list.
 pub fn placed(task: &Task) -> bool {
     task.spot.is_some() || task.from.is_some()
 }
@@ -1311,7 +1311,7 @@ fn hidden<T: Clone + Serialize + DeserializeOwned>(thing: &T, values: &[(String,
 /// Stands in the chat for an event that can't be saved without its secrets. Only its type is ours for sure.
 fn left_out(body: &Body) -> Body {
     let kind = serde_json::to_value(body).ok().and_then(|v| v.get("type").cloned());
-    let why = "Left out, because Savrion couldn't take the secrets of your .env files out of it.";
+    let why = "Left out, because Jetto couldn't take the secrets of your .env files out of it.";
     Body::Unknown { raw: serde_json::json!({ "type": kind, "text": why }) }
 }
 

@@ -28,7 +28,7 @@ await withEdge(async (p) => {
   const part = async (name, f) => { if (only && only !== name) return; const t = Date.now(); await f(); assert.deepEqual(p.errors, [], name); console.log(`${name}: good, ${Math.round((Date.now() - t) / 100) / 10} s`) }
   // Four tasks of the recording, by how their titles begin.
   let A, B, C
-  const names = async () => { [A, B, C] = await p.run(`[...document.querySelectorAll('.nav.task')].map((x) => x.title).filter((t, i, l) => l.indexOf(t) === i && savrionDemo.state(t) !== 'ready').slice(0, 3)`) }
+  const names = async () => { [A, B, C] = await p.run(`[...document.querySelectorAll('.nav.task')].map((x) => x.title).filter((t, i, l) => l.indexOf(t) === i && jettoDemo.state(t) !== 'ready').slice(0, 3)`) }
 
   await part('beside', async () => {
     await open('?full&still'); await names(); await toTask(A)
@@ -102,7 +102,7 @@ await withEdge(async (p) => {
   })
   await part('chat', async () => {
     await open('?full&still'); await names(); const id = await idOf(A), other = await idOf(B)
-    await open(`?full&still&chat=${id}`, [900, 780]); await until(p, `document.querySelector('.title h1').innerText === ${str(A)}`, 'its chat'); assert.equal(await p.run(`!!document.querySelector('.side, .show-side')`), false); await until(p, `document.title === ${str(A + ' - Savrion')}`, 'its name in the taskbar')
+    await open(`?full&still&chat=${id}`, [900, 780]); await until(p, `document.querySelector('.title h1').innerText === ${str(A)}`, 'its chat'); assert.equal(await p.run(`!!document.querySelector('.side, .show-side')`), false); await until(p, `document.title === ${str(A + ' - Jetto')}`, 'its name in the taskbar')
     await click('[aria-label="More for this task"]'); await there('.menu'); assert.deepEqual(await p.run(`[...document.querySelectorAll('.menu .mi b')].map((x) => x.innerText)`), ['Back to the main window', 'Put beside the main chat', 'Stay on top', 'Make narrow', 'Next that needs you', 'This task…', 'Close window'])
     await press('Stay on top'); assert.deepEqual(await asked('top'), [{ do: 'top', on: true }]); await click('[aria-label="More for this task"]'); await press('Make narrow'); await click('[aria-label="More for this task"]'); await press('Make wide'); assert.deepEqual((await asked('narrow')).map((x) => x.on), [true, false])
     await click('[aria-label="More for this task"]'); await press('This task'); await there('.menu[aria-label="This task"]'); assert.equal(await p.run(`/own window|Open in(?! )/.test(document.querySelector('.menu').innerText)`), false); await p.key('Escape')

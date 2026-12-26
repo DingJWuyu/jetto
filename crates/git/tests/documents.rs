@@ -231,7 +231,7 @@ fn killed_in_the_middle_of_a_merge() {
     let journal = w.dir.path().join("data/journal/p");
     let (mut half, mut done) = (0, 0);
     for round in 0..24u64 {
-        let mut k = child("child_merges", w.dir.path()).env("SAVRION_START", &c.start).spawn().unwrap();
+        let mut k = child("child_merges", w.dir.path()).env("JETTO_START", &c.start).spawn().unwrap();
         while !journal.exists() && k.try_wait().unwrap().is_none() {
             std::thread::sleep(std::time::Duration::from_millis(1));
         }
@@ -279,7 +279,7 @@ fn killed_in_the_middle_of_a_merge() {
 #[test]
 #[ignore = "only runs as a child of the test above"]
 fn child_merges() {
-    let dir = std::env::var("SAVRION_DIR").unwrap();
+    let dir = std::env::var("JETTO_DIR").unwrap();
     let git = git::Git::new(Path::new(&dir).join("data")).unwrap();
     let project = Project {
         id: id("p"),
@@ -290,7 +290,7 @@ fn child_merges() {
         used: String::new(),
         works: None,
     };
-    let start = std::env::var("SAVRION_START").unwrap();
+    let start = std::env::var("JETTO_START").unwrap();
     let seen = git.files(&id("t"), &start).unwrap().1;
     git.merge(&project, &id("t"), &start, &seen, "by the child").unwrap();
 }

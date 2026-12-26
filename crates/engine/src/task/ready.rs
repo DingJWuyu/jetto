@@ -455,7 +455,7 @@ fn question(ask: &SetupAsk, name: &str) -> Question {
         None if !ask.changed.is_empty() => {
             "The setup of this project changed since you said yes. Run it?".into()
         }
-        None => format!("May Savrion get this copy of {name} ready to run?"),
+        None => format!("May Jetto get this copy of {name} ready to run?"),
     };
     let answer = |id: &str, label: &str| Answer {
         id: id.into(),
@@ -554,7 +554,7 @@ fn in_words(events: &[Event]) -> Option<String> {
         return None;
     }
     let mut words = format!(
-        "Before this message Savrion got this copy of the project ready:\n{}",
+        "Before this message Jetto got this copy of the project ready:\n{}",
         lines.join("\n")
     );
     if failed {
@@ -662,7 +662,7 @@ impl Getting {
                         (false, true) => ask(list, vec![]),
                         (false, false) => Plan::Tell(
                             "This task began without the project's packages and .env file, because you haven't said \
-                             yet what Savrion may run for it. Choose that in the menu of the project."
+                             yet what Jetto may run for it. Choose that in the menu of the project."
                                 .into(),
                         ),
                     });
@@ -673,7 +673,7 @@ impl Getting {
                 let changed = saved.changed(&self.copy);
                 Ok(match (self.theirs, self.asks) {
                     (Some(_), false) => Plan::Tell(
-                        "This code is from someone else, so Savrion ran nothing of it and copied no files to it."
+                        "This code is from someone else, so Jetto ran nothing of it and copied no files to it."
                             .into(),
                     ),
                     (Some(_), true) => ask(saved.list, changed),

@@ -94,5 +94,5 @@ impl Git {
     }
 }
 
-const NEW: &str = "refs/savrion/new";
-const KNOWN: &str = "refs/savrion/known";
+const NEW: &str = "refs/jetto/new";
+const KNOWN: &str = "refs/jetto/known";

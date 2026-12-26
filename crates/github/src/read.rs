@@ -93,7 +93,7 @@ pub(crate) const CHECK: &str = "fragment Check on StatusCheckRollupContext {
   ... on StatusContext { context state description targetUrl createdAt }
 }";
 
-const LISTS: &str = "query SavrionPulls($owner: String!, $name: String!, $after: String, $first: Boolean!) {
+const LISTS: &str = "query JettoPulls($owner: String!, $name: String!, $after: String, $first: Boolean!) {
   viewer { login }
   repository(owner: $owner, name: $name) {
     nameWithOwner viewerPermission squashMergeAllowed mergeCommitAllowed rebaseMergeAllowed viewerDefaultMergeMethod
@@ -107,7 +107,7 @@ const LISTS: &str = "query SavrionPulls($owner: String!, $name: String!, $after:
 }
 ";
 
-const PAGE: &str = "query SavrionPull($owner: String!, $name: String!, $number: Int!) {
+const PAGE: &str = "query JettoPull($owner: String!, $name: String!, $number: Int!) {
   viewer { login }
   repository(owner: $owner, name: $name) { viewerPermission pullRequest(number: $number) { ...Row
     body fromRepo: headRepository { viewerPermission }

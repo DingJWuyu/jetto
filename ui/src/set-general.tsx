@@ -9,12 +9,13 @@ import { change, keyOf, type Settings, useSettings } from './theme'
 import { StayAwake } from './stayawake'
 import { Speaking } from './set-dictation'
 import { GoesAgain } from './goesagain'
+import { repo } from './feedback-open'
 import { UpdateHeader, UpdatePreference } from './set-updates'
 import { go, say } from './ui'
 import './set-general.css'
 import { soundLabels, type SoundChoices, type SoundKey } from './sound-choices'
 
-/// General: what Savrion does as a program of this computer. The version and updates come first, from set-updates.tsx.
+/// General: what Jetto does as a program of this computer. The version and updates come first, from set-updates.tsx.
 export function General() {
   const on = useStartup()
   return <div className="set-in set-general">
@@ -33,7 +34,7 @@ export function General() {
     <NotificationSounds />
     <Block t="More">
       <Into page="old" t="Bring chats over" note="From Claude Code and Codex on this computer" />
-      <Into page="support" t="Help and support" note="The guide, questions and reporting a problem" />
+      <Into page="support" t="Help and support" note={repo ? 'The guide, questions and reporting a problem' : 'The versions of this copy, ready to paste'} />
     </Block>
   </div>
 }
@@ -112,7 +113,7 @@ function NotificationSounds() {
     <Line r={{ t: 'Notification sounds', hint: `Which alerts can use the ${onWindows() ? 'Windows' : 'system'} sound. Muting keeps your choices`, hintId: hint,
       ui: <Switch ref={master} describedBy={hint} label="Notification sounds" on={on.enabled} set={(x) => void save('enabled', x)} /> }} />
     {on.enabled && events.map(key =>
-      <Line key={key} r={{ t: soundLabels[key], sub: true, ...(key === 'tray' && { hint: 'Only the first time Savrion closes to the tray', hintId: trayHint }),
+      <Line key={key} r={{ t: soundLabels[key], sub: true, ...(key === 'tray' && { hint: 'Only the first time Jetto closes to the tray', hintId: trayHint }),
         ui: <Switch label={soundLabels[key]} describedBy={key === 'tray' ? trayHint : undefined} on={on[key]} set={x => void save(key, x)} /> }} />)}
   </Block>
 }

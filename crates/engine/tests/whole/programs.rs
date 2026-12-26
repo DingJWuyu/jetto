@@ -286,7 +286,7 @@ async fn a_website_goes_on_until_the_user_stops_it() {
     .await;
     drop(mine);
 
-    // Savrion crashes. Nothing of it stays behind, and nothing starts by itself.
+    // Jetto crashes. Nothing of it stays behind, and nothing starts by itself.
     drop(engine);
     closes(b).await;
     let _engine = p.start("50");
@@ -383,7 +383,7 @@ async fn it_ends_when_the_task_is_merged_put_away_moved_or_deleted() {
         .await
         .unwrap();
 
-    // Merged: it ends before Savrion looks at what is merged, and not when the user only asks for the changes.
+    // Merged: it ends before Jetto looks at what is merged, and not when the user only asks for the changes.
     w.ask(again.clone()).await.unwrap();
     running(&mut w, &task, port).await;
     let Ok(Reply::Files { state, .. }) = w

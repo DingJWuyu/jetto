@@ -19,7 +19,7 @@ export function Thumb({ p, open, className }: { p: Pic; open?: () => void; class
 
 /// A step with a picture in the chat: one that the agent made, or how the page in the browser tab looked after it.
 export const isShot = (it: { step: Step; state: string }) => (it.step.kind === 'picture' || it.step.kind === 'page') && it.state === 'ok'
-/// The picture of a step. One of the page is in Savrion's own folder, at a place that Savrion chose, and the other ones are in the copy of the task.
+/// The picture of a step. One of the page is in Jetto's own folder, at a place that Jetto chose, and the other ones are in the copy of the task.
 export function picOf(s: Step, task: string): Pic { if (s.kind !== 'page') return pic(s.file!, task); learn(s.file!); return pic(s.file!) }
 /// What stands with a step or in an answer: what came from a tool, and the picture of the step itself.
 export const picsOf = (x: Item | Row, task: string): Pic[] => [...(x.k === 'step' && isShot(x) && x.step.file ? [picOf(x.step, task)] : []), ...((x.k === 'step' ? x.pics : x.k === 'pics' ? x : null)?.files ?? []).map((f) => pic(f))]

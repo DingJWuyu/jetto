@@ -1,12 +1,12 @@
 //! The user's own keychain, with the older calls: they take plain text and lengths, and an entry made here is only given to
-//! Savrion without a question. Any other program that wants it makes macOS ask the user.
+//! Jetto without a question. Any other program that wants it makes macOS ask the user.
 
 use std::ffi::c_void;
 use std::ptr::{null, null_mut};
 
 type Item = *const c_void;
 const NOT_FOUND: i32 = -25300;
-const ACCOUNT: &str = "Savrion";
+const ACCOUNT: &str = "Jetto";
 
 #[link(name = "Security", kind = "framework")]
 unsafe extern "C" {

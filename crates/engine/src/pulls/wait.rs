@@ -48,7 +48,7 @@ pub fn after_restart(k: &mut Known) {
     for (n, w) in std::mem::take(&mut k.waits) {
         if w.started {
             let text =
-                "Savrion closed while it merged this. Look if it's merged before you try again.";
+                "Jetto closed while it merged this. Look if it's merged before you try again.";
             k.stopped.insert(n, text.into());
         } else if w.until.is_none() {
             k.waits.insert(n, w);
@@ -163,7 +163,7 @@ impl Pulls {
                 Ok(Some(Ready::Yes(n))) => {
                     w.ready = Some(n);
                     w.says = Some(
-                        "CI passed. Savrion looks once more, because GitHub can add a check late."
+                        "CI passed. Jetto looks once more, because GitHub can add a check late."
                             .into(),
                     );
                     return None;
@@ -527,7 +527,7 @@ mod tests {
             .unwrap()
             .contains("staging")
         );
-        // One that an older Savrion kept doesn't know its branch, so it ends.
+        // One that an older Jetto kept doesn't know its branch, so it ends.
         assert!(
             stops(
                 &Wait {

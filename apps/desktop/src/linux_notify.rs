@@ -4,7 +4,7 @@
 //!
 //! Everything here happens on a thread of its own ([`Notifications`]): a notification service that hangs must not hold up
 //! what the engine says to the window. When there is no session bus or no notification service, the caller's plain way
-//! (`notify-send`) shows the words. Where the service can't show buttons, the card says to open Savrion.
+//! (`notify-send`) shows the words. Where the service can't show buttons, the card says to open Jetto.
 //!
 //! **What a click may do.** A button carries the whole answer as its name, `allow|task|question`, and only counts when
 //! the card that is shown under that number now has exactly that button ([`Cards`]). So a click on a question that was
@@ -22,9 +22,9 @@ use zbus::zvariant::Value;
 
 const NAME: &str = "org.freedesktop.Notifications";
 const PATH: &str = "/org/freedesktop/Notifications";
-/// The name of the .desktop file `dev.savrion.desktop`, without `.desktop`: the service shows its icon and name, and can bring
-/// Savrion forward. The icon has the same name (packaging/linux/bundle.sh).
-const DESKTOP: &str = "dev.savrion";
+/// The name of the .desktop file `dev.jetto.desktop`, without `.desktop`: the service shows its icon and name, and can bring
+/// Jetto forward. The icon has the same name (packaging/linux/bundle.sh).
+const DESKTOP: &str = "dev.jetto";
 /// A short sound that every sound theme has.
 pub const SOUND: &str = "message-new-instant";
 /// A service that doesn't answer in this time counts as not there.
@@ -62,7 +62,7 @@ impl Notifications {
         let _ = self.0.send(Work::Close(tag));
     }
 
-    /// Everything, when Savrion ends: nothing may stay that can't be answered anymore. Waits for it a moment.
+    /// Everything, when Jetto ends: nothing may stay that can't be answered anymore. Waits for it a moment.
     pub fn close_all(&self) {
         let (done, wait) = channel();
         if self.0.send(Work::CloseAll(done)).is_ok() {
@@ -226,7 +226,7 @@ impl Bus {
             Some(NAME),
             "Notify",
             &(
-                "Savrion",
+                "Jetto",
                 replaces,
                 DESKTOP,
                 card.title.as_str(),
@@ -368,10 +368,10 @@ mod tests {
         for loud in [true, false] {
             assert!(ours.show(&crate::news::still_here_card(), loud));
             let (title, actions, hints) = told.recv_timeout(wait).unwrap();
-            assert_eq!(title, "Savrion");
+            assert_eq!(title, "Jetto");
             assert_eq!(actions, [CLICK, "Open"]);
             let entry: &str = (&hints["desktop-entry"]).try_into().unwrap();
-            assert_eq!(entry, "dev.savrion");
+            assert_eq!(entry, "dev.jetto");
             assert_eq!(hints.contains_key("sound-name"), loud);
             assert_eq!(hints.contains_key("suppress-sound"), !loud);
         }

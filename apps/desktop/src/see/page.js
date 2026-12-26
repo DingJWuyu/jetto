@@ -3,7 +3,7 @@
 (() => {
   const own = document.currentScript, still = own.hasAttribute('data-still')
   let ready = !still
-  const say = (m) => parent.postMessage({ savrion: 'page', ...m }, '*')
+  const say = (m) => parent.postMessage({ jetto: 'page', ...m }, '*')
   // What the rules of the frame held back, so that the window can offer it. Once each.
   const said = new Set()
   document.addEventListener('securitypolicyviolation', (e) => {
@@ -59,7 +59,7 @@
     try { return new TextDecoder(name).decode(bytes) } catch { return new TextDecoder('windows-1252').decode(bytes) }
   }
   const here = own.src.slice(0, own.src.lastIndexOf('/') + 1)
-  fetch(here + '.savrion/' + location.href.slice(here.length).split(/[?#]/)[0]).then(async (r) => {
+  fetch(here + '.jetto/' + location.href.slice(here.length).split(/[?#]/)[0]).then(async (r) => {
     if (!r.ok) throw new Error('gone')
     const d = new DOMParser().parseFromString(read(await r.arrayBuffer(), r.headers.get('content-type') ?? ''), 'text/html'), runs = clean(d)
     document.replaceChild(document.importNode(d.documentElement, true), document.documentElement)

@@ -34,7 +34,7 @@ export function FolderPick({ p, set }: { p?: Project; set: (id: string) => void 
 function there(to: To, p: Project | undefined, agent: AgentKind | undefined) {
   if (to.kind === 'cloud') return !inCloud(agent) ? `${agent ? agentName(agent) : 'This agent'} can’t work in the cloud from here. Choose Codex, or this computer.`
     : `Uses your ChatGPT plan. ${p ? 'It works from GitHub, so what you didn’t push isn’t in it.' : 'Without a project it starts with nothing.'}`
-  return spots.of(to.on)?.problem ? 'Savrion couldn’t connect the last time. It tries again when you send.' : 'Files stay there, so there is no Undo here.'
+  return spots.of(to.on)?.problem ? 'Jetto couldn’t connect the last time. It tries again when you send.' : 'Files stay there, so there is no Undo here.'
 }
 /// Under the box. Most people never need it, so it's one quiet line, and without a folder and another computer it isn't there.
 export function WorksPick({ works, set, p, agent, once }: { works: WorksIn; set: (w: WorksIn) => void; p?: Project; agent?: AgentKind; /** Its own copy, only for this task. */ once?: () => void }) {

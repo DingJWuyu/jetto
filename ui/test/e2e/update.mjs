@@ -1,4 +1,4 @@
-// From the version before to this one, with the same data: SAVRION_OLD is a folder with its two programs. Only the programs are
+// From the version before to this one, with the same data: JETTO_OLD is a folder with its two programs. Only the programs are
 // replaced, as an installer does. The installer and the updater themselves have tests of their own (packaging/).
 import { createHash } from 'node:crypto'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { assert, exe, fact, shop, sleep, str } from './lib.mjs'
 import { sees } from './things.mjs'
 
-const OLD = process.env.SAVRION_OLD, sum = (f) => createHash('sha256').update(readFileSync(f)).digest('hex')
+const OLD = process.env.JETTO_OLD, sum = (f) => createHash('sha256').update(readFileSync(f)).digest('hex')
 const AWAKE = '[role=switch][aria-label="Stay awake while an agent works"]', DRAFT = 'An idea that I didn’t send yet', LATER = 'And this is for the first chat'
 const settings = async (t, page) => { if (!(await t.run(`!!document.querySelector('.set-page')`))) await t.click('.side-b .nav', 'Settings'); await t.click('.side-l .nav', page); await sleep(400) }
 const leave = async (t) => { await t.key('Escape'); await t.until(`!document.querySelector('.set-page')`, 'the settings close') }
@@ -15,7 +15,7 @@ const task = (id) => `.nav.task[data-key=${str(id)}]`
 
 export default [
   ['an update keeps chats, settings and drafts', async (t) => {
-    for (const f of ['savrion' + exe, 'savrion-engine' + exe]) assert.notEqual(sum(join(OLD, f)), sum(join(process.argv[2], f)), `${f} is another version`)
+    for (const f of ['jetto' + exe, 'jetto-engine' + exe]) assert.notEqual(sum(join(OLD, f)), sum(join(process.argv[2], f)), `${f} is another version`)
     // With the old one: a chat that changed a file, one without a folder, a theme, a setting of the engine, and two drafts.
     const dir = shop(join(t.top, 'shop')), done = (n) => t.wait(() => t.events().filter((e) => e.type === 'turn.done').length >= n, `turn ${n}`, 60_000)
     await t.folder(dir, 'shop'); await t.say('fix the total'); await done(1); const one = await t.task(); assert.ok(one)
@@ -29,7 +29,7 @@ export default [
     await t.shot('before the update'); assert.deepEqual(await t.main.wrong(), [], 'errors in the old page')
 
     await t.w.swap(process.argv[2])
-    for (const f of ['savrion' + exe, 'savrion-engine' + exe]) assert.equal(sum(join(t.w.bin, f)), sum(join(process.argv[2], f)))
+    for (const f of ['jetto' + exe, 'jetto-engine' + exe]) assert.equal(sum(join(t.w.bin, f)), sum(join(process.argv[2], f)))
     fact(`format.json before: ${format.trim()}, after: ${readFileSync(join(t.data, 'format.json'), 'utf8').trim()}`)
     // The draft of the new chat, then the chats with every word, then the settings.
     if (!(await t.run(`!!${t.find('.start textarea')}`))) await t.key('n', { ctrl: true })
@@ -43,6 +43,6 @@ export default [
     assert.doesNotMatch(t.w.outside(), /doesn't answer|damaged/i)
   }, {
     limit: 300, programs: OLD, old: true,
-    seed: () => { assert.ok(OLD && existsSync(join(OLD, 'savrion' + exe)), 'SAVRION_OLD names no folder with the version before'); return process.platform === 'darwin' ? { SAVRION_DRIVE_STORE: undefined } : {} },
+    seed: () => { assert.ok(OLD && existsSync(join(OLD, 'jetto' + exe)), 'JETTO_OLD names no folder with the version before'); return process.platform === 'darwin' ? { JETTO_DRIVE_STORE: undefined } : {} },
   }],
 ]

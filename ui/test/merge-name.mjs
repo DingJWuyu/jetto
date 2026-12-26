@@ -11,7 +11,7 @@ await withEdge(async (p) => {
   for (const chat of [false, true]) {
     await p.size(1440, 900)
     await p.open('?full&still')
-    await until(p, 'window.savrionDemo && document.querySelector(".nav.task")', 'demo')
+    await until(p, 'window.jettoDemo && document.querySelector(".nav.task")', 'demo')
     await p.run(() => {
       // The engine reports a missing author after the merge checks, back in Ready.
       const copy = window.structuredClone
@@ -54,7 +54,7 @@ await withEdge(async (p) => {
     await until(p, 'document.body.innerText.includes("isn’t a whole email address")', 'invalid address')
     assert.equal(await p.run("said.some(r => r.cmd === 'task.merge')"), false)
     await p.type('@example.com')
-    if (chat) await p.run(() => window.savrionDemo.sneak('Fix double charge', 'payments/keys.ts'))
+    if (chat) await p.run(() => window.jettoDemo.sneak('Fix double charge', 'payments/keys.ts'))
     await click('.fold-d .b', 'Save and merge')
     await until(p, chat ? 'document.body.innerText.includes("changed since you looked")' : 'document.body.innerText.includes("Nothing is merged yet")', 'merge only what was reviewed')
     assert.deepEqual(await p.run("said.filter(r => r.cmd === 'git.name').at(-1).args"), { project: await p.run('window.project'), name: 'Sam', email: 'sam@example.com', all: false })

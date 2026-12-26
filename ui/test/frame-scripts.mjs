@@ -12,6 +12,6 @@ const page = (framed) => {
   w.window = w; w.top = framed ? {} : w; runInContext(SNAP, createContext(w)); return did
 }
 test('the start script of the window does nothing in a frame', () => {
-  assert.ok(page(false).includes('savrion-snap'), 'in the page itself it works')
+  assert.ok(page(false).includes('jetto-snap'), 'in the page itself it works')
   assert.deepEqual(page(true), [])
 })

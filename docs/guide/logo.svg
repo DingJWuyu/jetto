@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 20 20" role="img" aria-label="Savrion">
+<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 20 20" role="img" aria-label="Jetto">
   <defs>
     <radialGradient id="sun" gradientUnits="userSpaceOnUse" cx="15" cy="3.5" r="17.5">
       <stop stop-color="#f1ebff"/>
@@ -8,7 +8,7 @@
     </radialGradient>
     <mask id="cut">
       <rect width="20" height="20" fill="#fff"/>
-      <path d="M.5 15.5C8 14.8 14.2 9.2 15.6 .5" fill="none" stroke="#000" stroke-width="2.1"/>
+      <path d="M9.3 5.6H13V11.4A3 3 0 0 1 7 11.4" fill="none" stroke="#000" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
     </mask>
   </defs>
   <circle cx="10" cy="10" r="8.7" fill="url(#sun)" mask="url(#cut)"/>

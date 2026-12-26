@@ -14,7 +14,7 @@ import { say } from './ui'
 import { planNow, usageTitle, useUsageNow } from './usage'
 
 /// Settings, Agents: more than one account of Claude Code or Codex. Each has a folder of its own, where the agent's own program
-/// keeps the sign-in. Savrion only tells the agent which folder.
+/// keeps the sign-in. Jetto only tells the agent which folder.
 
 const full = (a: AgentInfo) => (a.kind === 'claude' ? 'Claude Code' : agentName(a.kind))
 const listed = (l: string[]) => (l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} and ${l.at(-1)}`)

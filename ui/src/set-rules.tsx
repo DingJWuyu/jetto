@@ -8,7 +8,7 @@ import type { HouseRule, Id, Problem, Project } from './types'
 import { say, useLayer } from './ui'
 import './set-rules.css'
 
-/// Settings, Rules: what agents follow, and where each rule comes from. Yours: Savrion gives them along with your next message.
+/// Settings, Rules: what agents follow, and where each rule comes from. Yours: Jetto gives them along with your next message.
 /// The project's: CLAUDE.md and AGENTS.md in its folder, which the agents read by themselves.
 
 const keepThem = (rules: HouseRule[]) => setRules(rules).catch((p: Problem) => say(p.text, { bad: true }))

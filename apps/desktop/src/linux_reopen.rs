@@ -1,4 +1,4 @@
-//! A second launch should restore Savrion even on desktops without a tray host.
+//! A second launch should restore Jetto even on desktops without a tray host.
 //! Watch the existing private lock. No polling, network listener or command payload.
 use std::ffi::CString;
 use std::fs::File;

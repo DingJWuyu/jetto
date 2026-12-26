@@ -20,7 +20,7 @@ use std::io::{self, BufRead, BufReader, BufWriter, Read, Seek, Write};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
-const MERGE: &str = "refs/savrion/merge";
+const MERGE: &str = "refs/jetto/merge";
 const CASE: bool = !cfg!(any(windows, target_os = "macos"));
 
 struct Plan {
@@ -62,7 +62,7 @@ struct Saved {
     time: Option<SystemTime>,
     /// The number of what Git or we write there.
     new: Option<String>,
-    /// It had the mark of a program, on a Mac and Linux. A journal of an older Savrion doesn't say it.
+    /// It had the mark of a program, on a Mac and Linux. A journal of an older Jetto doesn't say it.
     #[serde(default)]
     program: bool,
 }
@@ -77,7 +77,7 @@ impl Git {
         let t = self.task(task)?;
         let hold = self.hold("project", &project.id)?;
         match fs::remove_file(self.goal(task)) {
-            Err(e) if e.kind() != io::ErrorKind::NotFound => return Err(other("Savrion can't use its own folder.", e)),
+            Err(e) if e.kind() != io::ErrorKind::NotFound => return Err(other("Jetto can't use its own folder.", e)),
             _ => {}
         }
         let settings = self.settings(Path::new(&project.folder))?;
@@ -114,7 +114,7 @@ impl Git {
         // Saved before anything changes, so that `repair` can tell what became of it.
         let save_goal = |commit: String, into: String| {
             let goal = Goal { merged: Merged { commit, into, lines }, seen: Some(seen.into()) };
-            let json = serde_json::to_string(&goal).map_err(|e| other("Savrion can't save the merge.", e))?;
+            let json = serde_json::to_string(&goal).map_err(|e| other("Jetto can't save the merge.", e))?;
             text_file(&self.goal(task), &json).map(|()| goal.merged)
         };
         let merged = match &project.base {
@@ -152,7 +152,7 @@ impl Git {
             return Ok(Repaired::PutBack);
         };
         let goal: Merged =
-            serde_json::from_slice(&goal).map_err(|e| other("Savrion's own data of this task is damaged.", e))?;
+            serde_json::from_slice(&goal).map_err(|e| other("Jetto's own data of this task is damaged.", e))?;
         // The journal can't say it: that goes when a merge is done, and a branch that isn't open needs none.
         let plain = self.info(task)?.map_or(project.base.is_none(), |i| i.plain);
         let (git, branch) = match &project.base {
@@ -227,11 +227,7 @@ impl Git {
         let cant = files.iter().filter(|e| special(&e.old_mode) || special(&e.new_mode) || e.path.contains('\u{fffd}'));
         let cant: Vec<String> = cant.map(|e| e.path.clone()).collect();
         if !cant.is_empty() {
-            return Err(named(
-                ProblemKind::Git,
-                "Savrion can't merge links or repositories inside a project yet",
-                cant,
-            ));
+            return Err(named(ProblemKind::Git, "Jetto can't merge links or repositories inside a project yet", cant));
         }
         same_names(&tree, &merged, &files)?;
 
@@ -330,7 +326,7 @@ impl Git {
         if String::from_utf8_lossy(&head.out).trim() != branch {
             let list = self.git.user(top).args(["worktree", "list", "--porcelain", "-z"]).list()?;
             if list.iter().any(|l| l.strip_prefix("branch ") == Some(&branch)) {
-                let text = format!("The branch {base} is open in another folder, so Savrion can't change it here.");
+                let text = format!("The branch {base} is open in another folder, so Jetto can't change it here.");
                 return Err(problem(ProblemKind::FolderBusy, &text, None));
             }
             return Ok(false);
@@ -370,7 +366,7 @@ impl Git {
         if cant.is_empty() {
             return Ok(());
         }
-        Err(named(ProblemKind::Git, "Savrion can't merge files of Git LFS or another filter yet", cant))
+        Err(named(ProblemKind::Git, "Jetto can't merge files of Git LFS or another filter yet", cant))
     }
 
     /// Files that a filter of the repository's own settings would have to write in the user's folder. We don't start that
@@ -434,7 +430,7 @@ impl Git {
         let cant: Vec<String> = cant.map(|e| e.path.clone()).collect();
         if !cant.is_empty() {
             let text =
-                "Links or repositories inside this one changed, and Savrion can't change those yet. Use Git itself";
+                "Links or repositories inside this one changed, and Jetto can't change those yet. Use Git itself";
             return Err(named(ProblemKind::Git, text, cant));
         }
         same_names(tree, merged, &files)?;
@@ -461,13 +457,13 @@ impl Git {
         hold: &Hold,
     ) -> Result<(), Problem> {
         let top = plain_path(Path::new(&p.folder))?;
-        let git = || self.git.user(&top).env("GIT_REFLOG_ACTION", "Savrion").hold(hold);
+        let git = || self.git.user(&top).env("GIT_REFLOG_ACTION", "Jetto").hold(hold);
         // Adds objects that nothing points to yet.
         between(git(), &tree.dir, &[], MERGE).ok()?;
         let branch = format!("refs/heads/{base}");
         if !plan.here {
             // One step that works or doesn't, and only when the branch is still where we think it is.
-            return git().args(["update-ref", "-m", "Savrion: merge", &branch, commit, &plan.tip]).ok().map(drop);
+            return git().args(["update-ref", "-m", "Jetto: merge", &branch, commit, &plan.tip]).ok().map(drop);
         }
         self.no_planted(&top, &plan.files, Some(commit), hold)?;
         let mut files = Vec::new();
@@ -512,7 +508,7 @@ impl Git {
         });
         if !started {
             // A refused reservation changed no files. The index and any lock belong to the user.
-            patient(|| fs::remove_file(self.journal(p))).map_err(|e| other("Savrion can't remove the backup.", e))?;
+            patient(|| fs::remove_file(self.journal(p))).map_err(|e| other("Jetto can't remove the backup.", e))?;
             return moved;
         }
         if self.finish(p, hold, true)? { Ok(()) } else { moved }
@@ -624,7 +620,7 @@ impl Git {
         commit: &str,
         old: &mut [Option<File>],
     ) -> Result<(), Problem> {
-        let failed = |e: io::Error| other("Savrion can't save a backup of your files, so nothing was changed.", e);
+        let failed = |e: io::Error| other("Jetto can't save a backup of your files, so nothing was changed.", e);
         let mut files = Vec::new();
         let mut made = Vec::new();
         for (e, f) in plan.files.iter().zip(old.iter()) {
@@ -666,7 +662,7 @@ impl Git {
     /// now. Then Git left no locks behind, and a lock that's there is of the user. True: the merge is done.
     fn finish(&self, p: &Project, hold: &Hold, alive: bool) -> Result<bool, Problem> {
         let path = self.journal(p);
-        let failed = |e: io::Error| other("Savrion can't read the backup of a merge.", e);
+        let failed = |e: io::Error| other("Jetto can't read the backup of a merge.", e);
         let file = match File::open(&path) {
             Ok(file) => file,
             Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(false),

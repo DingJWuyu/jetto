@@ -1,4 +1,4 @@
-//! The Secret Service, through libsecret. The part of the system that shows Savrion's window (WebKitGTK) needs that library
+//! The Secret Service, through libsecret. The part of the system that shows Jetto's window (WebKitGTK) needs that library
 //! too, so it's there. It is only loaded when somebody uses a connection.
 
 use std::ffi::{CStr, CString, c_char, c_int, c_void};
@@ -88,7 +88,7 @@ fn schema() -> Schema {
     // 0: a text.
     attributes[0] = (ENTRY.as_ptr(), 0);
     Schema {
-        name: c"app.savrion.Connection".as_ptr(),
+        name: c"app.jetto.Connection".as_ptr(),
         flags: 0,
         attributes,
         reserved: 0,

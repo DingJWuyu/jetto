@@ -98,7 +98,7 @@ export function Wants({ steps, who, seen }: { steps: Step[]; who: string; seen: 
         {step.more?.map((m, k) => <b key={k} className="also">{shownName(m)}</b>)}
         {now[i].length > 0 && <Change all={now[i]} file={step.file ?? step.title} />}
         {many && now[i].length < all[i].length && <b className="also">{count(all[i].length - now[i].length, 'more line')}</b>}
-        {step.kind === 'edit' && !all[i].length && !step.more?.length && <b className="also">Savrion can’t show what changes in it.</b>}
+        {step.kind === 'edit' && !all[i].length && !step.more?.length && <b className="also">Jetto can’t show what changes in it.</b>}
       </>; return many ? <div key={i} className="wf" data-f={i}>{inner}</div> : <Fragment key={i}>{inner}</Fragment> })}
     </Whole>
     {why.map((w) => <p key={w} className="why"><i>{who} says</i>{w}</p>)}

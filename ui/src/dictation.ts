@@ -54,20 +54,20 @@ export function choose(c: Choice) { keep.set('dictation', c); talk.s.fire() }
 export function trouble(why: Why, some: boolean, settings: boolean): { text: string; do: 'again' | 'settings' | 'get' } {
   const kept = some ? ' The words until then are in the box.' : ''
   switch (why) {
-    case 'denied': return { text: 'Savrion may not use the microphone. Allow it in the settings of your computer, then try again.', do: settings ? 'settings' : 'again' }
+    case 'denied': return { text: 'Jetto may not use the microphone. Allow it in the settings of your computer, then try again.', do: settings ? 'settings' : 'again' }
     case 'none': return { text: 'No microphone found. Connect one and try again.', do: 'again' }
     case 'busy': return { text: 'The microphone doesn’t open. Another program may be using it.', do: 'again' }
     case 'silent': return { text: 'No words heard. Is the right microphone on?', do: 'again' }
     case 'model': return { text: 'The speech model can’t be read. Download it again.' + kept, do: 'get' }
     case 'memory': return { text: 'Too little memory is free to write this down. Close a program and try again.' + kept, do: 'again' }
-    case 'elsewhere': return { text: 'You began to speak in another window, so Savrion stopped listening here.' + kept, do: 'again' }
-    case 'removed': return { text: 'The speech model was removed, so Savrion stopped listening.' + kept, do: 'get' }
+    case 'elsewhere': return { text: 'You began to speak in another window, so Jetto stopped listening here.' + kept, do: 'again' }
+    case 'removed': return { text: 'The speech model was removed, so Jetto stopped listening.' + kept, do: 'get' }
     case 'broken': return { text: 'Writing it down stopped halfway.' + kept, do: 'again' }
   }
 }
 export const missed = (t: Missed) => ({
   away: 'No internet right now. Try again when you’re connected.', broken: 'The download broke off. Try again.', wrong: 'What came in wasn’t the right file, so it was thrown away. Try again later.',
-  room: 'The disk is too full for this. Free some space, then try again.', save: 'Savrion couldn’t change the file on this disk. Try again.',
+  room: 'The disk is too full for this. Free some space, then try again.', save: 'Jetto couldn’t change the file on this disk. Try again.',
 })[t]
 /// What the browser says when the microphone doesn't open.
 export function whyNot(e: unknown): Why {
@@ -123,7 +123,7 @@ export function begin() {
   withShell((l) => { l.onDictation?.(hear); void ask({ do: 'state' })?.catch(() => {}) })
   navigator.mediaDevices?.addEventListener?.('devicechange', () => void ask({ do: 'state' })?.catch(() => {}))
   // Closed to the tray or minimised: nobody expects a microphone to go on there. What was said is kept.
-  document.addEventListener('visibilitychange', () => { if (document.hidden && listening()) { finish(); say('Savrion stopped listening when you put the window away') } })
+  document.addEventListener('visibilitychange', () => { if (document.hidden && listening()) { finish(); say('Jetto stopped listening when you put the window away') } })
   // Held down, the key listens until you let go. A short press leaves it on.
   // By when the keys really went down and up: a busy page hears of it later, and would take a short press for a long one.
   addEventListener('keydown', (e) => { if (!e.repeat) down = e.timeStamp }, true)
@@ -184,8 +184,8 @@ export async function start() {
   sound.createMediaStreamSource(open).connect(node)
   // It gives silence, and only what leads to the speakers is sure to run.
   node.connect(sound.destination)
-  for (const t of open.getAudioTracks()) t.onended = () => { if (mine === turn && listening()) { finish(); say('The microphone was disconnected, so Savrion stopped listening') } }
-  long = window.setTimeout(() => { if (mine === turn && listening()) { finish(); say('Savrion stopped listening after an hour. Your words are on their way to the box') } }, LONGEST)
+  for (const t of open.getAudioTracks()) t.onended = () => { if (mine === turn && listening()) { finish(); say('The microphone was disconnected, so Jetto stopped listening') } }
+  long = window.setTimeout(() => { if (mine === turn && listening()) { finish(); say('Jetto stopped listening after an hour. Your words are on their way to the box') } }, LONGEST)
   // The microphone closes at once. What it heard before that can still be on its way here, longer when the page is busy, and the last
   // word is in it. So the end is where the sound says it is. Without an answer it ends anyway.
   ends = () => {

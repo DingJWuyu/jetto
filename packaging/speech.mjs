@@ -6,7 +6,7 @@ import { existsSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
 
-export const SPEECH = 'savrion-dictation'
+export const SPEECH = 'jetto-dictation'
 const root = join(import.meta.dirname, '..')
 /// Its C++ calculates with parts of Accelerate that came with this macOS. The window starts from an older one on, and then leaves
 /// this program alone (apps/desktop/src/older_mac.rs).

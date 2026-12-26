@@ -23,7 +23,7 @@ pub struct Swap<'a> {
     pub only: Option<&'a [String]>,
     /// This takes an Undo back, and these are the files that it put back.
     pub back: Option<&'a [String]>,
-    /// Savrion stopped halfway, so a file can be cut off or not there at all.
+    /// Jetto stopped halfway, so a file can be cut off or not there at all.
     pub again: bool,
 }
 
@@ -137,9 +137,7 @@ impl Git {
             .and_then(|_| git().args(["update-index", "--add", "--replace", "-z", "--index-info"]).names(lines).ok())
             .and_then(|_| git().args(["write-tree"]).text());
         let _ = fs::remove_file(&list);
-        made.and_then(
-            |m| if m.is_empty() { Err(other("Savrion can't put these files back.", "no tree")) } else { Ok(m) },
-        )
+        made.and_then(|m| if m.is_empty() { Err(other("Jetto can't put these files back.", "no tree")) } else { Ok(m) })
     }
 }
 
@@ -243,7 +241,7 @@ fn same(tree: &Tree, file: &Path, hash: &str) -> Result<bool, Problem> {
     Ok(ask.input(format!("{}\n", file.to_string_lossy())).text()? == hash)
 }
 
-/// Savrion was writing this file when it stopped: it's gone, or it has only the first part of what it has to be.
+/// Jetto was writing this file when it stopped: it's gone, or it has only the first part of what it has to be.
 fn half(tree: &Tree, top: &Path, e: &Entry) -> Result<bool, Problem> {
     let full = top.join(&e.path);
     let Ok(m) = fs::symlink_metadata(&full) else {

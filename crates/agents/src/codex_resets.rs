@@ -26,7 +26,7 @@ impl Who {
     }
 }
 
-/// The same number in every version of Savrion (FNV-1a).
+/// The same number in every version of Jetto (FNV-1a).
 fn number(v: &Value) -> Option<u64> {
     let text = v.as_str().filter(|t| !t.is_empty())?;
     let add = |n: u64, b: u8| (n ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3);

@@ -1,5 +1,5 @@
 //! New projects: a repository from somewhere else, or a new empty folder. Both with the user's own Git and its own
-//! sign-in. Savrion keeps no passwords and asks for none.
+//! sign-in. Jetto keeps no passwords and asks for none.
 
 use crate::address::Address;
 use crate::run::{Out, patience};
@@ -89,7 +89,7 @@ pub fn progress(line: &str) -> Option<(String, Option<u8>)> {
 }
 
 /// In `.git` of a clone that is whole: from where it came, without a name or a password.
-const DONE: &str = "savrion-done";
+const DONE: &str = "jetto-done";
 /// How long a scanner may look at the files of a new clone. They are all new, so it looks at each of them.
 const SCAN: Duration = Duration::from_secs(10);
 
@@ -156,7 +156,7 @@ impl Git {
             let text = "A folder with this name is already there. Choose another place.";
             return Err(problem(ProblemKind::Other, text, Some(folder.display().to_string())));
         }
-        let half = into.join(format!(".{name}.savrion-clone"));
+        let half = into.join(format!(".{name}.jetto-clone"));
         // All of it came the last time, and only its name was still to do.
         if finished(&half, &url) {
             return name_it(&half, &folder, stop, &mut heard);
@@ -181,7 +181,7 @@ impl Git {
             .arg(&half);
         // A folder with the same name can hold unrelated work, or belong to another clone still in progress.
         fs::create_dir(&half).map_err(|e| {
-            let text = "Savrion couldn't reserve a temporary folder. Choose another place.";
+            let text = "Jetto couldn't reserve a temporary folder. Choose another place.";
             other(text, format!("{}: {e}", half.display()))
         })?;
         let watched = clone.watch(stop, |line| {
@@ -277,7 +277,7 @@ impl Git {
                 let text = "A folder with this name is already there. Choose another name.";
                 return Err(problem(ProblemKind::Other, text, Some(folder.display().to_string())));
             }
-            Err(e) => return Err(other("Savrion can't make this folder.", e)),
+            Err(e) => return Err(other("Jetto can't make this folder.", e)),
         }
         let made = self.git.user(&folder).args(["init", "--quiet"]).ok().and_then(|_| {
             if !commit {
@@ -307,7 +307,7 @@ fn came_from(repo: &Path, clean: &str, url: &str) -> Result<(), Problem> {
         return Ok(());
     }
     let file = repo.join(".git").join("config");
-    let failed = |e| other("Savrion can't save where this repository came from.", e);
+    let failed = |e| other("Jetto can't save where this repository came from.", e);
     let text = fs::read_to_string(&file).map_err(failed)?;
     let url = url.replace('\\', "\\\\").replace('"', "\\\"");
     let new = text.replacen(&format!("url = {clean}\n"), &format!("url = \"{url}\"\n"), 1);

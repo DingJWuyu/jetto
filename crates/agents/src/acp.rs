@@ -60,7 +60,7 @@ fn hello() -> Value {
             "elicitation": { "form": {}, "url": {} },
             "session": { "compaction": {} },
         },
-        "clientInfo": { "name": "savrion", "title": "Savrion", "version": env!("CARGO_PKG_VERSION") },
+        "clientInfo": { "name": "jetto", "title": "Jetto", "version": env!("CARGO_PKG_VERSION") },
     })
 }
 
@@ -131,7 +131,7 @@ struct Ran {
     errors: tokio::task::JoinHandle<String>,
 }
 
-/// Its own process, or a part of Savrion that speaks ACP for a program that doesn't.
+/// Its own process, or a part of Jetto that speaks ACP for a program that doesn't.
 enum Proc {
     Child(Box<Child>),
     Inside(Option<tokio::task::JoinHandle<()>>),
@@ -167,7 +167,7 @@ impl Proc {
     }
 }
 
-/// Starts what speaks ACP for this agent: its program, or for Aider Savrion's own part that runs it.
+/// Starts what speaks ACP for this agent: its program, or for Aider Jetto's own part that runs it.
 fn begin(kind: AgentKind, c: Command) -> Result<Ran, Error> {
     match own::known_of(kind).map(|k| k.speaks) {
         Some(known::Speaks::Aider) => aider::spawn(c),
@@ -298,7 +298,7 @@ async fn launch(
     let program = program.await.unwrap_or_else(|e| {
         Err(problem(
             ProblemKind::Other,
-            "Something in Savrion broke.",
+            "Something in Jetto broke.",
             Some(e.to_string()),
         ))
     })?;
@@ -307,7 +307,7 @@ async fn launch(
     how.cwd = std::path::absolute(&how.cwd).map_err(cannot)?;
     let guard = crate::job::git_guard(&how.cwd, how.real).await;
     let mut c = command_of(kind, &program);
-    // Those of Savrion and of the task first, so that they win nowhere over what keeps the files safe.
+    // Those of Jetto and of the task first, so that they win nowhere over what keeps the files safe.
     c.envs(how.env.iter().map(|(k, v)| (k, v)));
     let through = how.plugs.through.take().zip(how.model.clone());
     if kind == AgentKind::OpenCode {
@@ -511,7 +511,7 @@ async fn look(
     program: &Program,
     models: bool,
 ) -> Result<(), String> {
-    let folder = std::env::temp_dir().join(format!("savrion-{}", new_id()));
+    let folder = std::env::temp_dir().join(format!("jetto-{}", new_id()));
     std::fs::create_dir_all(&folder).map_err(|e| e.to_string())?;
     let mut c = command_of(kind, program);
     c.current_dir(&folder);
@@ -530,14 +530,14 @@ async fn look(
 }
 
 /// What an agent answers, word for word, to hello and to a new chat. Started exactly as a check starts it. Only for
-/// `examples/acp-probe.rs`, which tries real agents; Savrion itself uses `check`.
+/// `examples/acp-probe.rs`, which tries real agents; Jetto itself uses `check`.
 #[doc(hidden)]
 pub async fn probe(kind: AgentKind) -> Result<(Value, Option<Value>), String> {
     let program = tokio::task::spawn_blocking(move || own::program(kind))
         .await
         .map_err(|e| e.to_string())?
         .map_err(|p| p.text)?;
-    let folder = std::env::temp_dir().join(format!("savrion-{}", new_id()));
+    let folder = std::env::temp_dir().join(format!("jetto-{}", new_id()));
     std::fs::create_dir_all(&folder).map_err(|e| e.to_string())?;
     let mut c = command_of(kind, &program);
     c.current_dir(&folder);
@@ -688,8 +688,7 @@ async fn ask(ran: &mut Ran, id: u64, method: &str, params: Value) -> Result<Valu
             match (v["method"].is_string(), v.get("id")) {
                 (false, Some(i)) if *i == id => return Ok(v),
                 (true, Some(i)) => {
-                    let error =
-                        json!({ "code": -32601, "message": "Savrion only says hello now." });
+                    let error = json!({ "code": -32601, "message": "Jetto only says hello now." });
                     put(json!({ "jsonrpc": "2.0", "id": i, "error": error }))?;
                 }
                 _ => {}

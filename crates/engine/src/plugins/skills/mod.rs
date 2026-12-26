@@ -1,8 +1,8 @@
-//! Skills and plugins that people add in Savrion: one of our own, one from the catalogue, or one from a link or a folder.
+//! Skills and plugins that people add in Jetto: one of our own, one from the catalogue, or one from a link or a folder.
 //!
 //! - **Look, then yes.** `look` gets the files and keeps them here. `add` only takes the stamp of what was shown, so what an agent
 //!   gets is exactly what the user saw. Nothing of it runs on the way.
-//! - **Where it goes.** A skill becomes a folder in the skills of Claude Code or Codex, so it also works outside Savrion. That is
+//! - **Where it goes.** A skill becomes a folder in the skills of Claude Code or Codex, so it also works outside Jetto. That is
 //!   the only thing that is written there. `skills-added.json` knows each folder with a print of what was put in it.
 //! - **Taking it out** moves only a folder that still is what was put there. One that the user changed is the user's.
 //! - **A stranger's skill that changed** since the yes isn't used until the user looked at it again, as in `brought.rs`.
@@ -359,12 +359,12 @@ fn listed_one(id: &str) -> Is<&'static Listed> {
         .ok_or_else(|| problem("This isn’t in the catalogue anymore.", None))
 }
 
-/// This Savrion knows another version than the one that is there.
+/// This Jetto knows another version than the one that is there.
 fn newer(p: &Put) -> bool {
     let Some(item) = &p.from.item else {
         return false;
     };
-    if let Some(id) = item.strip_prefix("savrion/") {
+    if let Some(id) = item.strip_prefix("jetto/") {
         return ready::get(id).is_some_and(|(files, ..)| print(&files) != p.print);
     }
     match listed().iter().find(|l| l.id == *item).map(|l| &l.add) {
@@ -404,7 +404,7 @@ fn stamp_of(plan: &SkillPlan, prints: &[String]) -> String {
     look::hex(&hash.finalize()[..16])
 }
 
-/// Where this plugin has parts that Savrion doesn't take along.
+/// Where this plugin has parts that Jetto doesn't take along.
 fn left(place: &Place, top: &str, file: &serde_json::Value) -> Vec<String> {
     let start = if top.is_empty() {
         String::new()
@@ -456,7 +456,7 @@ impl Plugins {
         at.ok_or_else(|| {
             problem(
                 &format!(
-                    "Savrion doesn’t know where {} keeps its skills.",
+                    "Jetto doesn’t know where {} keeps its skills.",
                     agent_name(agent)
                 ),
                 None,
@@ -490,12 +490,12 @@ impl Plugins {
         match from {
             SkillFrom::Ready { id } => {
                 let (files, title, about) = ready::get(id)
-                    .ok_or_else(|| problem("Savrion doesn’t have this skill.", None))?;
+                    .ok_or_else(|| problem("Jetto doesn’t have this skill.", None))?;
                 let skill = look::skill(id, files).map_err(|why| problem(&why, None))?;
                 let from = Origin {
-                    item: Some(format!("savrion/{id}")),
-                    maker: Some("Savrion".into()),
-                    source: "Savrion".into(),
+                    item: Some(format!("jetto/{id}")),
+                    maker: Some("Jetto".into()),
+                    source: "Jetto".into(),
                     licence: Some("Apache-2.0".into()),
                     ..Origin::default()
                 };
@@ -1060,7 +1060,7 @@ impl Plugins {
             .collect();
         if same.is_empty() && mine.iter().any(|(_, n)| matches!(n, Now::Changed(_))) {
             return Err(problem(
-                "This skill was changed after it was added, so it’s yours now and Savrion leaves it alone. If you don’t want it, switch it off or delete its folder.",
+                "This skill was changed after it was added, so it’s yours now and Jetto leaves it alone. If you don’t want it, switch it off or delete its folder.",
                 None,
             ));
         }
@@ -1422,7 +1422,7 @@ fn known(agents: &[AgentKind]) -> Is<Vec<AgentKind>> {
 fn write(folder: &Path, files: &Files, n: usize) -> std::io::Result<Option<PathBuf>> {
     let root = folder.parent().unwrap_or(folder);
     std::fs::create_dir_all(root)?;
-    let beside = |what: &str| root.join(format!(".savrion-{what}-{}-{n}", std::process::id()));
+    let beside = |what: &str| root.join(format!(".jetto-{what}-{}-{n}", std::process::id()));
     let (new, old) = (beside("new"), beside("old"));
     let _ = std::fs::remove_dir_all(&new);
     let _ = std::fs::remove_dir_all(&old);
@@ -1464,7 +1464,7 @@ fn shift(from: &Path, to: &Path) -> std::io::Result<()> {
         .ok_or_else(|| std::io::Error::other("the folder can’t be read"))?;
     let (was_there, root) = (to.exists(), from.parent().unwrap_or(from));
     let name = from.file_name().unwrap_or_default().to_string_lossy();
-    let gone = root.join(format!(".savrion-gone-{}-{name}", std::process::id()));
+    let gone = root.join(format!(".jetto-gone-{}-{name}", std::process::id()));
     let moved = (|| {
         for (name, bytes) in &files {
             let file = to.join(name);
@@ -1506,7 +1506,7 @@ pub async fn look(e: &Arc<crate::engine::Engine>, from: SkillFrom) -> Is<Reply> 
     look_with(e, from, net).await
 }
 
-/// It only reads, so Savrion doesn't wait for it when it ends: an answer from the internet can take minutes.
+/// It only reads, so Jetto doesn't wait for it when it ends: an answer from the internet can take minutes.
 async fn look_with(
     e: &Arc<crate::engine::Engine>,
     from: SkillFrom,

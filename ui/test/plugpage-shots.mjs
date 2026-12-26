@@ -1,5 +1,5 @@
 // Pictures of the page of one plugin, app or skill, dark and light, 1366 and 900 wide. Headless Edge with the demo.
-// SAVRION_DEMO=<demo build> OUT=<folder> TAG=<before|after|r1..> [ONLY=<regex>] [WIDTHS=1366,900] node ui/test/plugpage-shots.mjs
+// JETTO_DEMO=<demo build> OUT=<folder> TAG=<before|after|r1..> [ONLY=<regex>] [WIDTHS=1366,900] node ui/test/plugpage-shots.mjs
 // Saves <TAG>-<theme>-<width>-<state>.png, and <...>-scrolled.png when the page is longer than the window.
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'

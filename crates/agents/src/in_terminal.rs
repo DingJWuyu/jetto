@@ -1,5 +1,5 @@
 //! The same chat in the agent's own terminal program, which the user asked for. Only for programs whose documentation says
-//! how one chat is opened by its number, and that save it in a file that Savrion can read: Claude Code and Codex.
+//! how one chat is opened by its number, and that save it in a file that Jetto can read: Claude Code and Codex.
 //!
 //! The program asks for permission by itself there. It never starts with more freedom than the chat has, and it can't go on
 //! somewhere where nobody sees it: then two programs could write in one chat.
@@ -34,7 +34,7 @@ pub struct Ours {
     pub engine: PathBuf,
     /// Where that writes which chat is open: `told` reads it.
     pub told: PathBuf,
-    /// Where Savrion keeps its settings and chats. An agent doesn't change them, also not in its own terminal.
+    /// Where Jetto keeps its settings and chats. An agent doesn't change them, also not in its own terminal.
     pub data: PathBuf,
     /// Tests play this program as the agent, with this folder for its chats.
     pub pretend: Option<(PathBuf, PathBuf)>,
@@ -346,7 +346,7 @@ mod tests {
                 "nothing goes on unseen"
             );
             assert!(
-                !t.env.iter().any(|(k, _)| k.starts_with("SAVRION")),
+                !t.env.iter().any(|(k, _)| k.starts_with("JETTO")),
                 "{:?}",
                 t.env
             );

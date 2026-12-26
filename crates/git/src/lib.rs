@@ -186,15 +186,15 @@ struct Tip {
 /// The settings of the user that count in a folder.
 type Settings = HashMap<String, String>;
 
-const LAST: &str = "refs/savrion/last";
+const LAST: &str = "refs/jetto/last";
 /// The history of a folder without Git, in its mirror.
-const FOLDER: &str = "refs/savrion/folder";
+const FOLDER: &str = "refs/jetto/folder";
 
 impl Git {
     pub fn new(data: PathBuf) -> Result<Git, Problem> {
         let data = plain_path(&data)?;
         for d in ["mirrors", "copies", "snaps", "tasks", "journal", "holds", "trash", "desks"] {
-            fs::create_dir_all(data.join(d)).map_err(|e| other("Savrion can't use its own folder.", e))?;
+            fs::create_dir_all(data.join(d)).map_err(|e| other("Jetto can't use its own folder.", e))?;
         }
         // What an earlier engine didn't get to.
         let old = fs::read_dir(data.join("trash")).into_iter().flatten().flatten();
@@ -326,7 +326,7 @@ impl Git {
         }
 
         self.own_git(&copy, &hold, project, branch, &tip, &format)?;
-        let at = |e: std::io::Error| other("Savrion can't make a copy of the project.", e);
+        let at = |e: std::io::Error| other("Jetto can't make a copy of the project.", e);
         let dot = copy.join(".git");
         let rules = dot.join("info");
         let own = || self.git.own(&copy).hold(&hold);
@@ -377,7 +377,7 @@ impl Git {
         t.info.notes = notes(&t, &tracked, &found, tip.links);
         let clean = if plain { raw.clone() } else { tip.tree };
         t.info.start = self.save(&t, &State { raw, clean }, None)?;
-        let json = serde_json::to_string(&t.info).map_err(|e| other("Savrion can't save the task.", e))?;
+        let json = serde_json::to_string(&t.info).map_err(|e| other("Jetto can't save the task.", e))?;
         text_file(&self.info_file(task), &json)?;
         Ok(Copy { folder: copy, start: t.info.start, notes: t.info.notes })
     }
@@ -394,7 +394,7 @@ impl Git {
     ) -> Result<(), Problem> {
         // What `git clone --shared` does, without ever having an `origin`.
         let own = || self.git.own(copy).hold(hold);
-        let at = |e: std::io::Error| other("Savrion can't make a copy of the project.", e);
+        let at = |e: std::io::Error| other("Jetto can't make a copy of the project.", e);
         fs::create_dir_all(copy).map_err(at)?;
         // Git doesn't begin with every name that a branch of someone else can have, such as one with a `-` in front.
         let branch = if branch_name(branch).is_ok() { branch } else { "work" };
@@ -475,7 +475,7 @@ impl Git {
         let now = self.now(&t)?;
         let goal = now.state_of(commit)?;
         self.save_now(&t, &now)?;
-        fs::create_dir_all(&t.copy).map_err(|e| other("Savrion can't make a copy of the project.", e))?;
+        fs::create_dir_all(&t.copy).map_err(|e| other("Jetto can't make a copy of the project.", e))?;
         self.put(&t, &now.state, &goal.raw)
     }
 
@@ -490,7 +490,7 @@ impl Git {
         let changed = tree.between(&now.raw, goal)?;
         let lost = swap::unsaved(&t.copy, &changed);
         if !lost.is_empty() {
-            let text = "A file has to come in the place of a folder, and Savrion has no copy of everything in there. Move or delete it first";
+            let text = "A file has to come in the place of a folder, and Jetto has no copy of everything in there. Move or delete it first";
             return Err(merge::named(ProblemKind::FolderBusy, text, lost));
         }
         let gone = changed.into_iter().filter(|e| e.state == 'D').map(|e| e.path);
@@ -601,7 +601,7 @@ impl Git {
     }
 
     fn info(&self, task: &Id) -> Result<Option<Info>, Problem> {
-        let damaged = |e: String| other("Savrion's own data of this task is damaged.", e);
+        let damaged = |e: String| other("Jetto's own data of this task is damaged.", e);
         match fs::read(self.info_file(task)) {
             Ok(b) => serde_json::from_slice(&b).map(Some).map_err(|e| damaged(e.to_string())),
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
@@ -647,7 +647,7 @@ impl Git {
             Some((commit.to_string(), State { raw: raw.into(), clean: clean.into() }))
         };
         let snapshots: Option<Vec<_>> = log.lines().map(known).collect();
-        let damaged = || other("Savrion's own data of this task is damaged.", &log);
+        let damaged = || other("Jetto's own data of this task is damaged.", &log);
         snapshots.filter(|s| !s.is_empty()).ok_or_else(damaged)
     }
 
@@ -767,7 +767,7 @@ impl Git {
     fn ignored_then(&self, t: &Task, tree: &str, names: &[String]) -> Result<Vec<String>, Problem> {
         let scratch = t.snaps.join("ignore");
         delete(&scratch)?;
-        fs::create_dir_all(&scratch).map_err(|e| other("Savrion can't use its own folder.", e))?;
+        fs::create_dir_all(&scratch).map_err(|e| other("Jetto can't use its own folder.", e))?;
         let git = self.tree(t);
         for f in git.run().args(["ls-tree", "-r", "-z", "--name-only", tree]).list()? {
             if f == ".gitignore" || f.ends_with("/.gitignore") {
@@ -793,7 +793,7 @@ impl Git {
     /// Gives back the kind of numbers the repository uses: nearly always sha1.
     fn prepare_mirror(&self, p: &Project) -> Result<String, Problem> {
         let mirror = self.mirror(p);
-        let done = mirror.join("savrion");
+        let done = mirror.join("jetto");
         if !done.exists() {
             let ask = ["rev-parse", "--show-object-format"];
             let format = match p.base {
@@ -809,7 +809,7 @@ impl Git {
             text_file(&mirror.join("info").join("exclude"), &self.left_out(p)?)?;
         }
         tree::unlock(&mirror);
-        fs::read_to_string(done).map_err(|e| other("Savrion can't read its own data of this project.", e))
+        fs::read_to_string(done).map_err(|e| other("Jetto can't read its own data of this project.", e))
     }
 
     /// Brings the base branch into the mirror. Only that branch: an agent has no business with the others. Old commits
@@ -868,7 +868,7 @@ impl Git {
     fn look_at_folder(&self, p: &Project, settings: &Settings, hold: &Hold) -> Result<Tip, Problem> {
         let tree = self.folder_tree(p, settings, hold)?;
         if self.data.starts_with(&tree.top) {
-            let text = "Savrion keeps its own files somewhere in this folder. Choose a smaller folder.";
+            let text = "Jetto keeps its own files somewhere in this folder. Choose a smaller folder.";
             return Err(other(text, self.data.display()));
         }
         let log = ["log", "-1", "--format=%H %T", FOLDER];
@@ -913,7 +913,7 @@ const FETCH: [&str; 6] =
 /// also when settings have another address or program for this path. Git gets a name that is new for each call, and only our
 /// own rule says which path it stands for. As variables: a path can have an `=` in it.
 fn between<'a>(git: Run<'a>, from: &Path, more: &[&str], what: &str) -> Run<'a> {
-    let name = format!("savrion-{:016x}", std::hash::BuildHasher::hash_one(&std::hash::RandomState::new(), 0));
+    let name = format!("jetto-{:016x}", std::hash::BuildHasher::hash_one(&std::hash::RandomState::new(), 0));
     let mut rule = std::ffi::OsString::from("url.");
     rule.push(from);
     rule.push(".insteadOf");
@@ -1005,8 +1005,7 @@ fn plain_path(p: &Path) -> Result<PathBuf, Problem> {
 
 /// Writes a small file of ours, whole or not at all.
 fn text_file(path: &Path, text: &str) -> Result<(), Problem> {
-    let failed =
-        |e: std::io::Error| other("Savrion can't write in its own folder.", format!("{}: {e}", path.display()));
+    let failed = |e: std::io::Error| other("Jetto can't write in its own folder.", format!("{}: {e}", path.display()));
     if fs::read(path).is_ok_and(|b| b == text.as_bytes()) {
         return Ok(());
     }

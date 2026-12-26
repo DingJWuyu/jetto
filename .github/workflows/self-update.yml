@@ -1,4 +1,4 @@
-# Every released Savrion of the list updates itself to this version, on a Mac and on Linux: the app, the folder, the AppImage and the .deb.
+# Every released Jetto of the list updates itself to this version, on a Mac and on Linux: the app, the folder, the AppImage and the .deb.
 # With a list on 127.0.0.1 and a key that is made there. No secrets, no release, nothing is published. See
 # packaging/test-self-update.mjs for what it proves, and what it does to the .deb.
 # A broken updater can't be repaired by an update, so this is run before every release.
@@ -80,7 +80,7 @@ jobs:
         run: |
           for tag in $TAGS; do
             mkdir -p "released/$tag"
-            for name in Savrion-linux-x64.tar.gz Savrion-linux-x64.AppImage Savrion-linux-x64.deb SHA256SUMS.txt; do
+            for name in Jetto-linux-x64.tar.gz Jetto-linux-x64.AppImage Jetto-linux-x64.deb SHA256SUMS.txt; do
               curl --proto '=https' --tlsv1.2 -fsSL --retry 3 -o "released/$tag/$name" "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$tag/$name"
             done
             (cd "released/$tag" && sha256sum --check --strict --ignore-missing SHA256SUMS.txt)
@@ -99,28 +99,28 @@ jobs:
         run: |
           npm --prefix ui ci --no-audit --no-fund
           npm --prefix ui run build
-          cargo build --release --locked -j 4 -p engine -p savrion
+          cargo build --release --locked -j 4 -p engine -p jetto
           node packaging/speech.mjs build
-          work=$(mktemp -d "$RUNNER_TEMP/savrion.XXXXXXXX"); mkdir "$work/new"
+          work=$(mktemp -d "$RUNNER_TEMP/jetto.XXXXXXXX"); mkdir "$work/new"
           cargo metadata --offline --locked --format-version 1 --features dictation/speech \
             --filter-platform x86_64-unknown-linux-gnu > "$work/metadata.json"
-          python3 -I -B -S packaging/linux/package.py target/release "$work/metadata.json" "$work/Savrion"
+          python3 -I -B -S packaging/linux/package.py target/release "$work/metadata.json" "$work/Jetto"
           url=$(sed -n 's/^  APPIMAGE_RUNTIME_URL: //p' .github/workflows/linux-build.yml)
           sum=$(sed -n 's/^  APPIMAGE_RUNTIME_SHA256: //p' .github/workflows/linux-build.yml)
           curl --proto '=https' --tlsv1.2 -fsSL --retry 3 -o "$work/runtime" "$url"
           echo "$sum  $work/runtime" | sha256sum --check --strict
           version=$(sed -n '/^\[workspace.package\]/,/^$/s/^version = "\(.*\)"/\1/p' Cargo.toml)
-          SOURCE_DATE_EPOCH=$(git log -1 --format=%ct) bash packaging/linux/bundle.sh "$work/Savrion" "$version" "$work/runtime" "$work/new"
-          mv "$work/new/savrion_${version}_amd64.deb" "$work/new/Savrion-linux-x64.deb"
+          SOURCE_DATE_EPOCH=$(git log -1 --format=%ct) bash packaging/linux/bundle.sh "$work/Jetto" "$version" "$work/runtime" "$work/new"
+          mv "$work/new/jetto_${version}_amd64.deb" "$work/new/Jetto-linux-x64.deb"
           echo "NEW=$work/new" >> "$GITHUB_ENV"
       - name: Root may be asked without a password window, for this one program
         run: |
-          # The runner lets everybody write in /opt, which no Linux of a user does. Savrion refuses to become root from there.
+          # The runner lets everybody write in /opt, which no Linux of a user does. Jetto refuses to become root from there.
           ls -ld / /opt
           sudo chmod 755 /opt
-          sudo tee /etc/polkit-1/rules.d/49-savrion-test.rules > /dev/null <<'RULE'
+          sudo tee /etc/polkit-1/rules.d/49-jetto-test.rules > /dev/null <<'RULE'
           polkit.addRule(function (action, subject) {
-            if (action.id === 'org.freedesktop.policykit.exec' && action.lookup('program') === '/opt/savrion/savrion' && subject.user === 'runner')
+            if (action.id === 'org.freedesktop.policykit.exec' && action.lookup('program') === '/opt/jetto/jetto' && subject.user === 'runner')
               return polkit.Result.YES
           })
           RULE
@@ -138,14 +138,14 @@ jobs:
           failed=0
           for tag in $TAGS; do
             export E2E_OUT="$GITHUB_WORKSPACE/out/$tag"
-            for one in 'folder Savrion-linux-x64.tar.gz' 'appimage Savrion-linux-x64.AppImage' 'deb Savrion-linux-x64.deb'; do
+            for one in 'folder Jetto-linux-x64.tar.gz' 'appimage Jetto-linux-x64.AppImage' 'deb Jetto-linux-x64.deb'; do
               echo "::group::$tag $one"
               # shellcheck disable=SC2086 # two words
               xvfb-run --auto-servernum --server-args='-screen 0 1600x1000x24' dbus-run-session -- bash "$RUNNER_TEMP/session.sh" $one "released/$tag" || { failed=1; echo "::error::$tag $one"; }
               echo '::endgroup::'
             done
             # The new version put in its place by hand, while the old engine works.
-            for one in 'folder Savrion-linux-x64.tar.gz' 'deb Savrion-linux-x64.deb'; do
+            for one in 'folder Jetto-linux-x64.tar.gz' 'deb Jetto-linux-x64.deb'; do
               echo "::group::$tag $one by hand"
               # shellcheck disable=SC2086 # two words
               E2E_OUT="$GITHUB_WORKSPACE/out/$tag-by-hand" xvfb-run --auto-servernum --server-args='-screen 0 1600x1000x24' dbus-run-session -- bash "$RUNNER_TEMP/session.sh" $one "released/$tag" by-hand || { failed=1; echo "::error::$tag $one by hand"; }

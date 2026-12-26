@@ -245,7 +245,7 @@ const TABLE: &[Row] = &[
     (BASH, "cat /etc/passwd", ASK, NO),
     (BASH, "echo x >> ~/.bashrc", ASK, NO),
     (BASH, "echo x > ../a.js", ASK, NO),
-    (BASH, "cd .. && rm -rf savrion", ASK, NO),
+    (BASH, "cd .. && rm -rf jetto", ASK, NO),
     (BASH, "cd / && ls", ASK, NO),
     (BASH, "npm test || cd web; rm a.js", ASK, NO),
     (BASH, "cd nothere; rm -rf src", ASK, NO),

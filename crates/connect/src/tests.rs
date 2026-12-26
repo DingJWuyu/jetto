@@ -397,7 +397,7 @@ async fn an_agent_uses_openrouter_without_the_key() {
     let before = s.heard().len();
     for (asks, want) in [
         (post(chat, &at, "", "", &body), "401"),
-        (post(chat, &at, "savrion-guess", "", &body), "401"),
+        (post(chat, &at, "jetto-guess", "", &body), "401"),
         (
             post(chat, &at, &word, "Origin: https://evil.example\r\n", &body),
             "401",

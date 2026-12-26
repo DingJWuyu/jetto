@@ -252,10 +252,10 @@ fn sweep() {
     }
 }
 
-/// How long a page that nobody looks at stays in memory. `SAVRION_BROWSER_REST`, in milliseconds, is for tests.
+/// How long a page that nobody looks at stays in memory. `JETTO_BROWSER_REST`, in milliseconds, is for tests.
 #[cfg(windows)]
 fn rest() -> Duration {
-    let own = std::env::var("SAVRION_BROWSER_REST").ok();
+    let own = std::env::var("JETTO_BROWSER_REST").ok();
     own.and_then(|ms| ms.parse().ok())
         .map_or(Duration::from_secs(300), Duration::from_millis)
 }

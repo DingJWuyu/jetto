@@ -84,7 +84,7 @@ impl Rescue {
                 return In::Deny {
                     ask,
                     why: format!(
-                        "Savrion didn't run this command. It couldn't see what it would delete: {} Try it again, or go on \
+                        "Jetto didn't run this command. It couldn't see what it would delete: {} Try it again, or go on \
                          without it.",
                         p.text
                     ),
@@ -225,8 +225,8 @@ fn rewrite(mut held: Vec<String>) -> String {
         list += &format!("- and {more} more\n");
     }
     format!(
-        "Savrion didn't run this command, so nothing happened yet. It deletes something that maybe nobody can bring back, and \
-         Savrion first has to see which files that are:\n{list}Do this yourself, without asking the user: run the rest \
+        "Jetto didn't run this command, so nothing happened yet. It deletes something that maybe nobody can bring back, and \
+         Jetto first has to see which files that are:\n{list}Do this yourself, without asking the user: run the rest \
          first, and then write this delete as its own command with the full names of the files, without variables. Such as: \
          rm -rf \"old/film one.mov\" \"old/b.mov\", or in PowerShell: Remove-Item -LiteralPath \"old/film one.mov\", \
          \"old/b.mov\" -Recurse -Force. Look the names up first when you don't know them. Then go on with your \
@@ -260,7 +260,7 @@ fn why(left: &[LeftAlone], moved: &[String]) -> String {
         ),
     };
     format!(
-        "Savrion didn't run this command. It would delete something that nobody could bring back, and that couldn't be moved \
+        "Jetto didn't run this command. It would delete something that nobody could bring back, and that couldn't be moved \
          to a safe place first:\n{stays}{gone}\nLeave the first where it is and don't try to delete it in another way. Run the \
          rest of the command without it and go on with your work. The user sees it under \"Left for you\"."
     )

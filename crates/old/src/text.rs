@@ -149,7 +149,7 @@ pub fn edit(id: &str, file: String, diff: String) -> Step {
     Step { file: Some(file.clone()), diff: Some(diff).filter(|d| !d.is_empty()), ..step(id, StepKind::Edit, file) }
 }
 
-/// Puts what happened in the order and the turns that Savrion knows.
+/// Puts what happened in the order and the turns that Jetto knows.
 pub struct Teller<'a> {
     pub chat: Chat,
     keep: Keep<'a>,

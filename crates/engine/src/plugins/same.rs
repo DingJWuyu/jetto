@@ -8,8 +8,8 @@ use protocol::{AccountHas, AgentKind, PlugFrom, PlugKind};
 use serde_json::Value;
 use std::path::{Path, PathBuf};
 
-/// The first line of a file with rules that Savrion made. One without it is the user's own and stays as it is.
-const MARK: &str = "<!-- Made by Savrion: the same rules as your usual account. Savrion writes this file again at each start. -->";
+/// The first line of a file with rules that Jetto made. One without it is the user's own and stays as it is.
+const MARK: &str = "<!-- Made by Jetto: the same rules as your usual account. Jetto writes this file again at each start. -->";
 
 /// The folder of an account, and whether it gets what the usual one has.
 #[derive(Clone)]
@@ -52,7 +52,7 @@ fn home(agent: AgentKind, homes: &Homes) -> Option<&Path> {
     }
 }
 
-/// Puts the links and the rules in the folder of the account, or takes them out. Only touches what Savrion made.
+/// Puts the links and the rules in the folder of the account, or takes them out. Only touches what Jetto made.
 pub fn settle(agent: AgentKind, other: &Other, usual: &Homes) -> std::io::Result<()> {
     let Some(from) = home(agent, usual) else {
         return Ok(());
@@ -210,7 +210,7 @@ pub fn has(agent: AgentKind, other: &Other, own: &Found, usual: &Found) -> Accou
             .collect::<Vec<_>>()
             .join(", ");
         has.lacks.push(format!(
-            "{names}: a key is in the settings, and Savrion doesn’t copy that"
+            "{names}: a key is in the settings, and Jetto doesn’t copy that"
         ));
     }
     let plugins = count(usual, PlugKind::Plugin);

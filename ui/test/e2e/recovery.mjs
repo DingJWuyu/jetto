@@ -18,7 +18,7 @@ export default [
     await t.wait(() => t.events().some((e) => e.type === 'step.started'), 'the agent works', 30_000)
     const first = await engine(t); await kill(t, first)
     const stopped = await t.wait(() => t.events().find((e) => e.task === id && e.type === 'turn.stopped'), 'the new engine notes the stop', 30_000)
-    assert.match(stopped.data.text ?? '', /engine of Savrion restarted/)
+    assert.match(stopped.data.text ?? '', /engine of Jetto restarted/)
     const second = await engine(t); assert.notEqual(second, first, 'a new engine')
     // A stop is one quiet row above the box. After a restart it says that the engine restarted.
     await t.until(`[...document.querySelectorAll('.halt-r')].some((r) => r.checkVisibility() && /stopped|restarted/.test(r.innerText))`, 'the row after the restart', 20_000)
@@ -32,7 +32,7 @@ export default [
     await kill(t, second)
     // First “Not confirmed as sent”; once the new engine shows that the chat never got it, “Couldn’t send”.
     await t.until(`!!document.querySelector('.ns[role=group]')`, 'the card about the message', 30_000)
-    await t.until(`document.querySelector('.ns').ariaLabel === 'Not sent' && /Savrion restarted/.test(document.querySelector('.ns').innerText)`, 'it knows that the message did not arrive', 30_000)
+    await t.until(`document.querySelector('.ns').ariaLabel === 'Not sent' && /Jetto restarted/.test(document.querySelector('.ns').innerText)`, 'it knows that the message did not arrive', 30_000)
     assert.match(await t.run(`document.querySelector('.ns').innerText`), /Retry/)
     assert.ok(!t.events().some((e) => e.type === 'message.user' && e.data.text === 'append src/cart.js'), 'not in the chat yet')
     await t.wait(async () => (await t.w.engines()).length === 1, 'a third engine')
@@ -41,7 +41,7 @@ export default [
     await t.until(`!document.querySelector('.ns')`, 'the card is gone')
     await sleep(2000)
     assert.equal(t.events().filter((e) => e.type === 'message.user' && e.data.text === 'append src/cart.js').length, 1, 'sent once')
-  }, { env: { SAVRION_FAKE_SPEED: '1' } }],
+  }, { env: { JETTO_FAKE_SPEED: '1' } }],
 
   ['data of 0.1.0 is backed up before it changes', async (t) => {
     // A chat made the usual way, so the data is real.

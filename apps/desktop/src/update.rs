@@ -1,12 +1,12 @@
-//! New versions of Savrion itself. It asks for the newest version at a calm moment, at most once a day, and when the user clicks.
+//! New versions of Jetto itself. It asks for the newest version at a calm moment, at most once a day, and when the user clicks.
 //! It fetches the setup program in the background, and nothing of it runs before the signature and the sum are right.
 //!
 //! It's installed when the user says so, after Quit, or by itself once the window has been away in the tray for a while. Never
 //! while something works. On Windows setup does the rest, see packaging/setup.nsi: it changes all files in one go or none. On
-//! macOS and Linux a helper swaps the new copy in after Savrion is gone, see update/swap.rs. A .deb goes to apt with the
+//! macOS and Linux a helper swaps the new copy in after Jetto is gone, see update/swap.rs. A .deb goes to apt with the
 //! user's password, only after a click, see update/deb.rs.
 //!
-//! The way: `look` (is there one?) -> `fetch` (into `update/`) -> `ready` -> `install` (setup starts, Savrion ends) -> the next
+//! The way: `look` (is there one?) -> `fetch` (into `update/`) -> `ready` -> `install` (setup starts, Jetto ends) -> the next
 //! start finds its own version and says what is new, or the old one and says that it didn't work.
 
 #[cfg(any(unix, test))]
@@ -58,7 +58,7 @@ const HOUR: u64 = 3_600_000;
 const AWAY: u32 = 10;
 /// In `update/`: one word from Windows setup, when it changed nothing.
 const REFUSED: &str = "refused.txt";
-/// How long after its start setup can refuse at once, such as for a folder it doesn't know. As long as Savrion looks that
+/// How long after its start setup can refuse at once, such as for a folder it doesn't know. As long as Jetto looks that
 /// long, it needs no restart to say so.
 const EARLY: Duration = Duration::from_secs(if cfg!(windows) { 2 } else { 0 });
 
@@ -67,19 +67,19 @@ fn because(word: &str) -> Option<&'static str> {
     Some(match word {
         "older" => "this computer has a newer version already",
         "windows" => "it needs Windows 10 version 1809 or newer",
-        "busy" => "Savrion was still working",
-        "locked" => "another program was using Savrion’s files",
+        "busy" => "Jetto was still working",
+        "locked" => "another program was using Jetto’s files",
         "files" => {
             "the new files couldn’t be written. The disk may be full, or a virus scanner was using them"
         }
         "folder" => {
-            "Savrion’s folder has something in it that setup doesn’t know or that another program is using"
+            "Jetto’s folder has something in it that setup doesn’t know or that another program is using"
         }
         _ => return None,
     })
 }
 
-/// Setup ended before Savrion did, so it changed nothing. Looks until `until`, and at least once.
+/// Setup ended before Jetto did, so it changed nothing. Looks until `until`, and at least once.
 fn gave_up(mut ended: impl FnMut() -> bool, until: Instant) -> bool {
     loop {
         if ended() {
@@ -101,7 +101,7 @@ pub struct New {
 /// What the page shows.
 #[derive(Serialize, Clone, Default)]
 pub struct Says {
-    /// This Savrion can look for new versions at all.
+    /// This Jetto can look for new versions at all.
     can: bool,
     on: bool,
     /// The switch applies now, but writing this choice to disk failed.
@@ -147,7 +147,7 @@ pub enum Kind {
     /// A draft is still saving, a window didn't answer, or typing came in during the restart.
     Drafts,
     Engine,
-    /// Savrion is busy quitting.
+    /// Jetto is busy quitting.
     Quitting,
     /// The new version is no longer here.
     Gone,
@@ -394,16 +394,16 @@ impl Inner {
         self.says.problem.set(match end {
             Ok(Listed::Yes) => None,
             // Also after a check of its own: nothing else would tell.
-            Ok(Listed::Manual(v)) => Some((Kind::Manual, format!("Savrion {v} is out. This copy can’t replace itself, so download the new version from GitHub and install it."))),
+            Ok(Listed::Manual(v)) => Some((Kind::Manual, format!("Jetto {v} is out. This copy can’t replace itself, so download the new version from GitHub and install it."))),
             Ok(Listed::No) | Err(_) if stopped => None,
             // Being without internet is nothing to worry about, unless somebody waits for it.
             Ok(Listed::No) | Err(Miss::Away | Miss::Missing) if !by_user => None,
-            // Without the list Savrion can't tell whether this version is the newest.
-            Ok(Listed::No) => Some((Kind::Unlisted, "Savrion couldn’t check for updates right now. Try again later.".into())),
-            Err(Miss::Away) => Some((Kind::Offline, "There is no connection to the list of versions now. Savrion tries it again later.".into())),
-            Err(Miss::Missing) => Some((Kind::Pending, "The installer isn’t available yet. Savrion will try again later.".into())),
-            Err(Miss::Broken) => Some((Kind::Broken, "The new version didn’t come in whole, so it was thrown away. Savrion tries it again tomorrow.".into())),
-            Err(Miss::Wrong) => Some((Kind::Unsigned, "What came in wasn’t signed by the makers of Savrion, so it was thrown away. Nothing of it ran.".into())),
+            // Without the list Jetto can't tell whether this version is the newest.
+            Ok(Listed::No) => Some((Kind::Unlisted, "Jetto couldn’t check for updates right now. Try again later.".into())),
+            Err(Miss::Away) => Some((Kind::Offline, "There is no connection to the list of versions now. Jetto tries it again later.".into())),
+            Err(Miss::Missing) => Some((Kind::Pending, "The installer isn’t available yet. Jetto will try again later.".into())),
+            Err(Miss::Broken) => Some((Kind::Broken, "The new version didn’t come in whole, so it was thrown away. Jetto tries it again tomorrow.".into())),
+            Err(Miss::Wrong) => Some((Kind::Unsigned, "What came in wasn’t signed by the makers of Jetto, so it was thrown away. Nothing of it ran.".into())),
             Err(Miss::Kept(e)) if e.kind() == io::ErrorKind::StorageFull => Some((Kind::Room, "There is not enough room on this disk for the new version.".into())),
             Err(Miss::Kept(e)) => Some((Kind::Save, format!("The new version couldn’t be saved: {e}"))),
         });
@@ -416,7 +416,7 @@ impl Inner {
         if matches!(request, Restart::Click(..)) {
             self.says.problem.fail(
                 Kind::Quitting,
-                "Savrion is busy quitting. Finish or cancel that first, then try the update again.",
+                "Jetto is busy quitting. Finish or cancel that first, then try the update again.",
             );
         }
     }
@@ -426,7 +426,7 @@ impl Inner {
         // ui/src/updates.ts reads the reason between these words.
         let why = why.map(|w| format!(", because {w}")).unwrap_or_default();
         let text = format!(
-            "Savrion {version} couldn’t be installed{why}. You still have {}, and nothing changed.",
+            "Jetto {version} couldn’t be installed{why}. You still have {}, and nothing changed.",
             self.says.version
         );
         self.says.problem.fail(Kind::Install, text);
@@ -490,7 +490,7 @@ impl Inner {
             self.says.doing = None;
             self.says.problem.fail(
                 Kind::Engine,
-                "Savrion’s engine doesn’t answer, so nothing was installed. Try it again.",
+                "Jetto’s engine doesn’t answer, so nothing was installed. Try it again.",
             );
             return false;
         };
@@ -510,7 +510,7 @@ impl Inner {
     }
 }
 
-/// What a restart asks of the rest of Savrion. The tests have a pretend one.
+/// What a restart asks of the rest of Jetto. The tests have a pretend one.
 trait Around {
     type Setup: Helper;
     fn calm(&self) -> Option<Calm>;
@@ -518,14 +518,14 @@ trait Around {
     fn typed(&self) -> Option<Drafts>;
     fn away(&self) -> bool;
     fn show(&self, says: &Says);
-    /// Starts setup, hidden. It changes nothing before Savrion is gone.
+    /// Starts setup, hidden. It changes nothing before Jetto is gone.
     fn setup(&self, how: &[&str]) -> Result<Self::Setup, (Kind, String)>;
     fn end(&self);
 }
 
 trait Helper {
     fn ended(&mut self) -> bool;
-    /// Before it changed anything: it still waits until Savrion is gone.
+    /// Before it changed anything: it still waits until Jetto is gone.
     fn call_off(&mut self);
 }
 
@@ -600,7 +600,7 @@ fn mine() -> release::Version {
     release::version(env!("CARGO_PKG_VERSION")).unwrap_or_default()
 }
 
-/// The folder of this Savrion, when setup made it. Any other copy is left alone. On macOS and Linux: the bundle, the
+/// The folder of this Jetto, when setup made it. Any other copy is left alone. On macOS and Linux: the bundle, the
 /// AppImage or the folder that is replaced (`swap::Install`).
 #[cfg(windows)]
 fn installed() -> Option<PathBuf> {
@@ -680,7 +680,7 @@ fn appimage() -> bool {
     false
 }
 
-/// Setup works at this moment, after `install` or `quit`. A start of Savrion then waits for it.
+/// Setup works at this moment, after `install` or `quit`. A start of Jetto then waits for it.
 pub fn at_work(data: &Path) -> bool {
     let kept: Option<Kept> = computer::load(&data.join("update/state.json"));
     kept.and_then(|k| k.tried)
@@ -1057,12 +1057,12 @@ impl Updates {
                 self.save(i);
             });
         }
-        // Setup already refused, so nobody would open Savrion again. This one goes on.
+        // Setup already refused, so nobody would open Jetto again. This one goes on.
         if gave_up(|| setup.ended(), early) {
             let why = self.why_refused();
             return say(&mut |i| {
                 (i.says.doing, i.says.calm) = (None, None);
-                // It stays the one that was tried, so Savrion doesn't try it again by itself today.
+                // It stays the one that was tried, so Jetto doesn't try it again by itself today.
                 if let Some(t) = i.kept.tried.clone() {
                     i.not_installed(&t.new.version, why);
                 }
@@ -1090,7 +1090,7 @@ impl Updates {
         around.end();
     }
 
-    /// Starts setup, hidden. It changes nothing before Savrion is gone.
+    /// Starts setup, hidden. It changes nothing before Jetto is gone.
     fn setup(&self, how: &[&str]) -> Result<std::process::Child, (Kind, String)> {
         self.setup_with(installed(), how, start)
     }
@@ -1111,7 +1111,7 @@ impl Updates {
         let folder = folder.ok_or_else(|| {
             why(
                 Kind::Uninstalled,
-                "This copy of Savrion wasn’t installed, so it can’t be updated.",
+                "This copy of Jetto wasn’t installed, so it can’t be updated.",
             )
         })?;
         // Nobody can change it anymore between this look and its start.
@@ -1206,7 +1206,7 @@ fn start(setup: &Path, folder: &Path, how: &[&str]) -> io::Result<std::process::
         c.current_dir(setup.parent().unwrap_or(folder));
         c
     };
-    // A terminal or editor that started Savrion may end all that it started. See `link::start`.
+    // A terminal or editor that started Jetto may end all that it started. See `link::start`.
     command()
         .creation_flags(hidden::NO_TERMINAL | BREAKAWAY)
         .spawn()
@@ -1257,7 +1257,7 @@ pub fn begin(app: &AppHandle) {
     std::thread::spawn(move || updates.run(&app));
 }
 
-/// The user quit Savrion, and nothing works anymore. A good moment, and it starts again when the user does that.
+/// The user quit Jetto, and nothing works anymore. A good moment, and it starts again when the user does that.
 pub fn at_quit(app: &AppHandle) {
     // Permit a headless exit, but do not start an update without a window to confirm its save.
     #[cfg(windows)]
@@ -1334,7 +1334,7 @@ mod tests {
     #[test]
     fn update_checks_both_download_and_install_drives_when_known() {
         let download = Path::new("C:/data/update");
-        let program = Path::new("D:/apps/Savrion");
+        let program = Path::new("D:/apps/Jetto");
         let short = |data, app| {
             short_on_space(download, Some(program), 10, |path| {
                 if path == download {
@@ -1450,7 +1450,7 @@ mod tests {
     }
 
     #[test]
-    fn a_restart_keeps_the_engine_from_coming_back_until_savrion_is_gone() {
+    fn a_restart_keeps_the_engine_from_coming_back_until_jetto_is_gone() {
         for request in [
             Restart::Click(false, 0),
             Restart::Click(true, 0),
@@ -1978,7 +1978,7 @@ mod tests {
                 .problem
                 .text()
                 .unwrap()
-                .starts_with("Savrion 0.2.0 is out")
+                .starts_with("Jetto 0.2.0 is out")
         );
         assert!(i.says.looked.is_some());
     }
@@ -2015,7 +2015,7 @@ mod tests {
                 .problem
                 .text()
                 .unwrap()
-                .starts_with("Savrion 0.2.0 couldn’t be installed")
+                .starts_with("Jetto 0.2.0 couldn’t be installed")
         );
     }
 
@@ -2056,14 +2056,14 @@ mod tests {
             assert_eq!(
                 i.says.problem.text().unwrap(),
                 format!(
-                    "Savrion 0.2.0 couldn’t be installed, because {why}. You still have 0.1.1, and nothing changed."
+                    "Jetto 0.2.0 couldn’t be installed, because {why}. You still have 0.1.1, and nothing changed."
                 )
             );
         }
     }
 
     #[test]
-    fn a_setup_that_ends_before_savrion_gave_up() {
+    fn a_setup_that_ends_before_jetto_gave_up() {
         let now = Instant::now();
         let mut looks = 0;
         let third = || {

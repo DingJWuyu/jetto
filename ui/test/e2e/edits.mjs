@@ -1,4 +1,4 @@
-// Changing a file inside Savrion and the branches of a repository, with the real disk and the real Git.
+// Changing a file inside Jetto and the branches of a repository, with the real disk and the real Git.
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'

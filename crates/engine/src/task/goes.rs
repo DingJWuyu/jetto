@@ -13,7 +13,8 @@ impl Worker {
             let at = self.limit_ends();
             if at.is_none() {
                 self.task.goes_on = None;
-                let text = "Savrion doesn't know when this limit starts again, so it can't go on by itself.";
+                let text =
+                    "Jetto doesn't know when this limit starts again, so it can't go on by itself.";
                 return Err(problem(text, None));
             }
             self.task.goes_on = Some(GoesOn { at });
@@ -67,7 +68,7 @@ impl Worker {
         }
         let at = self.limit_ends();
         if at.is_none() {
-            let text = "Savrion doesn't know when this limit starts again, so this task doesn't go on by itself.";
+            let text = "Jetto doesn't know when this limit starts again, so this task doesn't go on by itself.";
             self.add(None, Body::Note { text: text.into() });
         }
         self.task.goes_on = Some(GoesOn { at });
@@ -112,7 +113,7 @@ impl Worker {
         let _ = self.publish();
     }
 
-    /// A restart of Savrion cut its turn off, and the user wants that it goes on by itself: see again.rs.
+    /// A restart of Jetto cut its turn off, and the user wants that it goes on by itself: see again.rs.
     pub(super) fn goes_again(&mut self) -> Result<Reply, Problem> {
         // Someone was faster, such as the user with Continue.
         if self.task.state != TaskState::Stopped || !self.cut_off || self.extra.session.is_none() {

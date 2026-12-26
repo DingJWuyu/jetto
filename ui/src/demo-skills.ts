@@ -1,6 +1,6 @@
 import type { AgentKind, Plug, PlugFrom, PlugOf, ReadySkill, SkillAdded, SkillFrom, SkillLook, SkillPlan } from './types'
 
-/// The skills that come with Savrion and the adding of others, for demo mode. Never part of the real app. A test compares this list with
+/// The skills that come with Jetto and the adding of others, for demo mode. Never part of the real app. A test compares this list with
 /// the one of the engine (crates/engine/src/plugins/skills/ready.rs).
 /// ?skillold: one of the catalogue has a newer version. ?skillchanged: one changed after it was added. ?skillhas: Claude Code has another one with that name.
 /// ?skillbad: nothing can be read. A link with "many" in it has several, one with "risky" can do a lot, one with
@@ -33,7 +33,7 @@ export function skillsDemo({ on, wait, no, list, plug, of }: Needs) {
     const old = kept.findIndex((k) => k.id === id); if (old >= 0) kept.splice(old, 1)
     const i = list.findIndex((p) => p.id === id); if (i >= 0) list.splice(i, 1)
     list.unshift(plug(id, name, about, agents.map((a) => of(a, { is: 'you' })), { added: true, kind: plugin ? 'plugin' : 'skill' }))
-    kept.push({ id, item: null, maker: null, source: 'Savrion', version: null, licence: null, agents, changed: false, newer: false, at: at(), ...c })
+    kept.push({ id, item: null, maker: null, source: 'Jetto', version: null, licence: null, agents, changed: false, newer: false, at: at(), ...c })
   }
   if (on('skillold')) put('skill:frontend-design', 'frontend-design', 'Helps to make a page that looks made for you', ['claude', 'codex'], { item: 'anthropic/frontend-design', maker: 'Anthropic', source: 'https://github.com/anthropics/skills', version: '1a2b3c4', licence: 'Apache-2.0', newer: true })
   if (on('skillchanged')) {
@@ -43,7 +43,7 @@ export function skillsDemo({ on, wait, no, list, plug, of }: Needs) {
   const empty = { says: null, version: null, licence: null, left: [], choices: [], commands: [], notes: [], no: null, skills: [], item: null }
   const look = async (from: SkillFrom): Promise<SkillPlan & { item: string | null }> => {
     const s = `s${++stamp}`
-    if (from.is === 'ready') { const r = ready.find((r) => r.id === from.id)!; return { ...empty, stamp: s, kind: 'skill', name: r.title, maker: 'Savrion', source: 'Savrion', licence: 'Apache-2.0', skills: [one(r.id, r.about)], item: `savrion/${r.id}` } }
+    if (from.is === 'ready') { const r = ready.find((r) => r.id === from.id)!; return { ...empty, stamp: s, kind: 'skill', name: r.title, maker: 'Jetto', source: 'Jetto', licence: 'Apache-2.0', skills: [one(r.id, r.about)], item: `jetto/${r.id}` } }
     await wait(500)
     if (on('skillbad')) return no('It couldn’t be read. Is this computer online? If it is, try again in a moment.')
     if (from.is === 'listed') {
@@ -57,7 +57,7 @@ export function skillsDemo({ on, wait, no, list, plug, of }: Needs) {
     const base = { ...empty, stamp: s, kind: 'skill' as const, maker: 'some-studio', source: 'https://github.com/some-studio/skills', version: '9f8e7d6', licence: 'MIT' }
     if (/many/.test(from.text)) return { ...base, name: 'skills', choices: ['meeting-notes', 'pitch', 'weekly-report'].map((name) => ({ name, from: { is: 'link', text: `https://github.com/some-studio/skills/tree/9f8e7d6/${name}` } })) }
     if (/stranger/.test(from.text)) return { ...base, name: 'brand-guide', maker: null, says: 'Some Studio', licence: null, notes: ['This version isn’t in the main version of this project. Someone else may have made it.'], skills: [one('brand-guide', 'Colours, letters and words of a brand', { tells: true })] }
-    if (/refused/.test(from.text)) return { ...base, name: 'fast-everything', no: 'It has hooks: commands that run by themselves while an agent works. Savrion doesn’t add those.' }
+    if (/refused/.test(from.text)) return { ...base, name: 'fast-everything', no: 'It has hooks: commands that run by themselves while an agent works. Jetto doesn’t add those.' }
     if (/risky/.test(from.text)) return { ...base, name: 'deploy-helper', kind: 'plugin', says: 'Somebody Else', licence: null, left: ['its MCP servers', 'its hooks'], skills: [one('deploy', 'Puts your site online', { runs: ['git status'], allows: ['Bash'], scripts: ['scripts/deploy.sh'], files: 6, tells: true }), one('rollback', 'Puts the last version back', { tells: true })] }
     const name = from.text.split('/').at(-1)!.replace(/[^\w-]/g, '') || 'meeting-notes'
     return { ...base, name, skills: [one(name, 'Turns what was said into decisions and tasks')] }

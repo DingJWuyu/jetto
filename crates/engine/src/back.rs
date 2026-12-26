@@ -65,7 +65,7 @@ fn place(b: &Body) -> Option<Place<'_>> {
 }
 
 pub const NEW: &str = "The user goes on with a chat from here. You don't have your own copy of it, so this is what was said until now, as \
-    Savrion saved it.";
+    Jetto saved it.";
 const HALF: &str = "In between, this was said. It isn't in your own copy of the chat.";
 /// When the files stayed as they are now, or a part of them.
 pub const FILES: &str = "The user went back to an earlier moment of this chat, and the files didn't go back with it. So they can have \
@@ -104,7 +104,7 @@ pub fn before(events: &[Event], task: &Task, message: &Id) -> Result<(Part, Rest
             "This task moved to another place after this message, so the files stay as they are now.",
         )
     } else if commit.as_deref().is_none_or(|c| c == crate::gitless::NONE) {
-        Some("Savrion has no copy of the files from that moment, so they stay as they are now.")
+        Some("Jetto has no copy of the files from that moment, so they stay as they are now.")
     } else {
         None
     };

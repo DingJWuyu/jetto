@@ -1,14 +1,14 @@
-//! Putting a new version in place on macOS and Linux. Savrion fetches and checks it as on Windows (update.rs). Here it is
-//! unpacked next to the installed copy and checked once more, while Savrion still runs. Then a helper, this same program
-//! started with `--finish-update`, waits until Savrion is gone, swaps the new copy in and opens it again.
+//! Putting a new version in place on macOS and Linux. Jetto fetches and checks it as on Windows (update.rs). Here it is
+//! unpacked next to the installed copy and checked once more, while Jetto still runs. Then a helper, this same program
+//! started with `--finish-update`, waits until Jetto is gone, swaps the new copy in and opens it again.
 //!
 //! - macOS: the `.app` bundle. Its ad-hoc signature must hold, and the quarantine flag goes from this copy only, as in
 //!   packaging/mac/install.sh.
 //! - Linux AppImage: the file, which keeps its mode and so `+x`.
-//! - Linux .tar.gz: the whole folder. It must hold `savrion`, `savrion-engine`, `LICENSE.txt` and `third-party.txt`.
-//!   `packaging/linux` sees to it that `savrion-dictation` is there too.
-//! - The .deb: after Savrion is gone and with the user's password, root checks and installs it (update/deb.rs).
-//! - Another system package, or a place this user can't write: Savrion only says where the new version is.
+//! - Linux .tar.gz: the whole folder. It must hold `jetto`, `jetto-engine`, `LICENSE.txt` and `third-party.txt`.
+//!   `packaging/linux` sees to it that `jetto-dictation` is there too.
+//! - The .deb: after Jetto is gone and with the user's password, root checks and installs it (update/deb.rs).
+//! - Another system package, or a place this user can't write: Jetto only says where the new version is.
 //!
 //! The swap is one step where the system has one (`renamex_np` on macOS, `renameat2` on Linux). Elsewhere it is two
 //! renames, and the old copy goes back when the second fails. If anything fails, the old version stays and opens again,
@@ -22,11 +22,11 @@ use std::path::{Path, PathBuf};
 #[cfg_attr(not(unix), allow(dead_code))]
 pub const FINISH: &str = "--finish-update";
 /// The bundle in the macOS archive.
-const APP: &str = "Savrion.app";
-const ID: &str = "dev.savrion.desktop";
-/// What a Linux folder holds next to `savrion`. A build of its own lacks the last two. `savrion-dictation` isn't asked for: without
+const APP: &str = "Jetto.app";
+const ID: &str = "dev.jetto.desktop";
+/// What a Linux folder holds next to `jetto`. A build of its own lacks the last two. `jetto-dictation` isn't asked for: without
 /// it only the microphone is gone, and a later version that brings it in another way must still be able to come.
-const MARKS: [&str; 3] = ["savrion-engine", "LICENSE.txt", "third-party.txt"];
+const MARKS: [&str; 3] = ["jetto-engine", "LICENSE.txt", "third-party.txt"];
 
 /// How this copy was installed.
 #[derive(Debug, Clone, PartialEq)]
@@ -119,7 +119,7 @@ pub fn detect_with(
         });
     }
     let folder = exe.parent()?;
-    if exe.file_name()? != "savrion" || !folder.join(MARKS[0]).is_file() {
+    if exe.file_name()? != "jetto" || !folder.join(MARKS[0]).is_file() {
         return None;
     }
     let system = folder.starts_with("/usr") || folder.starts_with("/opt");
@@ -133,10 +133,10 @@ pub fn detect_with(
     }
 }
 
-/// `.<name>.savrion-new` or `-old`, next to the target, so that a rename stays on the same disk.
+/// `.<name>.jetto-new` or `-old`, next to the target, so that a rename stays on the same disk.
 fn beside(target: &Path, what: &str) -> Option<PathBuf> {
     let name = target.file_name()?.to_str()?;
-    Some(target.parent()?.join(format!(".{name}.savrion-{what}")))
+    Some(target.parent()?.join(format!(".{name}.jetto-{what}")))
 }
 
 fn remove_any(path: &Path) -> io::Result<()> {
@@ -184,7 +184,7 @@ pub fn staged(install: &Install) -> Option<Staged> {
         Install::AppImage(_) => real_file(&new),
         Install::Folder(_) => {
             real_dir(&new)
-                && ["savrion"]
+                && ["jetto"]
                     .iter()
                     .chain(&MARKS)
                     .all(|m| real_file(&new.join(m)))
@@ -200,7 +200,7 @@ pub fn staged(install: &Install) -> Option<Staged> {
 
 /// The archive holds the files itself, or one folder with them.
 fn folder_root(scratch: &Path) -> Option<PathBuf> {
-    if real_file(&scratch.join("savrion")) {
+    if real_file(&scratch.join("jetto")) {
         return Some(scratch.to_owned());
     }
     let mut inside = fs::read_dir(scratch).ok()?.flatten();
@@ -244,8 +244,7 @@ pub fn prepare(
     let target = install
         .target()
         .ok_or_else(|| said("This copy came from a package. Install the new version yourself."))?;
-    let scratch =
-        beside(target, "new").ok_or_else(|| said("This copy of Savrion has no folder."))?;
+    let scratch = beside(target, "new").ok_or_else(|| said("This copy of Jetto has no folder."))?;
     remove_any(&scratch)?;
     let result = (|| {
         if let Install::AppImage(_) = install {
@@ -269,11 +268,11 @@ pub fn prepare(
             let app = scratch.join(APP);
             let plist = fs::read_to_string(app.join("Contents/Info.plist")).unwrap_or_default();
             if !real_dir(&app) || plist_value(&plist, "CFBundleIdentifier") != Some(ID) {
-                return Err(said("The download doesn’t hold Savrion."));
+                return Err(said("The download doesn’t hold Jetto."));
             }
         }
-        let staged = staged(install)
-            .ok_or_else(|| said("The download doesn’t hold all files of Savrion."))?;
+        let staged =
+            staged(install).ok_or_else(|| said("The download doesn’t hold all files of Jetto."))?;
         check(&staged.new)?;
         Ok(staged)
     })();
@@ -455,7 +454,7 @@ mod system {
         Ok(())
     }
 
-    /// Its own session, so that closing a terminal that started Savrion doesn't end it.
+    /// Its own session, so that closing a terminal that started Jetto doesn't end it.
     fn detached(c: &mut Command) -> &mut Command {
         // SAFETY: setsid is safe to call between fork and exec.
         unsafe {
@@ -466,8 +465,8 @@ mod system {
         }
     }
 
-    /// Unpacks, checks, and starts the helper. `how` as for Windows setup: `/R` opens Savrion again, `/TRAY` without a
-    /// window. Savrion must end soon after; killing the helper before that changes nothing.
+    /// Unpacks, checks, and starts the helper. `how` as for Windows setup: `/R` opens Jetto again, `/TRAY` without a
+    /// window. Jetto must end soon after; killing the helper before that changes nothing.
     pub fn start(download: &Path, target: &Path, how: &[&str]) -> io::Result<Child> {
         if let Some(Install::Deb(exe)) = detect()
             && exe.parent() == Some(target)
@@ -476,9 +475,9 @@ mod system {
         }
         let install = detect()
             .filter(|i| i.target() == Some(target))
-            .ok_or_else(|| said("This copy of Savrion moved."))?;
+            .ok_or_else(|| said("This copy of Jetto moved."))?;
         let staged = prepare(&install, download, untar, check)?;
-        // The AppImage starts its own copy, outside the folder that goes away with this Savrion.
+        // The AppImage starts its own copy, outside the folder that goes away with this Jetto.
         let helper = match &install {
             Install::AppImage(file) => file.clone(),
             _ => std::env::current_exe()?,
@@ -500,14 +499,14 @@ mod system {
         let mut child = child.inspect_err(|_| {
             let _ = remove_any(&staged.scratch);
         })?;
-        // The helper reads until this end closes, which is when Savrion is gone. It stays open until then.
+        // The helper reads until this end closes, which is when Jetto is gone. It stays open until then.
         if let Some(end) = child.stdin.take() {
             std::mem::forget(end);
         }
         Ok(child)
     }
 
-    /// Starts the helper for a .deb, which waits until Savrion is gone. See update/deb.rs.
+    /// Starts the helper for a .deb, which waits until Jetto is gone. See update/deb.rs.
     fn start_deb(download: &Path, exe: &Path, how: &[&str]) -> io::Result<Child> {
         super::super::deb::tools().ok_or_else(|| said("pkexec or apt-get isn’t there."))?;
         let mut c = hidden::command(exe);
@@ -524,15 +523,15 @@ mod system {
                 .stderr(Stdio::null()),
         )
         .spawn()?;
-        // As for the other helper: it waits until this end closes, which is when Savrion is gone.
+        // As for the other helper: it waits until this end closes, which is when Jetto is gone.
         if let Some(end) = child.stdin.take() {
             std::mem::forget(end);
         }
         Ok(child)
     }
 
-    /// The helper for a .deb, after Savrion is gone: gives the signed list and the file to the part that runs as root,
-    /// after the user's password, and opens Savrion again, new or old. What it sends is checked there.
+    /// The helper for a .deb, after Jetto is gone: gives the signed list and the file to the part that runs as root,
+    /// after the user's password, and opens Jetto again, new or old. What it sends is checked there.
     fn finish_deb(file: &Path, open: bool, tray: bool) -> i32 {
         let _ = io::copy(&mut io::stdin().lock(), &mut io::sink());
         let Some(Install::Deb(exe)) = detect() else {
@@ -578,7 +577,7 @@ mod system {
             };
             return finish_deb(Path::new(file), open, tray);
         }
-        // Savrion is gone when its end of stdin closes.
+        // Jetto is gone when its end of stdin closes.
         let _ = io::copy(&mut io::stdin().lock(), &mut io::sink());
         let Some(install) = detect() else {
             return 2;
@@ -612,7 +611,7 @@ mod system {
             }
             _ => {
                 let program = match install {
-                    Install::Folder(f) => f.join("savrion"),
+                    Install::Folder(f) => f.join("jetto"),
                     _ => target.to_owned(),
                 };
                 let mut c = hidden::command(program);
@@ -647,14 +646,14 @@ mod tests {
         }
     }
 
-    const PLIST: &str = "<?xml version=\"1.0\"?><plist><dict><key>CFBundleIdentifier</key>\n  <string>dev.savrion.desktop</string><key>CFBundleShortVersionString</key><string>0.2.0</string></dict></plist>";
+    const PLIST: &str = "<?xml version=\"1.0\"?><plist><dict><key>CFBundleIdentifier</key>\n  <string>dev.jetto.desktop</string><key>CFBundleShortVersionString</key><string>0.2.0</string></dict></plist>";
 
     #[test]
     fn a_mac_bundle_is_found_from_its_program() {
         let d = tempfile::tempdir().unwrap();
-        let app = d.path().join("Applications/Savrion.app");
-        tree(&app, &["Contents/MacOS/savrion", "Contents/Info.plist"]);
-        let exe = app.join("Contents/MacOS/savrion");
+        let app = d.path().join("Applications/Jetto.app");
+        tree(&app, &["Contents/MacOS/jetto", "Contents/Info.plist"]);
+        let exe = app.join("Contents/MacOS/jetto");
         let yes = |_: &Path| true;
         assert_eq!(
             detect_with(true, &exe, None, None, yes),
@@ -666,8 +665,8 @@ mod tests {
             Some(Install::Package)
         );
         // A build of its own, outside a bundle.
-        let loose = d.path().join("target/release/savrion");
-        tree(d.path(), &["target/release/savrion"]);
+        let loose = d.path().join("target/release/jetto");
+        tree(d.path(), &["target/release/jetto"]);
         assert_eq!(detect_with(true, &loose, None, None, yes), None);
         fs::remove_file(app.join("Contents/Info.plist")).unwrap();
         assert_eq!(detect_with(true, &exe, None, None, yes), None);
@@ -678,10 +677,10 @@ mod tests {
         let d = tempfile::tempdir().unwrap();
         let yes = |_: &Path| true;
         // AppImage: only with both variables and the program inside its folder.
-        let image = d.path().join("Apps/Savrion.AppImage");
-        tree(d.path(), &["Apps/Savrion.AppImage"]);
+        let image = d.path().join("Apps/Jetto.AppImage");
+        tree(d.path(), &["Apps/Jetto.AppImage"]);
         let mount = d.path().join("mount");
-        let inner = mount.join("usr/bin/savrion");
+        let inner = mount.join("usr/bin/jetto");
         assert_eq!(
             detect_with(false, &inner, Some(&image), Some(&mount), yes),
             Some(Install::AppImage(image.clone()))
@@ -704,24 +703,19 @@ mod tests {
             detect_with(
                 false,
                 &inner,
-                Some(Path::new("Savrion.AppImage")),
+                Some(Path::new("Jetto.AppImage")),
                 Some(&mount),
                 yes
             ),
             None
         );
         // The folder of the .tar.gz.
-        let folder = d.path().join("savrion");
+        let folder = d.path().join("jetto");
         tree(
             &folder,
-            &[
-                "savrion",
-                "savrion-engine",
-                "LICENSE.txt",
-                "third-party.txt",
-            ],
+            &["jetto", "jetto-engine", "LICENSE.txt", "third-party.txt"],
         );
-        let exe = folder.join("savrion");
+        let exe = folder.join("jetto");
         assert_eq!(
             detect_with(false, &exe, None, None, yes),
             Some(Install::Folder(folder.clone()))
@@ -732,9 +726,9 @@ mod tests {
         );
         // A build of its own has the engine but not the licence files.
         let build = d.path().join("target/release");
-        tree(&build, &["savrion", "savrion-engine"]);
+        tree(&build, &["jetto", "jetto-engine"]);
         assert_eq!(
-            detect_with(false, &build.join("savrion"), None, None, yes),
+            detect_with(false, &build.join("jetto"), None, None, yes),
             None
         );
         assert_eq!(
@@ -746,12 +740,12 @@ mod tests {
     #[test]
     fn names_beside_the_target() {
         assert_eq!(
-            beside(Path::new("/Applications/Savrion.app"), "new").unwrap(),
-            Path::new("/Applications/.Savrion.app.savrion-new")
+            beside(Path::new("/Applications/Jetto.app"), "new").unwrap(),
+            Path::new("/Applications/.Jetto.app.jetto-new")
         );
         assert_eq!(
-            beside(Path::new("/home/a/Apps/Savrion.AppImage"), "old").unwrap(),
-            Path::new("/home/a/Apps/.Savrion.AppImage.savrion-old")
+            beside(Path::new("/home/a/Apps/Jetto.AppImage"), "old").unwrap(),
+            Path::new("/home/a/Apps/.Jetto.AppImage.jetto-old")
         );
         assert_eq!(beside(Path::new("/"), "new"), None);
         assert_eq!(plist_value(PLIST, "CFBundleIdentifier"), Some(ID));
@@ -809,21 +803,21 @@ mod tests {
     #[test]
     fn a_bundle_is_unpacked_beside_and_swapped_in() {
         let d = tempfile::tempdir().unwrap();
-        let app = d.path().join("Savrion.app");
-        tree(&app, &["Contents/MacOS/savrion", "Contents/old.txt"]);
+        let app = d.path().join("Jetto.app");
+        tree(&app, &["Contents/MacOS/jetto", "Contents/old.txt"]);
         fs::write(app.join("Contents/Info.plist"), PLIST).unwrap();
         let archive = d.path().join("archive");
         tree(
             &archive,
             &[
-                "Savrion.app/Contents/MacOS/savrion",
-                "Savrion.app/Contents/new.txt",
+                "Jetto.app/Contents/MacOS/jetto",
+                "Jetto.app/Contents/new.txt",
             ],
         );
-        fs::write(archive.join("Savrion.app/Contents/Info.plist"), PLIST).unwrap();
+        fs::write(archive.join("Jetto.app/Contents/Info.plist"), PLIST).unwrap();
         let install = Install::Bundle(app.clone());
         let s = prepare(&install, Path::new("x"), copy_tree(&archive), fine).unwrap();
-        assert_eq!(s.new, d.path().join(".Savrion.app.savrion-new/Savrion.app"));
+        assert_eq!(s.new, d.path().join(".Jetto.app.jetto-new/Jetto.app"));
         assert!(
             app.join("Contents/old.txt").is_file(),
             "nothing changed yet"
@@ -842,22 +836,22 @@ mod tests {
     #[test]
     fn a_bad_download_leaves_nothing_behind() {
         let d = tempfile::tempdir().unwrap();
-        let app = d.path().join("Savrion.app");
-        tree(&app, &["Contents/MacOS/savrion"]);
+        let app = d.path().join("Jetto.app");
+        tree(&app, &["Contents/MacOS/jetto"]);
         let install = Install::Bundle(app.clone());
         let archive = d.path().join("archive");
         // Another program.
-        tree(&archive, &["Savrion.app/Contents/MacOS/savrion"]);
+        tree(&archive, &["Jetto.app/Contents/MacOS/jetto"]);
         fs::write(
-            archive.join("Savrion.app/Contents/Info.plist"),
+            archive.join("Jetto.app/Contents/Info.plist"),
             PLIST.replace(ID, "com.other"),
         )
         .unwrap();
         let e = prepare(&install, Path::new("x"), copy_tree(&archive), fine).unwrap_err();
-        assert!(e.to_string().contains("doesn’t hold Savrion"), "{e}");
+        assert!(e.to_string().contains("doesn’t hold Jetto"), "{e}");
         assert!(!beside(&app, "new").unwrap().exists());
         // A broken signature, as the system says.
-        fs::write(archive.join("Savrion.app/Contents/Info.plist"), PLIST).unwrap();
+        fs::write(archive.join("Jetto.app/Contents/Info.plist"), PLIST).unwrap();
         let broken = |_: &Path| Err(said("signature"));
         assert!(prepare(&install, Path::new("x"), copy_tree(&archive), broken).is_err());
         assert!(!beside(&app, "new").unwrap().exists());
@@ -865,7 +859,7 @@ mod tests {
         let untar = |_: &Path, _: &Path| Err(said("tar"));
         assert!(prepare(&install, Path::new("x"), untar, fine).is_err());
         assert!(
-            !beside(&app, "new").unwrap().exists() && app.join("Contents/MacOS/savrion").is_file()
+            !beside(&app, "new").unwrap().exists() && app.join("Contents/MacOS/jetto").is_file()
         );
         assert!(prepare(&Install::Package, Path::new("x"), untar, fine).is_err());
     }
@@ -873,21 +867,16 @@ mod tests {
     #[test]
     fn a_folder_comes_back_when_the_second_rename_fails() {
         let d = tempfile::tempdir().unwrap();
-        let folder = d.path().join("savrion");
-        let all = [
-            "savrion",
-            "savrion-engine",
-            "LICENSE.txt",
-            "third-party.txt",
-        ];
+        let folder = d.path().join("jetto");
+        let all = ["jetto", "jetto-engine", "LICENSE.txt", "third-party.txt"];
         tree(&folder, &all);
         tree(&folder, &["mine.txt"]);
         let archive = d.path().join("archive");
         // One folder inside the archive.
-        tree(&archive.join("savrion-0.2.0"), &all);
+        tree(&archive.join("jetto-0.2.0"), &all);
         let install = Install::Folder(folder.clone());
         let s = prepare(&install, Path::new("x"), copy_tree(&archive), fine).unwrap();
-        assert_eq!(s.new, d.path().join(".savrion.savrion-new/savrion-0.2.0"));
+        assert_eq!(s.new, d.path().join(".jetto.jetto-new/jetto-0.2.0"));
         let calls = std::cell::Cell::new(0);
         let second_fails = |a: &Path, b: &Path| {
             calls.set(calls.get() + 1);
@@ -901,36 +890,28 @@ mod tests {
         assert_eq!(e.to_string(), "disk gone");
         assert!(folder.join("mine.txt").is_file(), "the old folder is back");
         assert!(!beside(&folder, "old").unwrap().exists());
-        assert!(
-            s.new.join("savrion").is_file(),
-            "the new one is still beside"
-        );
+        assert!(s.new.join("jetto").is_file(), "the new one is still beside");
         // The first rename fails: nothing moved.
         assert!(put_in_place(&s, no_exchange, |_, _| Err(said("busy"))).is_err());
         assert!(folder.join("mine.txt").is_file());
         // Then it works.
         put_in_place(&s, no_exchange, |a, b| fs::rename(a, b)).unwrap();
-        assert!(!folder.join("mine.txt").exists() && folder.join("savrion-engine").is_file());
+        assert!(!folder.join("mine.txt").exists() && folder.join("jetto-engine").is_file());
     }
 
     #[test]
     fn a_folder_needs_all_its_files() {
         let d = tempfile::tempdir().unwrap();
-        let folder = d.path().join("savrion");
-        tree(&folder, &["savrion"]);
+        let folder = d.path().join("jetto");
+        tree(&folder, &["jetto"]);
         let archive = d.path().join("archive");
-        tree(&archive, &["savrion", "savrion-engine"]);
+        tree(&archive, &["jetto", "jetto-engine"]);
         let install = Install::Folder(folder.clone());
         assert!(prepare(&install, Path::new("x"), copy_tree(&archive), fine).is_err());
         assert!(!beside(&folder, "new").unwrap().exists());
         // Two folders: which one?
         let archive = d.path().join("two");
-        let all = [
-            "savrion",
-            "savrion-engine",
-            "LICENSE.txt",
-            "third-party.txt",
-        ];
+        let all = ["jetto", "jetto-engine", "LICENSE.txt", "third-party.txt"];
         tree(&archive.join("a"), &all);
         tree(&archive.join("b"), &all);
         assert!(prepare(&install, Path::new("x"), copy_tree(&archive), fine).is_err());
@@ -939,7 +920,7 @@ mod tests {
     #[test]
     fn an_appimage_is_copied_checked_and_renamed() {
         let d = tempfile::tempdir().unwrap();
-        let image = d.path().join("Savrion.AppImage");
+        let image = d.path().join("Jetto.AppImage");
         fs::write(&image, b"old").unwrap();
         #[cfg(unix)]
         {
@@ -951,7 +932,7 @@ mod tests {
         let install = Install::AppImage(image.clone());
         let never = |_: &Path, _: &Path| -> io::Result<()> { panic!("no tar for an AppImage") };
         let s = prepare(&install, &download, never, fine).unwrap();
-        assert_eq!(s.new, d.path().join(".Savrion.AppImage.savrion-new"));
+        assert_eq!(s.new, d.path().join(".Jetto.AppImage.jetto-new"));
         assert_eq!(fs::read(&image).unwrap(), b"old");
         #[cfg(unix)]
         {
@@ -978,10 +959,10 @@ mod tests {
     #[test]
     fn leftovers_go_only_when_old() {
         let d = tempfile::tempdir().unwrap();
-        let app = d.path().join("Savrion.app");
-        tree(&app, &["Contents/MacOS/savrion"]);
+        let app = d.path().join("Jetto.app");
+        tree(&app, &["Contents/MacOS/jetto"]);
         let new = beside(&app, "new").unwrap();
-        tree(&new, &["Savrion.app/x"]);
+        tree(&new, &["Jetto.app/x"]);
         let install = Install::Bundle(app.clone());
         tidy(&install);
         assert!(new.exists(), "a helper may still be at work");
@@ -1009,10 +990,10 @@ mod tests {
         tree(
             &src,
             &[
-                "savrion/savrion",
-                "savrion/savrion-engine",
-                "savrion/LICENSE.txt",
-                "savrion/third-party.txt",
+                "jetto/jetto",
+                "jetto/jetto-engine",
+                "jetto/LICENSE.txt",
+                "jetto/third-party.txt",
             ],
         );
         let archive = d.path().join("a.tar.gz");
@@ -1021,16 +1002,16 @@ mod tests {
             .arg(&archive)
             .arg("-C")
             .arg(&src)
-            .arg("savrion")
+            .arg("jetto")
             .status()
             .unwrap();
         assert!(made.success());
-        let folder = d.path().join("installed/savrion");
+        let folder = d.path().join("installed/jetto");
         tree(
             &folder,
             &[
-                "savrion",
-                "savrion-engine",
+                "jetto",
+                "jetto-engine",
                 "LICENSE.txt",
                 "third-party.txt",
                 "old.txt",
@@ -1039,6 +1020,6 @@ mod tests {
         let install = Install::Folder(folder.clone());
         let s = prepare(&install, &archive, system::untar, fine).unwrap();
         put_in_place(&s, exchange, |a, b| fs::rename(a, b)).unwrap();
-        assert!(!folder.join("old.txt").exists() && folder.join("savrion-engine").is_file());
+        assert!(!folder.join("old.txt").exists() && folder.join("jetto-engine").is_file());
     }
 }

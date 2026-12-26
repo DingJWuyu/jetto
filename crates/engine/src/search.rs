@@ -599,11 +599,11 @@ mod tests {
         look(tmp.path(), &names, &n, &AtomicBool::new(true), &send);
     }
 
-    /// How fast it is on a real folder: `SAVRION_SEARCH=<folder> cargo test -p engine --release how_fast -- --ignored`.
+    /// How fast it is on a real folder: `JETTO_SEARCH=<folder> cargo test -p engine --release how_fast -- --ignored`.
     #[test]
     #[ignore = "only to measure"]
     fn how_fast() {
-        let top = std::path::PathBuf::from(std::env::var("SAVRION_SEARCH").unwrap());
+        let top = std::path::PathBuf::from(std::env::var("JETTO_SEARCH").unwrap());
         let (mut names, mut to_read) = (vec![], vec![String::new()]);
         while let Some(d) = to_read.pop() {
             for e in fs::read_dir(top.join(&d)).into_iter().flatten().flatten() {

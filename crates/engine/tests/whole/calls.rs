@@ -571,7 +571,7 @@ async fn a_restart_says_what_it_interrupted() {
     assert_eq!(
         said,
         Some(Some(
-            "The engine of Savrion restarted, so the command was interrupted.".into()
+            "The engine of Jetto restarted, so the command was interrupted.".into()
         ))
     );
     w.ask(Call::TaskContinue { task: task.clone() })
@@ -1636,7 +1636,7 @@ async fn the_pretend_plan_can_be_used_up() {
     let p = Place::new();
     let mut c = p.command("50", &["--fake"]);
     let _engine = Engine(
-        c.env("SAVRION_FAKE_LIMITS", "5 hours=100@2m;Week=40")
+        c.env("JETTO_FAKE_LIMITS", "5 hours=100@2m;Week=40")
             .spawn()
             .unwrap(),
     );
@@ -1687,7 +1687,7 @@ async fn the_pretend_plan_can_be_used_up() {
     assert_eq!(held.until, five.resets);
 }
 
-/// The user's own checks run in the copy only on their click, with their own list, kept by Savrion.
+/// The user's own checks run in the copy only on their click, with their own list, kept by Jetto.
 #[tokio::test(flavor = "multi_thread")]
 async fn the_users_checks_run_in_the_copy() {
     let p = Place::new();

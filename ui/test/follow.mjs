@@ -106,7 +106,7 @@ await withEdge(async (p) => {
   await part('a question before its card is there', async (film) => {
     await p.open('?full&speed=4'); await open('Fix double'); await there('.row[data-i]'); await kept(); p.slow(/[\\/]question-[^\\/]*\.js$/); await p.open('?full&speed=4&keep', true); await there('.row[data-i]'); await wait(300)
     await film(async () => {
-      await send('Do it all again'); await until(p, `window.savrionDemo.state('Fix double') === 'question'`, 'the question'); await wait(600)
+      await send('Do it all again'); await until(p, `window.jettoDemo.state('Fix double') === 'question'`, 'the question'); await wait(600)
       const seen = await p.run(`({ card: !!document.querySelector('.card'), run: !!document.querySelector('.send.run') })`); if (seen.card || !seen.run) { bad.push('a question before its card is there'); console.log(`BAD  the chat didn't stay as it was: ${str(seen)}`) }
       p.slow(); await there('.card .answer')
     })

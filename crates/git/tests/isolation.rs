@@ -6,7 +6,7 @@ use std::fs;
 
 #[test]
 fn inherited_git_settings_are_not_test_fixtures() {
-    const PROBE: &str = "SAVRION_TEST_INHERITED_GIT";
+    const PROBE: &str = "JETTO_TEST_INHERITED_GIT";
     let redirected = ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_CONFIG", "GIT_CONFIG_COUNT"];
     if let Some(sentinel) = std::env::var_os(PROBE) {
         own_settings();
@@ -26,7 +26,7 @@ fn inherited_git_settings_are_not_test_fixtures() {
     let out = program(std::env::current_exe().unwrap())
         .args(["--exact", "inherited_git_settings_are_not_test_fixtures", "--nocapture"])
         .env(PROBE, &sentinel)
-        .env("SAVRION_TEST", "1")
+        .env("JETTO_TEST", "1")
         .env("GIT_CONFIG_GLOBAL", &sentinel)
         .env_remove("GIT_CONFIG_NOSYSTEM")
         .envs(redirected.map(|key| (key, &sentinel)))

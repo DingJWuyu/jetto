@@ -1,5 +1,5 @@
 // The unsigned body of a Linux update list, shaped like windows-x64.txt. Uploads and signs nothing.
-//   node packaging/linux/manifest.mjs --archive <Savrion-linux-x64.tar.gz> --news <news.txt> --out <linux-x64.unsigned.json>
+//   node packaging/linux/manifest.mjs --archive <Jetto-linux-x64.tar.gz> --news <news.txt> --out <linux-x64.unsigned.json>
 // windows-x64.txt is one line of signature (hex) and then this JSON, signed as a whole by packaging/release.mjs with
 // the offline key. The Linux list will be linux-x64.txt in the same form, for the .tar.gz (as on Mac). This file holds
 // exactly the bytes to sign. The updater does not read Linux lists yet.
@@ -11,7 +11,7 @@ import { gunzipSync } from 'node:zlib'
 import { newsLines, workspaceVersion } from '../mac/manifest.mjs'
 
 const workspace = resolve(import.meta.dirname, '../..')
-export const FILE = 'Savrion-linux-x64.tar.gz'
+export const FILE = 'Jetto-linux-x64.tar.gz'
 
 /// The names of the files in a tar archive (ustar or GNU), in order. Only what the check below needs.
 export function tarNames(tar) {
@@ -36,12 +36,12 @@ export function manifest({ archive, bytes, cargoToml, news }) {
   if (file !== FILE) throw Error(`Expected ${FILE}, not ${file}.`)
   if (bytes.length < 2 || bytes[0] !== 0x1f || bytes[1] !== 0x8b) throw Error('The archive is not gzip.')
   const names = tarNames(gunzipSync(bytes))
-  for (const name of ['Savrion/savrion', 'Savrion/savrion-engine', 'Savrion/savrion-dictation'])
+  for (const name of ['Jetto/jetto', 'Jetto/jetto-engine', 'Jetto/jetto-dictation'])
     if (!names.includes(name)) throw Error(`The archive has no ${name}.`)
-  if (names.some((n) => !n.startsWith('Savrion/') && n !== 'Savrion')) throw Error('Everything belongs in Savrion/.')
+  if (names.some((n) => !n.startsWith('Jetto/') && n !== 'Jetto')) throw Error('Everything belongs in Jetto/.')
   // Same keys in the same order as windows-x64.txt.
   return Buffer.from(JSON.stringify({
-    what: 'savrion linux-x64', version: workspaceVersion(cargoToml), file, size: bytes.length,
+    what: 'jetto linux-x64', version: workspaceVersion(cargoToml), file, size: bytes.length,
     sha256: createHash('sha256').update(bytes).digest('hex'), news: newsLines(news),
   }))
 }

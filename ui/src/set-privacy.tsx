@@ -17,7 +17,7 @@ export function Privacy() {
   const agentsNew = useAgentsNew(), u = useUpdates(), looks = !!u?.can && u.on, w = useWorld(), { data, problem, again } = useAsk({ cmd: 'storage.read', args: {} }, 'storage'), s = data?.storage, linked = useAsk({ cmd: 'connect.read', args: {} }, 'connections').data?.connections, own = linked?.list.filter((c) => c.since).map((c) => facts[c.service].name) ?? [], here = new Set(w.agents.filter((a) => a.version !== null).map((a) => a.kind))
   const size = (n: number | undefined) => <span className="val">{n === undefined ? (problem ? 'Not known' : '…') : bytes(n)}</span>
   return <div className="set-in set-privacy">
-    <Block t="Leaves this computer" note="Agents send your messages, and the code and output they read, to the company of their model. When Savrion starts they may also contact it about your usage limits.">
+    <Block t="Leaves this computer" note="Agents send your messages, and the code and output they read, to the company of their model. When Jetto starts they may also contact it about your usage limits.">
       {here.has('claude') && <Line r={{ t: 'Claude', ui: <span className="val">to Anthropic</span> }} />}
       {here.has('codex') && <Line r={{ t: 'Codex', ui: <span className="val">to OpenAI</span> }} />}
       {w.agents.filter((a) => a.acp && a.version !== null).map((a) => <Line key={a.kind} r={{ t: agentName(a.kind), ui: <span className="val">to the company of its model</span> }} />)}
@@ -27,7 +27,7 @@ export function Privacy() {
       {looks && <Line r={{ t: 'Looking for new versions', tag: 'Once a day', note: 'GitHub sees your IP address', ui: <span className="val">to GitHub</span> }} />}
       {agentsNew?.on && (here.has('claude') || here.has('codex')) && <Line r={{ t: 'Looking for new versions of agents', tag: 'Once a day', note: 'npm sees your IP address. An update comes from where that agent gets its own', ui: <span className="val">to npm</span> }} />}
       {mic.can && <Line r={{ t: 'Speaking a message', note: 'Your voice becomes text on this computer. When you download the speech model, Hugging Face sees your IP address', ui: <span className="val">only the download</span> }} />}
-      <Line r={{ t: 'Savrion itself', note: 'No Savrion account, no tracking, no automatic crash reports' }} />
+      <Line r={{ t: 'Jetto itself', note: 'No Jetto account, no tracking, no automatic crash reports' }} />
     </Block>
     <Block t="Saved on this computer" note={`Not encrypted: anyone using your ${onWindows() ? 'Windows account' : 'account on this computer'} can read them.`}
       act={s && <B k="gho" icon="copy" onClick={() => copy(s.folder)}>Copy the folder’s path</B>}>
@@ -41,9 +41,9 @@ export function Privacy() {
       <Line r={{ t: 'Settings and the rest', hint: 'Also your own background, logo and rules', ui: size(s?.other) }} />
     </Block>
     <Block t="Secrets and sign-ins">
-      <Line r={{ t: 'Values from .env files', note: 'Hidden in saved chats when Savrion recognizes them. The agent can still read them' }} />
-      {own.length > 0 && <Line r={{ t: 'Keys of these apps', note: `In ${linked!.place}. Not in Savrion’s own files, and Savrion doesn’t give them to agents` }} />}
-      <Line r={{ t: 'Passwords and sign-ins', note: 'Agents and Git keep their own. Sign-in codes you enter here, and passwords or keys in Git addresses, pass through Savrion' }} />
+      <Line r={{ t: 'Values from .env files', note: 'Hidden in saved chats when Jetto recognizes them. The agent can still read them' }} />
+      {own.length > 0 && <Line r={{ t: 'Keys of these apps', note: `In ${linked!.place}. Not in Jetto’s own files, and Jetto doesn’t give them to agents` }} />}
+      <Line r={{ t: 'Passwords and sign-ins', note: 'Agents and Git keep their own. Sign-in codes you enter here, and passwords or keys in Git addresses, pass through Jetto' }} />
     </Block>
   </div>
 }

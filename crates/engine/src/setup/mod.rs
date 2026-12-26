@@ -165,7 +165,7 @@ pub fn look(e: &Engine, project: &Project) -> Result<ProjectSetup, Problem> {
     })
 }
 
-/// What Savrion would choose, when the user has no list yet.
+/// What Jetto would choose, when the user has no list yet.
 pub fn suggested(s: &ProjectSetup) -> SetupList {
     let files = s.files.iter().filter(|f| f.suggest);
     let steps = s.found.iter().filter(|f| f.suggest && f.missing.is_none());
@@ -175,7 +175,7 @@ pub fn suggested(s: &ProjectSetup) -> SetupList {
     }
 }
 
-/// Nothing of it runs or waits anymore, because the task stopped or Savrion was closed.
+/// Nothing of it runs or waits anymore, because the task stopped or Jetto was closed.
 pub fn halt(task: &mut Task) {
     if let Some(s) = &mut task.setup {
         (s.running, s.waits, s.ask) = (false, false, None);

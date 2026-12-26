@@ -1,4 +1,4 @@
-//! Fuzz-style tests of the store against damaged data of the first beta (data format 1, Savrion 0.1.0).
+//! Fuzz-style tests of the store against damaged data of the first beta (data format 1, Jetto 0.1.0).
 //!
 //! Each case makes a data folder with the store itself, with only what 0.1.0 wrote too, damages it in a few random ways
 //! (cut off, garbage, missing and empty files, duplicate ids, enormous lines, invalid UTF-8, wrong types, CRLF, a BOM,
@@ -9,8 +9,8 @@
 //! - what the first open could read, every later open reads the same, also after the list was written again in a
 //!   shorter form and after new lines were added.
 //!
-//! The same seeds every run: `SAVRION_FUZZ_SEED` and `SAVRION_FUZZ_CASES` choose others, for a longer run by hand:
-//! `SAVRION_FUZZ_CASES=2000 cargo test -p store --test fuzz --release`.
+//! The same seeds every run: `JETTO_FUZZ_SEED` and `JETTO_FUZZ_CASES` choose others, for a longer run by hand:
+//! `JETTO_FUZZ_CASES=2000 cargo test -p store --test fuzz --release`.
 
 use protocol::*;
 use serde_json::{Value, json};
@@ -208,7 +208,7 @@ struct Made {
 
 fn make(r: &mut Rng) -> Made {
     let dir = tempfile::tempdir().unwrap();
-    let data = dir.path().join("Savrion");
+    let data = dir.path().join("Jetto");
     let s = Store::open(&data).unwrap();
     let projects = r.below(4);
     for n in 0..projects {
@@ -788,7 +788,7 @@ fn check(r: &mut Rng, case: u64) {
     });
     // Values of a `.env` file write the whole list again, with its lines that aren't rows. This value is in no text.
     if let Some(t) = changed.as_ref().filter(|_| r.chance(50))
-        && let Err(e) = s.hide(&t.chat, "SAVRION_FUZZ_KEY=in-no-text-0123456789")
+        && let Err(e) = s.hide(&t.chat, "JETTO_FUZZ_KEY=in-no-text-0123456789")
     {
         assert!(t.chat.contains('/'), "{about}: {e:#}");
     }
@@ -816,24 +816,24 @@ fn check(r: &mut Rng, case: u64) {
 
 fn seeds() -> (u64, u64) {
     let get = |name: &str| std::env::var(name).ok().and_then(|v| v.parse().ok());
-    (get("SAVRION_FUZZ_SEED").unwrap_or(0x5A_F210), get("SAVRION_FUZZ_CASES").unwrap_or(24))
+    (get("JETTO_FUZZ_SEED").unwrap_or(0x5A_F210), get("JETTO_FUZZ_CASES").unwrap_or(24))
 }
 
 #[test]
 fn damaged_data_of_the_first_beta_never_panics_or_loses_what_is_intact() {
     let (seed, cases) = seeds();
-    let only: Option<u64> = std::env::var("SAVRION_FUZZ_ONLY").ok().and_then(|v| v.parse().ok());
+    let only: Option<u64> = std::env::var("JETTO_FUZZ_ONLY").ok().and_then(|v| v.parse().ok());
     for case in (0..cases).filter(|c| only.is_none_or(|o| o == *c)) {
         let mut r = Rng(seed.wrapping_add(case.wrapping_mul(0x1000_0001)));
         let ran = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| check(&mut r, case)));
         if let Err(e) = ran {
-            eprintln!("Failed: SAVRION_FUZZ_SEED={seed} case {case}");
+            eprintln!("Failed: JETTO_FUZZ_SEED={seed} case {case}");
             std::panic::resume_unwind(e);
         }
     }
 }
 
-/// Raw lines exactly as Savrion 0.1.0 wrote them, also with fields that later versions don't write the same way.
+/// Raw lines exactly as Jetto 0.1.0 wrote them, also with fields that later versions don't write the same way.
 #[test]
 fn rows_written_by_the_first_beta_are_read() {
     let d = tempfile::tempdir().unwrap();

@@ -1,4 +1,4 @@
-// A new version of Savrion: one quiet line, what is new, and never in the middle of work. node test/updates.mjs, after npm run demo
+// A new version of Jetto: one quiet line, what is new, and never in the middle of work. node test/updates.mjs, after npm run demo
 import assert from 'node:assert/strict'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -32,13 +32,13 @@ await withEdge(async (p) => {
   await p.size(1440, 900)
 
   // Nothing to say: no line, and without a place to look no buttons either.
-  await load('?full&still'); assert.equal(await text('.upd'), null); await general(); assert.match(await text('[aria-label=Updates]'), new RegExp(`Savrion ${V}`)); assert.equal(await p.run(`document.querySelectorAll('[aria-label=Updates] button').length`), 0); assert.match(await text('[aria-label=Updates]'), /doesn’t look for new versions/); assert.doesNotMatch(await text('[aria-label=Updates]'), /installed/)
+  await load('?full&still'); assert.equal(await text('.upd'), null); await general(); assert.match(await text('[aria-label=Updates]'), new RegExp(`Jetto ${V}`)); assert.equal(await p.run(`document.querySelectorAll('[aria-label=Updates] button').length`), 0); assert.match(await text('[aria-label=Updates]'), /doesn’t look for new versions/); assert.doesNotMatch(await text('[aria-label=Updates]'), /installed/)
 
   // One is ready. It says so in one line, and nothing opens by itself.
-  await load('?full&still&newversion'); await until(p, `document.querySelector('.nav.upd')`, 'the line'); assert.match(await text('.upd'), /Restart to update\s+Savrion 0\.2\.0 is ready/); assert.equal(await text('[role=dialog]'), null); await shot('line')
-  await click('.upd'); assert.match(await text('.upd-d'), new RegExp(`Savrion 0\\.2\\.0 is ready[\\s\\S]*You have ${V}[\\s\\S]*Demo note[\\s\\S]*Your chats stay`)); await shot('new')
+  await load('?full&still&newversion'); await until(p, `document.querySelector('.nav.upd')`, 'the line'); assert.match(await text('.upd'), /Restart to update\s+Jetto 0\.2\.0 is ready/); assert.equal(await text('[role=dialog]'), null); await shot('line')
+  await click('.upd'); assert.match(await text('.upd-d'), new RegExp(`Jetto 0\\.2\\.0 is ready[\\s\\S]*You have ${V}[\\s\\S]*Demo note[\\s\\S]*Your chats stay`)); await shot('new')
   // The release notes open on GitHub, and the dialog stays.
-  await click('.upd-d .b', 'Release notes'); assert.deepEqual(await p.run(`window.opened`), ['https://github.com/savrion-app/savrion/releases/tag/v0.2.0']); assert.ok(await text('.upd-d')); await p.size(480, 700); await wait(200); assert.match(await text('.upd-d'), /Restart when/, 'it stays when the sidebar folds away'); await shot('new-480'); await p.size(1440, 900)
+  await click('.upd-d .b', 'Release notes'); assert.deepEqual(await p.run(`window.opened`), ['https://github.com/jetto-example/jetto/releases/tag/v0.2.0']); assert.ok(await text('.upd-d')); await p.size(480, 700); await wait(200); assert.match(await text('.upd-d'), /Restart when/, 'it stays when the sidebar folds away'); await shot('new-480'); await p.size(1440, 900)
   await p.key('Escape'); await until(p, `!document.querySelector('[role=dialog]')`, 'the end of the window'); assert.deepEqual(await asked(), [])
   // Closing the dialog and restoring the wide sidebar are separate updates.
   await until(p, `document.querySelector('.nav.upd')`, 'the update line after widening the window')
@@ -53,7 +53,7 @@ await withEdge(async (p) => {
   await click('.upd'); await click('.upd-d .b', 'Restart'); await click('.upd-d .b', 'Restart anyway'); assert.deepEqual((await asked()).at(-1), { do: 'install', anyway: true })
 
   // This version came just now. Once looked at, the line is gone.
-  await load('?full&still&updated'); await until(p, `document.querySelector('.nav.upd')`, 'the line'); assert.match(await text('.upd'), /Savrion is now 0\.2\.0/); await click('.upd'); await click('.upd-d .b', 'Close'); await until(p, `!document.querySelector('.upd')`, 'the end of the line'); assert.deepEqual(await asked(), [{ do: 'seen' }])
+  await load('?full&still&updated'); await until(p, `document.querySelector('.nav.upd')`, 'the line'); assert.match(await text('.upd'), /Jetto is now 0\.2\.0/); await click('.upd'); await click('.upd-d .b', 'Close'); await until(p, `!document.querySelector('.upd')`, 'the end of the line'); assert.deepEqual(await asked(), [{ do: 'seen' }])
 
   // Settings: look now, what came of it, and off.
   await load('?full&still&looks'); assert.equal(await text('.upd'), null); await general(); await click('[aria-label=Updates] .b', 'Check now'); await until(p, `/40%/.test(document.querySelector('[aria-label=Updates]').innerText)`, 'how far it is'); await until(p, `/0\\.2\\.0 is ready/.test(document.querySelector('[aria-label=Updates]').innerText)`, 'the new one'); await shot('settings'); await click('[aria-label=Updates] .b', 'What is new'); assert.match(await text('.upd-d'), /Demo note/); await p.key('Escape'); await until(p, `!document.querySelector('[role=dialog]')`, 'the end of the window'); assert.match(await text('main, .set-in'), /Look for new versions/)
@@ -64,11 +64,11 @@ await withEdge(async (p) => {
   const status = () => text('[aria-label=Updates] [role=status]')
   assert.match(await status(), /No newer version was found at the last check/, 'a check time alone cannot establish that the copy is current')
   assert.match(await text('[aria-label=Updates] .upd-meta'), /^Last checked .+/)
-  assert.match(await text('.set-general'), /install when you quit or when Savrion is idle in the tray/)
+  assert.match(await text('.set-general'), /install when you quit or when Jetto is idle in the tray/)
   // A .deb and a copy that can't replace itself say their own way to install.
   await p.run(`updatesTo({ admin: true }), 0`); await until(p, `/You install it with the Restart button/.test(document.querySelector('.set-general').innerText)`, 'the words of a .deb')
   assert.doesNotMatch(await text('.set-general'), /idle in the tray/)
-  await p.run(`updatesTo({ admin: false, manual: true }), 0`); await until(p, `/Savrion only tells you, and you install it yourself/.test(document.querySelector('.set-general').innerText)`, 'the words of an .rpm')
+  await p.run(`updatesTo({ admin: false, manual: true }), 0`); await until(p, `/Jetto only tells you, and you install it yourself/.test(document.querySelector('.set-general').innerText)`, 'the words of an .rpm')
   await p.run(`updatesTo({ manual: false }), 0`); await until(p, `/idle in the tray/.test(document.querySelector('.set-general').innerText)`, 'the words of the other copies')
   await click('[role=switch]', 'Look for new versions')
   const switchOn = () => p.run(`document.querySelector('[aria-label="Look for new versions"]').getAttribute('aria-checked')`)
@@ -85,7 +85,7 @@ await withEdge(async (p) => {
   assert.equal(await p.run(`document.querySelector('[aria-label=Updates] .upd-why').getAttribute('role')`), 'status', 'being offline is not an alarm')
   assert.equal(await text('.upd'), null)
   await click('[aria-label=Updates] .upd-why .b', 'Try again'); assert.equal((await asked()).at(-1).do, 'look')
-  // A download Savrion was asked for shows in the sidebar, with how far it is.
+  // A download Jetto was asked for shows in the sidebar, with how far it is.
   await load('?full&still&looks'); await general(); await p.run(`(() => { const b = [...document.querySelectorAll('[aria-label=Updates] .b')].find((b) => b.innerText === 'Check now'); b.click(); b.click() })()`); await wait(150)
   assert.equal((await asked()).filter((w) => w.do === 'look').length, 1, 'a second click while it looks does nothing')
   await until(p, `document.querySelector('[aria-label=Updates] [role=progressbar]')`, 'the bar')
@@ -101,7 +101,7 @@ await withEdge(async (p) => {
   await load('?full&still&upd=broken'); assert.equal(await text('.upd'), null); await general(); assert.equal(await p.run(`document.querySelector('[aria-label=Updates] .upd-why').getAttribute('role')`), 'status'); assert.match(await text('[aria-label=Updates]'), /Download again/)
   // A copy that wasn't installed says why, and where an installed one comes from.
   await load('?full&still&upd=cant'); await general(); assert.match(await text('[aria-label=Updates]'), /wasn’t installed/); assert.deepEqual(await p.run(`[...document.querySelectorAll('[aria-label=Updates] .b')].map((b) => b.innerText)`), ['Get the installer'])
-  await click('[aria-label=Updates] .b', 'Get the installer'); assert.deepEqual(await p.run(`window.opened`), ['https://github.com/savrion-app/savrion/releases/latest']); assert.deepEqual(await asked(), [])
+  await click('[aria-label=Updates] .b', 'Get the installer'); assert.deepEqual(await p.run(`window.opened`), ['https://github.com/jetto-example/jetto/releases/latest']); assert.deepEqual(await asked(), [])
   // A window from before `kind` can't tell this from a build of its own: no link.
   await load('?full&still&upd=cant&oldkind'); await general(); assert.match(await text('[aria-label=Updates]'), /wasn’t installed/); assert.equal(await p.run(`document.querySelectorAll('[aria-label=Updates] .b').length`), 0)
   // The words alone still tell a failed install apart.

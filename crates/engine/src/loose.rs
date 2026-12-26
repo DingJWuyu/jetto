@@ -1,7 +1,7 @@
 //! The folder where a task without a copy works: the project's own, or one that is made for a chat without a project.
 //!
-//! A chat gets `Documents\Savrion\<its title>`: a place that everybody finds without Savrion, that a backup takes along, and
-//! that isn't Savrion's own data, so nothing there goes when Savrion goes. An agent can't start in a folder that doesn't
+//! A chat gets `Documents\Jetto\<its title>`: a place that everybody finds without Jetto, that a backup takes along, and
+//! that isn't Jetto's own data, so nothing there goes when Jetto goes. An agent can't start in a folder that doesn't
 //! exist. So it's there from the beginning, but hidden until there is a file in it, and it goes again when there never was one.
 
 use crate::engine::Engine;
@@ -31,22 +31,22 @@ pub fn sit(e: &Engine, task: &Task) -> Result<PathBuf, Problem> {
     Ok(top)
 }
 
-/// Where the folders of chats are. Tests and a second Savrion never use the user's own documents.
+/// Where the folders of chats are. Tests and a second Jetto never use the user's own documents.
 fn home(e: &Engine) -> Result<PathBuf, Problem> {
     let var = |name| {
         std::env::var_os(name)
             .filter(|v| !v.is_empty())
             .map(PathBuf::from)
     };
-    if let Some(home) = var("SAVRION_FILES") {
+    if let Some(home) = var("JETTO_FILES") {
         return Ok(home);
     }
-    if var("SAVRION_DATA").is_some() || e.fake {
+    if var("JETTO_DATA").is_some() || e.fake {
         return Ok(e.data.join("chats made"));
     }
-    let text = "Savrion can't find your Documents folder. Choose a folder for this chat instead.";
+    let text = "Jetto can't find your Documents folder. Choose a folder for this chat instead.";
     documents()
-        .map(|d| d.join("Savrion"))
+        .map(|d| d.join("Jetto"))
         .ok_or_else(|| problem(text, None))
 }
 
@@ -54,7 +54,7 @@ fn make(e: &Engine, task: &Task) -> Result<PathBuf, Problem> {
     let home = home(e)?;
     let failed = |e: std::io::Error| {
         problem(
-            "Savrion can't make a folder for this chat.",
+            "Jetto can't make a folder for this chat.",
             Some(e.to_string()),
         )
     };

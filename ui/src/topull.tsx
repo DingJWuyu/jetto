@@ -16,7 +16,7 @@ import { act, go, medium, say, tight, useUi } from './ui'
 /// From finished work to GitHub: what goes in the commit, to which branch, and the text of the pull request. All of it can be changed,
 /// stays when you leave, and goes nowhere before the button at the bottom.
 
-/// What you made of it. Anything that isn't there is still as Savrion wrote it.
+/// What you made of it. Anything that isn't there is still as Jetto wrote it.
 type Mine = { leave: string[]; branch?: string; into?: string; message?: string; title?: string; text?: Sourced[]; form?: string; people: string[]; draft: boolean }
 const fresh: Mine = { leave: [], people: [], draft: false }
 

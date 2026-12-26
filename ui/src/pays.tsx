@@ -13,7 +13,7 @@ import { act } from './ui'
 
 const name = (a: AgentInfo) => (a.kind === 'claude' ? 'Claude Code' : agentName(a.kind))
 const pay = (a: AgentInfo, used: boolean) => tell({ cmd: 'agent.key', args: { agent: a.kind, used } })
-const older = (a: AgentInfo) => a.version === null ? `The ${name(a)} on this computer is too old for Savrion.` : `${name(a)} ${a.version} is older than what Savrion was tried with, so some things may not work.`
+const older = (a: AgentInfo) => a.version === null ? `The ${name(a)} on this computer is too old for Jetto.` : `${name(a)} ${a.version} is older than what Jetto was tried with, so some things may not work.`
 
 /// Above the box of a new task, until you answered.
 export function PayLine({ a }: { a: AgentInfo }) {
@@ -21,7 +21,7 @@ export function PayLine({ a }: { a: AgentInfo }) {
   if (gone) return null
   const choose = async (used: boolean) => { setWait(true); const r = await pay(a, used); setWait(false); if (r) act.focus?.() }
   if (k && !k.chosen) return <div className="mode-l" role="note">
-    <span>{k.plan ? 'There is an API key for Claude on this computer. It’s paid per use, so Savrion uses your plan.' : 'Claude uses the API key on this computer, so what you do here is paid per use.'}</span>
+    <span>{k.plan ? 'There is an API key for Claude on this computer. It’s paid per use, so Jetto uses your plan.' : 'Claude uses the API key on this computer, so what you do here is paid per use.'}</span>
     {k.plan && <B k="gho" h={26} off={wait} onClick={() => void choose(true)}>Use the key</B>}
     <B h={26} off={wait} onClick={() => void choose(!k.plan)}>{k.plan ? 'Use my plan' : 'OK'}</B></div>
   return <div className="mode-l" role="note"><span>{older(a)}</span>

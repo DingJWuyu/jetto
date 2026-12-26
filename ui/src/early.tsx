@@ -78,7 +78,7 @@ function check() {
     const g = going.get(w.id)
     if (coming.has(w.id) || (g && !(g.lost && lists > g.lists)) || w.deleted || w.edit || w.problem) continue
     // The window closed while it started, and the engine has no such task.
-    if (w.tried) { failed(w, `Savrion ${g ? 'restarted' : 'closed'} before it could start.`); continue }
+    if (w.tried) { failed(w, `Jetto ${g ? 'restarted' : 'closed'} before it could start.`); continue }
     const a = world.agents.find((x) => x.kind === w.agent), has = a && (!w.account || a.accounts?.some((x) => x.id === w.account))
     if (has && isReady(asAccount(a, w.account))) void start(w)
   }
@@ -161,7 +161,7 @@ early.takes = (t) => { const w = !isEarly(t.id) && t.send ? list.find((x) => x.s
 hears.add((c) => { if (!c) { lists++; back() } })
 sWorld.sub(check)
 back()
-// Savrion starts again: you are back in the chat you left.
+// Jetto starts again: you are back in the chat you left.
 if (list.length && view().at === 'new') reopen()
 check()
 

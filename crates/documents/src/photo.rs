@@ -7,7 +7,7 @@
 use crate::hand::{Made, Order};
 
 pub const UNAVAILABLE: &str =
-    "Savrion can’t open HEIC. Sending shares the file path. Remove this photo and add a JPEG.";
+    "Jetto can’t open HEIC. Sending shares the file path. Remove this photo and add a JPEG.";
 
 #[cfg(not(any(target_os = "macos", all(windows, feature = "heic"))))]
 pub fn make(_: &Order, _: &[u8]) -> Result<Made, String> {

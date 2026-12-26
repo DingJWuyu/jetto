@@ -1,4 +1,4 @@
-//! What Savrion knows of OpenCode, read in its source and tried with 1.19.6.
+//! What Jetto knows of OpenCode, read in its source and tried with 1.19.6.
 //!
 //! By itself OpenCode does most steps without asking. So we tell it to ask for every one, in its environment and not in
 //! any file of the user. Its models, sign-ins and keys stay in its own files: we never open those.

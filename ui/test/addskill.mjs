@@ -22,9 +22,9 @@ await withEdge(async (p) => {
   await open('x=1'); await p.run(() => document.querySelector('.pl-disc').scrollIntoView()); await snap('find-more')
   // Ours are there at once, the others come from a file.
   await until(p, `document.querySelector('.pl-offers').children.length === 8`, 'eight are recommended')
-  await press(`${card('savrion/explain-project')} .b`); await says(card('savrion/explain-project'), /Added/); await there(row('skill:explain-project'))
+  await press(`${card('jetto/explain-project')} .b`); await says(card('jetto/explain-project'), /Added/); await there(row('skill:explain-project'))
   assert.equal(await p.run(() => !!document.querySelector('.pl-add')), false, 'one of ours needs no question')
-  await press(`${row('skill:explain-project')} .pl-open`); await says('.pl-det', /by Savrion[\s\S]*Apache-2\.0[\s\S]*Remove/); await snap('ours')
+  await press(`${row('skill:explain-project')} .pl-open`); await says('.pl-det', /by Jetto[\s\S]*Apache-2\.0[\s\S]*Remove/); await snap('ours')
   await named('.pl-end .b', 'Remove'); await gone(row('skill:explain-project')); await named('.toast button', 'Undo'); await there(row('skill:explain-project'))
   console.log('ok one of ours is added with one click, taken out and brought back')
 
@@ -35,7 +35,7 @@ await withEdge(async (p) => {
   console.log('ok an official one says who made it and what it can run, and a plugin shows the commands')
 
   await open('x=1'); await link('https://github.com/some-studio/many'); await says('.pl-add', /Which one do you want\?[\s\S]*pitch/); await snap('several')
-  await named('.addsk-c button', 'pitch'); await says('.pl-add', /Add pitch\?[\s\S]*From some-studio, and not checked by Savrion/); await named('.pl-add .b', 'Back'); await says('.pl-add', /Which one/); await p.key('Escape'); await gone('.pl-add')
+  await named('.addsk-c button', 'pitch'); await says('.pl-add', /Add pitch\?[\s\S]*From some-studio, and not checked by Jetto/); await named('.pl-add .b', 'Back'); await says('.pl-add', /Which one/); await p.key('Escape'); await gone('.pl-add')
   await link('some-studio/risky'); await says('.pl-add', /no licence[\s\S]*Somebody Else made it[\s\S]*without asking[\s\S]*git status[\s\S]*every command runs without asking you[\s\S]*not its apps and its hooks/); await snap('risky')
   await p.run(() => document.querySelectorAll('.addsk-s input')[0].click()); await named('.pl-add .acts .b', 'Add'); await there(row('skill:rollback')); assert.equal(await p.run((s) => !!document.querySelector(s), row('skill:deploy')), false, 'only what you chose')
   await link('some-studio/stranger'); await says('.pl-add', /isn’t in the main version of this project\. Someone else may have made it\./); assert.doesNotMatch(await text('.pl-add'), /From some-studio/); assert.equal((await text('.pl-add')).split('Someone else may').length, 2, 'said once'); await snap('stranger'); await p.key('Escape'); await gone('.pl-add')

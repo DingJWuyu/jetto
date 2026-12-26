@@ -116,7 +116,7 @@ export function whyWords(r: AutoRun) {
   }
   return w.is === 'hand' ? 'You started it' : w.is === 'time' ? 'It started because it was time' : w.is === 'task' ? `It started because “${w.title}” ${w.merged ? 'was merged' : 'was done'}` : `It started because ${w.files[0]}${w.count > 1 ? ` and ${w.count - 1} more` : ''} changed`
 }
-const small = (s: string) => s.startsWith('Savrion') ? s : s.charAt(0).toLowerCase() + s.slice(1)
+const small = (s: string) => s.startsWith('Jetto') ? s : s.charAt(0).toLowerCase() + s.slice(1)
 export const lateWords = (r: AutoRun) => (r.late ? `late: ${small(r.late.why)}` : '')
 export const used = (r: AutoRun) => (r.used === null ? '' : r.used > 0 && r.used < 1 ? '<1%' : `${Math.round(r.used)}%`)
 /// It went wrong, and nobody did something about it yet.

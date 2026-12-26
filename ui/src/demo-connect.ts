@@ -4,7 +4,7 @@ import type { MadeOf, ConnectChoice, Connection, Connections, ConnectService, Ev
 /// with a chat that has a picture and speech in it (with ?full). ?connecttrouble: one of them has no credit left. ?noprice: some requests
 /// didn't say what they cost. ?slowkey: a
 /// service that takes its time. ?making: a chat in which three pictures and a sound are being made. With ?makingends they come one
-/// after another, the first after six seconds, with ?makingfails they don't, and with ?makingcut Savrion had closed before that. ?makingfour: four pictures instead.
+/// after another, the first after six seconds, with ?makingfails they don't, and with ?makingcut Jetto had closed before that. ?makingfour: four pictures instead.
 type Say = {
   task: (title: string) => Task; me: (t: Task, text: string) => void; did: (t: Task, s: Step, ms: number, output?: string, ok?: boolean) => void; step: (kind: StepKind, title: string, o?: Partial<Step>) => Step
   ev: (t: Task, e: Pick<Extract<Event, { type: 'made' }>, 'type' | 'data'>) => void; says: (t: Task, text: string) => void; done: (t: Task, ms: number) => void; asks: (t: Task, q: Question) => void
@@ -34,7 +34,7 @@ export function connectDemo({ on, wait }: { on: (k: string) => boolean; wait: (m
   const chat = (n: Say) => {
     if (['making', 'makingends', 'makingfails', 'makingcut', 'makingfour'].some(on)) making(n)
     if (!on('connected')) return
-    const files = 'C:\\Savrion\\files\\', t = n.task('A picture for the harbour poster'), a = 'Calm water at night with a full moon, wide, no text', b = 'The same water in the morning, warm light', words = 'Good evening. The harbour closes at ten tonight, and the last boat leaves at a quarter to.'
+    const files = 'C:\\Jetto\\files\\', t = n.task('A picture for the harbour poster'), a = 'Calm water at night with a full moon, wide, no text', b = 'The same water in the morning, warm light', words = 'Good evening. The harbour closes at ten tonight, and the last boat leaves at a quarter to.'
     const by = (s: string) => [`With ${s} and your key. This costs money.`]
     n.me(t, 'Make a calm picture of the harbour at night for the poster, and one of the morning. Then read the notice aloud.')
     n.did(t, n.step('make', `Made a picture: ${a}`, { more: by('OpenAI') }), 24_000, 'The picture is in the chat.')
@@ -49,7 +49,7 @@ export function connectDemo({ on, wait }: { on: (k: string) => boolean; wait: (m
     n.asks(q, { id: 'qmake', kind: 'permission', asked: new Date().toISOString(), step: s, steps: [], parts: [{ title: 'Make this?', line: 'It costs money at the service where you have your own key.', many: false, free: false, answers: [['allow', 'Allow'], ['deny', 'Decline']].map(([id, label]) => ({ id, label, line: null, main: false, preview: null, picture: null })) }] })
   }
   const making = (n: Say) => {
-    const f = 'C:\\Savrion\\files\\', t = n.task('Pictures for the harbour site'), usd = (v: number, about: boolean) => ({ usd: v, credits: null, about })
+    const f = 'C:\\Jetto\\files\\', t = n.task('Pictures for the harbour site'), usd = (v: number, about: boolean) => ({ usd: v, credits: null, about })
     const all: [MadeOf, Partial<MadeOf>][] = [
       [whole({ id: 'g1', kind: 'picture', about: 'Calm water at night with a full moon, wide, no text', service: 'openai', size: [1536, 1024], shape: 'wide' }), { file: `${f}M1\\night.png`, size: [1536, 1024], cost: usd(0.0312, true) }],
       [whole({ id: 'g2', kind: 'picture', about: 'A lighthouse from below, tall', service: 'openrouter', size: [1024, 1536], shape: 'tall' }), { file: `${f}M2\\tall.png`, cost: usd(0.04, false) }],

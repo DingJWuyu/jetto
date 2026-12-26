@@ -167,7 +167,7 @@ pub fn waiting(app: &AppHandle, n: usize) {
 /// The menu bar of a Mac has icons in one colour, and room for the number beside it.
 #[cfg(target_os = "macos")]
 fn tray(app: &AppHandle) {
-    let (Some(tray), Some(shape)) = (app.tray_by_id("savrion"), app.default_window_icon()) else {
+    let (Some(tray), Some(shape)) = (app.tray_by_id("jetto"), app.default_window_icon()) else {
         return;
     };
     let n = app.state::<Icons>().now().waiting;
@@ -180,7 +180,7 @@ fn tray(app: &AppHandle) {
 
 #[cfg(not(target_os = "macos"))]
 fn tray(app: &AppHandle) {
-    let Some(tray) = app.tray_by_id("savrion") else {
+    let Some(tray) = app.tray_by_id("jetto") else {
         return;
     };
     let scale = app
@@ -342,7 +342,7 @@ pub fn follow(app: &AppHandle) {
     std::thread::spawn(move || {
         let name: Vec<u16> = THEME.encode_utf16().chain([0]).collect();
         let mut key: HKEY = std::ptr::null_mut();
-        // SAFETY: the name ends with a 0. The key stays open as long as Savrion runs.
+        // SAFETY: the name ends with a 0. The key stays open as long as Jetto runs.
         if unsafe { RegOpenKeyExW(HKEY_CURRENT_USER, name.as_ptr(), 0, KEY_NOTIFY, &mut key) } != 0
         {
             return;

@@ -12,7 +12,7 @@ await withEdge(async (p) => {
     await wait(500)
     if (!await p.run(() => !!document.querySelector('.dock .box textarea'))) continue
     assert.deepEqual(await p.run(() => window.warmed), [], 'opening it starts nothing')
-    const state = await p.run((i) => window.savrionDemo.state(document.querySelectorAll('.nav.task')[i].title.split('\n')[0]), i), works = ['starting', 'working'].includes(state)
+    const state = await p.run((i) => window.jettoDemo.state(document.querySelectorAll('.nav.task')[i].title.split('\n')[0]), i), works = ['starting', 'working'].includes(state)
     await p.run(() => document.querySelector('.dock .box textarea').focus()); await p.type(' '); await wait(60)
     assert.deepEqual(await p.run(() => window.warmed), [], 'a space is nothing yet')
     await p.type('and the tests'); await wait(120)

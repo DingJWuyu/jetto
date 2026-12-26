@@ -11,8 +11,8 @@ use windows::UI::Notifications::{
 use windows::core::{HSTRING, IInspectable, Interface};
 
 /// The same as `identifier` in tauri.conf.json. The uninstaller removes its key.
-const APP: &str = "dev.savrion.desktop";
-const GROUP: &str = "savrion";
+const APP: &str = "dev.jetto.desktop";
+const GROUP: &str = "jetto";
 
 pub type OnClick = Arc<dyn Fn(String) + Send + Sync>;
 
@@ -24,7 +24,7 @@ pub fn register(data: &Path) {
     let icon = data.join("icon.ico");
     let _ = std::fs::write(&icon, include_bytes!("../icons/icon.ico"));
     let key = format!(r"Software\Classes\AppUserModelId\{APP}");
-    let _ = set(&key, "DisplayName", "Savrion");
+    let _ = set(&key, "DisplayName", "Jetto");
     let _ = set(&key, "IconUri", &icon.to_string_lossy());
 }
 
@@ -85,7 +85,7 @@ pub fn remove(tag: &str) {
     }
 }
 
-/// When Savrion ends, nothing of it may stay that can't be answered anymore.
+/// When Jetto ends, nothing of it may stay that can't be answered anymore.
 pub fn remove_all() {
     SHOWN.lock().unwrap_or_else(PoisonError::into_inner).take();
     if let Ok(history) = ToastNotificationManager::History() {

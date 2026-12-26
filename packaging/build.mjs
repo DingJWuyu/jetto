@@ -1,6 +1,6 @@
-// Builds interface, engine, window and the program for speech, and makes the installer for Windows: target/packaging/Savrion-<version>-setup.exe
+// Builds interface, engine, window and the program for speech, and makes the installer for Windows: target/packaging/Jetto-<version>-setup.exe
 // node packaging/build.mjs
-//   --with <folder>    uses savrion.exe, savrion-engine.exe and savrion-dictation.exe from there and builds nothing
+//   --with <folder>    uses jetto.exe, jetto-engine.exe and jetto-dictation.exe from there and builds nothing
 //   --try <folder>     an installer for tests: no registry, no start menu, and that folder in place of the user's chats
 //   --version <1.2.3>  with --try: another version than the one in Cargo.toml
 //   --sign <command>   signs the three programs, the uninstaller and the installer: this command gets the file at its end
@@ -15,7 +15,7 @@ import { buildPrivacy } from './build-privacy.mjs'
 import { answers, cmake, speechArgs, speechEnv } from './speech.mjs'
 
 const LIMIT = 40e6
-const PROGRAMS = ['savrion.exe', 'savrion-engine.exe', 'savrion-dictation.exe']
+const PROGRAMS = ['jetto.exe', 'jetto-engine.exe', 'jetto-dictation.exe']
 const root = join(import.meta.dirname, '..'), out = join(root, 'target/packaging'), app = join(out, process.argv.includes('--try') ? 'app-try' : 'app')
 const given = (name) => { const i = process.argv.indexOf(name); return i > 0 ? resolve(process.argv[i + 1]) : undefined }
 const stop = (why) => { console.error(`\nStopped: ${why}`); process.exit(1) }
@@ -53,7 +53,7 @@ if (!from) {
     // The linker writes no build time, so the same source gives the same program. docs/RELEASE.md: compare two builds.
     '-Clink-arg=/Brepro',
   ]
-  run('Engine and window', 'cargo', ['build', '--release', '--locked', '-j', '4', '-p', 'engine', '-p', 'savrion'], { CARGO_ENCODED_RUSTFLAGS: flags.join('\x1f') })
+  run('Engine and window', 'cargo', ['build', '--release', '--locked', '-j', '4', '-p', 'engine', '-p', 'jetto'], { CARGO_ENCODED_RUSTFLAGS: flags.join('\x1f') })
   run('Speech', 'cargo', speechArgs(), { CARGO_ENCODED_RUSTFLAGS: flags.join('\x1f'), ...speechEnv(), CMAKE: tool })
   from = join(target, 'release')
 }
@@ -71,7 +71,7 @@ for (const name of PROGRAMS) {
   copyFileSync(file, join(app, name))
 }
 if (!process.argv.includes('--try')) {
-  try { await answers(join(app, 'savrion-dictation.exe')) } catch (e) { stop(`savrion-dictation.exe doesn't work: ${e.message}.`) }
+  try { await answers(join(app, 'jetto-dictation.exe')) } catch (e) { stop(`jetto-dictation.exe doesn't work: ${e.message}.`) }
 }
 // Signing changes a file, so this comes before anything that looks at it: first the programs, then the uninstaller while setup is
 // made, then setup itself. docs/RELEASE.md says how to get a certificate.
@@ -92,7 +92,7 @@ if (epoch) {
 }
 
 const trying = given('--try')
-const setup = join(out, `Savrion-${version}-setup${trying ? '-try' : ''}.exe`)
+const setup = join(out, `Jetto-${version}-setup${trying ? '-try' : ''}.exe`)
 const set = { FILES: app, VERSION: version, NUMBERS: `${numbers}.0`, ICON: join(root, 'apps/desktop/icons/icon.ico'), OUT: setup, ...(signer && { SIGN: signer }), ...(trying && { TRY: 1, TRYDATA: trying }) }
 run('Installer', makensis, ['/V2', '/WX', '/NOCONFIG', '/INPUTCHARSET', 'UTF8', ...Object.entries(set).map(([k, v]) => `/D${k}=${v}`), join(import.meta.dirname, 'setup.nsi')])
 

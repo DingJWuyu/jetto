@@ -1,7 +1,7 @@
 //! The agent as it was before an update: how it was installed, as far as its own command is known to renew it there, and a copy
 //! that comes back when the new one doesn't work.
 //!
-//! Nothing is guessed. What isn't surely the agent's own installer or npm gives None, and then Savrion leaves it alone.
+//! Nothing is guessed. What isn't surely the agent's own installer or npm gives None, and then Jetto leaves it alone.
 
 use protocol::AgentKind;
 use serde::{Deserialize, Serialize};
@@ -21,7 +21,7 @@ pub struct Parts {
     pub whole: Vec<PathBuf>,
 }
 
-/// None: it isn't there, or in a way that Savrion doesn't know.
+/// None: it isn't there, or in a way that Jetto doesn't know.
 pub fn parts(kind: AgentKind) -> Option<Parts> {
     let program = crate::installed::find(kind)?;
     let home = computer::var(if cfg!(windows) { "USERPROFILE" } else { "HOME" })?;
@@ -242,7 +242,7 @@ fn instead(at: &Path, make: impl FnOnce() -> Result<()>) -> Result<()> {
     let up = at.parent().ok_or_else(|| Error::other("no folder"))?;
     fs::create_dir_all(up)?;
     let name = at.file_name().unwrap_or_default().to_string_lossy();
-    let aside = up.join(format!(".{name}.savrion-{}", std::process::id()));
+    let aside = up.join(format!(".{name}.jetto-{}", std::process::id()));
     let was = fs::symlink_metadata(at).is_ok();
     if was {
         // Windows moves a program that runs, but doesn't write over it.
@@ -325,7 +325,7 @@ mod tests {
         }
     }
 
-    /// Codex from npm: its package, the program beside it, and the command. Gives the program that Savrion finds.
+    /// Codex from npm: its package, the program beside it, and the command. Gives the program that Jetto finds.
     fn from_npm(h: &Home, prefix: &str, version: &str) -> PathBuf {
         if cfg!(windows) {
             let modules = format!("{prefix}/node_modules/@openai");
@@ -383,7 +383,7 @@ mod tests {
         assert!(
             !left
                 .into_iter()
-                .any(|f| f.file_name().to_string_lossy().contains("savrion"))
+                .any(|f| f.file_name().to_string_lossy().contains("jetto"))
         );
         forget(&copy).unwrap();
         assert!(!copy.exists() && kept(&copy).is_none());

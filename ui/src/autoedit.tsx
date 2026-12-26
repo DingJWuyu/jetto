@@ -248,7 +248,7 @@ const together = (l: AutoRun[]) => l.reduce<AutoRun[][]>((all, r) => { const was
 function Side({ a, d, week, next, changed }: { a: Automation | null; d: AutoPlan; week: Week | null; next: string | null; changed: boolean }) {
   const { runs, more, next: older } = useRuns(a?.id ?? '', 25), [open, setOpen] = useState<Id | null>(null), r = a?.running, t = r?.task ? world.tasks.get(r.task) : undefined
   const free = runs?.filter((x) => x.state === 'nothing').length ?? 0, days = next && day(next), n = week?.week.length ?? 0, of = runs?.find((x) => x.used_of)?.used_of
-  const head = a && !a.on && !changed ? [a.paused ? 'Savrion switched it off' : 'It’s off', a.paused ?? 'It only starts when you press Run it now'] : next ? [`Next ${/^to/.test(days!) ? days : `on ${days}`}`, `${far(next)}, at ${hour(next)}`] : [whole(d.starts), d.starts.on === 'files' ? `After ${d.starts.quiet} quiet ${d.starts.quiet === 1 ? 'minute' : 'minutes'}` : d.starts.on === 'task' ? 'Only tasks you started yourself' : d.starts.on === 'github' ? 'What happens while this computer is off or asleep starts when it’s back' : '']
+  const head = a && !a.on && !changed ? [a.paused ? 'Jetto switched it off' : 'It’s off', a.paused ?? 'It only starts when you press Run it now'] : next ? [`Next ${/^to/.test(days!) ? days : `on ${days}`}`, `${far(next)}, at ${hour(next)}`] : [whole(d.starts), d.starts.on === 'files' ? `After ${d.starts.quiet} quiet ${d.starts.quiet === 1 ? 'minute' : 'minutes'}` : d.starts.on === 'task' ? 'Only tasks you started yourself' : d.starts.on === 'github' ? 'What happens while this computer is off or asleep starts when it’s back' : '']
   return <>
     <h2>{head[0]}</h2><p>{head[1]}</p>
     {a && !changed && a.plan.starts.on === 'github' && <Asks a={a} />}

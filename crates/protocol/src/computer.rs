@@ -8,7 +8,7 @@ types! {
 pub struct Wait {
     /// For `wait.stop`.
     pub id: Id,
-    /// What Savrion waits for, in one sentence.
+    /// What Jetto waits for, in one sentence.
     pub text: String,
     /// Since when.
     pub at: Time,

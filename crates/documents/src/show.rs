@@ -34,11 +34,11 @@ pub fn show(file: File, end: &str) -> Result<Shown, Problem> {
 /// Kinds that we know and don't read.
 fn old(end: &str) -> Option<&'static str> {
     Some(match end {
-        "doc" | "dot" => "Savrion can't show files from an old version of Word.",
-        "xls" | "xlt" => "Savrion can't show files from an old version of Excel.",
-        "xlsb" => "Savrion can't show this kind of Excel file.",
-        "ppt" | "pps" | "pot" => "Savrion can't show files from an old version of PowerPoint.",
-        "odt" | "ods" | "odp" => "Savrion can't show OpenDocument files yet.",
+        "doc" | "dot" => "Jetto can't show files from an old version of Word.",
+        "xls" | "xlt" => "Jetto can't show files from an old version of Excel.",
+        "xlsb" => "Jetto can't show this kind of Excel file.",
+        "ppt" | "pps" | "pot" => "Jetto can't show files from an old version of PowerPoint.",
+        "odt" | "ods" | "odp" => "Jetto can't show OpenDocument files yet.",
         _ => return None,
     })
 }

@@ -1,13 +1,13 @@
 import { useEffect, useLayoutEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import './update.css'
-import { Savrion, B, Dialog, Icon, Ring, cx } from './kit/kit'
+import { Jetto, B, Dialog, Icon, Ring, cx } from './kit/kit'
 import { hold, late } from './nav'
 import type { Task } from './protocol'
 import { busy, shell, useSignal, useWorld } from './store'
 import { asked, installNow, looking, lookNow, notesOf, openNew, phaseOf, seenProblem, untilWords, update, type Updates, useUpdates, whyOf, type Why } from './updates'
 
 /// The one quiet line in the sidebar, and what is new when you click on it. It never opens by itself.
-/// A check or a download Savrion starts by itself stays out of sight, and so does a failure that only has to wait.
+/// A check or a download Jetto starts by itself stays out of sight, and so does a failure that only has to wait.
 /// It rises when it is new, not again each time the sidebar comes back, as after a narrow window: a rise that hasn't started yet
 /// still holds the line 6px low, over the line below it.
 let risen = ''
@@ -21,12 +21,12 @@ export function UpdateLine() {
 function lineOf(u: Updates): { t: string; under: string; mark: ReactNode; tone?: string } | null {
   const phase = phaseOf(u), why = u.problem ? whyOf(u.problem, u) : null
   if (phase === 'getting' && looking.asked) return { t: 'Downloading the new version', under: `${u.part}%. You can keep working`, mark: <Ring p={u.part} z={16} /> }
-  if (phase === 'installing') return { t: 'Restarting', under: 'Savrion closes and opens again', mark: <Orb z={16} spin /> }
+  if (phase === 'installing') return { t: 'Restarting', under: 'Jetto closes and opens again', mark: <Orb z={16} spin /> }
   if (phase === 'waiting') return { t: 'Waiting to restart', under: waits(u), mark: <Orb z={16} spin /> }
   // A draft that isn't saved yet only has to wait: a grey clock, not a red triangle.
   if (why && restartish(why) && u.problem !== seenProblem.at) return { t: why.title, under: why.kind === 'install' ? `You still have ${u.version}` : why.kind === 'drafts' ? 'Try again in a moment' : 'Nothing was installed', mark: <Icon n={why.calm ? 'clock' : 'triangle-alert'} />, tone: why.calm ? 'upd-calm' : 'upd-warn' }
-  if (u.ready && u.on && u.doing === null) return { t: 'Restart to update', under: `Savrion ${u.ready.version} is ready`, mark: <Orb z={16} dot /> }
-  if (u.done && !u.ready && !why) return { t: `Savrion is now ${u.done.version}`, under: 'See what is new', mark: <Orb z={16} dot /> }
+  if (u.ready && u.on && u.doing === null) return { t: 'Restart to update', under: `Jetto ${u.ready.version} is ready`, mark: <Orb z={16} dot /> }
+  if (u.done && !u.ready && !why) return { t: `Jetto is now ${u.done.version}`, under: 'See what is new', mark: <Orb z={16} dot /> }
   return null
 }
 
@@ -52,14 +52,14 @@ export const waitsForTask = (t: Task) => !t.deleted && (busy(t) || t.state === '
 /// The logo in a soft purple glow. `p`: a ring around it shows how much is here. `spin`: something happens that has no number.
 export function Orb({ z, p, spin, dot, bad }: { z: number; p?: number; spin?: boolean; dot?: boolean; bad?: boolean }) {
   return <i className={cx('upd-orb', spin && 'upd-spin', dot && 'upd-dot', bad && 'upd-bad')} style={{ '--z': z, '--p': p ?? 0 } as CSSProperties} aria-hidden>
-    {(p !== undefined || spin) && <i className="upd-orbit" />}<Savrion z={z} /></i>
+    {(p !== undefined || spin) && <i className="upd-orbit" />}<Jetto z={z} /></i>
 }
 /// How far the download is. Without a number it runs back and forth.
 export const Bar = ({ p, label }: { p?: number; label: string }) =>
   <div className={cx('upd-bar', p === undefined && 'any')} role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={p}>
     <i style={p === undefined ? undefined : { width: `${Math.max(3, Math.min(100, p))}%` }} /></div>
 export const Notes = ({ version }: { version: string }) =>
-  <B k="gho" h={26} className="upd-link" icon="external-link" title={`What changed in Savrion ${version}, on GitHub`} onClick={() => void shell()?.openUrl(notesOf(version))}>Release notes</B>
+  <B k="gho" h={26} className="upd-link" icon="external-link" title={`What changed in Jetto ${version}, on GitHub`} onClick={() => void shell()?.openUrl(notesOf(version))}>Release notes</B>
 /// What went wrong and the one safe next step, on a shade of its own.
 /// `bare`: the title and the step are elsewhere already.
 export function Problem({ why, u, first, bare }: { why: Why; u: Updates; first?: boolean; bare?: boolean }) {
@@ -92,22 +92,22 @@ function WhatsNew({ u, close }: { u: Updates; close: () => void }) {
     </Dialog>
   }
   const waiting = u.doing === 'waiting', going = u.doing === 'installing', failed = why && restartish(why)
-  const title = failed ? why.title : u.ready ? `Savrion ${it.version} is ready` : `Savrion is now ${it.version}`
-  // Try again restarts Savrion: say so before the click, not after.
+  const title = failed ? why.title : u.ready ? `Jetto ${it.version} is ready` : `Jetto is now ${it.version}`
+  // Try again restarts Jetto: say so before the click, not after.
   const again = failed && why.step?.do === 'install'
   const stays = 'Your chats stay, and so does what you typed and didn’t send.'
-  return <Dialog label={u.ready && !failed ? `What is new in Savrion ${it.version}` : title} close={close} className="upd-d">
+  return <Dialog label={u.ready && !failed ? `What is new in Jetto ${it.version}` : title} close={close} className="upd-d">
     <header><Orb z={44} spin={going || waiting} dot={!going && !waiting && !failed} bad={!!failed && !why.calm} /><div><h2>{title}</h2>
       <p>{u.ready ? `You have ${u.version}` : null}<Notes version={it.version} /></p></div></header>
     {!failed && <ul>{it.news.map((n) => <li key={n} dir="auto">{n}</li>)}</ul>}
     {why && <Problem why={why} u={u} bare={!!failed} />}
     {going && <Bar label="Restarting" />}
-    {u.ready && (!failed || again) && <p className="upd-n" role="status">{going ? `Savrion closes, ${u.admin ? 'your computer asks for your password, ' : ''}installs ${it.version} and opens again.`
-      : waiting ? `${u.calm?.works.length ? `${named(u.calm.works)} ${asks && u.calm.works.every((x) => all.some((t) => t.title === x)) ? `wait${u.calm.works.length > 1 ? '' : 's'} for your answer` : 'isn’t done yet'}. ` : ''}Savrion restarts by itself when no agent works and you aren’t typing.`
+    {u.ready && (!failed || again) && <p className="upd-n" role="status">{going ? `Jetto closes, ${u.admin ? 'your computer asks for your password, ' : ''}installs ${it.version} and opens again.`
+      : waiting ? `${u.calm?.works.length ? `${named(u.calm.works)} ${asks && u.calm.works.every((x) => all.some((t) => t.title === x)) ? `wait${u.calm.works.length > 1 ? '' : 's'} for your answer` : 'isn’t done yet'}. ` : ''}Jetto restarts by itself when no agent works and you aren’t typing.`
       : runs ? `This ends ${named(runs)}, which an agent started. You can start it again from its chat.`
-      : again ? `Trying again restarts Savrion${works ? ' once no agent works' : ''}. ${stays}`
-      : works ? `An agent ${asks ? 'waits for your answer. Savrion restarts once it’s done' : 'is still working. Savrion restarts once none is'}. ${stays}`
-      : u.admin ? `Your computer asks for your password first. ${stays}` : `${stays} Quitting Savrion installs it too.`}</p>}
+      : again ? `Trying again restarts Jetto${works ? ' once no agent works' : ''}. ${stays}`
+      : works ? `An agent ${asks ? 'waits for your answer. Jetto restarts once it’s done' : 'is still working. Jetto restarts once none is'}. ${stays}`
+      : u.admin ? `Your computer asks for your password first. ${stays}` : `${stays} Quitting Jetto installs it too.`}</p>}
     {!going && <div className="acts">{!u.ready ? <B k="pri" h={34} data-first onClick={close}>Close</B>
       : waiting ? <><B k="pri" h={34} data-first onClick={late(close)}>Fine</B><B k="gho" h={34} onClick={late(() => void update({ do: 'cancel' }))}>Don’t restart</B></>
       : failed && why.step ? <><B k="pri" h={34} data-first off={!!u.doing} onClick={() => void (why.step!.do === 'install' ? installNow(false) : lookNow())}>{why.step.t}</B><B k="gho" h={34} onClick={close}>Later</B></>

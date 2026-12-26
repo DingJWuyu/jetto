@@ -34,7 +34,7 @@ await withEdge(async (p) => {
   const inAll = async () => { await p.key('f', { ctrl: true, shift: true }); await until(p, `document.activeElement?.placeholder === 'Find text in all files'`, 'the box for text') }
   const choose = (t) => click('.menu .mi', t)
   const ctrl = { ctrl: true }, DOC = `[...document.querySelectorAll('.ed .cm-line')].map((e) => e.innerText.replace(/\\n$/, '')).join('\\n')`, doc = () => p.run(DOC)
-  const outside = (path, s) => p.run((path, s) => window.savrionDemo.write('Fix double', path, s), path, s)
+  const outside = (path, s) => p.run((path, s) => window.jettoDemo.write('Fix double', path, s), path, s)
   /// Only the lines around the view are drawn, and a moment later.
   const holds = (t) => until(p, `${DOC}.includes(${str(t)})`, `${t} in the editor`)
   const inFile = (path) => p.run((path) => window.asked.filter((r) => r.cmd === 'task.write' && r.args.path === path).at(-1)?.args.text, path)
@@ -69,7 +69,7 @@ await withEdge(async (p) => {
 
   await part('edit', async () => {
     await open(); await files(); await row('src'); await edit('README.md')
-    const was = await p.run(() => window.savrionDemo.read('Fix double', 'README.md')); assert.ok(was.length > 500); await toEnd(); await p.type('One more line'); await sees('Not saved', '.fp header'); await sees('not saved', '.ft-r')
+    const was = await p.run(() => window.jettoDemo.read('Fix double', 'README.md')); assert.ok(was.length > 500); await toEnd(); await p.type('One more line'); await sees('Not saved', '.fp header'); await sees('not saved', '.ft-r')
     // Closed, another task, the app closed: the text is still there.
     await click('.fp .b', 'Close the file'); await not('.fp'); await click('.ft-u', 'README.md isn’t saved yet'); await until(p, `document.querySelector('.ed .cm-content')`, 'the editor by itself'); await toEnd(); await holds('One more line'); await sees('Not saved', '.fp header')
     await wait(400); await open('&keep', 1440, 900, true); await files(); await sees('not saved', '.ft-r'); await row('README.md'); await until(p, `document.querySelector('.ed .cm-content')`, 'after a new start'); await toEnd(); await holds('One more line')
@@ -112,7 +112,7 @@ await withEdge(async (p) => {
     await open(); await files(); await edit('README.md'); const was = await doc(); await toEnd(); await p.type('Mine'); await sees('Not saved', '.fp header'); await click('.fp .b', 'Close the file'); await not('.fp')
     await outside('README.md', 'From the agent\n' + was); await back(); await sees('changed while you were writing', '.ed-c'); await wait(700); await p.run(() => dispatchEvent(new Event('focus'))); await wait(300)
     assert.equal(await n('.ed-c'), 1, 'the warning stays'); await click('.ed .cm-line'); await p.key('s', ctrl); await wait(300)
-    assert.equal(await writes(), 0, 'nothing is saved without a choice'); assert.ok((await p.run(() => window.savrionDemo.read('Fix double', 'README.md'))).startsWith('From the agent')); assert.equal(await n('.ed-c'), 1)
+    assert.equal(await writes(), 0, 'nothing is saved without a choice'); assert.ok((await p.run(() => window.jettoDemo.read('Fix double', 'README.md'))).startsWith('From the agent')); assert.equal(await n('.ed-c'), 1)
     // Closed and opened once more: still both.
     await click('.fp .b', 'Close the file'); await not('.fp'); await back(); await wait(700); assert.equal(await n('.ed-c'), 1, 'the warning stays the second time')
     // The agent takes its change back: nothing is in the way anymore, and your text can be saved.

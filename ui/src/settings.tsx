@@ -230,7 +230,7 @@ const nav: Nav[] = [
   { page: 'old', t: 'Bring chats over', in: 'general', finds: [['Projects and chats of Claude Code and Codex', 'import old chats sessions history migrate t3 code move other app']] },
   { page: 'support', t: 'Help and support', in: 'general',
     finds: [['Report a problem', 'bug issue crash feedback broken'], ['Ask a question', 'discussions community forum help'],
-      ['Star Savrion on GitHub', 'support help contribute open source'],
+      ['Star Jetto on GitHub', 'support help contribute open source'],
       ['Read the guide', 'docs documentation faq manual how'], ['Copy the versions', 'version about system info diagnostics build']] },
   { page: 'plugins', t: 'Plugins', find: true, finds: [['Apps, skills and plugins of your agents', 'mcp servers server skill plugin extension connector connections tools slash command add install switch off'],
     ['Pictures with OpenAI', 'connections image generation make images openai api key service add limit', 'service:openai'], ['Pictures and models of OpenRouter', 'connections image generation make images openrouter api key models service add limit', 'service:openrouter'], ['Reading aloud with ElevenLabs', 'connections voice elevenlabs api key speech text to speech tts service add limit', 'service:elevenlabs']] },

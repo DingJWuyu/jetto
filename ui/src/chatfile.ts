@@ -5,7 +5,7 @@ import { shownName } from './shown'
 
 /// A whole chat as one Markdown file that anybody can read, and what is taken out of it first. Read only when someone saves or copies a chat.
 
-/// `folder`: where the task works. `homes`: folders of the user that are known, such as the one with Savrion's own data.
+/// `folder`: where the task works. `homes`: folders of the user that are known, such as the one with Jetto's own data.
 export type From = { title: string; agent: string; model: string; project: string; at: Date; id: string; folder?: string | null; homes: string[]; busy: boolean }
 
 // ---------- what doesn't go along
@@ -70,7 +70,7 @@ function item(x: Item): string {
 const names = (files: string[]) => files.map((f) => `\`${shownName(base(f.replace(/\\/g, '/')))}\``).join(', ')
 
 export function chatFile(rows: Row[], from: From): string {
-  const out: string[] = [`# ${shownName(from.title)}`, `${[from.project && `Project ${shownName(from.project)}`, `with ${from.agent}${from.model && from.model !== from.agent ? ` (${from.model})` : ''}`].filter(Boolean).join(', ').replace(/^w/, 'W')}. Saved from Savrion on ${day(from.at)}.${from.busy ? ` ${from.agent} was still working, so its last answer may be missing.` : ''}`]
+  const out: string[] = [`# ${shownName(from.title)}`, `${[from.project && `Project ${shownName(from.project)}`, `with ${from.agent}${from.model && from.model !== from.agent ? ` (${from.model})` : ''}`].filter(Boolean).join(', ').replace(/^w/, 'W')}. Saved from Jetto on ${day(from.at)}.${from.busy ? ` ${from.agent} was still working, so its last answer may be missing.` : ''}`]
   // One heading for all that the agent says and does until you speak again.
   let says = false
   const agent = () => { if (!says) { says = true; out.push(`## ${from.agent}`) } }

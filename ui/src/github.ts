@@ -222,7 +222,7 @@ export const wayOf = (g: GitHub): MergeWay => { const was = keep.get<MergeWay | 
 export async function merge(g: GitHub, p: Pull, when_passed: boolean): Promise<boolean> {
   if (!g.repo) return false
   try { await ask({ cmd: 'github.merge', args: { project: g.project, repo: g.repo, number: p.number, head: p.head, into: p.into, way: wayOf(g), when_passed } }) } catch (x) { say((x as Problem).text, { bad: true }); return false }
-  speak(when_passed ? 'It merges when CI passes, while Savrion is open' : 'It merges in 10 seconds. Undo is there until then'); return true
+  speak(when_passed ? 'It merges when CI passes, while Jetto is open' : 'It merges in 10 seconds. Undo is there until then'); return true
 }
 export const undoPull = (project: Id, number: number) => ask({ cmd: 'github.merge.undo', args: { project, number } }).then(() => say('Not merged', { bad: true }), (p: Problem) => say(p.text, { bad: true }))
 /// What can be merged now with one click: nothing is in the way, and the files that matter are read.

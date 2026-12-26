@@ -106,7 +106,7 @@ await withEdge(async (p) => {
     assert.equal(now.text, text)
     if (query.includes('full')) {
       await send()
-      await until(p, () => document.body.innerText.includes('Savrion still looks for Claude'), 'said that it looks')
+      await until(p, () => document.body.innerText.includes('Jetto still looks for Claude'), 'said that it looks')
       assert.deepEqual(await p.run(() => window.starts), [], 'sent to nobody')
       assert.equal((await box()).text, text)
     }

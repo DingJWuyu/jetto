@@ -1,6 +1,6 @@
 // Before and after pictures for the calm redesign: the main screens and every Settings page, dark and light, 1366 and 900 wide.
 // Headless Edge with the demo; nothing opens on the screen. One screen that fails is logged and the rest go on.
-// SAVRION_DEMO=<demo build> OUT=<folder> TAG=<before|after> [ONLY=<substring>] node ui/test/calm-shots.mjs
+// JETTO_DEMO=<demo build> OUT=<folder> TAG=<before|after> [ONLY=<substring>] node ui/test/calm-shots.mjs
 // Saves <TAG>-<theme>-<width>-<screen>.png, for example before-dark-1366-03-composer-menu.png.
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'

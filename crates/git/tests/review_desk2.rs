@@ -176,7 +176,7 @@ fn two_chats_and_the_user() {
     assert!(bad.is_empty(), "{} bad\n{}", bad.len(), bad.join("\n"));
 }
 
-/// The computer stops after any number of files of one Undo. Then the user works in one of them before Savrion is open again.
+/// The computer stops after any number of files of one Undo. Then the user works in one of them before Jetto is open again.
 #[test]
 fn a_crash_between_two_files_of_an_undo() {
     for done in 0..=4 {
@@ -674,7 +674,7 @@ fn names_of_files_that_look_the_same() {
     assert!(bad.is_empty(), "{}", bad.join("\n"));
 }
 
-/// Another program, such as a virus scanner, has an old file of our store open while Savrion tidies up.
+/// Another program, such as a virus scanner, has an old file of our store open while Jetto tidies up.
 #[cfg(windows)]
 #[test]
 fn tidying_up_while_a_scanner_reads() {

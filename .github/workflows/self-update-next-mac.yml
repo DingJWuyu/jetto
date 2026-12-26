@@ -41,7 +41,7 @@ jobs:
           sw_vers; uname -m
           for tag in $TAGS; do
             mkdir -p "released/$tag"
-            for name in "Savrion-macos-$ARCH.tar.gz" SHA256SUMS.txt; do
+            for name in "Jetto-macos-$ARCH.tar.gz" SHA256SUMS.txt; do
               curl --proto '=https' --tlsv1.2 -fsSL --retry 3 -o "released/$tag/$name" "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$tag/$name"
             done
           done
@@ -56,8 +56,8 @@ jobs:
           cat > "$RUNNER_TEMP/one.sh" <<'ONE'
           set -u
           # Short, because a socket has a name of at most 104 letters there.
-          TMPDIR=$(mktemp -d /private/tmp/sav-tests.XXXXXXXX); export TMPDIR
-          export E2E_OUT="$GITHUB_WORKSPACE/out/$3" SAVRION_DRIVE_LIBRARY="$RUNNER_TEMP/drive.dylib" file="Savrion-macos-$ARCH.tar.gz"
+          TMPDIR=$(mktemp -d /private/tmp/jet-tests.XXXXXXXX); export TMPDIR
+          export E2E_OUT="$GITHUB_WORKSPACE/out/$3" JETTO_DRIVE_LIBRARY="$RUNNER_TEMP/drive.dylib" file="Jetto-macos-$ARCH.tar.gz"
           echo "::group::$3 ${4:-}"
           node packaging/test-self-update.mjs app "$1/$file" "$2/$file" ${4:+"$4"}
           ended=$?; echo '::endgroup::'
@@ -70,8 +70,8 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           mkdir "$RUNNER_TEMP/unpacked"
-          tar -xzf "$RUNNER_TEMP/this/Savrion-macos-$ARCH.tar.gz" -C "$RUNNER_TEMP/unpacked"
-          node packaging/mac/oldest.mjs "$RUNNER_TEMP/unpacked/Savrion.app" "$GITHUB_WORKSPACE/out/oldest"
+          tar -xzf "$RUNNER_TEMP/this/Jetto-macos-$ARCH.tar.gz" -C "$RUNNER_TEMP/unpacked"
+          node packaging/mac/oldest.mjs "$RUNNER_TEMP/unpacked/Jetto.app" "$GITHUB_WORKSPACE/out/oldest"
       - name: The last release updates itself on a Mac that is too old for this version
         if: ${{ !cancelled() }}
         timeout-minutes: 15
@@ -93,7 +93,7 @@ jobs:
         if: ${{ !cancelled() }}
         timeout-minutes: 30
         run: |
-          failed=0; export SAVRION_TEST_KEYS="$RUNNER_TEMP/keys"
+          failed=0; export JETTO_TEST_KEYS="$RUNNER_TEMP/keys"
           bash "$RUNNER_TEMP/one.sh" "$RUNNER_TEMP/this" "$RUNNER_TEMP/next" this || failed=1
           bash "$RUNNER_TEMP/one.sh" "$RUNNER_TEMP/this" "$RUNNER_TEMP/next" this-by-hand by-hand || failed=1
           exit "$failed"

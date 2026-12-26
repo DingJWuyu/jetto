@@ -1,4 +1,4 @@
-//! A repository can say that its files are in another folder. Savrion stays in the folder that was chosen: when it's added,
+//! A repository can say that its files are in another folder. Jetto stays in the folder that was chosen: when it's added,
 //! and also when the setting comes later. The usual ways to have a repository go on as they did.
 
 mod common;

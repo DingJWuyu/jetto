@@ -7,8 +7,8 @@ from smoke_wayland import connected, environment, visible
 
 
 class FirstOpen(unittest.TestCase):
-    def test_require_the_native_savrion_window_including_floating_layouts(self):
-        view = dict(pid=42, name='Savrion', visible=True, shell='xdg_shell')
+    def test_require_the_native_jetto_window_including_floating_layouts(self):
+        view = dict(pid=42, name='Jetto', visible=True, shell='xdg_shell')
         tree = {'nodes': [{'floating_nodes': [view]}]}
         self.assertTrue(visible(tree, 42))
         for field, value in [('pid', 12), ('name', 'Dialog'), ('visible', False),
@@ -31,7 +31,7 @@ class FirstOpen(unittest.TestCase):
         for name in ['DISPLAY', 'WAYLAND_DISPLAY', 'SWAYSOCK', 'DBUS_SESSION_BUS_ADDRESS']:
             self.assertNotIn(name, env)
         self.assertEqual(env['HOME'], str(home))
-        self.assertEqual(env['SAVRION_DATA'], str(home / 'data'))
+        self.assertEqual(env['JETTO_DATA'], str(home / 'data'))
         self.assertEqual(env['XDG_RUNTIME_DIR'], str(home / 'runtime'))
         self.assertEqual(env['GDK_BACKEND'], 'wayland')
         self.assertEqual(env['WLR_BACKENDS'], 'headless')

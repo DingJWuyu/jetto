@@ -6,7 +6,7 @@ import { agentName, ask, hears, shell, Signal, sWorld, useSignal, world } from '
 import type { AgentKind, Id, Problem } from './types'
 import { say } from './ui'
 
-/// Signing in to an agent with one button. The agent's own program opens the browser and keeps the sign-in. Savrion only starts it,
+/// Signing in to an agent with one button. The agent's own program opens the browser and keeps the sign-in. Jetto only starts it,
 /// waits, and looks if it worked. A code from the page goes straight on and is kept nowhere.
 
 type Sign = { on: AgentKind | null; account: Id; since: number; url: string | null; code: boolean; bad: boolean; problem: string }
@@ -45,7 +45,7 @@ export function SignHow({ a, short }: { a: Seen; short?: boolean }) {
   useSignal(sNow)
   const on = asks(a), [late, setLate] = useState(false)
   useEffect(() => { if (!on) return setLate(false); const t = setTimeout(() => setLate(true), Math.max(0, now.since + 90_000 - Date.now())); return () => clearTimeout(t) }, [on])
-  if (on) return <span role="status">{late ? 'Nothing came back from the browser yet. Finish it there, open the page again, or stop and try once more.' : 'Finish it in your browser. Savrion goes on by itself after that.'}</span>
+  if (on) return <span role="status">{late ? 'Nothing came back from the browser yet. Finish it there, open the page again, or stop and try once more.' : 'Finish it in your browser. Jetto goes on by itself after that.'}</span>
   if (now.problem && now.on === null) return <span role="alert">{now.problem}</span>
   if (short && !a.acp) return <span>Your browser opens, and you sign in with your {a.kind === 'claude' ? 'Claude' : 'ChatGPT'} account{a.account ? ' for this one' : ''}.{a.kind === 'claude' && ` ${PAID}`}</span>
   if (a.acp) return <span>{a.kind === 'opencode' ? <>Type <code>opencode auth login</code> in a terminal, then check again.</> : 'Sign in with its own program, then check again.'}</span>

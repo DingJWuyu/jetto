@@ -10,7 +10,7 @@ type Own = { claude?: { market: string; plugin: string }; codex?: { plugin: stri
 export type Offer = {
   id: string; kind: PlugKind; name: string; maker: string
   /// official: by Anthropic or OpenAI, or by the maker of the service or tool it is about.
-  by: 'savrion' | 'official' | 'community'
+  by: 'jetto' | 'official' | 'community'
   about: string; group: Group; source: string
   /// null only for a service on the internet: then its own terms count.
   licence: string | null
@@ -40,8 +40,8 @@ export async function offers(): Promise<Offer[]> {
   const [skills, services] = await Promise.all([import('../../catalogue/skills.json'), import('../../catalogue/services.json')])
   return [...skills.default.items, ...services.default.items] as unknown as Offer[]
 }
-/// Savrion's own, as the engine tells them.
-export const fromReady = (l: ReadySkill[]): Offer[] => l.map((r) => ({ id: `savrion/${r.id}`, kind: 'skill', name: r.title, maker: 'Savrion', by: 'savrion', about: r.about, group: r.group as Group, source: '', licence: 'Apache-2.0', runs: 'text', recommended: r.recommended ?? undefined, add: { ready: r.id } }))
+/// Jetto's own, as the engine tells them.
+export const fromReady = (l: ReadySkill[]): Offer[] => l.map((r) => ({ id: `jetto/${r.id}`, kind: 'skill', name: r.title, maker: 'Jetto', by: 'jetto', about: r.about, group: r.group as Group, source: '', licence: 'Apache-2.0', runs: 'text', recommended: r.recommended ?? undefined, add: { ready: r.id } }))
 
 // ---------- most used first
 
@@ -78,7 +78,7 @@ export function number(o: Offer): { t: string; full: string } | null {
   const word = { installs: 'installs', stars: 'stars', users: 'users', customers: 'customers', downloads: 'downloads a week' }[u.what]
   return { t: `${few(u.n)} ${word}`, full: `${u.n.toLocaleString('en-US')} ${word}${u.what === 'stars' ? ' for the whole project' : ''}, counted by ${counted[u.of ?? ''] ?? o.maker} on ${day(u.at)}` }
 }
-export const byWord = { savrion: 'By Savrion', official: 'Official', community: 'Community' }
+export const byWord = { jetto: 'By Jetto', official: 'Official', community: 'Community' }
 export const runsWord = { text: 'Only text that agents read', scripts: 'Has files that an agent can run', program: 'Runs programs on this computer', online: 'Connects to a website' }
 
 // ---------- finding

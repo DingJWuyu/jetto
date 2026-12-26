@@ -1,5 +1,5 @@
 //! A partial clone misses objects, and Git goes and gets them when one is needed. That reaches a remote that the folder
-//! itself names, and can start a program that it names too. Savrion's own Git never does, also when the settings change
+//! itself names, and can start a program that it names too. Jetto's own Git never does, also when the settings change
 //! after the project was opened.
 
 mod common;
@@ -171,7 +171,7 @@ fn a_partial_clone_inside_the_project_stays_offline_too() {
         commit_all(&w.user, "with a part");
         trap.set(&part, way, ".git/config");
         lose(&part, "HEAD^{tree}");
-        // A plain `git status` in the project looks into it with a Git of its own. Savrion asks for a status without that.
+        // A plain `git status` in the project looks into it with a Git of its own. Jetto asks for a status without that.
         trap.works(&w.user, &["status"]);
         look_around(&w, &trap, way).unwrap();
     }

@@ -6,7 +6,7 @@ import { crc32 } from 'node:zlib'
 import { macNotices } from './licences.mjs'
 import { targets } from './macho.mjs'
 
-const programs = ['savrion', 'savrion-engine', 'savrion-dictation']
+const programs = ['jetto', 'jetto-engine', 'jetto-dictation']
 const workspace = resolve(import.meta.dirname, '../..')
 
 function directory(path, mode) {
@@ -32,17 +32,17 @@ function info(root, minimum) {
   const section = /^\[workspace\.package\]\n([^[]*)/m.exec(manifest)?.[1]
   const version = /^version\s*=\s*"(\d+\.\d+\.\d+)"\s*$/m.exec(section ?? '')?.[1]
   if (!version) throw Error('Expected a three-part workspace version.')
-  if (conf.productName !== 'Savrion' || conf.identifier !== 'dev.savrion.desktop')
-    throw Error('Check the Savrion product name and bundle identifier.')
+  if (conf.productName !== 'Jetto' || conf.identifier !== 'dev.jetto.desktop')
+    throw Error('Check the Jetto product name and bundle identifier.')
   // Only fixed values and validated numeric versions enter this XML.
   const values = {
     CFBundleName: conf.productName, CFBundleDisplayName: conf.productName, CFBundleIdentifier: conf.identifier,
     CFBundleExecutable: programs[0], CFBundlePackageType: 'APPL', CFBundleInfoDictionaryVersion: '6.0',
-    CFBundleIconFile: 'Savrion.icns', CFBundleShortVersionString: version, CFBundleVersion: version,
+    CFBundleIconFile: 'Jetto.icns', CFBundleShortVersionString: version, CFBundleVersion: version,
     LSMinimumSystemVersion: minimum,
     // macOS shows this when it asks for the microphone. Without it the app would be ended at that moment.
     NSMicrophoneUsageDescription: 'So you can speak a message instead of typing it. What you say is written down on this Mac.',
-    // macOS asks before a program that Savrion starts can read these, also for an agent. A chat without a folder works in Documents.
+    // macOS asks before a program that Jetto starts can read these, also for an agent. A chat without a folder works in Documents.
     ...Object.fromEntries(Object.entries({
       NSDocumentsFolderUsageDescription: 'So agents can work on your projects there. A chat without a folder of its own keeps its files in Documents too.',
       NSDesktopFolderUsageDescription: 'So agents can work on a project that you keep on your desktop.',
@@ -87,7 +87,7 @@ function icon(png) {
 
 function plan({ root = workspace, bin, out, notices, reviewed }) {
   if (reviewed && notices) throw Error('Use --reviewed without --notices.')
-  if (basename(out) !== 'Savrion.app') throw Error('Choose a path ending in Savrion.app.')
+  if (basename(out) !== 'Jetto.app') throw Error('Choose a path ending in Jetto.app.')
   directory(bin)
   const code = programs.map(name => read(join(bin, name)))
   const target = targets(...code)
@@ -96,7 +96,7 @@ function plan({ root = workspace, bin, out, notices, reviewed }) {
   const files = {
     'Info.plist': info(root, target.minimum),
     ...Object.fromEntries(programs.map((name, i) => ['MacOS/' + name, code[i]])),
-    'Resources/Savrion.icns': icon(read(join(root, 'apps/desktop/icons/icon.png'))),
+    'Resources/Jetto.icns': icon(read(join(root, 'apps/desktop/icons/icon.png'))),
     'Resources/LICENSE.txt': text(join(root, 'LICENSE')),
     'Resources/third-party.txt': extra ? Buffer.concat([credits, Buffer.from('\n\n'), extra]) : credits,
   }
@@ -136,7 +136,7 @@ export function build(options) {
   const parent = dirname(out)
   directory(parent)
   if (lstatSync(out, { throwIfNoEntry: false })) throw Error('The output already exists.')
-  const stage = mkdtempSync(join(parent, '.savrion-'))
+  const stage = mkdtempSync(join(parent, '.jetto-'))
   try {
     if (process.platform !== 'win32') chmodSync(stage, 0o700)
     const contents = join(stage, 'Contents')
@@ -173,9 +173,9 @@ if (import.meta.main) {
     const [action, ...args] = process.argv.slice(2)
     const { values } = parseArgs({ args, options: { with: { type: 'string' }, out: { type: 'string' }, notices: { type: 'string' }, reviewed: { type: 'boolean' }, applications: { type: 'boolean' } } })
     if (!['build', 'check'].includes(action) || !values.with || !values.out || values.notices === '')
-      throw Error('Use build or check --with <binary folder> --out <path to Savrion.app> [--reviewed | --notices <additional text>] [--applications]')
+      throw Error('Use build or check --with <binary folder> --out <path to Jetto.app> [--reviewed | --notices <additional text>] [--applications]')
     const result = (action === 'build' ? build : check)({ bin: resolve(values.with), out: resolve(values.out), notices: values.notices, reviewed: values.reviewed, applications: values.applications })
-    console.log('Savrion.app checked for ' + result.architectures.join(' and ') + ', minimum macOS ' + result.minimum + '.')
+    console.log('Jetto.app checked for ' + result.architectures.join(' and ') + ', minimum macOS ' + result.minimum + '.')
     console.log('Local testing only. No signing or distribution licence review was performed.')
     if (!values.notices && !values.reviewed) console.log('Only the checked-in project notices were included. Mac dependency notices are pending.')
     if (process.platform === 'win32') console.log('Windows cannot check executable permissions. Assemble again on macOS.')

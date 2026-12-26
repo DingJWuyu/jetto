@@ -22,7 +22,7 @@ const LATE = 120_000
 const firstLine = (c: Copy) => c.text.split('\n').map(s => s.trim()).find(Boolean) ?? files(c)[0]?.split(/[\\/]/).pop() ?? ''
 
 /// The task a first message started. Null: no task began in that place at that moment, so it wasn't sent.
-/// Undefined: Savrion can't tell (not loaded yet, a copy without a time, or a task from that moment with
+/// Undefined: Jetto can't tell (not loaded yet, a copy without a time, or a task from that moment with
 /// other words, such as one renamed since). The engine keeps the send ID on the task, so a copy with one is
 /// found for sure, also after a rename. Copies and tasks from before that go by words, place and time;
 /// see docs/PARTS.md.
@@ -110,7 +110,7 @@ export function plan(c: Copy, found: Task | null | undefined, target: Task | und
   const back: Step = { t: 'Put back in the box', icon: 'undo-2', do: () => putBack(c) }
   const open = (t: Task): Step => ({ t: 'Open task', icon: 'arrow-right', do: () => go({ at: 'chat', task: t.id }) })
   if (c.source) return { icon: 'paperclip', title: 'Attachment kept aside', why: c.source === 'Earlier draft' ? 'It belongs to an earlier draft. Check where it goes before you send it.' : 'The destination changed after you added it. Check where it goes before you send it.', main: back }
-  if (c.unreadable) return { icon: 'clock', title: 'Earlier scheduled draft', why: 'Savrion couldn’t read all of it. The words it could read are kept here.', main: back }
+  if (c.unreadable) return { icon: 'clock', title: 'Earlier scheduled draft', why: 'Jetto couldn’t read all of it. The words it could read are kept here.', main: back }
   if (c.kind === 'edit') return { icon: 'pencil', title: 'Your edits, kept aside', why: 'Another window changed this draft. Your version is kept here.', main: back }
   if (c.kind === 'follow') {
     // A deleted task has no message box: words added there would stay out of sight until it's brought back.
@@ -124,15 +124,15 @@ export function plan(c: Copy, found: Task | null | undefined, target: Task | und
         return false
       } } }
   }
-  if (found) return { icon: 'check', title: 'Your message started a task', why: 'The reply never came, so Savrion kept this copy. Check the task before you send it again.', main: open(found), more: back }
+  if (found) return { icon: 'check', title: 'Your message started a task', why: 'The reply never came, so Jetto kept this copy. Check the task before you send it again.', main: open(found), more: back }
   const who = c.where?.agent ? agentName(c.where.agent) : 'the agent'
   // After a crash the engine may still be starting it, for example while it makes a working copy.
   // Until the task would surely be there, putting it back could send it twice.
-  if (found === null && starting(c)) return { icon: 'clock', title: 'Still starting', why: `It may still be on its way to ${who}. Savrion checks again in a moment, so it isn’t sent twice.`, live: true }
+  if (found === null && starting(c)) return { icon: 'clock', title: 'Still starting', why: `It may still be on its way to ${who}. Jetto checks again in a moment, so it isn’t sent twice.`, live: true }
   if (found === null) return { icon: 'arrow-up', title: 'Your message wasn’t sent', why: `No task started with it, so nothing reached ${who}. Put it back in the box to send it.`, main: back }
   // Searching finds the words in every chat, also in a task that was renamed since.
   const look: Step = { t: 'Search your chats', icon: 'search', do: () => searchFor(firstLine(c).slice(0, 80)) }
-  return { icon: 'arrow-up', title: 'Not confirmed as sent', why: 'Savrion can’t tell whether it went. Search your chats for it before you send it again.', main: c.text ? look : back, more: c.text ? back : undefined, live: true }
+  return { icon: 'arrow-up', title: 'Not confirmed as sent', why: 'Jetto can’t tell whether it went. Search your chats for it before you send it again.', main: c.text ? look : back, more: c.text ? back : undefined, live: true }
 }
 
 /// Where it went: the task it started or belongs to, else where it was going.
@@ -174,7 +174,7 @@ function Card({ c, n }: { c: Copy; n: number }) {
       <div className="rc-t"><h3 id={id}>{p.title}</h3><p>{p.why}</p></div>
       {c.at && <time dateTime={c.at} title={wholeTime(new Date(c.at))}>{clock(c.at)}</time>}
     </div>
-    {notOnDisk() && <p className="rc-disk" role="alert"><Icon n="triangle-alert" z={14} />Only in this window: Savrion couldn’t save it, the disk may be full. Copy the words before you close Savrion.</p>}
+    {notOnDisk() && <p className="rc-disk" role="alert"><Icon n="triangle-alert" z={14} />Only in this window: Jetto couldn’t save it, the disk may be full. Copy the words before you close Jetto.</p>}
     {(c.text || list.length > 0 || bad > 0) && <div className={cx('rc-q', tall && !whole && 'clamp')}>
       {c.text && <textarea readOnly aria-label={c.kind === 'follow' ? 'Follow-up you wrote' : 'Message you wrote'} value={c.text} dir="auto" rows={1} spellCheck={false} />}
       {tall && <button type="button" className="rc-more" aria-expanded={whole} onClick={() => setWhole(!whole)}>{whole ? 'Show less' : 'Show all'}<Icon n="chevron-down" z={13} /></button>}

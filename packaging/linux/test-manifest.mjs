@@ -21,7 +21,7 @@ function tar(entries, magic = 'ustar\0') {
   }
   return Buffer.concat([...parts, Buffer.alloc(1024)])
 }
-const whole = [['Savrion/'], ['Savrion/savrion', 'window'], ['Savrion/savrion-engine', 'engine'], ['Savrion/savrion-dictation', 'speech'], ['Savrion/LICENSE.txt', 'x'.repeat(700)]]
+const whole = [['Jetto/'], ['Jetto/jetto', 'window'], ['Jetto/jetto-engine', 'engine'], ['Jetto/jetto-dictation', 'speech'], ['Jetto/LICENSE.txt', 'x'.repeat(700)]]
 const bytes = gzipSync(tar(whole))
 const good = { archive: `out/${FILE}`, bytes, cargoToml, news: '- Faster\n\n* Linux build\n' }
 
@@ -30,7 +30,7 @@ test('has the windows-x64.txt keys in the same order', () => {
   const parsed = JSON.parse(body)
   assert.deepEqual(Object.keys(parsed), ['what', 'version', 'file', 'size', 'sha256', 'news'])
   assert.deepEqual(parsed, {
-    what: 'savrion linux-x64', version: '0.3.1', file: FILE, size: bytes.length,
+    what: 'jetto linux-x64', version: '0.3.1', file: FILE, size: bytes.length,
     sha256: createHash('sha256').update(bytes).digest('hex'), news: ['Faster', 'Linux build'],
   })
   assert.equal(body.toString(), JSON.stringify(parsed), 'one line, no trailing newline, as signed')
@@ -42,12 +42,12 @@ test('reads names past file bodies, in GNU and POSIX archives', () => {
   assert.deepEqual(tarNames(tar(whole, 'ustar  \0')), names)
 })
 
-test('refuses a wrong name, a plain file, a missing program or files outside Savrion/', () => {
-  assert.throws(() => manifest({ ...good, archive: 'Savrion-macos-x64.tar.gz' }), /Expected Savrion-linux-x64/)
+test('refuses a wrong name, a plain file, a missing program or files outside Jetto/', () => {
+  assert.throws(() => manifest({ ...good, archive: 'Jetto-macos-x64.tar.gz' }), /Expected Jetto-linux-x64/)
   assert.throws(() => manifest({ ...good, bytes: Buffer.from('plain') }), /not gzip/)
-  assert.throws(() => manifest({ ...good, bytes: gzipSync(tar(whole.slice(0, 2))) }), /no Savrion\/savrion-engine/)
-  assert.throws(() => manifest({ ...good, bytes: gzipSync(tar(whole.slice(0, 3))) }), /no Savrion\/savrion-dictation/)
-  assert.throws(() => manifest({ ...good, bytes: gzipSync(tar([...whole, ['evil', 'x']])) }), /belongs in Savrion/)
+  assert.throws(() => manifest({ ...good, bytes: gzipSync(tar(whole.slice(0, 2))) }), /no Jetto\/jetto-engine/)
+  assert.throws(() => manifest({ ...good, bytes: gzipSync(tar(whole.slice(0, 3))) }), /no Jetto\/jetto-dictation/)
+  assert.throws(() => manifest({ ...good, bytes: gzipSync(tar([...whole, ['evil', 'x']])) }), /belongs in Jetto/)
 })
 
 test('news and version follow the release.mjs rules', () => {

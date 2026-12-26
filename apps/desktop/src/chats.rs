@@ -255,7 +255,7 @@ pub async fn windows(window: WebviewWindow, what: Do) -> Result<Value, String> {
         Do::Go { task, go } => {
             let to = task.map_or_else(|| "main".into(), |t| label(&app, &t));
             front(&app, &to);
-            let _ = app.emit_to(to.as_str(), "savrion-go", go);
+            let _ = app.emit_to(to.as_str(), "jetto-go", go);
         }
         Do::Leave { task, then } => {
             let of = task.map_or(Some(me), |t| chats(&app).of(&t));
@@ -354,7 +354,7 @@ fn build(app: &AppHandle, label: &str, focus: bool) -> tauri::Result<WebviewWind
     let (width, height) = screen::SMALLEST;
     let url = WebviewUrl::App(format!("index.html?chat={}", saved.task).into());
     let window = WebviewWindowBuilder::new(app, label, url)
-        .title("Savrion")
+        .title("Jetto")
         .decorations(false)
         .browser_accelerator_keys(false)
         .background_color(Color(0x13, 0x14, 0x16, 255))
@@ -453,7 +453,7 @@ pub fn front(app: &AppHandle, label: &str) {
         return shell::show(app);
     }
     let Some(w) = app.get_webview_window(label) else {
-        // Not made yet: Savrion began in the tray.
+        // Not made yet: Jetto began in the tray.
         return begin(app);
     };
     chats(app).with(label, |o| o.pending = None);
@@ -492,7 +492,7 @@ fn leave(app: &AppHandle, label: &str, then: Then) {
         }
         return;
     };
-    if w.hide().is_err() || app.emit_to(label, "savrion-close", attempt).is_err() {
+    if w.hide().is_err() || app.emit_to(label, "jetto-close", attempt).is_err() {
         return blocked(app, label, attempt, false);
     }
     let (app, label) = (app.clone(), label.to_owned());
@@ -647,7 +647,7 @@ fn on_event(window: &WebviewWindow, event: &WindowEvent) {
     }
 }
 
-/// Before Savrion ends.
+/// Before Jetto ends.
 pub fn keep(app: &AppHandle) {
     chats(app).save();
 }
@@ -726,7 +726,7 @@ mod tests {
     use super::*;
 
     fn folder(name: &str) -> PathBuf {
-        let d = std::env::temp_dir().join(format!("savrion-chats-{name}-{}", std::process::id()));
+        let d = std::env::temp_dir().join(format!("jetto-chats-{name}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&d);
         fs::create_dir_all(&d).unwrap();
         d

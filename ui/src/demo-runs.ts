@@ -20,7 +20,7 @@ export function runsDemo({ on, tasks, set, wait, no, long }: Needs) {
         case 'task.program.stop': change(t!, r.args.program, { state: 'stopped', why: null }); return { is: 'done' }
         case 'task.program.forget': set(t!, { programs: t!.programs!.filter((p) => p.id !== r.args.program) }); return { is: 'done' }
         case 'task.program.start': {
-          const p = t!.programs!.find((p) => p.id === r.args.program); if (!p?.command) return no('Savrion doesn’t know how this was started. Ask the agent to start it.')
+          const p = t!.programs!.find((p) => p.id === r.args.program); if (!p?.command) return no('Jetto doesn’t know how this was started. Ask the agent to start it.')
           change(t!, p.id, { state: 'starting', why: null }); void wait(900).then(() => change(t!, p.id, on('fails') ? { state: 'stopped', why: 'Error: Cannot find module ‘vite’' } : { state: 'running' })); return { is: 'done' }
         }
         default: return null

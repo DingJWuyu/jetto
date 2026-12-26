@@ -416,7 +416,7 @@ fn killed_while_both_come_in_the_copy() {
     let file = w.dir.path().join("data/tasks/t.solve");
     let (mut half, mut done) = (0, 0);
     for round in 0..14u64 {
-        let mut k = child("child_solves", w.dir.path()).env("SAVRION_START", &c.start).spawn().unwrap();
+        let mut k = child("child_solves", w.dir.path()).env("JETTO_START", &c.start).spawn().unwrap();
         while !file.exists() && k.try_wait().unwrap().is_none() {
             std::thread::sleep(std::time::Duration::from_millis(1));
         }
@@ -460,7 +460,7 @@ fn killed_while_both_come_in_the_copy() {
 #[test]
 #[ignore = "only runs as a child of the test above"]
 fn child_solves() {
-    let dir = std::env::var("SAVRION_DIR").unwrap();
+    let dir = std::env::var("JETTO_DIR").unwrap();
     let dir = Path::new(&dir);
     let git = git::Git::new(dir.join("data")).unwrap();
     let project = protocol::Project {
@@ -472,5 +472,5 @@ fn child_solves() {
         used: String::new(),
         works: None,
     };
-    git.solve(&project, &id("t"), &std::env::var("SAVRION_START").unwrap(), &Onto::Base).unwrap();
+    git.solve(&project, &id("t"), &std::env::var("JETTO_START").unwrap(), &Onto::Base).unwrap();
 }

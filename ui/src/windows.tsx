@@ -150,7 +150,7 @@ const HIDDEN = /[\u061C\u200B\u200E\u200F\u202A-\u202E\u2060-\u206F\uFEFF]/g
 /// The name of a chat can come from an issue or a message: one line, without signs that turn the order around, and short.
 export function headOf(name: string) {
   const s = [...name.replace(HIDDEN, '').replace(/[\s\p{Cc}]+/gu, ' ').trim()], n = s.length > 60 ? s.slice(0, 59).join('').trimEnd() + '…' : s.join('')
-  return n ? `${n} - Savrion` : 'Savrion'
+  return n ? `${n} - Jetto` : 'Jetto'
 }
 const PAGES: Partial<Record<View['at'], string>> = { new: 'New task', overview: 'Overview', autos: 'Automations', auto: 'Automations', plugins: 'Plugins', pulls: 'Pull requests', issues: 'Issues', settings: 'Settings' }
 export const headNow = (v: View) => headOf('task' in v ? world.tasks.get(v.task)?.title ?? '' : v.at === 'pull' ? `Pull request #${v.number}` : PAGES[v.at] ?? '')

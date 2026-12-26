@@ -27,7 +27,7 @@ pub struct AiReview {
     pub state: String,
     /// The most serious first.
     pub findings: Vec<ReviewFinding>,
-    /// Its answer as it wrote it, when there was no list in it that Savrion could read.
+    /// Its answer as it wrote it, when there was no list in it that Jetto could read.
     pub text: Option<String>,
     /// Changed files it wasn't given: they can hold keys, or aren't text.
     pub left_out: Vec<String>,

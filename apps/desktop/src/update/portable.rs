@@ -100,13 +100,13 @@ pub mod tests {
     }
 
     /// Made once with Node, as packaging/release.mjs does, and checked by Windows in here.rs. The other half is nowhere.
-    const NODE_KEY: &str = "dcf14bc075d7a28c74a74b04f3a0426a4b11edcfb8ec5c20d43ed7f5e209f318f6a1777688b5960dbd51f135e9cf88644819407d032b1c5b5687005f9a304085";
-    const NODE_SIGNATURE: &str = "5b13ce4af9e9c52d9854a9e5498262f86c888524ffaf72c2e745fb07ea1584bab3b1927e7162f2a65f84000c98fa37d822a9421dfaa48f1706ffd1f849b057a1";
+    const NODE_KEY: &str = "e5f99ddf149d0890e6e7bb7f1bec1da7766382c394bae1ede3c2825bd98905e0016c461ab26ce401172c042aee83dc52129fbafc110b73370d77330a3d81e7de";
+    const NODE_SIGNATURE: &str = "52beea8554544e953baeb8ffb396621af9693fcf56f38a824bf2e99d087ceb1315760615ee3ed7a32938025837c2acbcba391bbe08ddd49954d2a2f550f94810";
 
     #[test]
     fn a_signature_of_node_counts_here_too() {
-        assert!(signed(NODE_KEY, b"Savrion 0.2.0", NODE_SIGNATURE));
-        assert!(!signed(NODE_KEY, b"Savrion 0.2.1", NODE_SIGNATURE));
+        assert!(signed(NODE_KEY, b"Jetto 0.2.0", NODE_SIGNATURE));
+        assert!(!signed(NODE_KEY, b"Jetto 0.2.1", NODE_SIGNATURE));
     }
 
     #[test]
@@ -114,13 +114,13 @@ pub mod tests {
         let (key, public) = test_key();
         let (_, other) = test_key();
         assert_ne!(public, other);
-        let message = br#"{"what":"savrion macos-arm64","version":"0.2.0"}"#;
+        let message = br#"{"what":"jetto macos-arm64","version":"0.2.0"}"#;
         let signature = sign(&key, message);
         assert!(signed(&public, message, &signature));
         assert!(!signed(&other, message, &signature), "another key");
         assert!(!signed(
             &public,
-            b"{\"what\":\"savrion macos-x64\"}",
+            b"{\"what\":\"jetto macos-x64\"}",
             &signature
         ));
         let mut flipped = signature.clone().into_bytes();
@@ -149,7 +149,7 @@ pub mod tests {
     fn the_other_value_of_s_counts_as_on_windows() {
         // Node doesn't make s small, and Windows takes both. So does this.
         let (key, public) = test_key();
-        let message = b"Savrion 0.3.0";
+        let message = b"Jetto 0.3.0";
         let s: Signature = key.sign(message);
         let (r, s_) = s.split_scalars();
         let high = Signature::from_scalars(r.to_bytes(), (-*s_).to_bytes()).unwrap();

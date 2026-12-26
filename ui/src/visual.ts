@@ -87,7 +87,7 @@ export function ready(text: string): Ready | { why: string } {
   // Read apart from the page: nothing in it runs or is fetched.
   const parse = (s: string) => new DOMParser().parseFromString(s, 'text/html'), d = parse(text.replace(/^\s*<\?xml[^>]*>/i, '')), all = allOf(d)
   if (all.length > ELEMENTS || tooMuch(d)) return NOT('it’s too large')
-  if (all.some((e) => e.localName === 'script' || e.getAttributeNames().some((n) => /^on/i.test(n)))) return NOT('it needs a script, and Savrion doesn’t run scripts from answers')
+  if (all.some((e) => e.localName === 'script' || e.getAttributeNames().some((n) => /^on/i.test(n)))) return NOT('it needs a script, and Jetto doesn’t run scripts from answers')
   const title = (d.querySelector('title')?.textContent ?? d.querySelector('svg')?.getAttribute('aria-label') ?? '').replace(/\s+/g, ' ').trim().slice(0, 200)
   let css = ''
   for (const e of all) {

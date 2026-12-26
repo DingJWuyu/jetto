@@ -31,7 +31,7 @@ pub async fn sign_in(
 ) -> Result<(), Problem> {
     if kind.is_acp() {
         let words = format!(
-            "Sign in with the own program of {}. Savrion can't do that for you yet.",
+            "Sign in with the own program of {}. Jetto can't do that for you yet.",
             crate::name(kind)
         );
         return Err(no(ProblemKind::Other, &words));

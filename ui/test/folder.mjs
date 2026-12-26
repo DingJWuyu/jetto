@@ -102,9 +102,9 @@ await withEdge(async (p) => {
   })
 
   await part('own', async () => {
-    // What Savrion has no copy of, what can be your own change, a file outside the folder and a folder with too many to list.
+    // What Jetto has no copy of, what can be your own change, a file outside the folder and a folder with too many to list.
     await open('?full&folder&own&speed=8', 'Sort the pictures'); await sees('Keeping a copy of your files first, 1,200 of 2,500'); await shot('keeping')
-    await press('.nav.task', 'Make the pages'); await sees('Savrion has no copy of 3 files, so changes in them can’t be undone'); await press('.info button', 'Savrion has no copy'); await sees('And 1 more'); await sees('It changed while a command ran'); await sees('cache/'); await shot('own')
+    await press('.nav.task', 'Make the pages'); await sees('Jetto has no copy of 3 files, so changes in them can’t be undone'); await press('.info button', 'Jetto has no copy'); await sees('And 1 more'); await sees('It changed while a command ran'); await sees('cache/'); await shot('own')
     assert.equal(await p.run(`document.querySelectorAll('.chat .work').length`), 1, 'one piece of work'); assert.ok(!(await p.run(`!!document.querySelector('.file-u[aria-label="Undo cache/"]')`)), 'a folder is not one file')
     await asked(); await press('.panel .bar .b', 'Undo everything'); await sees('1 folder can’t be put back'); await sees('If you saved one of them yourself'); await shot('own-undo'); await p.run(`[...document.querySelectorAll('.dialog .com-l label')].find((x) => x.innerText.includes('prices.html')).click()`); await wait(100); await press('.dialog .b', 'Undo the other 2'); await sees('2 files are as before')
     const u = (await cmds('task.undo')).at(-1); assert.ok(!u.look && u.files.length === 3 && !u.files.includes('site/prices.html')); await sees('Put back 2 files, and left 1')

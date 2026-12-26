@@ -233,7 +233,7 @@ fn question(e: &Engine, r: &Reached, task: &Task) -> Question {
                 ),
             };
             format!(
-                "{who} used {used} of it now{account}. That is everything on this plan, also outside Savrion. Nothing is lost, and the agent finished its step."
+                "{who} used {used} of it now{account}. That is everything on this plan, also outside Jetto. Nothing is lost, and the agent finished its step."
             )
         }
         (_, CapPer::Task) => {

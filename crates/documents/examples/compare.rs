@@ -131,7 +131,7 @@ fn cell(c: &Cell) -> String {
     let formula = c.formula.as_ref().map(|f| format!("  ={f}"));
     let worth = match c.worth {
         Worth::File => "",
-        Worth::Ours => "  (worked out by Savrion)",
+        Worth::Ours => "  (worked out by Jetto)",
         Worth::Unknown => "  (no value in the file)",
     };
     let formula = formula.unwrap_or_default();

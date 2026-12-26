@@ -8,7 +8,7 @@ import { say } from './ui'
 /// The terminal where this chat goes on, if it does.
 export const agentTerm = (task: Id): TermInfo | undefined => { for (const t of terms.values()) if (t.agent && t.task === task) return t }
 
-/// Only agents whose own program opens a chat by its number, and saves it in a file that Savrion can read back. The engine looks
+/// Only agents whose own program opens a chat by its number, and saves it in a file that Jetto can read back. The engine looks
 /// again and says why when it can't; what is known here isn't offered at all.
 export const canTerm = (t: Task) => (t.agent === 'claude' || t.agent === 'codex') && !isEarly(t.id) && !t.spot && !t.deleted && !t.put.archived && !t.question && !t.moving && !t.subagents
   && ['ready', 'answered', 'done', 'stopped', 'failed'].includes(t.state) && !t.model?.startsWith('openrouter:') && !(t.put.from && !t.put.from.on) && !agentTerm(t.id)

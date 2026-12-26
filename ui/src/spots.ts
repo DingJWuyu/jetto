@@ -8,7 +8,7 @@ export type To = { on: Id; kind: SpotKind; /** On that computer. For the cloud i
 export const spots = {
   /// None: not asked yet, or this engine doesn't know it.
   list: null as Computers | null,
-  /// None: this computer. Until Savrion closes, so that a new day starts here again.
+  /// None: this computer. Until Jetto closes, so that a new day starts here again.
   to: null as To | null,
   s: new Signal(),
   go(to: To | null) { this.to = to; this.s.fire() },

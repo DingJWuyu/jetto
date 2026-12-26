@@ -50,8 +50,8 @@ impl Bring {
                 .filter(|v| !v.is_empty())
                 .map(PathBuf::from)
         };
-        // Tests and a second Savrion never read the chats of the user.
-        let own = !fake && var("SAVRION_DATA").is_none();
+        // Tests and a second Jetto never read the chats of the user.
+        let own = !fake && var("JETTO_DATA").is_none();
         let home = || var(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).filter(|_| own);
         let of = |ours, theirs, folder| {
             var(ours)
@@ -59,8 +59,8 @@ impl Bring {
                 .or_else(|| Some(home()?.join(folder)))
         };
         let places = old::Places {
-            claude: of("SAVRION_OLD_CLAUDE", "CLAUDE_CONFIG_DIR", ".claude"),
-            codex: of("SAVRION_OLD_CODEX", "CODEX_HOME", ".codex"),
+            claude: of("JETTO_OLD_CLAUDE", "CLAUDE_CONFIG_DIR", ".claude"),
+            codex: of("JETTO_OLD_CODEX", "CODEX_HOME", ".codex"),
         };
         Bring {
             places,
@@ -210,7 +210,7 @@ fn grouped(found: &[old::Found]) -> BTreeMap<Home, Vec<&old::Found>> {
     groups
 }
 
-/// What the other programs have, without the chats of Savrion that went on in the agent's own terminal: those are here.
+/// What the other programs have, without the chats of Jetto that went on in the agent's own terminal: those are here.
 fn listed(e: &Engine) -> old::Listed {
     let mut listed = old::list(&e.bring.places);
     let extras = lock(&e.extras);
@@ -553,7 +553,7 @@ fn copy(
     };
     let name = name_of(task.agent);
     let Some(now) = now else {
-        let text = format!("{name} deleted this chat before Savrion could copy it.");
+        let text = format!("{name} deleted this chat before Jetto could copy it.");
         return Err(problem(&text, Some(old.file.display().to_string())).into());
     };
     if !e.let_go(id) {
@@ -576,7 +576,7 @@ fn copy(
     };
     let cant = |e: std::io::Error| {
         problem(
-            "Savrion can't read the file of this chat.",
+            "Jetto can't read the file of this chat.",
             Some(e.to_string()),
         )
     };
@@ -591,10 +591,11 @@ fn copy(
     }
     match chat.pictures {
         0 => {}
-        1 => missing
-            .push("1 picture is too large or of a kind that Savrion doesn't show".to_string()),
+        1 => {
+            missing.push("1 picture is too large or of a kind that Jetto doesn't show".to_string())
+        }
         n => missing.push(format!(
-            "{n} pictures are too large or of a kind that Savrion doesn't show"
+            "{n} pictures are too large or of a kind that Jetto doesn't show"
         )),
     }
     if !missing.is_empty() {

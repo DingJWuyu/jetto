@@ -7,7 +7,7 @@ use super::*;
 async fn claude_has_a_picture_made_after_a_yes() {
     let one = || {
         says(vec![tool(
-            "mcp__savrion__make_image",
+            "mcp__jetto__make_image",
             json!({ "prompt": "a red fox" }),
         )])
     };
@@ -47,7 +47,7 @@ async fn claude_has_a_picture_made_after_a_yes() {
     assert!(api.heard("The picture is in the chat."));
     // Only what there is a connection for.
     let tools = api.asked.lock().unwrap()[0]["tools"].to_string();
-    assert!(tools.contains("mcp__savrion__make_image") && !tools.contains("mcp__savrion__speak"));
+    assert!(tools.contains("mcp__jetto__make_image") && !tools.contains("mcp__jetto__speak"));
 
     chat.set(Some(Setting::PlanFirst), None, None);
     chat.send("n", "run:plan", When::WhenDone);

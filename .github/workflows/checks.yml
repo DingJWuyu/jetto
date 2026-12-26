@@ -1,11 +1,12 @@
 # Jobs that run project code have read-only repository access. The isolated final job only verifies and attests a file.
 # Keep secrets out of these jobs and use pull_request for incoming changes.
+# Runs by hand, and on a push to test/next. One run takes many hours of machines of GitHub, with Windows and a Mac among them, and in
+# a private repository those are paid. To check every push again: add main under branches, and pull_request.
 name: Checks
 on:
   workflow_dispatch:
   push:
-    branches: [main, test/next]
-  pull_request:
+    branches: [test/next]
 
 permissions:
   contents: read
@@ -150,7 +151,7 @@ jobs:
           trap 'for pid in $(jobs -pr); do kill "$pid" || true; done; wait; exit 1' INT TERM
           pids=()
           for shard in "${shards[@]}"; do
-            SAVRION_SIZE_SHARD="$shard" node ui/test/sizes.mjs &
+            JETTO_SIZE_SHARD="$shard" node ui/test/sizes.mjs &
             pids+=("$!")
           done
           failed=0
@@ -187,7 +188,7 @@ jobs:
       - run: npm --prefix ui run build
       - name: Build the window, the engine and the pretend ACP agent
         run: |
-          cargo build --release --locked -j 4 -p engine -p savrion
+          cargo build --release --locked -j 4 -p engine -p jetto
           cargo build --release --locked -j 4 -p agents --example pretend-acp
       # Every flow has its own data folder and keeps the window at -6000,60.
       - name: Every flow
@@ -246,21 +247,21 @@ jobs:
         id: digest
         run: |
           set -euo pipefail
-          files=(target/packaging/Savrion-*-setup.exe)
+          files=(target/packaging/Jetto-*-setup.exe)
           [[ ${#files[@]} == 1 && -f "${files[0]}" ]]
           hash=$(sha256sum "${files[0]}" | cut -d' ' -f1)
           echo "sha256=$hash" >> "$GITHUB_OUTPUT"
       - name: Install, update and remove it, with the real programs
-        run: node packaging/test.mjs --real target/packaging/Savrion-*-setup.exe
+        run: node packaging/test.mjs --real target/packaging/Jetto-*-setup.exe
       - name: The same with agents that work, links and broken files
         run: node packaging/test.mjs
       - name: Keep the installer for verification
         id: candidate
-        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.repository == 'savrion-app/savrion'
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && vars.JETTO_ATTEST == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: windows-x64-${{ github.sha }}-${{ github.run_attempt }}
-          path: target/packaging/Savrion-*-setup.exe
+          path: target/packaging/Jetto-*-setup.exe
           if-no-files-found: error
           retention-days: 3
           compression-level: 0
@@ -268,7 +269,7 @@ jobs:
   # No checkout, build tools or execution of downloaded files in this job.
   attest:
     name: Verify the tested Windows installer and record its source
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.repository == 'savrion-app/savrion'
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && vars.JETTO_ATTEST == 'true'
     needs: [rust, interface, clicks, sizes, installer]
     permissions:
       contents: read
@@ -291,7 +292,7 @@ jobs:
           shopt -s nullglob dotglob
           files=(candidate/*)
           [[ ${#files[@]} == 1 && -f "${files[0]}" && ! -L "${files[0]}" ]]
-          [[ ${files[0]} =~ ^candidate/Savrion-[0-9]+[.][0-9]+[.][0-9]+-setup[.]exe$ ]]
+          [[ ${files[0]} =~ ^candidate/Jetto-[0-9]+[.][0-9]+[.][0-9]+-setup[.]exe$ ]]
           [[ $EXPECTED =~ ^[0-9a-f]{64}$ ]]
           printf '%s  %s\n' "$EXPECTED" "${files[0]}" | sha256sum --check --strict -
           printf 'Source %s · SHA-256 %s\n' "$GITHUB_SHA" "$EXPECTED" >> "$GITHUB_STEP_SUMMARY"

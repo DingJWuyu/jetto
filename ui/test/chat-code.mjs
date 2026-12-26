@@ -169,7 +169,7 @@ await withEdge(async (p) => {
 
   await part('a link whose address stands below it, while the answer comes in', async () => {
     await open('', 'Code in answers')
-    await p.run((t) => savrionDemo.stream('Code in answers', t, 6, 16), 'See [the guide][1] for more.\n\nSome other words here.\n\nAnd a last part.\n\n[1]: https://example.com/guide/start\n')
+    await p.run((t) => jettoDemo.stream('Code in answers', t, 6, 16), 'See [the guide][1] for more.\n\nSome other words here.\n\nAnd a last part.\n\n[1]: https://example.com/guide/start\n')
     // The chat isn't opened again: that always drew it right.
     const guide = `[...document.querySelectorAll('[data-chat] .md p')].findLast((e) => e.innerText.startsWith('See '))`
     await until(p, guide, 'the answer'); await wait(500)

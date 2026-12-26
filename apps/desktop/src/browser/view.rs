@@ -702,7 +702,7 @@ fn show_state(app: &AppHandle, task: &str) {
     }
 }
 
-/// The keys of Savrion also work while the page has the keyboard.
+/// The keys of Jetto also work while the page has the keyboard.
 fn keys(app: &AppHandle, task: &str, controller: &ICoreWebView2Controller) -> Result<()> {
     let (a, id) = (app.clone(), task.to_owned());
     let pressed = AcceleratorKeyPressedEventHandler::create(Box::new(move |_, args| {
@@ -730,7 +730,7 @@ fn keys(app: &AppHandle, task: &str, controller: &ICoreWebView2Controller) -> Re
     unsafe { controller.add_AcceleratorKeyPressed(&pressed, &mut 0) }
 }
 
-/// Keys that do something in Savrion and nothing that a website needs.
+/// Keys that do something in Jetto and nothing that a website needs.
 fn ours(key: u32, ctrl: bool, alt: bool, shift: bool) -> Option<String> {
     let letter = char::from_u32(key).unwrap_or(' ');
     match key {
@@ -1201,7 +1201,7 @@ fn tame(core: &ICoreWebView2, js: String, then: impl FnOnce(Value) + 'static) {
     call(core, "Page.getFrameTree", &json!({}), move |v| {
         let frame = v.map_or(Value::Null, |v| v["frameTree"]["frame"]["id"].clone());
         // The same name gives the same world again, until the next page.
-        let p = json!({ "frameId": frame, "worldName": "savrion" });
+        let p = json!({ "frameId": frame, "worldName": "jetto" });
         let on = c.clone();
         call(&c, "Page.createIsolatedWorld", &p, move |v| {
             let world = v.map_or(Value::Null, |v| v["executionContextId"].clone());

@@ -1,4 +1,4 @@
-//! A repository can say that its files are in another folder (`core.worktree`). Savrion works in the folder that was chosen,
+//! A repository can say that its files are in another folder (`core.worktree`). Jetto works in the folder that was chosen,
 //! and nowhere else: every call of ours there gets that folder from [`crate::run::Programs::user`]. What Git does without us
 //! is only asked here, to tell the person. A submodule and a linked worktree name the chosen folder itself.
 
@@ -81,7 +81,7 @@ impl Git {
         let folder = Path::new(&project.folder);
         if let Some(p) = self.points(folder).ok().flatten() {
             return Some(format!(
-                "This folder's Git settings point to another folder: {}. Savrion keeps working in {}. Git commands that an agent or you run yourself can change files in the other folder.",
+                "This folder's Git settings point to another folder: {}. Jetto keeps working in {}. Git commands that an agent or you run yourself can change files in the other folder.",
                 p.to, project.folder
             ));
         }
@@ -99,7 +99,7 @@ impl Git {
 /// For a folder that isn't a project yet.
 pub(crate) fn elsewhere(p: Points) -> Problem {
     let text = format!(
-        "This folder's Git settings point to another folder: {}. Savrion only works in the folder you choose. Choose that folder instead, or take the setting out of this one first.",
+        "This folder's Git settings point to another folder: {}. Jetto only works in the folder you choose. Choose that folder instead, or take the setting out of this one first.",
         p.to
     );
     other(&text, p.set)

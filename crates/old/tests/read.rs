@@ -498,7 +498,7 @@ fn what_does_not_come_along_is_counted() {
     let id = |n: u32| format!("c3f343cc-8b2b-4dde-a07e-{n:012}");
     let hi = |v: Value| vec![v, line("assistant", 2, Some(1), json!([{ "type": "text", "text": "Hi" }]))];
     let first = || line("user", 1, None, json!("Hi"));
-    home.claude("a", &id(1), &[with(first(), "entrypoint", json!("savrion"))]);
+    home.claude("a", &id(1), &[with(first(), "entrypoint", json!("jetto"))]);
     home.claude("a", &id(2), &[json!({ "type": "summary", "summary": "x" })]);
     home.claude("a", "agent-a1b2c3d4", &hi(first()));
     home.claude("a", &id(3), &hi(with(first(), "isSidechain", json!(true))));
@@ -511,7 +511,7 @@ fn what_does_not_come_along_is_counted() {
         v["payload"][key] = to;
         v
     };
-    home.codex("a", &[own(meta(TWO), "originator", json!("savrion"))]);
+    home.codex("a", &[own(meta(TWO), "originator", json!("jetto"))]);
     home.codex("b", &[own(meta(TWO), "source", json!({ "subagent": "review" }))]);
     home.codex("c", &[own(meta(TWO), "id", json!("../../up"))]);
     home.codex("d", &[meta(TWO)]);
@@ -628,12 +628,12 @@ fn reading_changes_nothing() {
     assert!(files.iter().map(|f| see(f)).collect::<Vec<_>>() == before);
 }
 
-/// `SAVRION_READ_CHATS`: a folder with `claude` and `codex`, filled by the tests of the agents crate that start the installed
+/// `JETTO_READ_CHATS`: a folder with `claude` and `codex`, filled by the tests of the agents crate that start the installed
 /// programs. Never the user's own.
 #[test]
 #[ignore = "needs files that the installed programs made"]
 fn real_files_read_well() {
-    let from = PathBuf::from(std::env::var_os("SAVRION_READ_CHATS").unwrap());
+    let from = PathBuf::from(std::env::var_os("JETTO_READ_CHATS").unwrap());
     for (agent, name) in [(AgentKind::Claude, "claude"), (AgentKind::Codex, "codex")] {
         for f in fs::read_dir(from.join(name)).unwrap().flatten() {
             let chat = read(agent, &f.path(), "", &mut |_, _| None).unwrap();

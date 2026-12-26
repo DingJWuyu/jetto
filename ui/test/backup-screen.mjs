@@ -1,5 +1,5 @@
 // An upgrade first copies the chats. The window says so and how far it is, and then it is the normal app again. The page once
-// crashed when this began in a window that was already drawn. With the demo, headless: SAVRION_DEMO=<demo build> node test/backup-screen.mjs
+// crashed when this began in a window that was already drawn. With the demo, headless: JETTO_DEMO=<demo build> node test/backup-screen.mjs
 import assert from 'node:assert/strict'
 import { until, withEdge } from './edge.mjs'
 

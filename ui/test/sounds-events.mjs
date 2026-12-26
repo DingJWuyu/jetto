@@ -4,7 +4,7 @@ import { writeFileSync } from 'node:fs'
 import { until, withEdge } from './edge.mjs'
 
 // Entirely simulated. Reject any attempt to play a sound or notify the desktop.
-const labels = ['Notification sounds', 'A task asks a question', 'A task finishes', 'A task fails', 'An automation needs attention', 'Savrion stays in the tray']
+const labels = ['Notification sounds', 'A task asks a question', 'A task finishes', 'A task fails', 'An automation needs attention', 'Jetto stays in the tray']
 const keys = ['asked', 'done', 'failed', 'automation', 'tray']
 await withEdge(async p => {
   await p.cdp('Page.addScriptToEvaluateOnNewDocument', { source: `

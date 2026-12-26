@@ -31,7 +31,7 @@ fn only(dir: &std::path::Path) -> Vec<String> {
 fn privacy_an_existing_folder_is_not_discarded_by_clone() {
     let w = world();
     let into = w.dir.path().join("Projects");
-    let half = into.join(".missing.savrion-clone");
+    let half = into.join(".missing.jetto-clone");
     write(&half, "important.txt", "keep this");
     let missing = w.dir.path().join("missing.git");
     let clone = w.git.clone_into(&missing.to_string_lossy(), &into, &AtomicBool::new(false), |_, _| {});

@@ -1,5 +1,5 @@
 //! Work with Git that doesn't end: a drive that doesn't answer, or another Git that holds the folder. After a while the
-//! windows say what Savrion waits for, with Stop. Nothing is ended by itself: in a large project it can be right.
+//! windows say what Jetto waits for, with Stop. Nothing is ended by itself: in a large project it can be right.
 
 use crate::hub::lock;
 use crate::{engine::Engine, problem, time};
@@ -26,9 +26,9 @@ pub fn watched<T>(work: impl FnOnce() -> T) -> T {
     git::during(Some(it), work)
 }
 
-/// How long it may take before we say it. `SAVRION_SLOW` (milliseconds) is for tests.
+/// How long it may take before we say it. `JETTO_SLOW` (milliseconds) is for tests.
 fn slow() -> Duration {
-    let said = std::env::var("SAVRION_SLOW")
+    let said = std::env::var("JETTO_SLOW")
         .ok()
         .and_then(|s| s.parse().ok());
     Duration::from_millis(said.unwrap_or(20_000))

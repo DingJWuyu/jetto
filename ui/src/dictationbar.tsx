@@ -79,7 +79,7 @@ export function SpeakCard() {
   const all = [...new Set([...(navigator.languages ?? []).map((l) => usual([l])), ...[...languages].sort((a, b) => languageName(a).localeCompare(languageName(b)))])]
   return <div ref={box} className="menu end dct-c" role="dialog" aria-label="Speak your message" tabIndex={-1}>
     <h3>Speak your message</h3>
-    <p>Savrion turns your voice into text on this computer. The sound isn’t saved or sent.</p>
+    <p>Jetto turns your voice into text on this computer. The sound isn’t saved or sent.</p>
     {coming ? <>
       <div className="dct-g" role="progressbar" aria-label="Downloading the speech model" aria-valuenow={getting.part} aria-valuemin={0} aria-valuemax={100}><i style={{ width: `${getting.part}%` }} /></div>
       <div className="dct-r"><span>Downloading, {getting.part}% of {sizeOf(coming.size)}</span><B k="gho" onClick={stopModel}>Cancel</B></div>
@@ -87,7 +87,7 @@ export function SpeakCard() {
     </> : <>
       <div className="dct-r"><span>I speak</span><Select label="Language you speak" value={languageName(c.language)} of={() => all.map((l) => [languageName(l), languageName(l)])} set={(n) => set({ ...c, language: all.find((l) => languageName(l) === n)! })} /></div>
       {d?.trouble && <p className="dct-m" role="alert">{missed(d.trouble)}</p>}
-      {m && !m.here && <small>Savrion downloads this once, from Hugging Face. After that it works without internet.</small>}
+      {m && !m.here && <small>Jetto downloads this once, from Hugging Face. After that it works without internet.</small>}
       {m?.here && <small>Your microphone opens when you start, and closes when you press Stop.</small>}
       <div className="acts">
         {m?.here ? <B k="pri" icon="mic" data-first onClick={() => { choose(c); void start() }}>Start speaking</B>

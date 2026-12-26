@@ -34,7 +34,7 @@ pub struct Plugs {
     pub through: Option<Through>,
 }
 
-/// A tool server that the user added in Savrion. Secrets are only ever named: their values stay in the environment.
+/// A tool server that the user added in Jetto. Secrets are only ever named: their values stay in the environment.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Server {
     pub name: String,
@@ -129,7 +129,7 @@ impl Server {
             .then_some("Codex can’t use this older kind of address.")
     }
 
-    /// The agent's own command that adds it to the user's settings there. `Err`: why Savrion can't run it, with the
+    /// The agent's own command that adds it to the user's settings there. `Err`: why Jetto can't run it, with the
     /// command for the user to finish when there is one.
     pub fn own_command(&self, agent: AgentKind) -> Result<Vec<String>, (Option<String>, String)> {
         let words = |l: &[&str]| l.iter().map(|w| w.to_string()).collect::<Vec<_>>();
@@ -406,7 +406,7 @@ pub async fn try_servers(
         AgentKind::Codex => crate::codex::try_servers(plugs, names, env).await,
         _ => Err(problem(
             ProblemKind::Other,
-            "Savrion can’t look at the tools of this agent.",
+            "Jetto can’t look at the tools of this agent.",
             None,
         )),
     }

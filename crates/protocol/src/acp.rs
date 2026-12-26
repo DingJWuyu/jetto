@@ -1,4 +1,4 @@
-//! Agents that speak the Agent Client Protocol. OpenCode is one that Savrion knows; the user can add others.
+//! Agents that speak the Agent Client Protocol. OpenCode is one that Jetto knows; the user can add others.
 
 use super::*;
 use std::collections::HashSet;
@@ -87,31 +87,31 @@ types! {
 /// What is different for an agent that speaks the Agent Client Protocol.
 pub struct AcpInfo {
     pub name: String,
-    /// What starts it, as the user wrote it. None: Savrion knows where it is.
+    /// What starts it, as the user wrote it. None: Jetto knows where it is.
     pub command: Option<String>,
     /// Off: nothing of it is started, also not to look at it. `agent.switch` changes that.
     pub on: bool,
-    /// Why it didn't answer the last time Savrion asked, in plain words.
+    /// Why it didn't answer the last time Jetto asked, in plain words.
     pub trouble: Option<String>,
-    /// It asks before every step, so Savrion can keep the files first. False: it can do steps and only tell about them
+    /// It asks before every step, so Jetto can keep the files first. False: it can do steps and only tell about them
     /// afterwards, so the window says what can't be protected.
     pub asks_first: bool,
-    /// The agent that Savrion knows by name, when its command is that one's: see `agents.known`. For its logo.
+    /// The agent that Jetto knows by name, when its command is that one's: see `agents.known`. For its logo.
     #[serde(default)]
     pub preset: Option<String>,
 }
 
-/// Whether an agent that Savrion knows asks before each step, as far as its makers say.
+/// Whether an agent that Jetto knows asks before each step, as far as its makers say.
 #[derive(Copy, Eq)] #[serde(rename_all = "snake_case")]
 pub enum AsksFirst {
     Yes,
-    /** Nobody confirmed it. Savrion treats it as one that may not ask. */
+    /** Nobody confirmed it. Jetto treats it as one that may not ask. */
     Unconfirmed,
-    /** It acts without asking, and Savrion can't hold its steps, such as Aider. */
+    /** It acts without asking, and Jetto can't hold its steps, such as Aider. */
     No,
 }
 
-/// An agent that Savrion knows by name, and whether its program is on this computer.
+/// An agent that Jetto knows by name, and whether its program is on this computer.
 pub struct KnownAgent {
     /// Also the name of its logo.
     pub id: String,

@@ -28,7 +28,7 @@ struct Install {
     from: &'static str,
     command: String,
     program: &'static str,
-    /// Savrion would choose it.
+    /// Jetto would choose it.
     sure: bool,
 }
 

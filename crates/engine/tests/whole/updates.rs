@@ -1,4 +1,4 @@
-//! Updating an agent. The command is a harmless line of the test, and the Claude of a pretend Savrion is old until that ran.
+//! Updating an agent. The command is a harmless line of the test, and the Claude of a pretend Jetto is old until that ran.
 
 use crate::window::*;
 use protocol::*;
@@ -13,7 +13,7 @@ const SLOW: &str = if cfg!(windows) {
 
 fn start(p: &Place, line: &str) -> Engine {
     let mut c = p.command("50", &["--fake"]);
-    Engine(c.env("SAVRION_FAKE_OLD", line).spawn().unwrap())
+    Engine(c.env("JETTO_FAKE_OLD", line).spawn().unwrap())
 }
 
 fn update(command: &str) -> Call {

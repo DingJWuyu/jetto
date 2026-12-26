@@ -32,8 +32,8 @@ function fixtureEnv(source, sandbox) {
 function windowEnv(source, sandbox, data, port, key) {
   return {
     ...fixtureEnv(source, sandbox),
-    SAVRION_DATA: data, SAVRION_POS: '-30000,-30000', SAVRION_FAKE_SPEED: '0.4',
-    SAVRION_UPDATES: 'http://127.0.0.1:' + port + '/ ' + key + ' 300',
+    JETTO_DATA: data, JETTO_POS: '-30000,-30000', JETTO_FAKE_SPEED: '0.4',
+    JETTO_UPDATES: 'http://127.0.0.1:' + port + '/ ' + key + ' 300',
     WEBVIEW2_USER_DATA_FOLDER: join(data, 'webview'),
     WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: '--remote-debugging-port=0 --disable-background-networking',
   }
@@ -51,7 +51,7 @@ const here = import.meta.dirname, root = join(here, '..'), from = resolve(proces
 const built = /\[workspace\.package\][^[]*?\nversion = "(.+?)"/.exec(readFileSync(join(root, 'Cargo.toml'), 'utf8').replace(/\r/g, ''))?.[1]
 assert(built, 'Missing workspace version')
 if (process.argv[2] === '--self-test') {
-  const inherited = { Path: 'test', WebView2_User_Data_Folder: 'live', WEBVIEW2_BROWSER_EXECUTABLE_FOLDER: 'other', webview2_additional_browser_arguments: '--other', Savrion_Data: 'real' }
+  const inherited = { Path: 'test', WebView2_User_Data_Folder: 'live', WEBVIEW2_BROWSER_EXECUTABLE_FOLDER: 'other', webview2_additional_browser_arguments: '--other', Jetto_Data: 'real' }
   assert.deepEqual(cleanWindowEnv(inherited), { Path: 'test' })
   const unsafe = { ...inherited, GIT_DIR: 'live', Git_Work_Tree: 'live', git_config_count: '1',
     GIT_AUTHOR_EMAIL: 'live', Home: 'live', USERPROFILE: 'live', LocalAppData: 'live', APPDATA: 'live',
@@ -69,9 +69,9 @@ if (process.argv[2] === '--self-test') {
     assert.equal(child.Path, 'test')
   }
   assert.equal(unsafe.TEMP, 'parent')
-  assert.equal(app.SAVRION_DATA, data)
-  assert.equal(app.SAVRION_POS, '-30000,-30000')
-  assert.equal(app.SAVRION_UPDATES, 'http://127.0.0.1:54321/ test-key 300')
+  assert.equal(app.JETTO_DATA, data)
+  assert.equal(app.JETTO_POS, '-30000,-30000')
+  assert.equal(app.JETTO_UPDATES, 'http://127.0.0.1:54321/ test-key 300')
   assert.equal(app.WEBVIEW2_USER_DATA_FOLDER, join(data, 'webview'))
   assert.match(app.WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS, /^--remote-debugging-port=0 /)
   assert(isTestPage({ url: 'http://tauri.localhost/', webSocketDebuggerUrl: 'ws://127.0.0.1:2345/devtools/page/1' }, 2345))
@@ -87,22 +87,22 @@ if (process.argv[2] === '--self-test') {
 process.argv[2] = from
 const { cdp, sleep } = await import('../ui/test/window/kit.mjs')
 const SHOTS = process.env.SHOTS; if (SHOTS) mkdirSync(SHOTS, { recursive: true })
-const top = mkdtempSync(join(tmpdir(), 'savrion-update-')), dir = join(top, 'program é & b'), data = join(top, 'data'), web = join(top, 'web'), project = join(top, 'shop')
+const top = mkdtempSync(join(tmpdir(), 'jetto-update-')), dir = join(top, 'program é & b'), data = join(top, 'data'), web = join(top, 'web'), project = join(top, 'shop')
 const until = async (f, what, ms = 40_000) => { for (const t = Date.now(); ; await sleep(50)) { const v = await f(); if (v) return v; if (Date.now() - t > ms) throw new Error('Waited too long for: ' + what) } }
 const step = async (name, f) => { if (process.env.ONLY && !name.startsWith('the installer puts') && !name.includes(process.env.ONLY)) return; const t = Date.now(); await f(); console.log(`ok  ${name} (${((Date.now() - t) / 1000).toFixed(1)} s)`) }
-const node = (file, ...args) => execFileSync(process.execPath, [join(here, file), ...args], { windowsHide: true, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'], env: { ...process.env, SAVRION_KEY_PASSWORD: 'only for this test' } })
+const node = (file, ...args) => execFileSync(process.execPath, [join(here, file), ...args], { windowsHide: true, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'], env: { ...process.env, JETTO_KEY_PASSWORD: 'only for this test' } })
 const sandbox = join(top, 'sandbox')
 const git = (...a) => execFileSync('git', a, { cwd: project, windowsHide: true, stdio: 'ignore', env: fixtureEnv(process.env, sandbox) })
 const py = (what, ...a) => execFileSync('python', ['-I', join(root, 'ui/test/window/look.py'), what, ...a], { windowsHide: true, encoding: 'utf8' })
 
-const programs = ['savrion.exe', 'savrion-engine.exe', 'savrion-dictation.exe']
+const programs = ['jetto.exe', 'jetto-engine.exe', 'jetto-dictation.exe']
 // ---- two versions of the same programs: the number in the window, and a mark behind the engine
 const version = (v, from = resolve(process.argv[2])) => {
   const d = join(top, 'v' + v), [a, b, c] = v.split('.').map(Number); mkdirSync(d)
-  const exe = readFileSync(join(from, 'savrion.exe')), at = exe.indexOf(Buffer.from('bd04effe00000100', 'hex')); assert(at > 0)
+  const exe = readFileSync(join(from, 'jetto.exe')), at = exe.indexOf(Buffer.from('bd04effe00000100', 'hex')); assert(at > 0)
   for (const o of [8, 16]) { exe.writeUInt16LE(b, at + o); exe.writeUInt16LE(a, at + o + 2); exe.writeUInt16LE(0, at + o + 4); exe.writeUInt16LE(c, at + o + 6) }
-  writeFileSync(join(d, 'savrion.exe'), exe); copyFileSync(join(from, 'savrion-engine.exe'), join(d, 'savrion-engine.exe')); appendFileSync(join(d, 'savrion-engine.exe'), v); copyFileSync(join(from, 'savrion-dictation.exe'), join(d, 'savrion-dictation.exe')); appendFileSync(join(d, 'savrion-dictation.exe'), v)
-  node('build.mjs', '--with', d, '--try', data, '--version', v); copyFileSync(join(root, `target/packaging/Savrion-${v}-setup-try.exe`), join(d, 'setup.exe')); rmSync(join(root, `target/packaging/Savrion-${v}-setup-try.exe`))
+  writeFileSync(join(d, 'jetto.exe'), exe); copyFileSync(join(from, 'jetto-engine.exe'), join(d, 'jetto-engine.exe')); appendFileSync(join(d, 'jetto-engine.exe'), v); copyFileSync(join(from, 'jetto-dictation.exe'), join(d, 'jetto-dictation.exe')); appendFileSync(join(d, 'jetto-dictation.exe'), v)
+  node('build.mjs', '--with', d, '--try', data, '--version', v); copyFileSync(join(root, `target/packaging/Jetto-${v}-setup-try.exe`), join(d, 'setup.exe')); rmSync(join(root, `target/packaging/Jetto-${v}-setup-try.exe`))
   return d
 }
 const which = () => ['0.1.0', '0.2.0', '0.3.0', '0.4.0'].filter((v) => existsSync(join(top, 'v' + v)) && programs.every((f) => readFileSync(join(top, 'v' + v, f)).equals(readFileSync(join(dir, f))))).join()
@@ -118,7 +118,7 @@ const newInPlace = (v = '0.2.0') => {
 let mode = 'good'; const asked = [], heads = []
 const server = createServer((q, a) => {
   asked.push(q.url); heads.push(q.headers)
-  if (!/^\/(windows-x64(\.2)?\.txt|Savrion-0\.[234]\.0-setup\.exe)$/.test(q.url)) return a.writeHead(404).end()
+  if (!/^\/(windows-x64(\.2)?\.txt|Jetto-0\.[234]\.0-setup\.exe)$/.test(q.url)) return a.writeHead(404).end()
   if (mode === 'away') return q.socket.destroy()
   if (mode === 'empty') return a.writeHead(200).end()
   if (mode === 'missing-list' || (mode === 'missing-installer' && q.url.endsWith('.exe'))) return a.writeHead(404).end('not found')
@@ -153,7 +153,7 @@ const see = async (tray) => {
   await page.send('Emulation.setFocusEmulationEnabled', { enabled: !tray })
   await page.until(`document.querySelector('textarea')`, 'the window', 40_000)
 }
-const open = async (...args) => { rmSync(portFile, { force: true }); p = spawn(join(dir, 'savrion.exe'), ['--fake', ...args], { stdio: 'ignore', windowsHide: true, env: env() }); if (!args.length) await see() }
+const open = async (...args) => { rmSync(portFile, { force: true }); p = spawn(join(dir, 'jetto.exe'), ['--fake', ...args], { stdio: 'ignore', windowsHide: true, env: env() }); if (!args.length) await see() }
 /// The window starts its engine again when that is gone, so this goes on until nothing holds the files.
 const shut = async () => { page?.close(); page = null; await until(() => { py('end', data); try { for (const f of programs) if (existsSync(join(dir, f))) closeSync(openSync(join(dir, f), 'r+'));  rmSync(portFile, { force: true }); return true } catch { return false } }, 'all of it is gone'); await sleep(600) }
 const call = (what) => page.run((w) => window.__TAURI_INTERNALS__.invoke('updates', { what: w }), what), say = () => call({ do: 'state' })
@@ -181,31 +181,31 @@ try {
   const make = (d, name, k = 'key.pem', pub = key) => node('release.mjs', 'sign', join(d, 'setup.exe'), join(top, k), join(top, 'news.txt'), '--public', pub, '--out', join(web, name))
   make(next, 'good'); make(next, 'stranger', 'other.pem', other); make(old, 'same')
   // Signed well, and then the program was changed on the server, but not its size.
-  make(next, 'changed'); { const f = join(web, 'changed/Savrion-0.2.0-setup.exe'), b = readFileSync(f); b[b.length - 9] ^= 1; writeFileSync(f, b) }
+  make(next, 'changed'); { const f = join(web, 'changed/Jetto-0.2.0-setup.exe'), b = readFileSync(f); b[b.length - 9] ^= 1; writeFileSync(f, b) }
   // A list that somebody changed: the signature is of another one.
   make(next, 'forged'); { const f = join(web, 'forged', LIST); writeFileSync(f, readFileSync(f, 'latin1').replace('"0.2.0"', '"9.9.9"'), 'latin1') }
   // So large that it doesn't fit on any disk here.
-  { const { createHash, createPrivateKey, sign } = await import('node:crypto'); mkdirSync(join(web, 'huge')); const r = Buffer.from(JSON.stringify({ what: 'savrion windows-x64', version: '0.2.0', file: 'Savrion-0.2.0-setup.exe', size: 1e14, sha256: createHash('sha256').digest('hex'), news: ['x'] })); writeFileSync(join(web, 'huge', LIST), Buffer.concat([Buffer.from(sign('sha256', r, { key: createPrivateKey({ key: readFileSync(join(top, 'key.pem')), passphrase: 'only for this test' }), dsaEncoding: 'ieee-p1363' }).toString('hex') + '\n'), r])) }
+  { const { createHash, createPrivateKey, sign } = await import('node:crypto'); mkdirSync(join(web, 'huge')); const r = Buffer.from(JSON.stringify({ what: 'jetto windows-x64', version: '0.2.0', file: 'Jetto-0.2.0-setup.exe', size: 1e14, sha256: createHash('sha256').digest('hex'), news: ['x'] })); writeFileSync(join(web, 'huge', LIST), Buffer.concat([Buffer.from(sign('sha256', r, { key: createPrivateKey({ key: readFileSync(join(top, 'key.pem')), passphrase: 'only for this test' }), dsaEncoding: 'ieee-p1363' }).toString('hex') + '\n'), r])) }
 
   await step('the installer puts the real programs in their folder', async () => {
     assert.equal(await ended(setup(old)), 0); assert.equal(which(), '0.1.0'); assert.deepEqual(readdirSync(dir).sort(), ['LICENSE.txt', ...programs, 'third-party.txt', 'uninstall.exe'].sort())
     const size = readdirSync(dir).map((f) => [f, statSync(join(dir, f)).size]); console.log(`    on the disk: ${(size.reduce((n, [, s]) => n + s, 0) / 1e6).toFixed(1)} MB: ${size.map(([f, s]) => `${f} ${(s / 1e6).toFixed(2)}`).join(', ')}`)
   })
   await step('startup refuses a mixed version until it can recover', async () => {
-    const saved = join(dir, '.savrion-old'), fresh = join(dir, '.savrion-new')
+    const saved = join(dir, '.jetto-old'), fresh = join(dir, '.jetto-new')
     mkdirSync(saved); mkdirSync(fresh)
-    const engine = join(dir, 'savrion-engine.exe'), backup = join(saved, 'savrion-engine.exe')
+    const engine = join(dir, 'jetto-engine.exe'), backup = join(saved, 'jetto-engine.exe')
     copyFileSync(engine, backup)
-    copyFileSync(join(next, 'savrion-engine.exe'), engine)
-    copyFileSync(join(next, 'savrion.exe'), join(fresh, 'savrion.exe'))
-    writeFileSync(join(fresh, 'installing'), 'Savrion setup')
+    copyFileSync(join(next, 'jetto-engine.exe'), engine)
+    copyFileSync(join(next, 'jetto.exe'), join(fresh, 'jetto.exe'))
+    writeFileSync(join(fresh, 'installing'), 'Jetto setup')
     const hold = spawn('python', ['-I', '-c', `import ctypes,sys,time\nh=ctypes.windll.kernel32.CreateFileW(sys.argv[1],0x80000000,1,None,3,0,None)\nassert h != -1\nprint('held',flush=True)\ntime.sleep(60)`, engine], { windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] })
     try {
       await new Promise((ok, no) => { hold.stdout.once('data', ok); hold.once('exit', () => no(new Error('engine lock failed'))) })
       await open('recovery-test')
       await until(() => p.exitCode !== null, 'the mixed app exits')
       assert.match(readFileSync(join(data, 'outside.txt'), 'utf8'), /finish restoring/)
-      assert.ok(existsSync(backup) && existsSync(join(fresh, 'savrion.exe')))
+      assert.ok(existsSync(backup) && existsSync(join(fresh, 'jetto.exe')))
       assert.equal(which(), '')
       assert.ok(!existsSync(portFile))
     } finally { if (hold.exitCode === null) { const gone = ended(hold); hold.kill(); await gone } }
@@ -215,7 +215,7 @@ try {
   assert.deepEqual(readdirSync(dir).filter((f) => f.startsWith('.')), [])
   await step('it looks by itself once, at a calm moment, and only asks for the list', async () => {
     await until(() => asked.length, 'it looks'); await sleep(3000); assert.deepEqual(asked, ['/' + LIST], 'once a day')
-    assert.deepEqual(Object.keys(heads[0]).sort(), ['connection', 'host', 'user-agent']); assert.equal(heads[0]['user-agent'], 'Savrion')
+    assert.deepEqual(Object.keys(heads[0]).sort(), ['connection', 'host', 'user-agent']); assert.equal(heads[0]['user-agent'], 'Jetto')
     const u = await say(); assert.equal(u.version, '0.1.0'); assert.equal(u.ready, null); assert.equal(u.problem, null); assert.ok(u.looked > Date.now() - 60_000)
   })
   const refuses = async (m, want) => { mode = m; const u = await look(); assert.match(u.problem ?? '', want, m); assert.equal(u.ready, null); assert.deepEqual(kept(), ['state.json'], 'nothing is left of it') }
@@ -237,9 +237,9 @@ try {
     await sleep(2000)
     const u = await say()
     assert.equal(u.ready, null); assert.equal(u.problem, null)
-    // It doesn't count as a check: Settings keeps the time of the last one, and Savrion asks again sooner than tomorrow.
+    // It doesn't count as a check: Settings keeps the time of the last one, and Jetto asks again sooner than tomorrow.
     assert.equal(u.looked, seen); assert.equal(state().looked, null)
-    assert.deepEqual(asked, ['/' + LIST, '/Savrion-0.2.0-setup.exe'])
+    assert.deepEqual(asked, ['/' + LIST, '/Jetto-0.2.0-setup.exe'])
     assert.deepEqual(kept(), ['state.json'])
     await refuses('missing-installer', /installer isn’t available/)
   })
@@ -250,7 +250,7 @@ try {
   })
   await step('what was changed on this disk after it came in never runs', async () => {
     mode = 'good'; const u = await look(); assert.equal(u.ready.version, '0.2.0'); assert.deepEqual(u.ready.news, lines); assert.equal(u.problem, null)
-    const f = join(data, 'update/Savrion-0.2.0-setup.exe'), b = readFileSync(f); b[99_999] ^= 1; writeFileSync(f, b)
+    const f = join(data, 'update/Jetto-0.2.0-setup.exe'), b = readFileSync(f); b[99_999] ^= 1; writeFileSync(f, b)
     const no = await call({ do: 'install', anyway: false }); assert.match(no.problem, /was changed/); assert.equal(no.ready, null); assert.deepEqual(kept(), ['state.json']); assert.equal(which(), '0.1.0')
   })
   const chats = () => readdirSync(join(data, 'chats')).map((c) => readFileSync(join(data, 'chats', c, 'events.jsonl'), 'utf8'))
@@ -301,7 +301,7 @@ try {
   await step('a setup that is ended at any moment leaves one whole version', async () => {
     await shut(); const seen = {}
     for (let n = 0; n < 16; n++) {
-      await back(); const s = setup(next, '/UPDATE'), gone = ended(s), t = Date.now(), mark = join(dir, '.savrion-old/savrion-engine.exe')
+      await back(); const s = setup(next, '/UPDATE'), gone = ended(s), t = Date.now(), mark = join(dir, '.jetto-old/jetto-engine.exe')
       // Half of them somewhere on the way, and half in the moment that the files change places.
       if (n % 2) { while (s.exitCode === null && !existsSync(mark) && Date.now() - t < 20_000) { if (Date.now() % 50 === 0) await sleep(0) } for (const e = performance.now() + n / 3; performance.now() < e;); } else await sleep(n * 130)
       s.kill(); await gone; const files = readdirSync(dir).filter((f) => f.startsWith('.')).length, mixed = which() === ''
@@ -395,7 +395,7 @@ try {
     await shut(); await back(); await until(() => { try { rmSync(data, { recursive: true, force: true }); return true } catch { return false } }, 'the data is gone'); mkdirSync(data)
     const jump = async (to, list) => {
       const u = await look(); assert.equal(u.problem, null); assert.equal(u.ready?.version, to)
-      assert.deepEqual([...new Set(asked)].sort(), ['/' + list, `/Savrion-${to}-setup.exe`].sort())
+      assert.deepEqual([...new Set(asked)].sort(), ['/' + list, `/Jetto-${to}-setup.exe`].sort())
       const gone = ended(p); void call({ do: 'install', anyway: false }).catch(() => {}); await gone
       page.close(); page = null; await until(() => newInPlace(to), `${to} is in place`, 120_000)
     }

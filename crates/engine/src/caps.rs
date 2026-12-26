@@ -476,7 +476,7 @@ impl Caps {
             };
             if !says {
                 let text = format!(
-                    "{} doesn’t say this number, so Savrion can’t keep to it.",
+                    "{} doesn’t say this number, so Jetto can’t keep to it.",
                     agents::name(agent)
                 );
                 return Err(problem(&text, None));

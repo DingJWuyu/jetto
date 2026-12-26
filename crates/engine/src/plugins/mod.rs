@@ -1,5 +1,5 @@
 //! Plugins, the simple part: one list of the skills, tool servers (MCP) and plugins that the user has in Claude Code and
-//! Codex, with a switch for everywhere and one for each project. Off means that Savrion starts an agent without it, with
+//! Codex, with a switch for everywhere and one for each project. Off means that Jetto starts an agent without it, with
 //! options at the start (`agents::Plugs`). No file of an agent changes. The only exception is a server that the user adds with
 //! the agent's own command, after reading that command.
 //!
@@ -151,10 +151,10 @@ impl Plugins {
                 .filter(|v| !v.is_empty())
                 .map(PathBuf::from)
         };
-        // Tests and a second Savrion never read the settings of the user.
-        let own = !fake && var("SAVRION_DATA").is_none();
+        // Tests and a second Jetto never read the settings of the user.
+        let own = !fake && var("JETTO_DATA").is_none();
         let home = || var(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).filter(|_| own);
-        let (test_claude, test_codex) = (var("SAVRION_PLUGS_CLAUDE"), var("SAVRION_PLUGS_CODEX"));
+        let (test_claude, test_codex) = (var("JETTO_PLUGS_CLAUDE"), var("JETTO_PLUGS_CODEX"));
         let moved = var("CLAUDE_CONFIG_DIR").filter(|_| own && var("CLAUDECODE").is_none());
         let claude = test_claude.clone().or_else(|| moved.clone());
         let homes = Homes {
@@ -236,7 +236,7 @@ impl Plugins {
         serde_json::to_string(&kept.added)
             .unwrap_or_default()
             .hash(&mut h);
-        // Only when there is something, so a message that was planned in Savrion 0.1 isn't one with other plugins now.
+        // Only when there is something, so a message that was planned in Jetto 0.1 isn't one with other plugins now.
         let new = (self.added.stamp(), self.signs.load(Ordering::Relaxed));
         if new != Default::default() {
             new.hash(&mut h);
@@ -710,7 +710,7 @@ impl Plugins {
                 names.extend(a.server.headers.iter().map(|h| h.1.clone()));
                 row.of.push(PlugOf {
                     agent: *agent,
-                    from: PlugFrom::Savrion,
+                    from: PlugFrom::Jetto,
                     never: stuck.is_some(),
                     stuck,
                     off: false,
@@ -888,7 +888,7 @@ impl Plugins {
             .find(|i| i.id == id && !i.never && agents.contains(&i.agent));
         let who = match there {
             Some(i) => self::name(i.agent),
-            None if lock(&self.kept).added.iter().any(|a| a.id() == id) => "Savrion",
+            None if lock(&self.kept).added.iter().any(|a| a.id() == id) => "Jetto",
             None => return Ok(()),
         };
         Err(problem(

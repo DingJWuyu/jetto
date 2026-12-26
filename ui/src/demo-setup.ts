@@ -50,7 +50,7 @@ export function setupDemo({ on, id, wait, no, set, ev, send, outputs }: Tools) {
       ev(t, { type: 'setup.started', data: { step: code, what: 'code' } }); await wait(500); ev(t, { type: 'setup.done', data: { step: code, what: 'code', end: 'done', ms: 2100, note: null, output: null, full: null, code: null } })
       let list = s.saved ?? all
       if (!s.saved || s.changed.length) {
-        const q: Question = { id: id('q'), kind: 'choice', asked: new Date().toISOString(), step: null, steps: [], parts: [{ title: 'May Savrion get this copy ready to run?', line: 'It runs npm ci, then cargo fetch.', many: false, free: false, answers: ['run', 'once', 'skip', 'never'].map((x) => ({ id: x, label: x, line: null, main: false, preview: null, picture: null })) }] }
+        const q: Question = { id: id('q'), kind: 'choice', asked: new Date().toISOString(), step: null, steps: [], parts: [{ title: 'May Jetto get this copy ready to run?', line: 'It runs npm ci, then cargo fetch.', many: false, free: false, answers: ['run', 'once', 'skip', 'never'].map((x) => ({ id: x, label: x, line: null, main: false, preview: null, picture: null })) }] }
         const ask: SetupAsk = { question: q.id, list, changed: s.changed, pull: on('theirs') ? 218 : null }
         ev(t, { type: 'question.asked', data: { question: q } }); set(t, { state: 'question', question: q, setup: { ...t.setup!, running: false, ask } })
         const a = await new Promise<string>((r) => answers.set(t.id, r)); answers.delete(t.id)
@@ -63,7 +63,7 @@ export function setupDemo({ on, id, wait, no, set, ev, send, outputs }: Tools) {
     },
     answer(r: Request, t: Task | undefined): Reply | null {
       switch (r.cmd) {
-        case 'project.setup': if (on('refuse')) no('other', 'Savrion can’t read this project now.'); return { is: 'setup', setup: structuredClone(s) }
+        case 'project.setup': if (on('refuse')) no('other', 'Jetto can’t read this project now.'); return { is: 'setup', setup: structuredClone(s) }
         case 'project.setup.set': s.saved = r.args.setup; s.changed = []; for (const [k, f] of answers) if (k) f('saved'); return { is: 'setup', setup: structuredClone(s) }
         case 'task.answer': { const f = t && t.setup?.ask?.question === r.args.question ? answers.get(t.id) : undefined; if (!f) return null; f(r.args.given[0].answers[0]); return { is: 'done' } as Reply }
         // As in the engine: also while the agent waits for an answer, its turn isn't over.

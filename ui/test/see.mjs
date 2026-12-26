@@ -23,8 +23,8 @@ setTimeout(() => document.body.dataset.fetch = tries.fetch, 500)</script></body>
   'drawing.html': `<!doctype html><title>Drawing</title><body style="margin:0"><svg width="400" height="300" style="display:block"><a><set attributeName="href" to="trap.svg"/><rect width="400" height="100" fill="teal"/></a><a><set attributeName="href" to="#low"/><rect y="100" width="400" height="100" fill="tan"/></a><a><rect y="200" width="400" height="100" fill="navy"/></a></svg><div style="height:3000px"></div><p id="low">Low</p>`,
   'trap.svg': `<svg xmlns="http://www.w3.org/2000/svg"><foreignObject width="9" height="9"><link xmlns="http://www.w3.org/1999/xhtml" rel="preconnect" href="${OUT}"/></foreignObject></svg>`,
   'trapped.html': `<!doctype html><p>Stays</p><script>setTimeout(() => { location = 'trap.svg' }, 200)</script>`,
-  'floods.html': `<!doctype html><p>Floods</p><script>setTimeout(() => setInterval(() => { for (let i = 0; i < 5000; i++) parent.postMessage({ savrion: 'page', held: 'net' }, '*') }, 1), 300)</script>`,
-  'mutes.html': `<!doctype html><p>Mutes</p><script>const up = parent; window.parent = { postMessage() {} }; setInterval(() => { for (const m of [{ held: 'script' }, { here: true }, { here: -1 }]) up.postMessage({ savrion: 'page', ...m }, '*') }, 200)</script>`,
+  'floods.html': `<!doctype html><p>Floods</p><script>setTimeout(() => setInterval(() => { for (let i = 0; i < 5000; i++) parent.postMessage({ jetto: 'page', held: 'net' }, '*') }, 1), 300)</script>`,
+  'mutes.html': `<!doctype html><p>Mutes</p><script>const up = parent; window.parent = { postMessage() {} }; setInterval(() => { for (const m of [{ held: 'script' }, { here: true }, { here: -1 }]) up.postMessage({ jetto: 'page', ...m }, '*') }, 200)</script>`,
   get 'again.html'() { return `<!doctype html><p>Tide table${version}</p>` },
   'goes.html': `<!doctype html><p>Goes</p><script>setTimeout(() => { location = '${OUT}/go' }, 200)</script>`, 'plain.html': '<h1>Only words</h1>', 'empty.html': '', 'leaves.html': `<!doctype html><meta http-equiv=refresh content="0;url=${OUT}/gone"><p>Bye`, 'hangs.html': '<!doctype html><p>Hangs</p><script>setTimeout(() => { for (;;); }, 50)</script>',
 }
@@ -37,7 +37,7 @@ const { answer: here, ranges } = fromHere({ pages: PAGES, files: FILES, kinds: K
 let refuses = false
 const answer = (q, a, url) => {
   if (!refuses || url.pathname !== '/pdf/frame.js') return here(q, a, url)
-  a.writeHead(200, { 'content-type': 'text/javascript', 'cache-control': 'no-store' }).end(`window.Worker = class { constructor() { throw new DOMException('refused', 'SecurityError') } };\n${readFileSync(join(process.env.SAVRION_DEMO ?? join(import.meta.dirname, '../node_modules/.demo'), 'pdf/frame.js'), 'utf8')}`)
+  a.writeHead(200, { 'content-type': 'text/javascript', 'cache-control': 'no-store' }).end(`window.Worker = class { constructor() { throw new DOMException('refused', 'SecurityError') } };\n${readFileSync(join(process.env.JETTO_DEMO ?? join(import.meta.dirname, '../node_modules/.demo'), 'pdf/frame.js'), 'utf8')}`)
   return true
 }
 
@@ -125,7 +125,7 @@ await withEdge(async (p) => {
       await p.key('g'); await wait(100); await clean(`${how} after it opened`, { box: null })
     }
     // The file is written again while you type.
-    await ready(); await file('Locked.pdf'); await sees('has a password'); await p.key('g'); p.slow(/pdf.frame\.html/); await p.run(() => savrionDemo.touch('Fix double', 'files/Locked.pdf')); await held()
+    await ready(); await file('Locked.pdf'); await sees('has a password'); await p.key('g'); p.slow(/pdf.frame\.html/); await p.run(() => jettoDemo.touch('Fix double', 'files/Locked.pdf')); await held()
     for (const k of 'eheim') await p.key(k); await clean('a new version', { box: 'geheim', at: 'password' }); p.slow(); await wait(800); await clean('a new version, read', { box: 'geheim', at: 'password' })
     // Somebody who writes a message when the box appears keeps the keyboard.
     await ready(); p.slow(/pdf.frame\.html/); await file('Locked.pdf'); await held(); await click('.chat .box textarea'); for (const k of 'Hel') await p.key(k); p.slow(); await sees('has a password'); await wait(200); for (const k of 'lo') await p.key(k); await clean('a message goes on', { message: 'Hello', box: '', at: 'message' })
@@ -145,7 +145,7 @@ await withEdge(async (p) => {
     const place = () => inPdf(`(() => { const c = document.querySelector('#c'), e = document.querySelector('.page[data-page-number="30"]'); return e ? [c.scrollTop - e.offsetTop, e.offsetHeight].map(Math.round) : null })()`)
     await inPdf(`document.querySelector('#c').scrollTop += 150`); await wait(300); const was = await place(), large = await pct('.fp')
     // Its folder is closed and its size stays the same.
-    const write = (v, f = 'Long.pdf') => { version = v; return p.run((f) => savrionDemo.touch('Fix double', 'files/' + f), f) }
+    const write = (v, f = 'Long.pdf') => { version = v; return p.run((f) => jettoDemo.touch('Fix double', 'files/' + f), f) }
     // An agent writes the file again: every version arrives, in the place where you were.
     const arrives = async (v) => { let got; await till(async () => { got = await inPdf(`document.querySelector('.page[data-page-number="30"] .textLayer')?.innerText ?? ''`).catch(none); return got.includes(`harbour${v}`) }, () => `version${v} is shown: ${JSON.stringify(got.slice(0, 80))}`); await drawn(); await wait(150); const now = await place(); assert.ok(now && Math.abs(now[0] - was[0]) < 6 && Math.abs(now[1] - was[1]) < 3, `version${v} in its place: ${was} to ${now}`); assert.equal(await pct('.fp'), large); assert.equal(await p.run(`document.querySelector('.fp .see-n input').value`), '30') }
     for (const v of [' one', ' two', ' three', ' four', ' five']) { await write(v); await arrives(v) }
@@ -227,7 +227,7 @@ await withEdge(async (p) => {
   await part('fewer-sheets', async () => {
     // The agent writes the workbook again with fewer sheets while the last one is open: the last that is left shows, and the chat stays.
     const all = DOCUMENTS['Budget.xlsx'], { sheets } = all.document, tabs = () => p.run(`[...document.querySelectorAll('.do-n button')].map((b) => [b.innerText, b.ariaSelected])`)
-    const write = (list) => { DOCUMENTS['Budget.xlsx'] = { ...all, document: { ...all.document, sheets: list } }; return p.run(`savrionDemo.touch('Fix double', 'files/Budget.xlsx')`) }, one = (name) => ({ name, rows: 1, cols: 1, cells: [{ row: 1, col: 1, shown: `In ${name}` }] })
+    const write = (list) => { DOCUMENTS['Budget.xlsx'] = { ...all, document: { ...all.document, sheets: list } }; return p.run(`jettoDemo.touch('Fix double', 'files/Budget.xlsx')`) }, one = (name) => ({ name, rows: 1, cols: 1, cells: [{ row: 1, col: 1, shown: `In ${name}` }] })
     try {
       DOCUMENTS['Budget.xlsx'] = { ...all, document: { ...all.document, sheets: ['A', 'B', 'C'].map(one) } }
       await kinds(); await file('Budget.xlsx'); await there('.do-n button'); await p.run(`document.querySelectorAll('.do-n button')[2].click()`); await until(p, `document.querySelector('.do-x')?.innerText === 'In C'`, 'the third sheet')

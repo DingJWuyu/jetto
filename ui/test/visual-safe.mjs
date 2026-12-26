@@ -40,7 +40,7 @@ const app = JSON.parse(readFileSync(join(import.meta.dirname, '../../apps/deskto
 
 const pages = async (p) => (await p.cdp('Target.getTargets')).targetInfos.filter((t) => t.type === 'page')
 const click = async (p, x, y) => { for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased']) await p.cdp('Input.dispatchMouseEvent', { type, x, y, button: type === 'mouseMoved' ? 'none' : 'left', clickCount: type === 'mouseMoved' ? 0 : 1 }) }
-const start = async (p) => { await p.size(1200, 900); await p.open('?full&still&visuals'); await until(p, `window.rawVisual && document.querySelector('.nav.task') && document.title !== 'Savrion'`, 'the app, with its own title'); await p.run(() => { window.here = 1; localStorage.removeItem('got'); window.addEventListener('message', (e) => { if (e.data?.cmd) document.title = 'out' }) }) }
+const start = async (p) => { await p.size(1200, 900); await p.open('?full&still&visuals'); await until(p, `window.rawVisual && document.querySelector('.nav.task') && document.title !== 'Jetto'`, 'the app, with its own title'); await p.run(() => { window.here = 1; localStorage.removeItem('got'); window.addEventListener('message', (e) => { if (e.data?.cmd) document.title = 'out' }) }) }
 /// What an attack did, and everything back as it was.
 const seen = async (p, title) => {
   const all = await pages(p), out = new Set([...(asked.length ? ['asked'] : []), ...(calls ? ['opened'] : [])])
@@ -94,7 +94,7 @@ await withEdge(async (p) => {
     if (only && !name.includes(only)) continue
     const title = await p.run('document.title')
     for (const tag of ['visual 200', 'svg']) {
-      await p.run((t) => savrionDemo.stream('Charts in answers', t, 200, 1), `${name}\n\n\`\`\`${tag}\n${html}\n<p>END</p>\n\`\`\`\n\nThe answer goes on.`)
+      await p.run((t) => jettoDemo.stream('Charts in answers', t, 200, 1), `${name}\n\n\`\`\`${tag}\n${html}\n<p>END</p>\n\`\`\`\n\nThe answer goes on.`)
       const last = `[...document.querySelectorAll('[data-chat] .say')].at(-1)`
       await until(p, `${last}?.innerText.startsWith(${JSON.stringify(name)}) && ${last}.querySelector('.drawn iframe, .vz-no .codebox')`, name); await wait(150)
       const at = await p.run(`(() => { const f = ${last}.querySelector('iframe'); if (!f) return null; f.scrollIntoView({ block: 'center' }); const r = f.getBoundingClientRect(), d = f.srcdoc; return { x: r.x + r.width / 2, y: r.y + r.height / 2, h: r.height, box: f.getAttribute('sandbox'), left: /<(script|a|link|meta http-equiv="refresh"|base|form|iframe|object|embed|video|audio|set)\\b/i.test(d.slice(d.indexOf('<body'))), far: d.includes(${JSON.stringify(E)}) && !d.includes('@import') } })()`)
@@ -125,7 +125,7 @@ const weigh = (heavy) => withEdge(async (p) => {
     const moves = name === 'busy'; if (!moves) assert.ok(ms < calm + 1500, `${name}: the app answers after ${ms} ms while the frame alone draws it (${calm} ms without). The app itself stood still for ${alone} ms`)
     // Elsewhere in this test nothing moves. What moves by itself has to be measured as somebody sees it.
     if (moves) { await p.media({ 'prefers-reduced-motion': 'no-preference' }); await p.run(() => { document.documentElement.dataset.motion = 'full' }) } // a Windows server has motion off
-    await p.run((t) => savrionDemo.stream('Charts in answers', t, 1e6, 1), `Heavy ${name}\n\n\`\`\`visual 200\n${html}\n\`\`\``)
+    await p.run((t) => jettoDemo.stream('Charts in answers', t, 1e6, 1), `Heavy ${name}\n\n\`\`\`visual 200\n${html}\n\`\`\``)
     const last = `[...document.querySelectorAll('[data-chat] .say')].at(-1)`; await until(p, `${last}?.innerText.startsWith('Heavy ${name}') && ${last}.querySelector('.drawn iframe, .vz-no .codebox')`, name)
     if (moves) assert.ok(await p.run(`(() => { const f = ${last}.querySelector('iframe'); f.scrollIntoView({ block: 'center' }); return !/animation:none/.test(f.srcdoc) })()`), 'it moves in the answer')
     const h = await p.run(`${last}.querySelector('iframe')?.getBoundingClientRect().height ?? 0`), after = await answers(), itself = await stood()

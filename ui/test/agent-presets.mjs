@@ -13,7 +13,7 @@ await withEdge(async (p) => {
   const calls = () => p.run(() => window.said.filter(r => r.cmd.startsWith('agent.')))
   await p.size(1440, 900)
   await p.open('?full&still')
-  await until(p, 'window.savrionDemo && document.querySelector(".box textarea")', 'demo')
+  await until(p, 'window.jettoDemo && document.querySelector(".box textarea")', 'demo')
   await p.run(() => [...document.querySelectorAll('.side-b .nav')].at(-1).click())
   await click('.side-l .nav', 'Agents')
   await click('.block .b', 'Add an agent')

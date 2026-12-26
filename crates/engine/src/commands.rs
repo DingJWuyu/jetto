@@ -29,17 +29,17 @@ pub enum Shell {
 pub type Why = &'static str;
 
 pub const OUTSIDE: Why = "It reaches files outside the task’s copy.";
-pub const PLACE: Why = "Savrion can’t tell where this file is.";
+pub const PLACE: Why = "Jetto can’t tell where this file is.";
 pub const GIT: Why =
     "It’s about the settings of Git, where a program can be hidden that runs later.";
 pub const KEYS: Why = "It’s about a file that can hold keys or passwords.";
 pub const LATER: Why =
     "This kind of file can run by itself later, such as a hook, an editor setting or CI.";
 pub const UNSEEN: Why = "Git leaves this file out, so you wouldn’t see it among the changes.";
-pub const EXTRA: Why = "It asks for something extra that Savrion doesn’t know.";
-const UNKNOWN: Why = "Savrion doesn’t know what this program does.";
-const ARGS: Why = "Savrion doesn’t know what one of its options does.";
-const INLINE: Why = "It runs code or a program that Savrion can’t read from here.";
+pub const EXTRA: Why = "It asks for something extra that Jetto doesn’t know.";
+const UNKNOWN: Why = "Jetto doesn’t know what this program does.";
+const ARGS: Why = "Jetto doesn’t know what one of its options does.";
+const INLINE: Why = "It runs code or a program that Jetto can’t read from here.";
 const SHADOW: Why = "The copy has a program of its own with the same name.";
 const INSTALL: Why = "It downloads and installs something new.";
 const PUBLISH: Why = "It publishes something.";
@@ -50,11 +50,11 @@ const DATABASE: Why = "It can change a database.";
 const DELETES: Why = "It deletes the whole project in the copy.";
 const CLEANS: Why = "It can throw away work or change how Git works in the copy.";
 const OTHERS: Why = "It starts or stops programs outside the task’s copy.";
-const NO_SCRIPT: Why = "Savrion can’t find that script in package.json.";
+const NO_SCRIPT: Why = "Jetto can’t find that script in package.json.";
 const CHANGES: Why = "It changes files.";
 const VARIES: Why = "What it does can be different each time.";
 const PACKAGES: Why =
-    "It runs scripts of other packages in the project, and Savrion doesn’t follow those.";
+    "It runs scripts of other packages in the project, and Jetto doesn’t follow those.";
 const IN_COPY: Why = "This program is in the copy, so the agent can change it.";
 
 #[derive(Debug, Default, PartialEq)]
@@ -797,7 +797,7 @@ impl Look<'_> {
                 {
                     return Err(UNKNOWN);
                 }
-                // Their files can name other files, so Savrion can't tell when they change.
+                // Their files can name other files, so Jetto can't tell when they change.
                 self.never(VARIES);
                 self.out.code = true;
                 self.args(args, |_| true)

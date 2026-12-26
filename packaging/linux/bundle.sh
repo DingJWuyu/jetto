@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Packs the folder that packaging/linux/package.py made into the four Linux downloads:
-#   Savrion-linux-x64.AppImage   one file, runs on the system's own WebKitGTK 4.1 (not bundled)
-#   savrion_<version>_amd64.deb  installs to /opt/savrion, with a menu entry and /usr/bin/savrion
-#   Savrion-linux-x64.tar.gz     the same programs in a folder Savrion/, to unpack anywhere
-#   savrion-<version>-1.x86_64.rpm  the files of the .deb, for Fedora and others with rpm
+#   Jetto-linux-x64.AppImage   one file, runs on the system's own WebKitGTK 4.1 (not bundled)
+#   jetto_<version>_amd64.deb  installs to /opt/jetto, with a menu entry and /usr/bin/jetto
+#   Jetto-linux-x64.tar.gz     the same programs in a folder Jetto/, to unpack anywhere
+#   jetto-<version>-1.x86_64.rpm  the files of the .deb, for Fedora and others with rpm
 # and SHA256SUMS.txt for those four. Runs on Ubuntu or Debian (dpkg-deb, dpkg-shlibdeps, mksquashfs, rpmbuild).
 # They need at least the C library of the system that built the programs, see linux-build.yml.
 # Installs, starts and signs nothing.
@@ -36,17 +36,17 @@ done
 # Exactly what package.py makes. Its desktop entry names the build folder, so it stays behind.
 expected='LICENSE.txt
 THIRD_PARTY.md
-dev.savrion.desktop
-savrion
-savrion-dictation
-savrion-engine
-savrion.png
+dev.jetto.desktop
+jetto
+jetto-dictation
+jetto-engine
+jetto.png
 third-party.txt'
 [ "$(cd "$src" && LC_ALL=C ls -A)" = "$expected" ] || stop "Unexpected files in $src"
 for name in $expected; do
   if [ -L "$src/$name" ] || [ ! -f "$src/$name" ]; then stop "$name is not a plain file"; fi
 done
-programs=(savrion savrion-engine savrion-dictation)
+programs=(jetto jetto-engine jetto-dictation)
 texts=(LICENSE.txt THIRD_PARTY.md third-party.txt)
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -54,8 +54,8 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
 entry() { # <Exec> : a desktop entry for the menu
-  printf '%s\n' '[Desktop Entry]' 'Type=Application' 'Name=Savrion' 'Comment=Work with coding agents' \
-    "Exec=$1" 'Icon=dev.savrion' 'Terminal=false' 'Categories=Development;'
+  printf '%s\n' '[Desktop Entry]' 'Type=Application' 'Name=Jetto' 'Comment=Work with coding agents' \
+    "Exec=$1" 'Icon=dev.jetto' 'Terminal=false' 'Categories=Development;'
 }
 
 # Copies the programs and texts into a folder: programs 755, the rest 644.
@@ -68,63 +68,61 @@ fill() {
 stamp() { find "$1" -exec touch -h -d "@$SOURCE_DATE_EPOCH" {} +; }
 
 # ---------- .tar.gz
-fill "$work/tar/Savrion"
-install -m 644 "$src/savrion.png" "$work/tar/Savrion/savrion.png"
-install -m 755 "$here/menu.sh" "$work/tar/Savrion/add-to-menu"
+fill "$work/tar/Jetto"
+install -m 644 "$src/jetto.png" "$work/tar/Jetto/jetto.png"
+install -m 755 "$here/menu.sh" "$work/tar/Jetto/add-to-menu"
 stamp "$work/tar"
 tar --sort=name --owner=0 --group=0 --numeric-owner --mtime="@$SOURCE_DATE_EPOCH" --format=gnu \
-  -C "$work/tar" -cf - Savrion | gzip -9 -n > "$out/Savrion-linux-x64.tar.gz"
+  -C "$work/tar" -cf - Jetto | gzip -9 -n > "$out/Jetto-linux-x64.tar.gz"
 
 # ---------- .deb
 deb=$work/deb
-fill "$deb/opt/savrion"
-install -D -m 644 "$src/savrion.png" "$deb/usr/share/icons/hicolor/256x256/apps/dev.savrion.png"
-mkdir -p "$deb/usr/share/applications" "$deb/usr/bin" "$deb/usr/share/doc/savrion" "$deb/DEBIAN"
-entry /opt/savrion/savrion > "$deb/usr/share/applications/dev.savrion.desktop"
-desktop-file-validate "$deb/usr/share/applications/dev.savrion.desktop"
-ln -s /opt/savrion/savrion "$deb/usr/bin/savrion"
+fill "$deb/opt/jetto"
+install -D -m 644 "$src/jetto.png" "$deb/usr/share/icons/hicolor/256x256/apps/dev.jetto.png"
+mkdir -p "$deb/usr/share/applications" "$deb/usr/bin" "$deb/usr/share/doc/jetto" "$deb/DEBIAN"
+entry /opt/jetto/jetto > "$deb/usr/share/applications/dev.jetto.desktop"
+desktop-file-validate "$deb/usr/share/applications/dev.jetto.desktop"
+ln -s /opt/jetto/jetto "$deb/usr/bin/jetto"
 {
-  echo 'Savrion is licensed under the Apache License 2.0, below.'
-  echo 'The components it uses, and their licences, are in /opt/savrion/third-party.txt.'
+  echo 'Jetto is licensed under the Apache License 2.0, below.'
+  echo 'The components it uses, and their licences, are in /opt/jetto/third-party.txt.'
   echo
   cat "$src/LICENSE.txt"
-} > "$deb/usr/share/doc/savrion/copyright"
+} > "$deb/usr/share/doc/jetto/copyright"
 # The libraries the programs link, as package names of the system that built them.
 mkdir -p "$work/shlibs/debian"
-printf 'Source: savrion\n\nPackage: savrion\nArchitecture: amd64\n' > "$work/shlibs/debian/control"
-depends=$(cd "$work/shlibs" && dpkg-shlibdeps -O "${programs[@]/#/$deb/opt/savrion/}" | sed -n 's/^shlibs:Depends=//p')
+printf 'Source: jetto\n\nPackage: jetto\nArchitecture: amd64\n' > "$work/shlibs/debian/control"
+depends=$(cd "$work/shlibs" && dpkg-shlibdeps -O "${programs[@]/#/$deb/opt/jetto/}" | sed -n 's/^shlibs:Depends=//p')
 [ -n "$depends" ] || stop "dpkg-shlibdeps found no libraries"
 size=$(du -sk --exclude=DEBIAN "$deb" | cut -f1)
 cat > "$deb/DEBIAN/control" <<EOF
-Package: savrion
+Package: jetto
 Version: $version
 Architecture: amd64
-Maintainer: Savrion maintainers <84642759+Dandr1s@users.noreply.github.com>
+Maintainer: Jetto <jetto@localhost>
 Installed-Size: $size
 Depends: $depends
 Recommends: libayatana-appindicator3-1, git, libnotify-bin, curl, pkexec | policykit-1
 Section: devel
 Priority: optional
-Homepage: https://github.com/savrion-app/savrion
 Description: Desktop app that runs coding agents side by side
- Savrion runs coding agents such as Claude Code and Codex side by side,
+ Jetto runs coding agents such as Claude Code and Codex side by side,
  each in its own task. The agents themselves are installed separately.
  The tray icon needs an AppIndicator library (recommended).
 EOF
 stamp "$deb"
-dpkg-deb --root-owner-group -Zxz --build "$deb" "$out/savrion_${version}_amd64.deb" >/dev/null
+dpkg-deb --root-owner-group -Zxz --build "$deb" "$out/jetto_${version}_amd64.deb" >/dev/null
 
 # ---------- .rpm, from the files of the .deb. It asks for the libraries by their own names, which rpm finds in the programs.
 mkdir -p "$work/rpm/tree" "$work/rpm/top"
 cp -a "$deb/opt" "$deb/usr" "$work/rpm/tree/"
 rm -r "$work/rpm/tree/usr/share/doc"
-cat > "$work/rpm/savrion.spec" <<EOF
-Name: savrion
+cat > "$work/rpm/jetto.spec" <<EOF
+Name: jetto
 Version: $version
 Release: 1
 Summary: Desktop app that runs coding agents side by side
 License: Apache-2.0
-URL: https://github.com/savrion-app/savrion
 AutoProv: no
 Recommends: libayatana-appindicator-gtk3
 Recommends: git
@@ -136,10 +134,10 @@ Recommends: libnotify
 %global _build_id_links none
 %global use_source_date_epoch_as_buildtime 1
 %global clamp_mtime_to_source_date_epoch 1
-%global _buildhost savrion
+%global _buildhost jetto
 
 %description
-Savrion runs coding agents such as Claude Code and Codex side by side,
+Jetto runs coding agents such as Claude Code and Codex side by side,
 each in its own task. The agents themselves are installed separately.
 The tray icon needs an AppIndicator library (recommended).
 
@@ -149,50 +147,50 @@ cp -a "$work/rpm/tree/." "%{buildroot}/"
 
 %files
 %defattr(-,root,root,-)
-%dir /opt/savrion
-/opt/savrion/savrion
-/opt/savrion/savrion-engine
-/opt/savrion/savrion-dictation
-/opt/savrion/LICENSE.txt
-/opt/savrion/THIRD_PARTY.md
-/opt/savrion/third-party.txt
-/usr/bin/savrion
-/usr/share/applications/dev.savrion.desktop
-/usr/share/icons/hicolor/256x256/apps/dev.savrion.png
+%dir /opt/jetto
+/opt/jetto/jetto
+/opt/jetto/jetto-engine
+/opt/jetto/jetto-dictation
+/opt/jetto/LICENSE.txt
+/opt/jetto/THIRD_PARTY.md
+/opt/jetto/third-party.txt
+/usr/bin/jetto
+/usr/share/applications/dev.jetto.desktop
+/usr/share/icons/hicolor/256x256/apps/dev.jetto.png
 EOF
-rpmbuild -bb --quiet --target x86_64 --define "_topdir $work/rpm/top" "$work/rpm/savrion.spec"
-rpm=$out/savrion-$version-1.x86_64.rpm
-mv "$work/rpm/top/RPMS/x86_64/savrion-$version-1.x86_64.rpm" "$rpm"
+rpmbuild -bb --quiet --target x86_64 --define "_topdir $work/rpm/top" "$work/rpm/jetto.spec"
+rpm=$out/jetto-$version-1.x86_64.rpm
+mv "$work/rpm/top/RPMS/x86_64/jetto-$version-1.x86_64.rpm" "$rpm"
 rpm -qp --qf '[%{FILENAMES} %{FILEDIGESTS}\n]' "$rpm" > "$work/inside-rpm"
 for name in "${programs[@]}"; do
   sum=$(sha256sum "$src/$name" | cut -d' ' -f1)
-  grep -Fqx "/opt/savrion/$name $sum" "$work/inside-rpm" || stop "The .rpm has another $name"
+  grep -Fqx "/opt/jetto/$name $sum" "$work/inside-rpm" || stop "The .rpm has another $name"
 done
 
 # ---------- AppImage: the runtime, then a squashfs of the AppDir
-app=$work/Savrion.AppDir
-fill "$app/usr/lib/savrion"
+app=$work/Jetto.AppDir
+fill "$app/usr/lib/jetto"
 install -m 755 "$here/AppRun" "$app/AppRun"
-install -m 755 "$here/menu.sh" "$app/usr/lib/savrion/add-to-menu"
-install -m 644 "$src/savrion.png" "$app/dev.savrion.png"
-ln -s dev.savrion.png "$app/.DirIcon"
-entry savrion > "$app/dev.savrion.desktop"
-desktop-file-validate "$app/dev.savrion.desktop"
+install -m 755 "$here/menu.sh" "$app/usr/lib/jetto/add-to-menu"
+install -m 644 "$src/jetto.png" "$app/dev.jetto.png"
+ln -s dev.jetto.png "$app/.DirIcon"
+entry jetto > "$app/dev.jetto.desktop"
+desktop-file-validate "$app/dev.jetto.desktop"
 stamp "$app"
 # mksquashfs takes its times from SOURCE_DATE_EPOCH, and refuses time options beside it.
 mksquashfs "$app" "$work/image.squashfs" -root-owned -noappend -comp zstd -quiet -no-progress
 unsquashfs -l "$work/image.squashfs" > "$work/inside"
 for name in "${programs[@]}"; do
-  grep -qx "squashfs-root/usr/lib/savrion/$name" "$work/inside" || stop "The AppImage has no $name"
+  grep -qx "squashfs-root/usr/lib/jetto/$name" "$work/inside" || stop "The AppImage has no $name"
 done
-image=$out/Savrion-linux-x64.AppImage
+image=$out/Jetto-linux-x64.AppImage
 cat "$runtime" "$work/image.squashfs" > "$image"
 chmod 755 "$image"
 # The image starts right where the runtime ends.
 cmp -s -i "$(stat -c %s "$runtime")":0 "$image" "$work/image.squashfs"
 
 # ---------- sums
-(cd "$out" && sha256sum Savrion-linux-x64.AppImage "savrion_${version}_amd64.deb" Savrion-linux-x64.tar.gz "savrion-$version-1.x86_64.rpm" > SHA256SUMS.txt)
+(cd "$out" && sha256sum Jetto-linux-x64.AppImage "jetto_${version}_amd64.deb" Jetto-linux-x64.tar.gz "jetto-$version-1.x86_64.rpm" > SHA256SUMS.txt)
 (cd "$out" && sha256sum --check --strict SHA256SUMS.txt)
 echo "Depends: $depends"
 echo "The .rpm asks for:"

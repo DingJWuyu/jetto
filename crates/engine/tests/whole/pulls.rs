@@ -92,7 +92,7 @@ impl Hub {
 
     fn start(&self) -> Engine {
         let mut c = self.p.command("50", &["--fake"]);
-        c.env("SAVRION_GH", gh()).env("PRETEND_GH_DIR", self.dir());
+        c.env("JETTO_GH", gh()).env("PRETEND_GH_DIR", self.dir());
         Engine(c.spawn().unwrap())
     }
 
@@ -328,10 +328,10 @@ async fn a_merge_waits_for_ci_and_new_commits_stop_it() {
     let release = |status: &str| json!([{ "status": status, "workflowRun": { "workflow": { "name": "Release" } } }]);
     let set = |change: &dyn Fn(&mut Value)| {
         h.edit(|all| {
-            let one = &mut all["graphql SavrionPulls"]["body"]["data"]["repository"]["open"]["nodes"][0];
+            let one = &mut all["graphql JettoPulls"]["body"]["data"]["repository"]["open"]["nodes"][0];
             change(one);
             let one = one.clone();
-            let page = &mut all["graphql SavrionPull"]["body"]["data"]["repository"]["pullRequest"];
+            let page = &mut all["graphql JettoPull"]["body"]["data"]["repository"]["pullRequest"];
             for key in ["commits", "reviewDecision", "mergeStateStatus", "headRefOid"] {
                 page[key] = one[key].clone();
             }
@@ -345,7 +345,7 @@ async fn a_merge_waits_for_ci_and_new_commits_stop_it() {
             let passed = commit["statusCheckRollup"]["contexts"]["nodes"].as_array().unwrap().iter().all(|c| c["conclusion"] == "SUCCESS");
             commit["statusCheckRollup"]["state"] = json!(if passed { "SUCCESS" } else { "PENDING" });
             (commit["oid"], commit["checkSuites"]) = (json!(sha), json!({ "nodes": release(suite.get()) }));
-            all["graphql SavrionChecks"] = json!({ "body": { "data": { "repository": { "pullRequest": all_of } } } });
+            all["graphql JettoChecks"] = json!({ "body": { "data": { "repository": { "pullRequest": all_of } } } });
             all[format!("GET repos/tide/pool/commits/{sha}/check-runs?per_page=100")] = json!({ "body": { "n": one["commits"] } });
             all[format!("GET repos/tide/pool/commits/{sha}/status")] = json!({ "body": {} });
             all["PUT repos/tide/pool/pulls/412/merge"] = json!({ "body": { "sha": "e".repeat(40), "merged": true } });
@@ -395,7 +395,7 @@ async fn a_merge_waits_for_ci_and_new_commits_stop_it() {
         .await;
     tokio::time::sleep(Duration::from_millis(900)).await;
     assert!(h.changes().is_empty(), "{:?}", h.changes());
-    h.edit(|all| *all["graphql SavrionChecks"].pointer_mut(suites).unwrap() = release("COMPLETED"));
+    h.edit(|all| *all["graphql JettoChecks"].pointer_mut(suites).unwrap() = release("COMPLETED"));
     w.until("the merge", |w| {
         of(w, &project, 412).is_some_and(|p| p.state == PullState::Merged)
     })
@@ -410,7 +410,7 @@ async fn a_merge_waits_for_ci_and_new_commits_stop_it() {
 /// #412 waits only for its checks, and they all passed by now or they still run.
 fn checks_of_412(h: &Hub, done: bool) {
     h.edit(|all| {
-        let one = &mut all["graphql SavrionPulls"]["body"]["data"]["repository"]["open"]["nodes"][0];
+        let one = &mut all["graphql JettoPulls"]["body"]["data"]["repository"]["open"]["nodes"][0];
         let checks = &mut one["commits"]["nodes"][0]["commit"]["statusCheckRollup"];
         let last = &mut checks["contexts"]["nodes"][1];
         (last["status"], last["conclusion"]) = match done {
@@ -420,7 +420,7 @@ fn checks_of_412(h: &Hub, done: bool) {
         checks["state"] = json!(if done { "SUCCESS" } else { "PENDING" });
         (one["reviewDecision"], one["mergeStateStatus"]) = (Value::Null, json!("CLEAN"));
         let one = one.clone();
-        let page = &mut all["graphql SavrionPull"]["body"]["data"]["repository"]["pullRequest"];
+        let page = &mut all["graphql JettoPull"]["body"]["data"]["repository"]["pullRequest"];
         for key in ["commits", "reviewDecision", "mergeStateStatus", "headRefOid", "files"] {
             page[key] = one[key].clone();
         }
@@ -429,7 +429,7 @@ fn checks_of_412(h: &Hub, done: bool) {
         let commit = &mut asked["commits"]["nodes"][0]["commit"];
         commit["oid"] = one["headRefOid"].clone();
         commit["checkSuites"] = json!({ "nodes": [{ "status": "COMPLETED", "workflowRun": { "workflow": { "name": "Release" } } }] });
-        all["graphql SavrionChecks"] = json!({ "body": { "data": { "repository": { "pullRequest": asked } } } });
+        all["graphql JettoChecks"] = json!({ "body": { "data": { "repository": { "pullRequest": asked } } } });
         // Else GitHub says that nothing changed.
         let sha = "a".repeat(40);
         for what in ["check-runs?per_page=100", "status"] {
@@ -662,11 +662,11 @@ async fn a_pull_request_whose_answer_is_lost_isnt_made_twice() {
 async fn a_click_ends_when_what_it_was_about_is_gone() {
     let h = Hub::new();
     h.edit(|all| {
-        let one = &mut all["graphql SavrionPulls"]["body"]["data"]["repository"]["open"]["nodes"][0];
+        let one = &mut all["graphql JettoPulls"]["body"]["data"]["repository"]["open"]["nodes"][0];
         one["commits"]["nodes"][0]["commit"]["statusCheckRollup"]["contexts"]["nodes"][1]["status"] = json!("IN_PROGRESS");
         one["reviewDecision"] = Value::Null;
         let one = one.clone();
-        let page = &mut all["graphql SavrionPull"]["body"]["data"]["repository"]["pullRequest"];
+        let page = &mut all["graphql JettoPull"]["body"]["data"]["repository"]["pullRequest"];
         for key in ["commits", "reviewDecision", "mergeStateStatus", "headRefOid", "files"] {
             page[key] = one[key].clone();
         }
@@ -1248,7 +1248,7 @@ async fn a_task_that_is_put_away_comes_back_when_ci_is_done() {
     // Every check of #418: it runs, or it passed.
     let ci = |status: &str, conclusion: Value| {
         h.edit(|all| {
-            let data = &mut all["graphql SavrionPull"]["body"]["data"]["repository"]["pullRequest"];
+            let data = &mut all["graphql JettoPull"]["body"]["data"]["repository"]["pullRequest"];
             let rollup = &mut data["commits"]["nodes"][0]["commit"]["statusCheckRollup"];
             let check = &mut rollup["contexts"]["nodes"][0];
             (check["status"], check["conclusion"]) = (json!(status), conclusion);

@@ -1,11 +1,12 @@
-// The key for updates, and the signed list that Savrion reads. docs/RELEASE.md has all steps. It uploads nothing.
+// The key for updates, and the signed list that Jetto reads. docs/RELEASE.md has all steps. It uploads nothing.
 //   node packaging/release.mjs key <file>                       makes a key with a password, and prints its public half,
 //       which is also written next to it as <file>-public.txt
-//   node packaging/release.mjs trust <public half>              makes the next version trust a new key instead of the first one
+//   node packaging/release.mjs trust <public half>              makes the next version trust a new key instead of the first one,
+//       or the first key of all when there is none yet
 //   node packaging/release.mjs sign <setup.exe> <key> <news>    makes target/packaging/release/ with the two files of a release
 //   node packaging/release.mjs sign-all <folder> <key> <news>   signs every platform found in <folder> at once, one password:
-//       Savrion-<version>-setup.exe, Savrion-macos-arm64.tar.gz, Savrion-macos-x64.tar.gz, Savrion-linux-x64.tar.gz,
-//       Savrion-linux-x64.AppImage and Savrion-linux-x64.deb. Makes target/packaging/release/ with each file and its
+//       Jetto-<version>-setup.exe, Jetto-macos-arm64.tar.gz, Jetto-macos-x64.tar.gz, Jetto-linux-x64.tar.gz,
+//       Jetto-linux-x64.AppImage and Jetto-linux-x64.deb. Makes target/packaging/release/ with each file and its
 //       <platform>.txt. When two keys sign a release (see `which`): once with --key OLD and once with --key NEW, to the same
 //       --out. The new key signs <platform>.2.txt.
 //   node packaging/release.mjs which                            says the version of this checkout and the keys that sign it
@@ -18,16 +19,17 @@ import { createInterface } from 'node:readline'
 import { Writable } from 'node:stream'
 
 const root = join(import.meta.dirname, '..'), source = join(root, 'apps/desktop/src/update/source.rs')
-/// The first key, in every copy up to 0.2.0. Its lists are the `<platform>.txt`. While the next key is in source.rs, a release
-/// has both kinds of list. Empty this once hardly anyone has such an old copy: those then find no list, and stay as they are.
-const OLD = '20a426e4cae15747d32d6e1c4aa6a00cb0c5d7bda60b4605ef152925721c856192d57911afe1bc5e414a97ab1ccbbf2f8b1d604ab9c3807eb558141da73e5399'
+/// The first key, once a second one replaces it: every copy from before that knows only this one. Its lists are the `<platform>.txt`.
+/// While the next key is in source.rs, a release has both kinds of list. Empty: there is no second key, or hardly anyone has such an
+/// old copy anymore. Those then find no list, and stay as they are.
+const OLD = ''
 const stop = (why) => { console.error(`Stopped: ${why}`); process.exit(1) }
 const args = process.argv.slice(2), given = (name) => { const i = args.indexOf(name); return i < 0 ? undefined : args.splice(i, 2)[1] }
 const other = given('--public'), which = given('--key'), out = resolve(given('--out') ?? join(root, 'target/packaging/release'))
 
-/// Asked without showing it. Tests give it in SAVRION_KEY_PASSWORD.
+/// Asked without showing it. Tests give it in JETTO_KEY_PASSWORD.
 async function password(what) {
-  if (process.env.SAVRION_KEY_PASSWORD !== undefined) return process.env.SAVRION_KEY_PASSWORD
+  if (process.env.JETTO_KEY_PASSWORD !== undefined) return process.env.JETTO_KEY_PASSWORD
   if (!process.stdin.isTTY) stop('type the password yourself, in a terminal.')
   process.stdout.write(what)
   const r = createInterface({ input: process.stdin, output: new Writable({ write: (_, __, done) => done() }), terminal: true })
@@ -39,12 +41,15 @@ const half = (key) => { const { x, y } = createPublicKey(key).export({ format: '
 /// The other way around. Throws when it's no key.
 const opened = (hex) => createPublicKey({ key: { kty: 'EC', crv: 'P-256', x: Buffer.from(hex.slice(0, 64), 'hex').toString('base64url'), y: Buffer.from(hex.slice(64), 'hex').toString('base64url') }, format: 'jwk' })
 const KEYS = /(const KEYS: &\[&str\] = &\[\s*")([0-9a-f]{128})(",?\s*\];)/, LIST = /(const LIST: &str = ")([.\w]+)(";)/
+/// In source.rs before the first release.
+const NONE = 'const KEYS: &[&str] = &[];'
 /// Who signs a release: `{ public, name, list }`, with how the names of its lists end.
 function signers() {
   const text = readFileSync(source, 'utf8'), key = KEYS.exec(text)?.[2], list = LIST.exec(text)?.[2]
+  if (text.includes(NONE) && !other) stop('this version has no update key yet. “Before the first release” in docs/RELEASE.md says how to make one.')
+  if (other) return [{ public: other, name: 'key', list: list ?? '.txt' }]
   // A new key under the name that old copies read, or the first key under the new name: copies would refuse each other's lists.
   if (!key || !list || (OLD && (key === OLD) !== (list === '.txt'))) stop('KEYS and LIST in apps/desktop/src/update/source.rs don’t belong together. Use: node packaging/release.mjs trust <public half>')
-  if (other) return [{ public: other, name: 'key', list }]
   return OLD && key !== OLD ? [{ public: OLD, name: 'OLD key', list: '.txt' }, { public: key, name: 'NEW key', list }] : [{ public: key, name: 'key', list }]
 }
 /// The one that signs now.
@@ -71,7 +76,7 @@ function locked(key, word) {
     part(4, lock.update(key.export({ type: 'pkcs8', format: 'der' })), lock.final()))
   return `-----BEGIN ENCRYPTED PRIVATE KEY-----\n${der.toString('base64').match(/.{1,64}/g).join('\n')}\n-----END ENCRYPTED PRIVATE KEY-----\n`
 }
-/// The version that Windows shows, as setup and Savrion read it: 0xFEEF04BD, and the numbers 8 bytes further.
+/// The version that Windows shows, as setup and Jetto read it: 0xFEEF04BD, and the numbers 8 bytes further.
 function exeVersion(bytes, setup) {
   const at = bytes.indexOf(Buffer.from('bd04effe', 'hex')); if (at < 0 || at > 1e6) stop(`${setup} has no version in it.`)
   return [bytes.readUInt16LE(at + 10), bytes.readUInt16LE(at + 8), bytes.readUInt16LE(at + 14)].join('.')
@@ -88,10 +93,10 @@ async function openKey(keyFile, needs) {
   try { key = createPrivateKey({ key: readFileSync(keyFile), passphrase: await password(`The password of the ${needs.name}: `) }) } catch { stop('this password doesn’t open this key.') }
   if (half(key) === needs.public) return key
   const found = signers().find((s) => s.public === half(key))
-  stop(found ? `this is the ${found.name}, and the ${needs.name} was asked.` : 'this key isn’t in KEYS in apps/desktop/src/update/source.rs, so nobody’s Savrion would take this release.')
+  stop(found ? `this is the ${found.name}, and the ${needs.name} was asked.` : 'this key isn’t in KEYS in apps/desktop/src/update/source.rs, so nobody’s Jetto would take this release.')
 }
-/// The signed bytes of a list: the same keys in the same order on every platform, as Savrion reads them (update/release.rs).
-const body = (platform, version, file, bytes, news) => Buffer.from(JSON.stringify({ what: `savrion ${platform}`, version, file, size: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex'), news }))
+/// The signed bytes of a list: the same keys in the same order on every platform, as Jetto reads them (update/release.rs).
+const body = (platform, version, file, bytes, news) => Buffer.from(JSON.stringify({ what: `jetto ${platform}`, version, file, size: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex'), news }))
 function signBody(rest, key) {
   const signature = sign('sha256', rest, { key, dsaEncoding: 'ieee-p1363' })
   if (!verify('sha256', rest, { key: createPublicKey(key), dsaEncoding: 'ieee-p1363' }, signature)) stop('the signature is wrong.')
@@ -123,7 +128,7 @@ if (args[0] === 'key') {
   // What is on the disk now is the key, and this password opens it.
   if (half(createPrivateKey({ key: readFileSync(file), passphrase: word })) !== half(privateKey)) stop('the key wasn’t written well. Throw that file away and try again.')
   writeFileSync(shared, half(privateKey) + '\n', { flag: 'wx' })
-  console.log(`The key is in ${file}\nNever give it to anyone. Its public half goes in Savrion:\n${half(privateKey)}`)
+  console.log(`The key is in ${file}\nNever give it to anyone. Its public half goes in Jetto:\n${half(privateKey)}`)
 } else if (args[0] === 'sign') {
   const [, setup, keyFile, newsFile] = args
   if (!setup || !keyFile || !newsFile) stop('node packaging/release.mjs sign <setup.exe> <key> <news.txt>')
@@ -131,8 +136,8 @@ if (args[0] === 'key') {
   const version = exeVersion(bytes, setup)
   const news = readNews(newsFile), needs = signer(), name = `windows-x64${needs.list}`
   const key = await openKey(keyFile, needs)
-  const file = `Savrion-${version}-setup.exe`
-  const rest = Buffer.from(JSON.stringify({ what: 'savrion windows-x64', version, file, size: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex'), news }))
+  const file = `Jetto-${version}-setup.exe`
+  const rest = Buffer.from(JSON.stringify({ what: 'jetto windows-x64', version, file, size: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex'), news }))
   const signature = sign('sha256', rest, { key, dsaEncoding: 'ieee-p1363' })
   if (!verify('sha256', rest, { key: createPublicKey(key), dsaEncoding: 'ieee-p1363' }, signature)) stop('the signature is wrong.')
   const installer = join(out, file), list = join(out, name)
@@ -157,17 +162,17 @@ if (args[0] === 'key') {
   // The file of each platform, and what its first bytes must be.
   const gzip = (b) => b[0] === 0x1f && b[1] === 0x8b
   const kinds = [
-    ['windows-x64', `Savrion-${version}-setup.exe`, (b) => b[0] === 0x4d && b[1] === 0x5a],
-    ['macos-arm64', 'Savrion-macos-arm64.tar.gz', gzip],
-    ['macos-x64', 'Savrion-macos-x64.tar.gz', gzip],
-    ['linux-x64', 'Savrion-linux-x64.tar.gz', gzip],
+    ['windows-x64', `Jetto-${version}-setup.exe`, (b) => b[0] === 0x4d && b[1] === 0x5a],
+    ['macos-arm64', 'Jetto-macos-arm64.tar.gz', gzip],
+    ['macos-x64', 'Jetto-macos-x64.tar.gz', gzip],
+    ['linux-x64', 'Jetto-linux-x64.tar.gz', gzip],
     // An ELF program with the AppImage mark "AI" 2 at byte 8.
-    ['linux-x64-appimage', 'Savrion-linux-x64.AppImage', (b) => b.readUInt32BE(0) === 0x7f454c46 && b[8] === 0x41 && b[9] === 0x49 && b[10] === 2],
-    // An ar archive whose first member is debian-binary: savrion_<version>_amd64.deb from the Linux build, renamed.
-    ['linux-x64-deb', 'Savrion-linux-x64.deb', (b) => b.toString('latin1', 0, 21) === '!<arch>\ndebian-binary'],
+    ['linux-x64-appimage', 'Jetto-linux-x64.AppImage', (b) => b.readUInt32BE(0) === 0x7f454c46 && b[8] === 0x41 && b[9] === 0x49 && b[10] === 2],
+    // An ar archive whose first member is debian-binary: jetto_<version>_amd64.deb from the Linux build, renamed.
+    ['linux-x64-deb', 'Jetto-linux-x64.deb', (b) => b.toString('latin1', 0, 21) === '!<arch>\ndebian-binary'],
   ]
   const names = readdirSync(folder)
-  const stray = names.filter((n) => /^Savrion-.*(\.exe|\.tar\.gz|\.AppImage|\.deb)$/.test(n) && !kinds.some((k) => k[1] === n))
+  const stray = names.filter((n) => /^Jetto-.*(\.exe|\.tar\.gz|\.AppImage|\.deb)$/.test(n) && !kinds.some((k) => k[1] === n))
   if (stray.length) stop(`${stray.join(', ')} isn’t a file of version ${version}. Check out the release commit, or remove it from ${folder}.`)
   const found = kinds.filter(([, file]) => names.includes(file) && statSync(join(folder, file)).isFile())
   if (!found.length) stop(`${folder} has none of the files of version ${version}.`)
@@ -201,6 +206,10 @@ if (args[0] === 'key') {
   const hex = args[1] ?? '', text = readFileSync(source, 'utf8')
   try { if (!/^[0-9a-f]{128}$/.test(hex)) throw 0; opened(hex) } catch { stop('this isn’t the public half of a key. It has 128 letters and digits.') }
   if (hex === OLD) stop('this is the first key.')
+  if (!OLD && text.includes(NONE)) {
+    writeFileSync(source, text.replace(NONE, () => `const KEYS: &[&str] = &[\n    "${hex}",\n];`))
+    console.log(`The next version trusts only ${hex}\nSet RELEASES beside it too, and REPO in ui/src/repo.ts.`); process.exit(0)
+  }
   // A third key needs a third name for its lists.
   if (KEYS.exec(text)?.[2] !== OLD || LIST.exec(text)?.[2] !== '.txt') stop('source.rs doesn’t have the first key anymore.')
   writeFileSync(source, text.replace(KEYS, (_, a, b, c) => a + hex + c).replace(LIST, (_, a, b, c) => a + '.2.txt' + c))

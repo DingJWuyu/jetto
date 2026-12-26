@@ -16,7 +16,7 @@ await withEdge(async p => {
   }
   await p.size(1440,900)
   await p.open('?full&still&judged')
-  await until(p, 'window.savrionDemo && document.querySelector(".box textarea")', 'demo')
+  await until(p, 'window.jettoDemo && document.querySelector(".box textarea")', 'demo')
   await p.run(() => [...document.querySelectorAll('.side-b .nav')].at(-1).click())
   await click('.side-l .nav', 'Agents and models')
   await until(p, 'document.querySelector(".agent-choice")', 'more')

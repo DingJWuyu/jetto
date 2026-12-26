@@ -16,7 +16,7 @@ export const skinNames: Record<Theme, string> = { system, dark: 'Dark', light: '
 const lines: Record<Skin, string> = { dark: '#33363B', light: '#CDD0D5', black: '#2A2C30', nebula: '#3B3257', fjord: '#2C434F', moss: '#35463A', paper: '#CFC8BA' }
 /// The light behind the little window: a theme with a colour of its own shows that one, the others show yours.
 const glow: Partial<Record<Skin, string>> = { nebula: '#8A4FD8', fjord: '#2C93B8', moss: '#4E9A62', paper: '#E0A36A' }
-/// Savrion in this theme, small: a corner of its window, with the sidebar, a message, an answer and the box.
+/// Jetto in this theme, small: a corner of its window, with the sidebar, a message, an answer and the box.
 const Mini = ({ of, half }: { of: Skin; half?: boolean }) => {
   const { bg: side, p: page, f: box, t: text } = grounds[of], line = lines[of], light = of === 'light' || of === 'paper'
   const bar = (width: string, background: string, i: number) => <i key={i} style={{ width, background }} />

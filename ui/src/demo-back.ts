@@ -54,7 +54,7 @@ export function backDemo(k: Kit) {
         k.ev(n, { type: 'chat.branched', data: { task: t.id, title: t.title } }); k.set(n, {})
         return { is: 'task', task: structuredClone(n) }
       }
-      case 'task.handover': { await k.wait(150); const l = k.events.get(t.chat)!.filter((e) => e.type === 'message.user'), f = k.files.get(t.id) ?? []; return { is: 'text', text: `Savrion moved this task to you. Another agent worked on it until now.\n\nWhat the user asked, in their own words:\n\n${l.map((e, i) => `${i + 1}. ${(e as Event & { type: 'message.user' }).data.text}`).join('\n')}\n\nFiles that were changed:\n\n${f.map((x) => `- ${x.path}`).join('\n')}\n` } }
+      case 'task.handover': { await k.wait(150); const l = k.events.get(t.chat)!.filter((e) => e.type === 'message.user'), f = k.files.get(t.id) ?? []; return { is: 'text', text: `Jetto moved this task to you. Another agent worked on it until now.\n\nWhat the user asked, in their own words:\n\n${l.map((e, i) => `${i + 1}. ${(e as Event & { type: 'message.user' }).data.text}`).join('\n')}\n\nFiles that were changed:\n\n${f.map((x) => `- ${x.path}`).join('\n')}\n` } }
       case 'task.goes_on': {
         const full = t.state === 'failed' && t.problem?.kind === 'plan_limit', two = new Date(Date.now() + 2 * 3.6e6).toISOString()
         k.set(t, { goes_on: r.args.on ? { at: full ? two : null } : null }); return { is: 'task', task: structuredClone(t) }

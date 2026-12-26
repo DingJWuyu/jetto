@@ -74,7 +74,7 @@ async function onLinux({ program, pids, said, env }) {
   for (const t = Date.now(); ; await sleep(100)) { if (gone) throw new Error(`WebKitWebDriver didn't start: ${gone.message}`); try { if ((await ask(at, 'GET', '/status')).ready) break } catch { /* not yet */ } if (Date.now() - t > 20_000) throw new Error('WebKitWebDriver gave no answer') }
   const page = await driven(at, program), [pid] = pids(); if (!pid) throw new Error('the window has no process')
   // The test asks for a window that leaves the focus alone. A user has it, and WebKit gives some events only then.
-  const front = spawnSync('xdotool', ['search', '--all', '--onlyvisible', '--pid', String(pid), '--name', '^Savrion$', 'windowactivate'], { encoding: 'utf8', timeout: 5000 })
+  const front = spawnSync('xdotool', ['search', '--all', '--onlyvisible', '--pid', String(pid), '--name', '^Jetto$', 'windowactivate'], { encoding: 'utf8', timeout: 5000 })
   if (front.status !== 0) console.log(`     The window didn't get the focus: ${front.error?.message ?? (front.stderr.trim() || 'xdotool found no window')}`)
   return { child: driver, pid, page }
 }
@@ -117,9 +117,9 @@ export function passed(socket) {
   return page
 }
 async function onMac({ program, top, said, env }) {
-  const way = join(top, 'drive'), drive = process.env.SAVRION_DRIVE_LIBRARY; if (!drive || !existsSync(drive)) throw new Error('SAVRION_DRIVE_LIBRARY names no library. See ui/test/window/mac-drive.m')
+  const way = join(top, 'drive'), drive = process.env.JETTO_DRIVE_LIBRARY; if (!drive || !existsSync(drive)) throw new Error('JETTO_DRIVE_LIBRARY names no library. See ui/test/window/mac-drive.m')
   rmSync(way, { force: true }); const fd = openSync(said, 'a')
-  const child = spawn(program, ['--fake'], { stdio: ['ignore', fd, fd], env: { ...env, DYLD_INSERT_LIBRARIES: drive, SAVRION_DRIVE: way } }); closeSync(fd)
+  const child = spawn(program, ['--fake'], { stdio: ['ignore', fd, fd], env: { ...env, DYLD_INSERT_LIBRARIES: drive, JETTO_DRIVE: way } }); closeSync(fd)
   let gone = null; child.once('error', (e) => { gone = e.message }); child.once('exit', (c, s) => { gone = `ended with ${c ?? s}` })
   for (const t = Date.now(); ; await sleep(100)) {
     if (gone) throw new Error(`the window ${gone}`)
@@ -139,8 +139,8 @@ export async function openWebkit(how) {
 }
 /// The copy of a test in `bin`.
 export async function startWebkit(how) {
-  const got = await openWebkit({ ...how, program: join(how.bin, 'savrion'), pids: () => idsOf(how.bin, 'savrion') }), { child } = got, kill = child.kill.bind(child)
-  child.kill = () => { kill('SIGKILL'); return endOf(how.bin, ['savrion']) }
+  const got = await openWebkit({ ...how, program: join(how.bin, 'jetto'), pids: () => idsOf(how.bin, 'jetto') }), { child } = got, kill = child.kill.bind(child)
+  child.kill = () => { kill('SIGKILL'); return endOf(how.bin, ['jetto']) }
   return got
 }
 /// The ids of this program of this test, by the whole path in its own temporary folder. One that ended but wasn't asked for its
@@ -152,7 +152,7 @@ export function idsOf(bin, name) {
 }
 /// Holds a program of this test, or lets it go on. Never another one.
 export function hold(bin, pid, how) {
-  if (!['savrion', 'savrion-engine'].some((n) => idsOf(bin, n).includes(pid))) throw new Error(`${pid} is no program of this test`)
+  if (!['jetto', 'jetto-engine'].some((n) => idsOf(bin, n).includes(pid))) throw new Error(`${pid} is no program of this test`)
   process.kill(pid, how === 'suspend' ? 'SIGSTOP' : 'SIGCONT')
 }
 function endOf(bin, names) {
@@ -165,4 +165,4 @@ export function screen(file) {
   if (r.status !== 0) throw new Error(`no picture of the screen: ${r.error?.message ?? r.stderr.trim()}`)
 }
 /// The window first, because it starts its engine again.
-export function endWebkit(bin, child) { try { child?.kill() } catch { /* gone */ } endOf(bin, ['savrion', 'savrion-engine']) }
+export function endWebkit(bin, child) { try { child?.kill() } catch { /* gone */ } endOf(bin, ['jetto', 'jetto-engine']) }

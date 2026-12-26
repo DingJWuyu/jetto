@@ -9,11 +9,11 @@ use std::os::unix::fs::{DirBuilderExt, MetadataExt, OpenOptionsExt};
 use std::path::{Component, Path, PathBuf};
 
 const HEAD: &str = concat!(
-    "[Desktop Entry]\nType=Application\nName=Savrion\n",
-    "Terminal=false\nX-Savrion-Managed=true\nExec="
+    "[Desktop Entry]\nType=Application\nName=Jetto\n",
+    "Terminal=false\nX-Jetto-Managed=true\nExec="
 );
 const OTHER: &str = "Check your desktop’s Startup Applications. Another entry is already there.";
-const UNSAFE: &str = "Savrion can’t safely use this folder for sign-in.";
+const UNSAFE: &str = "Jetto can’t safely use this folder for sign-in.";
 
 /// The folder with the settings of the user, and whether this is an AppImage. That one is a file that people move, so its entry
 /// follows it.
@@ -139,7 +139,7 @@ fn check_program(line: &str, image: bool) -> io::Result<()> {
 
 impl Entry {
     fn path(&self) -> PathBuf {
-        self.0.join("autostart/dev.savrion.desktop")
+        self.0.join("autostart/dev.jetto.desktop")
     }
 
     fn folder(&self, create: bool) -> io::Result<()> {
@@ -241,7 +241,7 @@ mod tests {
     // Empty files stand in for the executable. Nothing here launches a program.
     fn program(dir: &Path) -> PathBuf {
         fs::set_permissions(dir, fs::Permissions::from_mode(0o700)).unwrap();
-        let exe = dir.join("Savrion café & apps/savrion");
+        let exe = dir.join("Jetto café & apps/jetto");
         fs::DirBuilder::new()
             .mode(0o700)
             .create(exe.parent().unwrap())
@@ -351,7 +351,7 @@ mod tests {
         set(&k, &first, true).unwrap();
         assert_eq!(k.line().unwrap(), line(&first));
         // Another one leaves it alone while this one is there. When it was moved, the entry follows.
-        let moved = dir.path().join("Savrion.AppImage");
+        let moved = dir.path().join("Jetto.AppImage");
         fs::copy(&first, &moved).unwrap();
         follow(&k, &moved);
         assert_eq!(k.line().unwrap(), line(&first));
@@ -368,15 +368,15 @@ mod tests {
     #[test]
     fn only_the_appimage_that_this_program_runs_from_counts() {
         let dir = tempfile::tempdir().unwrap();
-        let file = dir.path().join("Savrion.AppImage");
+        let file = dir.path().join("Jetto.AppImage");
         fs::write(&file, "").unwrap();
         let mount = Path::new("/tmp/.mount_Savrio1");
-        let inside = mount.join("usr/lib/savrion/savrion");
+        let inside = mount.join("usr/lib/jetto/jetto");
         let of = |exe: &Path, file: &Path| image(exe, file.into(), mount);
         assert_eq!(of(&inside, &file), Some(file.clone()));
-        // A terminal that is an AppImage started an installed Savrion.
-        assert_eq!(of(Path::new("/opt/savrion/savrion"), &file), None);
-        assert_eq!(of(&inside, Path::new("Savrion.AppImage")), None);
+        // A terminal that is an AppImage started an installed Jetto.
+        assert_eq!(of(Path::new("/opt/jetto/jetto"), &file), None);
+        assert_eq!(of(&inside, Path::new("Jetto.AppImage")), None);
         assert_eq!(of(&inside, &dir.path().join("gone")), None);
     }
 
@@ -408,7 +408,7 @@ mod tests {
         assert!(on(&k));
         let path = k.path();
         let exact = format!(
-            "[Desktop Entry]\nType=Application\nName=Savrion\nTerminal=false\nX-Savrion-Managed=true\nExec=\"{}\" --tray\n",
+            "[Desktop Entry]\nType=Application\nName=Jetto\nTerminal=false\nX-Jetto-Managed=true\nExec=\"{}\" --tray\n",
             exe.display()
         );
         assert_eq!(fs::read_to_string(&path).unwrap(), exact);
@@ -440,7 +440,7 @@ mod tests {
             "/a\\b",
             "/a$b",
             "/a`b",
-            "/tmp/.mount_test/usr/bin/savrion",
+            "/tmp/.mount_test/usr/bin/jetto",
         ] {
             assert!(executable(&line(Path::new(bad))).is_none());
             assert!(set(&k, Path::new(bad), true).is_err(), "{bad:?}");

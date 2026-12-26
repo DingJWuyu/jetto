@@ -84,7 +84,7 @@ impl<'a> Titles<'a> {
 /// Files that don't come along, by why.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Skipped {
-    /// Savrion made them: they are here already.
+    /// Jetto made them: they are here already.
     pub ours: u32,
     /// Nothing was said in them.
     pub empty: u32,

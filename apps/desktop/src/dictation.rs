@@ -162,7 +162,7 @@ struct Inner {
     asked: BTreeMap<String, Instant>,
     /// How often the page of a window went: it was closed, read again or crashed.
     gone: BTreeMap<String, u64>,
-    /// Savrion ends, so nothing begins anymore.
+    /// Jetto ends, so nothing begins anymore.
     over: bool,
 }
 
@@ -184,9 +184,9 @@ fn program() -> Option<PathBuf> {
         return None;
     }
     let name = if cfg!(windows) {
-        "savrion-dictation.exe"
+        "jetto-dictation.exe"
     } else {
-        "savrion-dictation"
+        "jetto-dictation"
     };
     let program = std::env::current_exe().ok()?.with_file_name(name);
     program.is_file().then_some(program)
@@ -234,7 +234,7 @@ fn fetch(
 ) -> Result<(), Option<Trouble>> {
     fs::create_dir_all(folder).map_err(unsaved)?;
     let part = folder.join(format!("{}.part", m.file));
-    // Of a download that never ended, because Savrion was closed.
+    // Of a download that never ended, because Jetto was closed.
     let _ = fs::remove_file(&part);
     if here::free(folder).is_some_and(|free| free < m.size + SPARE) {
         return Err(Some(Trouble::Room));
@@ -382,7 +382,7 @@ impl Dictation {
         }
     }
 
-    /// Savrion quits. The program also sees by itself that its input closed, and that is what ends it when Savrion crashes.
+    /// Jetto quits. The program also sees by itself that its input closed, and that is what ends it when Jetto crashes.
     pub fn quit(&self) {
         self.now().over = true;
         self.stop.store(true, Ordering::SeqCst);
@@ -430,7 +430,7 @@ pub fn allow<R: tauri::Runtime>(page: &Webview<R>, kind: PermissionKind) -> Perm
         return PermissionResponse::Default;
     }
     // A test never opens the real microphone.
-    let test = std::env::var_os("SAVRION_POS").is_some();
+    let test = std::env::var_os("JETTO_POS").is_some();
     let d = page.app_handle().state::<Dictation>();
     match d.pressed(page.label(), Instant::now()) && !test {
         true => PermissionResponse::Allow,
@@ -826,7 +826,7 @@ mod tests {
         // The new page can speak again.
         let (three, pid) = begin("chat-1");
         d.put(three, d.gone("chat-1")).unwrap();
-        // Savrion quits, and nothing begins after that.
+        // Jetto quits, and nothing begins after that.
         d.quit();
         assert!(!runs(pid));
         let (four, pid) = begin("main");

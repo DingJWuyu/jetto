@@ -63,4 +63,4 @@ export function LimitActs({ task: t }: { task: Task }) {
   return <><Reset task={t} />{at ? <B k="gho" off={wait} onClick={() => once(() => setGoesOn(t, false))}>Don’t go on by itself</B> : <B icon="clock" off={wait} onClick={() => once(() => setGoesOn(t, true))}>Go on when it starts again</B>}
     <B icon="bot" aria-haspopup="dialog" onClick={() => going.set({ is: 'hand', task: t.id })}>Hand over</B></>
 }
-export const limitWords = (t: Task) => (t.goes_on?.at ? `${agentName(t.agent)} goes on by itself at ${clock(t.goes_on.at)}, also when you restart Savrion. ` : '')
+export const limitWords = (t: Task) => (t.goes_on?.at ? `${agentName(t.agent)} goes on by itself at ${clock(t.goes_on.at)}, also when you restart Jetto. ` : '')

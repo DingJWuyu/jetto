@@ -1,9 +1,9 @@
 //! Quit in the Dock, and signing out, restarting or shutting down. macOS calls `terminate:` for all of these, and without an
-//! answer from us it ends Savrion at once: no question about agents that work, no look at what wasn't saved.
+//! answer from us it ends Jetto at once: no question about agents that work, no look at what wasn't saved.
 //!
-//! **Quit** gets a no, and then goes the way of Cmd Q (`quit` in shell.rs), which ends Savrion itself after its questions.
+//! **Quit** gets a no, and then goes the way of Cmd Q (`quit` in shell.rs), which ends Jetto itself after its questions.
 //! **The end of the session** can't get a no first, because that stops the whole Mac from shutting down. It gets "later", the
-//! drafts are saved, and only when agents work there is a question. Savrion always answers within [`PATIENCE`], and then it's yes:
+//! drafts are saved, and only when agents work there is a question. Jetto always answers within [`PATIENCE`], and then it's yes:
 //! somebody who walked away wanted the Mac off.
 
 use crate::link::Link;
@@ -17,11 +17,11 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 use tauri::{AppHandle, Manager};
 
-/// Shorter than macOS waits before it says that Savrion stopped it from shutting down.
+/// Shorter than macOS waits before it says that Jetto stopped it from shutting down.
 const PATIENCE: Duration = Duration::from_secs(25);
 
 static APP: OnceLock<AppHandle> = OnceLock::new();
-/// Savrion ends by its own choice now, so nothing is asked anymore.
+/// Jetto ends by its own choice now, so nothing is asked anymore.
 static ENDS: AtomicBool = AtomicBool::new(false);
 /// macOS waits for an answer.
 static WAITS: AtomicBool = AtomicBool::new(false);
@@ -137,7 +137,7 @@ fn before_the_end(app: AppHandle) {
             .message(format!(
                 "{busy}\n\nThis Mac is about to sign out or turn off, and that stops them. Without an answer it goes on in a moment."
             ))
-            .title("Savrion")
+            .title("Jetto")
             .buttons(MessageDialogButtons::OkCancelCustom(
                 "Stop them".into(),
                 "Stay signed in".into(),

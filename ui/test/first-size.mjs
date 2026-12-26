@@ -12,7 +12,7 @@ import { build, createLogger } from 'vite'
 const BUDGET = 150
 
 test(`the script of the first screen stays under ${BUDGET} KB compressed`, async () => {
-  const built = mkdtempSync(join(tmpdir(), 'savrion-size-')), said = [], quiet = createLogger('silent')
+  const built = mkdtempSync(join(tmpdir(), 'jetto-size-')), said = [], quiet = createLogger('silent')
   try {
     await build({ root: join(import.meta.dirname, '..'), logLevel: 'info', customLogger: { ...quiet, info: (m) => { said.push(m) } }, build: { outDir: built, emptyOutDir: true } })
     const main = readdirSync(join(built, 'assets')).find((f) => /^index-.*\.js$/.test(f))

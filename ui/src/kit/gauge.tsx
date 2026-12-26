@@ -2,7 +2,7 @@ import { type CSSProperties, useId } from 'react'
 import { cx } from './kit'
 import './gauge.css'
 
-/// How much of a plan is used: an arc with a round end on a soft track. Calm in the colour of Savrion while there is room, amber
+/// How much of a plan is used: an arc with a round end on a soft track. Calm in the colour of Jetto while there is room, amber
 /// from 85%, where the rest of the app calls it tight, and red when it is gone. Violet and amber never mix: halfway that is pink. A new number fills in. Null: not known, a grey dash.
 /// On its own, apart from the marks of tasks, so it can stay or go by itself.
 export const Gauge = ({ p, z = 16 }: { p: number | null; z?: number }) => {

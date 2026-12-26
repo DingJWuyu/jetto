@@ -58,7 +58,7 @@ impl Worker {
         self.work_alone(work, move |r| Done::Planned(to, at, only, r));
     }
 
-    /// Nothing changed yet. From here on it's done, also when Savrion stops halfway.
+    /// Nothing changed yet. From here on it's done, also when Jetto stops halfway.
     pub(super) fn planned(
         &mut self,
         to: Asker,
@@ -103,7 +103,7 @@ impl Worker {
                     Some(to) => to.reply(Err(p)),
                     None => {
                         let text = format!(
-                            "Savrion stopped while it put files back, and couldn't finish that. {}",
+                            "Jetto stopped while it put files back, and couldn't finish that. {}",
                             p.text
                         );
                         self.add(None, Body::Note { text });
@@ -112,7 +112,7 @@ impl Worker {
                 return;
             }
         };
-        // Savrion can also have stopped after it wrote the line, or after the first of the two.
+        // Jetto can also have stopped after it wrote the line, or after the first of the two.
         let (line, snapshot) = match &to {
             Some(_) => (false, false),
             None => told(&self.e, &self.task.chat, &commit),
@@ -151,7 +151,7 @@ impl Before {
     }
 }
 
-/// The Undo that `from` is the moment just before of. One of an older Savrion has no snapshot after it. Then it isn't known what
+/// The Undo that `from` is the moment just before of. One of an older Jetto has no snapshot after it. Then it isn't known what
 /// changed since, and all of it goes back to that moment.
 fn before(e: &Engine, task: &Task, from: &str) -> Result<Option<Before>, Problem> {
     let (events, _) = e.store.read(&task.chat, None, u32::MAX).map_err(disk)?;
@@ -181,7 +181,7 @@ fn told(e: &Engine, chat: &Id, commit: &str) -> (bool, bool) {
     (line.is_some(), line.and_then(after).is_some_and(snapshot))
 }
 
-/// Changes the files. `commit`: how they are now, or were when Savrion stopped halfway (`again`). Gives how they are after it.
+/// Changes the files. `commit`: how they are now, or were when Jetto stopped halfway (`again`). Gives how they are after it.
 /// When it can't be finished, everything goes back to how it was.
 pub(super) fn go(
     e: &Engine,

@@ -3,7 +3,7 @@
 //! `nofolder`, `drops` (the connection breaks halfway a turn), `busy` (the first turn of Codex doesn't end) and `slowly` (it
 //! takes a second to get there). On those two Codex says what it may do. Any other name works.
 //!
-//! It refuses to work when Savrion forgot one of the options that keep this safe, or put a name anywhere but after `--`.
+//! It refuses to work when Jetto forgot one of the options that keep this safe, or put a name anywhere but after `--`.
 
 use serde_json::{Value, json};
 use std::io::{BufRead, Read, Write};
@@ -66,26 +66,26 @@ fn main() {
     }
     println!("Welcome to {host}! 3 updates can be installed.");
     if host == "nofolder" {
-        return println!("SAVRION folder");
+        return println!("JETTO folder");
     }
     if line.contains("uname -s") {
-        println!("SAVRION go /home/me\nsystem Linux");
+        println!("JETTO go /home/me\nsystem Linux");
         if host != "empty" {
             println!("claude 2.1.350 (Claude Code)\ncodex codex-cli 0.179.0");
         }
         return;
     }
     if line.contains("pwd -P") {
-        print!("SAVRION go /home/me\n/home/me/work\0shop\0it's mine\0");
+        print!("JETTO go /home/me\n/home/me/work\0shop\0it's mine\0");
         return;
     }
     if host == "empty" {
-        return println!("SAVRION none");
+        return println!("JETTO none");
     }
     if host == "slowly" {
         std::thread::sleep(std::time::Duration::from_secs(1));
     }
-    println!("SAVRION go /home/me");
+    println!("JETTO go /home/me");
     if line.contains("exec 'codex'") {
         codex(&line, &host)
     } else {

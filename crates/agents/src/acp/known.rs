@@ -1,4 +1,4 @@
-//! Agents that Savrion knows by name: each with the command that starts it in the Agent Client Protocol, and what is known
+//! Agents that Jetto knows by name: each with the command that starts it in the Agent Client Protocol, and what is known
 //! about whether it asks before a step. Researched on 20 December 2026; see docs/guide/agents.md for the sources.
 //!
 //! Only a look on the disk finds them. Nothing of them is started here.
@@ -7,7 +7,7 @@ use super::own::{find_now, words};
 use protocol::{AsksFirst, KnownAgent};
 use std::path::Path;
 
-/// One agent that Savrion knows.
+/// One agent that Jetto knows.
 pub struct Known {
     /// Also the name of its logo in the window.
     pub id: &'static str,
@@ -25,12 +25,12 @@ pub struct Known {
     pub speaks: Speaks,
 }
 
-/// How Savrion talks with it.
+/// How Jetto talks with it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Speaks {
     /// The Agent Client Protocol, as its own program speaks it.
     Acp,
-    /// Aider has no ACP. Savrion starts `aider --message` for each message and reads what it prints: see `aider.rs`.
+    /// Aider has no ACP. Jetto starts `aider --message` for each message and reads what it prints: see `aider.rs`.
     Aider,
 }
 
@@ -178,7 +178,7 @@ pub const ALL: &[Known] = &[
         "Kilo Code CLI",
         "kilo",
         &["acp"],
-        // Its own settings let it write and run commands without asking, and Savrion's ask rules are OpenCode's names.
+        // Its own settings let it write and run commands without asking, and Jetto's ask rules are OpenCode's names.
         // Seen in a real turn with 7.10.0.
         No,
         Some("npm i -g @kilocode/cli"),
@@ -462,8 +462,8 @@ pub fn of(command: &str) -> Option<&'static Known> {
     })
 }
 
-/// All that Savrion knows, and whether each is on this computer. Only looks in the folders where programs are; starts
-/// nothing. `really`: false finds nothing, for a pretend Savrion.
+/// All that Jetto knows, and whether each is on this computer. Only looks in the folders where programs are; starts
+/// nothing. `really`: false finds nothing, for a pretend Jetto.
 pub fn look(really: bool) -> Vec<KnownAgent> {
     if really {
         computer::refresh();

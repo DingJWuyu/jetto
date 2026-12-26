@@ -3,7 +3,7 @@
 
 use super::{Shell, Why};
 
-pub const UNREAD: Why = "Savrion can’t fully read this command.";
+pub const UNREAD: Why = "Jetto can’t fully read this command.";
 pub const FILLED: Why = "Part of it is only filled in while it runs.";
 pub const LOOKS: Why = "It has letters that can look like others.";
 const BACKGROUND: Why = "Part of it goes on in the background.";

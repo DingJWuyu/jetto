@@ -1,4 +1,4 @@
-//! The system Quit item calls terminate: directly, skipping Savrion's busy-agent check.
+//! The system Quit item calls terminate: directly, skipping Jetto's busy-agent check.
 //!
 //! New Task and Settings have the keys of a Mac. The page gets a key first, and only what it leaves comes to the menu, so
 //! nothing happens twice.
@@ -35,7 +35,7 @@ pub fn install(builder: Builder<Wry>) -> Builder<Wry> {
                 crate::shell::show(app);
                 "main".into()
             });
-            let _ = app.emit_to(at.as_str(), "savrion-go", go);
+            let _ = app.emit_to(at.as_str(), "jetto-go", go);
         }
     })
 }
@@ -60,7 +60,7 @@ fn menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
     };
     let application = Submenu::with_items(
         app,
-        "Savrion",
+        "Jetto",
         true,
         &[
             &Native::about(app, None, Some(about))?,
@@ -73,7 +73,7 @@ fn menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
             &Native::hide_others(app, None)?,
             &Native::show_all(app, None)?,
             &Native::separator(app)?,
-            &MenuItem::with_id(app, QUIT, "Quit Savrion", true, Some("Cmd+Q"))?,
+            &MenuItem::with_id(app, QUIT, "Quit Jetto", true, Some("Cmd+Q"))?,
         ],
     )?;
     menu.remove_at(0)?;

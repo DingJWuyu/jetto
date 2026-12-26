@@ -4,7 +4,7 @@
 use crate::engine::Engine;
 use protocol::*;
 
-/// An automation that starts within this time has to find Savrion there.
+/// An automation that starts within this time has to find Jetto there.
 const SOON: u64 = 5 * 60_000;
 
 pub fn calm(e: &Engine) -> Calm {

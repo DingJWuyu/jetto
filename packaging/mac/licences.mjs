@@ -89,7 +89,7 @@ function collect(graph, add) {
   const packages = new Map(graph.packages.map(p => [p.id, p]))
   const nodes = new Map(graph.resolve.nodes.map(n => [n.id, n]))
   const local = new Set(graph.workspace_members)
-  const todo = ['engine','savrion','dictation'].map(name => graph.workspace_members.find(id => packages.get(id)?.name === name))
+  const todo = ['engine','jetto','dictation'].map(name => graph.workspace_members.find(id => packages.get(id)?.name === name))
   const seen = new Set(), found = new Set()
   while (todo.length) {
     const id = todo.pop()

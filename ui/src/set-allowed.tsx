@@ -77,7 +77,7 @@ export function Allowed() {
       })}
       <More t="How this list works">
         {all.length > 0 && <p>Only exactly these. A command asks again when the file that says what it does has changed, such as package.json.</p>}
-        <p>Only you can add one, with the answer to a question. An agent can’t write in this list or ask for a place in it. Deleting a project, pushing, installing something new and commands that Savrion can’t fully read ask each time, except with Full access.</p>
+        <p>Only you can add one, with the answer to a question. An agent can’t write in this list or ask for a place in it. Deleting a project, pushing, installing something new and commands that Jetto can’t fully read ask each time, except with Full access.</p>
       </More>
     </Block>
     <Waits />

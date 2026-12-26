@@ -50,7 +50,7 @@ type Act = {
 function ItemSwitch({ it, act, label }: { it: m.Item; act: Act; label?: string }) {
   const sw = m.switchable(it), on = m.itemOn(it), p = act.pending.get(it.key)
   if (!sw.length) return <span className="pl-no" />
-  return <span className={cx('pl-sw', act.pending.has(it.key) && 'wait')} aria-busy={act.pending.has(it.key) || undefined} title="Off: Savrion starts agents without it. Outside Savrion nothing changes.">
+  return <span className={cx('pl-sw', act.pending.has(it.key) && 'wait')} aria-busy={act.pending.has(it.key) || undefined} title="Off: Jetto starts agents without it. Outside Jetto nothing changes.">
     <Switch label={label ?? `${shownName(it.name)}${act.project ? ` in ${act.where}` : ''}`} on={typeof p === 'boolean' ? p : on} set={(to) => act.turn(it.key, sw, to)} />
   </span>
 }
@@ -90,7 +90,7 @@ function Row({ it, act, i }: { it: m.Item; act: Act; i: number }) {
   </div>
 }
 
-/// A connection of your Claude account is signed in on Anthropic's own page. Coming back to Savrion looks at it again.
+/// A connection of your Claude account is signed in on Anthropic's own page. Coming back to Jetto looks at it again.
 let looked: (() => void) | null = null
 const SignIn = ({ it, act, h, k }: { it: m.Item; act: Act; h?: number; k?: 'gho' }) => <B k={k} h={h} icon="external-link" title="Opens your connections on claude.ai in your browser" aria-label={`Sign in: ${shownName(it.name)}`} onClick={() => {
   shell()?.openUrl('https://claude.ai/customize/connectors')
@@ -205,7 +205,7 @@ function Detail({ it, items, act, more }: { it: m.Item; items: m.Item[]; act: Ac
       ?? inner.map((x) => ({ name: shownName(x.name), about: shownName(x.about), kind: m.kindWord[x.kind][0], x }))
     : []
   const tools = more?.tools ?? [], shownTools = allTools || tools.length <= FEW_TOOLS + 2 ? tools : tools.slice(0, FEW_TOOLS)
-  // What of a plugin runs as a program: its apps (MCP servers), and its hooks where Savrion lets them run.
+  // What of a plugin runs as a program: its apps (MCP servers), and its hooks where Jetto lets them run.
   const n = (k: m.Does['kind']) => more?.does?.filter((d) => d.kind === k).length ?? it.brings.filter((b) => b.includes(k)).reduce((a, b) => a + (parseInt(b) || 1), 0)
   const progs = n('server') && `Its ${n('server') > 1 ? 'apps run' : 'app runs'} with your rights: your files, your programs and the internet.`, hooks = n('hook')
   const canDo = does.length > 0 || tools.length > 0 || it.kind === 'skill' || (it.kind === 'plugin' && it.brings.length > 0)
@@ -245,22 +245,22 @@ function Detail({ it, items, act, more }: { it: m.Item; items: m.Item[]; act: Ac
           <Failed f={act.failed.get(key)} name={`${name} in ${m.nameOf(a)}`} /></div>
       })}
       {missing.map((a) => <div key={a} className="pl-agent none"><AgentLogo a={a} z={20} /><span><b>{m.nameOf(a)}</b><small>{it.kind === 'server' && runs.length ? 'Add it from a link to give it to both' : `Doesn’t have this ${m.kindWord[it.kind][0].replace(/^[A-Z](?![A-Z])/, (c) => c.toLowerCase())}`}</small></span><span className="pl-v">Not added</span></div>)}
-      {ag.length > 1 && it.parts.length === 1 && sw.length > 0 && <p className="pl-note">One switch for both agents: Savrion can’t give it to one of them only yet.</p>}
+      {ag.length > 1 && it.parts.length === 1 && sw.length > 0 && <p className="pl-note">One switch for both agents: Jetto can’t give it to one of them only yet.</p>}
       {why.map((w) => <p key={w} className="pl-note">{w}</p>)}
     </Sec>
 
     <Sec t="What it can reach">
       {local.length > 0 && <Ln t="Runs on this computer" note="With your rights: your files, your programs and the internet. Keep it only if you trust who made it." />}
       {online.map((r) => <Ln key={r} t={`Connects to ${host(r)}`} note="What an agent asks it goes to that website, and the answers come back into the chat." />)}
-      {signed.length > 0 && <Ln t="Your sign-in" note={`Kept by ${m.both(signed.map((x) => x.agent))}. Savrion doesn’t have it.`} />}
+      {signed.length > 0 && <Ln t="Your sign-in" note={`Kept by ${m.both(signed.map((x) => x.agent))}. Jetto doesn’t have it.`} />}
       {account && <Ln t="Online, through your Claude account" note="What an agent asks it goes through Claude to that service." />}
       {it.kind === 'skill' && <Ln t="Only text that agents read" note="It goes to the model with your messages. Anything it tells an agent to run still follows your permissions." />}
-      {/* Savrion starts Claude with its hooks off (claude.rs), and Codex only runs those of a plugin that were trusted there (codex.rs). */}
-      {hooks > 0 && ag.includes('claude') && <Ln t={`Its ${hooks > 1 ? 'hooks don’t' : 'hook doesn’t'} run in Claude Code here`} note="Savrion starts Claude Code with hooks off, so that only you answer its questions." />}
+      {/* Jetto starts Claude with its hooks off (claude.rs), and Codex only runs those of a plugin that were trusted there (codex.rs). */}
+      {hooks > 0 && ag.includes('claude') && <Ln t={`Its ${hooks > 1 ? 'hooks don’t' : 'hook doesn’t'} run in Claude Code here`} note="Jetto starts Claude Code with hooks off, so that only you answer its questions." />}
       {hooks > 0 && ag.includes('codex') && <Ln t={`Codex runs its ${hooks > 1 ? 'hooks' : 'hook'} only after you trust ${hooks > 1 ? 'them' : 'it'} in Codex`} note="Then with your rights: your files, your programs and the internet." />}
       {it.kind === 'plugin' && (progs ? <Ln t="Runs programs on this computer" note={`${progs} ${hooks ? '' : 'The rest is text that goes to the model with your messages.'}`} />
         : <Ln t={hooks ? 'The rest is text that agents read' : 'Only text that agents read'} note="It goes to the model with your messages. Anything it tells an agent to run still follows your permissions." />)}
-      {names.length > 0 && <Ln t={<>Reads {names.map((n, i) => <span key={n}>{i > 0 && ', '}<code>{shownName(n)}</code></span>)}</>} note="From this computer when it starts. Savrion keeps only the names." />}
+      {names.length > 0 && <Ln t={<>Reads {names.map((n, i) => <span key={n}>{i > 0 && ', '}<code>{shownName(n)}</code></span>)}</>} note="From this computer when it starts. Jetto keeps only the names." />}
       <Ln t="Permissions" note={it.kind === 'server' ? 'Whether agents ask you before they use its tools' : 'What agents may do without asking you'} open={() => go({ at: 'settings', page: 'allowed' })} />
     </Sec>
 
@@ -278,8 +278,8 @@ function Detail({ it, items, act, more }: { it: m.Item; items: m.Item[]; act: Ac
     </Sec>
 
     <footer className="pl-end">
-      {it.added ? <><B k="gho" icon="trash" off={busy} onClick={() => act.remove(it)}>{busy ? 'One moment' : 'Remove'}</B><small>Added in Savrion. {signed.length ? 'Its sign-in goes too. You can bring it back right after, and then you sign in again.' : 'You can undo it right after.'}</small></>
-        : gone && <><small>{more?.yours && 'You changed it after adding it, so it’s yours and Savrion leaves it alone. '}{gone.t}</small>{gone.run && <span className="pl-run2"><code>{gone.run}</code><B k="gho" h={24} icon="copy" lab="Copy the command" onClick={() => copy(gone.run!)} /></span>}</>}
+      {it.added ? <><B k="gho" icon="trash" off={busy} onClick={() => act.remove(it)}>{busy ? 'One moment' : 'Remove'}</B><small>Added in Jetto. {signed.length ? 'Its sign-in goes too. You can bring it back right after, and then you sign in again.' : 'You can undo it right after.'}</small></>
+        : gone && <><small>{more?.yours && 'You changed it after adding it, so it’s yours and Jetto leaves it alone. '}{gone.t}</small>{gone.run && <span className="pl-run2"><code>{gone.run}</code><B k="gho" h={24} icon="copy" lab="Copy the command" onClick={() => copy(gone.run!)} /></span>}</>}
     </footer>
   </div>
 }
@@ -291,7 +291,7 @@ const back = () => { const b = before(); if (b && (inSettings() ? inSettings(b) 
 
 // ---------- adding one
 
-const Keys = ({ plan }: { plan: PlugPlan }) => plan.names.length > 0 ? <div className="pl-keys"><p>It gets these from the environment variables of this computer. Savrion keeps only the names.</p>{plan.names.map((n) => <span key={n.name}><Mark s={n.there ? 'ready' : 'warn'} /><code>{shownName(n.name)}</code>{n.there ? 'is set' : `isn’t set yet. Set it ${onWindows() ? 'in Windows ' : ''}and start Savrion again`}</span>)}</div> : null
+const Keys = ({ plan }: { plan: PlugPlan }) => plan.names.length > 0 ? <div className="pl-keys"><p>It gets these from the environment variables of this computer. Jetto keeps only the names.</p>{plan.names.map((n) => <span key={n.name}><Mark s={n.there ? 'ready' : 'warn'} /><code>{shownName(n.name)}</code>{n.there ? 'is set' : `isn’t set yet. Set it ${onWindows() ? 'in Windows ' : ''}and start Jetto again`}</span>)}</div> : null
 const dayOf = (at: string) => new Date(`${at}T12:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
 
 /// One from the catalogue: what an agent can do with it, who sees what and what comes next. The address is there to look at, and what
@@ -321,7 +321,7 @@ function AddKnown({ k, close, act, added }: { k: m.Known; close: () => void; act
       <ul className="pl-facts">{facts.map(({ icon, t }) => <li key={t}><Icon n={icon} z={16} /><span>{t}.</span></li>)}</ul>
       {plan && <Keys plan={plan} />}
       <div className="pl-l"><span>For</span><span className="pl-who">{all.length > 1 ? <Agents2 all={all} to={to} set={setTo} /> : <span className="pl-only"><AgentLogo a={all[0]} z={16} />{m.nameOf(all[0])}</span>}<small>{act.project ? `Only in ${act.where}` : 'In every project'}</small></span></div>
-      {signs && to.length > 0 && <p>Next, your browser opens and you sign in at {k.name}{to.length > 1 ? ', once for Claude Code and once for Codex' : ''}. {m.both(to)} {to.length > 1 ? 'keep' : 'keeps'} that sign-in, and Savrion doesn’t get it.</p>}
+      {signs && to.length > 0 && <p>Next, your browser opens and you sign in at {k.name}{to.length > 1 ? ', once for Claude Code and once for Codex' : ''}. {m.both(to)} {to.length > 1 ? 'keep' : 'keeps'} that sign-in, and Jetto doesn’t get it.</p>}
       <div className="pl-from"><code>{shown(plan?.runs ?? k.add.text)}</code>{k.docs && k.checked && <small>Read on <button type="button" className="a" onClick={() => void shell()?.openUrl(k.docs!)}>{k.by === 'community' ? 'its page' : 'their own page'}</button> on {dayOf(k.checked)}</small>}</div>
       {bad && <p role="alert" className="bad"><Mark s="warn" />{shown(bad)}</p>}
       <div className="acts"><B k="gho" off={wait} onClick={close}>Cancel</B>{bad && !plan ? <B k="pri" onClick={look}>Try again</B> : <B k="pri" off={!can} onClick={() => void add()}>{wait ? 'Adding it' : signs ? 'Add and sign in' : 'Add'}</B>}</div>
@@ -331,7 +331,7 @@ function AddKnown({ k, close, act, added }: { k: m.Known; close: () => void; act
 
 function Add({ first, close, act }: { first: string; close: () => void; act: Act }) {
   const [text, setText] = useState(first), [plan, setPlan] = useState<PlugPlan | null>(null), [name, setName] = useState(''), [bad, setBad] = useState(''), [wait, setWait] = useState(false)
-  const [to, setTo] = useState<AgentKind[]>(['claude', 'codex']), [write, setWrite] = useState<'savrion' | 'agents'>('savrion'), area = useRef<HTMLTextAreaElement>(null), yes = useRef<HTMLDivElement>(null), asked = useRef(0)
+  const [to, setTo] = useState<AgentKind[]>(['claude', 'codex']), [write, setWrite] = useState<'jetto' | 'agents'>('jetto'), area = useRef<HTMLTextAreaElement>(null), yes = useRef<HTMLDivElement>(null), asked = useRef(0)
   useEffect(() => { if (!plan) area.current?.focus() }, [!plan]); useEffect(() => { if (plan) yes.current?.focus() }, [!!plan])
   const look = async (named: string | null) => {
     if (m.skillLink(text)) return act.skill({ is: 'link', text: text.trim() })
@@ -364,8 +364,8 @@ function Add({ first, close, act }: { first: string; close: () => void; act: Act
       <Keys plan={plan} />
       <label className="pl-l"><span>Name</span><input type="text" value={name} maxLength={60} autoComplete="off" spellCheck={false} onChange={(e) => { setName(e.target.value); void look(e.target.value) }} /></label>
       <div className="pl-l"><span>For</span><span className="pl-who"><Agents2 all={['claude', 'codex']} to={to} set={setTo} /><small>{act.project ? `Only in ${act.where}` : 'In every project'}</small></span></div>
-      <div className="pl-l"><span>Keep it in</span><Seg label="Keep it in" value={write} of={[['savrion', 'Only when Savrion starts them'], ['agents', 'Also in Claude Code and Codex']]} set={setWrite} /></div>
-      {write === 'agents' ? <div className="pl-keys"><p>Then it also works outside Savrion. {to.length > 1 ? 'These commands run' : 'This command runs'} when you say yes:</p>{plan.commands.filter((c) => to.includes(c.agent)).map((c) => <span key={c.agent} className="pl-cmd"><AgentLogo a={c.agent} z={16} /><span><code>{shown(c.command)}</code>{c.no && <span>{c.no}</span>}</span><B k="gho" h={26} icon="copy" lab={`Copy the command for ${m.nameOf(c.agent)}`} onClick={() => copy(c.command)} /></span>)}</div>
+      <div className="pl-l"><span>Keep it in</span><Seg label="Keep it in" value={write} of={[['jetto', 'Only when Jetto starts them'], ['agents', 'Also in Claude Code and Codex']]} set={setWrite} /></div>
+      {write === 'agents' ? <div className="pl-keys"><p>Then it also works outside Jetto. {to.length > 1 ? 'These commands run' : 'This command runs'} when you say yes:</p>{plan.commands.filter((c) => to.includes(c.agent)).map((c) => <span key={c.agent} className="pl-cmd"><AgentLogo a={c.agent} z={16} /><span><code>{shown(c.command)}</code>{c.no && <span>{c.no}</span>}</span><B k="gho" h={26} icon="copy" lab={`Copy the command for ${m.nameOf(c.agent)}`} onClick={() => copy(c.command)} /></span>)}</div>
         : <p>The settings of Claude Code and Codex don’t change. It starts with the next message to an agent, or when you press Check now on its page.</p>}
       {bad && <p role="alert" className="bad"><Mark s="warn" />{bad}</p>}
       <div className="acts"><B k="gho" off={wait} onClick={() => (first ? close() : setPlan(null))}>{first ? 'Cancel' : 'Back'}</B><B k="pri" off={!can} onClick={() => void add()}>{wait ? 'Adding it' : 'Yes, add it'}</B></div>
@@ -489,7 +489,7 @@ export function Plugins({ item }: { item?: string }) {
   const moreOf = (x: m.Item): m.More | undefined => {
     const s = page?.skills?.find((s) => x.parts.some((p) => p.id === s.id)); if (!s) return more[x.key]
     const from = s.newer ? offers.find((o) => o.id === s.item) ?? more2.find((o) => o.id === s.item) : undefined
-    return { ...more[x.key], maker: s.maker ?? undefined, version: s.version ?? undefined, licence: s.licence ?? undefined, from: s.source === 'Savrion' ? undefined : s.source, page: /^https:\/\//.test(s.source) ? s.source : undefined, yours: s.changed, update: from && !s.changed ? () => void offer(from) : undefined }
+    return { ...more[x.key], maker: s.maker ?? undefined, version: s.version ?? undefined, licence: s.licence ?? undefined, from: s.source === 'Jetto' ? undefined : s.source, page: /^https:\/\//.test(s.source) ? s.source : undefined, yours: s.changed, update: from && !s.changed ? () => void offer(from) : undefined }
   }
   // Back from one of them: where you were, on the row you opened.
   useLayoutEffect(() => {

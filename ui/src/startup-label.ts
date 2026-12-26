@@ -1,6 +1,6 @@
 // The native bridge decides whether startup is available. The OS name only affects wording.
 export const startupLabel = (platform = globalThis.navigator?.platform ?? '') =>
-  /^Win/i.test(platform) ? 'Start Savrion with Windows' : 'Start Savrion when you sign in'
+  /^Win/i.test(platform) ? 'Start Jetto with Windows' : 'Start Jetto when you sign in'
 
 export const onWindows = () => /^Win/i.test(globalThis.navigator?.platform ?? '')
 

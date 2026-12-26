@@ -1,20 +1,22 @@
 //! A setup that was cut off halfway, by a power cut or a crash. Setup moves every new file in place of the old one in one go,
-//! `savrion.exe` last, and keeps the old ones in `.savrion-old` until it's done. So as long as the new `savrion.exe` still lies in
-//! `.savrion-new`, the old version counts, and its other files come back.
+//! `jetto.exe` last, and keeps the old ones in `.jetto-old` until it's done. So as long as the new `jetto.exe` still lies in
+//! `.jetto-new`, the old version counts, and its other files come back.
 
 use std::fs;
 use std::path::Path;
 
-const MAIN: &str = "savrion.exe";
+const MAIN: &str = "jetto.exe";
 const OTHERS: [&str; 5] = [
-    "savrion-engine.exe",
+    "jetto-engine.exe",
     "uninstall.exe",
     "LICENSE.txt",
     "third-party.txt",
     SPEECH,
 ];
-/// Savrion works without it, only the microphone is gone. So it isn't asked for in what is whole.
-const SPEECH: &str = "savrion-dictation.exe";
+/// Jetto works without it, only the microphone is gone. So it isn't asked for in what is whole.
+const SPEECH: &str = "jetto-dictation.exe";
+/// What packaging/setup.nsi writes in its folder, and nothing more.
+const MARKER: &[u8] = b"Jetto setup";
 
 fn linked(info: &fs::Metadata) -> bool {
     #[cfg(windows)]
@@ -32,7 +34,7 @@ fn linked(info: &fs::Metadata) -> bool {
 // leave the conflict alone and let a complete installation start normally.
 fn intact(program: &Path) -> bool {
     matches!(
-        fs::symlink_metadata(program.join(".savrion-old")),
+        fs::symlink_metadata(program.join(".jetto-old")),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound
     ) && OTHERS.into_iter().chain([MAIN]).all(|name| {
         match fs::symlink_metadata(program.join(name)) {
@@ -44,7 +46,7 @@ fn intact(program: &Path) -> bool {
 
 /// Only with the lock of the window: setup holds it while it works.
 pub fn mend(program: &Path) -> std::io::Result<()> {
-    let (new, old) = (program.join(".savrion-new"), program.join(".savrion-old"));
+    let (new, old) = (program.join(".jetto-new"), program.join(".jetto-old"));
     let mut found = false;
     for folder in [&old, &new] {
         let info = match fs::symlink_metadata(folder) {
@@ -80,8 +82,8 @@ pub fn mend(program: &Path) -> std::io::Result<()> {
         return Err(std::io::Error::other("Unexpected setup marker"));
     }
     if !info.is_file()
-        || info.len() != 13
-        || !fs::read(&marker).is_ok_and(|bytes| bytes == b"Savrion setup")
+        || info.len() != MARKER.len() as u64
+        || !fs::read(&marker).is_ok_and(|bytes| bytes == MARKER)
     {
         if intact(program) {
             return Ok(());
@@ -131,12 +133,12 @@ mod tests {
     fn staging_conflict_preserves_the_complete_install_and_unrelated_files() {
         let dir = tempfile::tempdir().unwrap();
         let top = dir.path();
-        let new = top.join(".savrion-new");
+        let new = top.join(".jetto-new");
         fs::write(&new, "mine").unwrap();
         assert!(mend(top).is_err());
         installed(top);
         mend(top).unwrap();
-        // The program for speech can be gone, and Savrion still starts.
+        // The program for speech can be gone, and Jetto still starts.
         fs::remove_file(top.join(SPEECH)).unwrap();
         mend(top).unwrap();
         assert_eq!(fs::read_to_string(&new).unwrap(), "mine");
@@ -147,7 +149,7 @@ mod tests {
         fs::write(new.join("installing"), "unknown").unwrap();
         mend(top).unwrap();
         assert_eq!(fs::read_to_string(new.join(MAIN)).unwrap(), "mine");
-        fs::create_dir(top.join(".savrion-old")).unwrap();
+        fs::create_dir(top.join(".jetto-old")).unwrap();
         assert!(mend(top).is_err());
         assert_eq!(fs::read_to_string(top.join(MAIN)).unwrap(), "installed");
     }
@@ -159,29 +161,29 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let top = dir.path();
         installed(top);
-        let new = top.join(".savrion-new");
+        let new = top.join(".jetto-new");
         fs::create_dir(&new).unwrap();
         let marker = new.join("installing");
-        fs::write(&marker, "Savrion setup").unwrap();
+        fs::write(&marker, "Jetto setup").unwrap();
         let lock = fs::File::options()
             .read(true)
             .share_mode(0)
             .open(&marker)
             .unwrap();
         mend(top).unwrap();
-        fs::create_dir(top.join(".savrion-old")).unwrap();
+        fs::create_dir(top.join(".jetto-old")).unwrap();
         assert!(mend(top).is_err());
         drop(lock);
-        assert_eq!(fs::read_to_string(marker).unwrap(), "Savrion setup");
+        assert_eq!(fs::read_to_string(marker).unwrap(), "Jetto setup");
     }
 
     #[test]
     fn recovery_requires_the_setup_marker() {
-        for marker in [None, Some("not setup"), Some("Savrion setup\nother")] {
+        for marker in [None, Some("not setup"), Some("Jetto setup\nother")] {
             let dir = tempfile::tempdir().unwrap();
             let top = dir.path();
-            let old = top.join(".savrion-old");
-            let new = top.join(".savrion-new");
+            let old = top.join(".jetto-old");
+            let new = top.join(".jetto-new");
             fs::create_dir(&old).unwrap();
             fs::create_dir(&new).unwrap();
             fs::write(old.join("LICENSE.txt"), "mine").unwrap();
@@ -207,9 +209,9 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let top = dir.path();
         installed(top);
-        let new = top.join(".savrion-new");
+        let new = top.join(".jetto-new");
         fs::create_dir(&new).unwrap();
-        fs::write(new.join("installing"), "Savrion setup").unwrap();
+        fs::write(new.join("installing"), "Jetto setup").unwrap();
         let leftover = new.join("LICENSE.txt");
         fs::write(&leftover, "new").unwrap();
         let lock = fs::File::options()
@@ -234,11 +236,11 @@ mod tests {
         use std::os::windows::fs::OpenOptionsExt;
         let dir = tempfile::tempdir().unwrap();
         let top = dir.path();
-        let old = top.join(".savrion-old");
-        let new = top.join(".savrion-new");
+        let old = top.join(".jetto-old");
+        let new = top.join(".jetto-new");
         fs::create_dir(&old).unwrap();
         fs::create_dir(&new).unwrap();
-        fs::write(new.join("installing"), "Savrion setup").unwrap();
+        fs::write(new.join("installing"), "Jetto setup").unwrap();
         fs::write(old.join(OTHERS[0]), "old").unwrap();
         fs::write(top.join(OTHERS[0]), "new").unwrap();
         let lock = fs::File::options()
@@ -256,7 +258,7 @@ mod tests {
 
     #[test]
     fn recovery_never_cleans_a_linked_folder() {
-        for name in [".savrion-new", ".savrion-old"] {
+        for name in [".jetto-new", ".jetto-old"] {
             let dir = tempfile::tempdir().unwrap();
             let other = tempfile::tempdir().unwrap();
             let file = other.path().join("LICENSE.txt");
@@ -277,11 +279,11 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let top = dir.path();
         let engine = OTHERS[0];
-        let backup = top.join(".savrion-old").join(engine);
-        let marker = top.join(".savrion-new").join(MAIN);
+        let backup = top.join(".jetto-old").join(engine);
+        let marker = top.join(".jetto-new").join(MAIN);
         fs::create_dir(backup.parent().unwrap()).unwrap();
         fs::create_dir(marker.parent().unwrap()).unwrap();
-        fs::write(marker.with_file_name("installing"), "Savrion setup").unwrap();
+        fs::write(marker.with_file_name("installing"), "Jetto setup").unwrap();
         fs::write(&backup, "old").unwrap();
         fs::write(&marker, "new").unwrap();
         fs::create_dir(top.join(engine)).unwrap();
@@ -308,12 +310,12 @@ mod tests {
             let dir = tempfile::tempdir().unwrap();
             let (d, new, old) = (
                 dir.path(),
-                dir.path().join(".savrion-new"),
-                dir.path().join(".savrion-old"),
+                dir.path().join(".jetto-new"),
+                dir.path().join(".jetto-old"),
             );
             fs::create_dir(&new).unwrap();
             fs::create_dir(&old).unwrap();
-            fs::write(new.join("installing"), "Savrion setup").unwrap();
+            fs::write(new.join("installing"), "Jetto setup").unwrap();
             for (i, name) in order.iter().enumerate() {
                 fs::write(d.join(name), "old").unwrap();
                 if i < unpacked {

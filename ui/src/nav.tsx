@@ -43,7 +43,7 @@ export function OverviewNav() {
   </>
 }
 
-/// One that failed, or that Savrion switched off after failures, stands next to the name.
+/// One that failed, or that Jetto switched off after failures, stands next to the name.
 function AutosNav() {
   useSignal(sAutos)
   const on = useMarked().at.startsWith('auto'), n = [...autos.values()].filter((a) => a.paused || (a.on && a.fails > 0)).length

@@ -10,7 +10,7 @@ export type Account = {
  */
 id: string, name: string, folder: string, 
 /**
- * Savrion made that folder, so it can delete it.
+ * Jetto made that folder, so it can delete it.
  */
 ours: boolean, 
 /**
@@ -53,7 +53,7 @@ export type AccountWas = { id: string, name: string, };
  */
 export type AcpInfo = { name: string, 
 /**
- * What starts it, as the user wrote it. None: Savrion knows where it is.
+ * What starts it, as the user wrote it. None: Jetto knows where it is.
  */
 command: string | null, 
 /**
@@ -61,16 +61,16 @@ command: string | null,
  */
 on: boolean, 
 /**
- * Why it didn't answer the last time Savrion asked, in plain words.
+ * Why it didn't answer the last time Jetto asked, in plain words.
  */
 trouble: string | null, 
 /**
- * It asks before every step, so Savrion can keep the files first. False: it can do steps and only tell about them
+ * It asks before every step, so Jetto can keep the files first. False: it can do steps and only tell about them
  * afterwards, so the window says what can't be protected.
  */
 asks_first: boolean, 
 /**
- * The agent that Savrion knows by name, when its command is that one's: see `agents.known`. For its logo.
+ * The agent that Jetto knows by name, when its command is that one's: see `agents.known`. For its logo.
  */
 preset: string | null, };
 
@@ -106,9 +106,9 @@ estimates: Array<Estimate>,
  */
 key?: AgentKey | null, 
 /**
- * This version is older than any that Savrion was tried with: the program's own command to update it. It runs
+ * This version is older than any that Jetto was tried with: the program's own command to update it. It runs
  * when the user clicks (`agent.update`), or by itself (`agents.new.read`). With `found` false: there is one, but so old that
- * Savrion can't start it.
+ * Jetto can't start it.
  */
 old?: string | null, 
 /**
@@ -169,7 +169,7 @@ state: string,
  */
 findings: Array<ReviewFinding>, 
 /**
- * Its answer as it wrote it, when there was no list in it that Savrion could read.
+ * Its answer as it wrote it, when there was no list in it that Jetto could read.
  */
 text: string | null, 
 /**
@@ -183,7 +183,7 @@ left_out: Array<string>, };
 export type AllowKind = "command" | "edits" | "site" | "search" | "page";
 
 /**
- * Kept by Savrion and never in the project or the copy. Only an answer of the user makes one, and it covers exactly what
+ * Kept by Jetto and never in the project or the copy. Only an answer of the user makes one, and it covers exactly what
  * that question showed: the same command in the same folder, as long as the files that decide what it does stay the same.
  */
 export type AllowRule = { id: string, project: string, 
@@ -234,7 +234,7 @@ export type AsideSaid = { question: string, answer: string, };
 export type AskedBy = { helper: string, title: string, };
 
 /**
- * Whether an agent that Savrion knows asks before each step, as far as its makers say.
+ * Whether an agent that Jetto knows asks before each step, as far as its makers say.
  */
 export type AsksFirst = "yes" | "unconfirmed" | "no";
 
@@ -403,7 +403,7 @@ waiting: number,
  */
 fails: number, 
 /**
- * Why Savrion switched it off, in our words. None: the user did, or it's on.
+ * Why Jetto switched it off, in our words. None: the user did, or it's on.
  */
 paused: string | null, 
 /**
@@ -600,7 +600,7 @@ account?: string | null, send?: string | null, } } | { "cmd": "computers.read", 
  */
 account?: string | null, 
 /**
- * What the user made of the text of `task.handover`. None: as Savrion writes it.
+ * What the user made of the text of `task.handover`. None: as Jetto writes it.
  */
 handover?: string | null, } } | { "cmd": "task.handover", "args": { task: string, } } | { "cmd": "task.back.look", "args": { task: string, message: string, } } | { "cmd": "task.back", "args": { task: string, message: string, files: boolean, seen: Array<string>, 
 /**
@@ -629,11 +629,11 @@ account?: string, } } | { "cmd": "agent.signin.code", "args": { code: string, } 
  */
 export type Calm = { 
 /**
- * Tasks whose work would be lost: an agent, a check, a merge, a command in a terminal. Never end Savrion while there are any.
+ * Tasks whose work would be lost: an agent, a check, a merge, a command in a terminal. Never end Jetto while there are any.
  */
 works: Array<string>, 
 /**
- * What an agent started and that goes on, such as a website. It ends with Savrion, and the user can start it again.
+ * What an agent started and that goes on, such as a website. It ends with Jetto, and the user can start it again.
  */
 runs: Array<string>, 
 /**
@@ -719,7 +719,7 @@ export type CheckBy = "agent" | "user";
 export type CheckKind = "test" | "types" | "lint" | "format" | "build";
 
 /**
- * The user's own checks of a project, kept by Savrion and never in the project or the copy, so an agent can't change
+ * The user's own checks of a project, kept by Jetto and never in the project or the copy, so an agent can't change
  * them. Each runs on its own, in this order, with `cmd /c` in the copy of the task.
  */
 export type CheckList = { checks: Array<OwnCheck>, 
@@ -841,11 +841,11 @@ address: string,
  */
 folders: Array<string>, 
 /**
- * What was there when Savrion last got in. None: never yet.
+ * What was there when Jetto last got in. None: never yet.
  */
 seen?: ComputerSeen | null, 
 /**
- * Why Savrion couldn't get there the last time.
+ * Why Jetto couldn't get there the last time.
  */
 problem?: string | null, 
 /**
@@ -1072,7 +1072,7 @@ size: number | null,
  */
 count: number | null, 
 /**
- * What goes in `files` of a message: the file itself, or what Savrion made of it in its own folder.
+ * What goes in `files` of a message: the file itself, or what Jetto made of it in its own folder.
  */
 give: string, 
 /**
@@ -1103,7 +1103,7 @@ export type Fits = "unknown" | "clean" | "clash" | "behind" | "blocked";
 export type Forgets = "cut" | "told" | "fresh";
 
 /**
- * What Savrion knows about one project on GitHub.
+ * What Jetto knows about one project on GitHub.
  */
 export type GitHub = { project: string, 
 /**
@@ -1185,7 +1185,7 @@ export type Given = { answers: Array<string>, text: string | null, };
  */
 export type GoesOn = { 
 /**
- * When. None: no limit stopped it now, or Savrion doesn't know when that one starts again.
+ * When. None: no limit stopped it now, or Jetto doesn't know when that one starts again.
  */
 at?: string | null, };
 
@@ -1196,7 +1196,7 @@ at?: string | null, };
 export type Head = { branch: string | null, commit?: string | null, };
 
 /**
- * Something that a command was going to delete and that Savrion moved away first. Only the user deletes it for good.
+ * Something that a command was going to delete and that Jetto moved away first. Only the user deletes it for good.
  */
 export type Held = { id: string, 
 /**
@@ -1296,7 +1296,7 @@ messages: number,
 files: number, };
 
 /**
- * An agent that Savrion knows by name, and whether its program is on this computer.
+ * An agent that Jetto knows by name, and whether its program is on this computer.
  */
 export type KnownAgent = { 
 /**
@@ -1373,7 +1373,7 @@ export type Lines = { files: number, added: number, removed: number, };
  */
 export type Load = { 
 /**
- * None: Savrion itself.
+ * None: Jetto itself.
  */
 task: string | null, 
 /**
@@ -1584,7 +1584,7 @@ everywhere: boolean,
  */
 here: boolean | null, 
 /**
- * Added in Savrion, so it can be taken out here.
+ * Added in Jetto, so it can be taken out here.
  */
 added: boolean, };
 
@@ -1596,7 +1596,7 @@ export type PlugCommand = { agent: AgentKind, command: string, no: string | null
 /**
  * Where an agent has it from.
  */
-export type PlugFrom = { "is": "you" } | { "is": "project" } | { "is": "plugin", name: string, } | { "is": "account" } | { "is": "savrion" } | { "is": "written" };
+export type PlugFrom = { "is": "you" } | { "is": "project" } | { "is": "plugin", name: string, } | { "is": "account" } | { "is": "jetto" } | { "is": "written" };
 
 export type PlugKind = "skill" | "server" | "plugin";
 
@@ -1611,15 +1611,15 @@ there: boolean, };
  */
 export type PlugOf = { agent: AgentKind, from: PlugFrom, 
 /**
- * Why Savrion can't start this agent without it, or never starts it with it. None: the switch counts.
+ * Why Jetto can't start this agent without it, or never starts it with it. None: the switch counts.
  */
 stuck: string | null, 
 /**
- * Savrion never gives it to this agent, whatever the switch says.
+ * Jetto never gives it to this agent, whatever the switch says.
  */
 never: boolean, 
 /**
- * Switched off in the agent itself. Savrion leaves that.
+ * Switched off in the agent itself. Jetto leaves that.
  */
 off: boolean, 
 /**
@@ -1637,7 +1637,7 @@ brought?: BroughtState | null, };
 
 export type PlugPage = { plugs: Array<Plug>, trouble: Array<PlugTrouble>, 
 /**
- * Skills that come with Savrion, also when they were added.
+ * Skills that come with Jetto, also when they were added.
  */
 ready: Array<ReadySkill>, 
 /**
@@ -1668,7 +1668,7 @@ source: string, names: Array<PlugName>, notes: Array<string>, commands: Array<Pl
 export type PlugSeen = { state: PlugState, at: string, sign?: PlugSign | null, };
 
 /**
- * What Savrion knows of the sign-in of an agent at an online server. The sign-in itself is kept by the agent.
+ * What Jetto knows of the sign-in of an agent at an online server. The sign-in itself is kept by the agent.
  */
 export type PlugSign = "in" | "expired" | "refused";
 
@@ -1714,7 +1714,7 @@ name: string,
  */
 address?: string | null, state: ProgramState, 
 /**
- * How `task.program.start` starts it again. None: Savrion doesn't know that, or it was never there.
+ * How `task.program.start` starts it again. None: Jetto doesn't know that, or it was never there.
  */
 command?: string | null, 
 /**
@@ -1756,7 +1756,7 @@ export type ProjectSetup = {
  */
 saved: SetupList | null, 
 /**
- * What Savrion read in the project's own files. Nothing ran for that.
+ * What Jetto read in the project's own files. Nothing ran for that.
  */
 found: Array<SetupFound>, 
 /**
@@ -1939,7 +1939,7 @@ limit?: string | null,
 offline?: boolean | null, };
 
 /**
- * One that comes with Savrion. No agent has it until the user adds it.
+ * One that comes with Jetto. No agent has it until the user adds it.
  */
 export type ReadySkill = { 
 /**
@@ -1995,7 +1995,7 @@ account?: string | null, send?: string | null, } } | { "cmd": "computers.read", 
  */
 account?: string | null, 
 /**
- * What the user made of the text of `task.handover`. None: as Savrion writes it.
+ * What the user made of the text of `task.handover`. None: as Jetto writes it.
  */
 handover?: string | null, } } | { "cmd": "task.handover", "args": { task: string, } } | { "cmd": "task.back.look", "args": { task: string, message: string, } } | { "cmd": "task.back", "args": { task: string, message: string, files: boolean, seen: Array<string>, 
 /**
@@ -2051,7 +2051,7 @@ count: number,
  */
 list: Array<SavedReset>, 
 /**
- * Savrion asked to use one and never heard whether that worked. Trying again asks for that same one.
+ * Jetto asked to use one and never heard whether that worked. Trying again asks for that same one.
  */
 unsure: boolean, };
 
@@ -2168,7 +2168,7 @@ export type Setting = "plan_first" | "ask_me" | "automatic" | "on_its_own";
 
 export type SetupAsk = { question: string, list: SetupList, 
 /**
- * Why Savrion asks again, when the user already said yes to this list.
+ * Why Jetto asks again, when the user already said yes to this list.
  */
 changed: Array<SetupChanged>, 
 /**
@@ -2213,7 +2213,7 @@ script?: SetupScript | null,
 missing?: string | null, };
 
 /**
- * Kept by Savrion and never in the project or the copy, so an agent can't change it. First the files, then the
+ * Kept by Jetto and never in the project or the copy, so an agent can't change it. First the files, then the
  * commands, in this order. An empty list is an answer too: new tasks start as they are.
  */
 export type SetupList = { 
@@ -2279,15 +2279,15 @@ export type SkillAdded = {
  */
 id: string, 
 /**
- * `savrion/<id>` or the id in the catalogue. None: from a link or a folder.
+ * `jetto/<id>` or the id in the catalogue. None: from a link or a folder.
  */
 item: string | null, maker: string | null, source: string, version: string | null, licence: string | null, agents: Array<AgentKind>, 
 /**
- * Changed since: it's the user's now, and Savrion leaves it alone.
+ * Changed since: it's the user's now, and Jetto leaves it alone.
  */
 changed: boolean, 
 /**
- * Our own, or one of the catalogue, and this Savrion has another version of it.
+ * Our own, or one of the catalogue, and this Jetto has another version of it.
  */
 newer: boolean, at: string, };
 
@@ -2418,7 +2418,7 @@ export type SpendPer = "day" | "month";
 
 /**
  * Where a task runs that doesn't run on this computer. What it makes stays there: there is no Undo, no list of changes and
- * no copy of its own in Savrion.
+ * no copy of its own in Jetto.
  */
 export type Spot = { 
 /**
@@ -2464,7 +2464,7 @@ more: Array<string>, };
 export type StepKind = "read" | "edit" | "command" | "web" | "tool" | "plan" | "picture" | "page" | "make";
 
 /**
- * Bytes on this computer in Savrion's own folder.
+ * Bytes on this computer in Jetto's own folder.
  */
 export type Storage = { 
 /**
@@ -2484,7 +2484,7 @@ copies: Array<CopySize>,
  */
 desks: number, 
 /**
- * What was moved away before a command deleted it. Savrion never empties this: see `held.read`. Some of it can be on
+ * What was moved away before a command deleted it. Jetto never empties this: see `held.read`. Some of it can be on
  * another drive than the rest.
  */
 held: number, 
@@ -2617,7 +2617,7 @@ moving?: Moving | null,
  */
 github?: TaskGitHub | null, 
 /**
- * How far its copy is: packages, `.env` and other steps. None: from before Savrion did that.
+ * How far its copy is: packages, `.env` and other steps. None: from before Jetto did that.
  */
 setup?: SetupNow | null, 
 /**
@@ -2697,7 +2697,7 @@ head?: Head | null,
 behind?: number | null, 
 /**
  * The window's ID of the send that started it (`send` in `task.start` and `task.schedule`). None: started without
- * one, such as by an automation or before Savrion kept it. It stays when the task is renamed.
+ * one, such as by an automation or before Jetto kept it. It stays when the task is renamed.
  */
 send?: string | null, 
 /**
@@ -2855,7 +2855,7 @@ part: Array<string>, left: Array<LeftAlone>,
 maybe?: Array<string>, };
 
 /**
- * The highest a limit of a plan stood in one hour, in percent, as far as a task of Savrion heard it.
+ * The highest a limit of a plan stood in one hour, in percent, as far as a task of Jetto heard it.
  */
 export type UsageLimit = { agent: AgentKind, 
 /**
@@ -2900,7 +2900,7 @@ export type Wait = {
  */
 id: string, 
 /**
- * What Savrion waits for, in one sentence.
+ * What Jetto waits for, in one sentence.
  */
 text: string, 
 /**

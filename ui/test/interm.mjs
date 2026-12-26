@@ -17,7 +17,7 @@ await withEdge(async (p) => {
   const shut = async () => { await p.key('Escape'); await until(p, `!document.querySelector('${item}')`, 'the menu goes') }
   const screen = (t) => until(p, `[...document.querySelectorAll('.interm .xterm-accessibility-tree, .interm .xterm-rows')].some((e) => e.innerText.includes(${JSON.stringify(t)})) || (window.shownThere ?? '').includes(${JSON.stringify(t)})`, t)
   const chat = async (title, q = '') => {
-    await p.open(`?full&still${q}`); await until(p, `document.querySelector('.side')`, 'the app: is SAVRION_DEMO a folder with backslashes?')
+    await p.open(`?full&still${q}`); await until(p, `document.querySelector('.side')`, 'the app: is JETTO_DEMO a folder with backslashes?')
     await p.run(() => { window.calls = []; window.heard = (r) => window.calls.push(r) })
     await until(p, `[...document.querySelectorAll('.nav.task')].some((b) => b.title.startsWith(${JSON.stringify(title)}))`, title); await p.run((t) => [...document.querySelectorAll('.nav.task')].find((b) => b.title.startsWith(t)).click(), title)
     await until(p, `document.querySelector('.chat .box textarea')`, 'the chat')

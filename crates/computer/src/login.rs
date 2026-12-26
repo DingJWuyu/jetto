@@ -26,9 +26,9 @@ const AGAIN: Duration = Duration::from_secs(600);
 
 /// `/bin/sh` prints it, because every shell writes its PATH in another way, but all of them give it along like this. The
 /// marks aren't written here as they come out, so a shell that prints its commands says nothing.
-const ASK: &str = r#"/bin/sh -c 'printf "\n%s-PATH<%s>PATH-%s\n" SAVRION "$PATH" SAVRION'"#;
-const FROM: &[u8] = b"SAVRION-PATH<";
-const TO: &[u8] = b">PATH-SAVRION";
+const ASK: &str = r#"/bin/sh -c 'printf "\n%s-PATH<%s>PATH-%s\n" JETTO "$PATH" JETTO'"#;
+const FROM: &[u8] = b"JETTO-PATH<";
+const TO: &[u8] = b">PATH-JETTO";
 
 struct Login {
     /// Nothing is asked before [`begin`].
@@ -341,7 +341,7 @@ fn ask_once(shell: &Path, args: &[&str], home: &Path, until: Instant, env: &[(&s
     let mut c = Command::new(shell);
     c.args(args).arg(ASK).current_dir(home).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null());
     // For settings that want to skip something slow. The others keep Oh My Zsh from asking for its update or opening tmux.
-    c.env("SAVRION_ASKS_PATH", "1").env("DISABLE_AUTO_UPDATE", "true").env("ZSH_TMUX_AUTOSTART", "false");
+    c.env("JETTO_ASKS_PATH", "1").env("DISABLE_AUTO_UPDATE", "true").env("ZSH_TMUX_AUTOSTART", "false");
     c.envs(env.iter().copied());
     // SAFETY: only a direct system call between fork and exec. In a session of its own it has no terminal that it could wait
     // for or read from, and everything it starts can be ended with it.
@@ -457,7 +457,7 @@ mod tests {
                 continue;
             }
             for noise in [
-                "echo Welcome; echo 'SAVRION-PATH'; echo '>PATH-SAVRION'\n",
+                "echo Welcome; echo 'JETTO-PATH'; echo '>PATH-JETTO'\n",
                 "read answer; echo \"$answer\"\n",
                 "false; no-such-program-x --help; [ -z \n",
                 "sleep 60 &\n",

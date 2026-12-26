@@ -168,7 +168,7 @@ impl Worker {
                     Some(Ended::Stopped) => (Some("You stopped it.".to_string()), None),
                     Some(Ended::TooLong) => (
                         Some(format!(
-                            "Savrion ended it after {}, the time limit of this project's checks.",
+                            "Jetto ended it after {}, the time limit of this project's checks.",
                             took(seconds)
                         )),
                         None,
@@ -243,7 +243,7 @@ impl Worker {
         });
         match saved {
             Ok((output, full)) => (Some(output), Some(full)),
-            Err(_) => (Some("Savrion couldn't save this output.".into()), None),
+            Err(_) => (Some("Jetto couldn't save this output.".into()), None),
         }
     }
 }

@@ -46,8 +46,8 @@ test('paths of Windows are links, commands are not', async () => {
   for (const [text, to] of [['src/a.ts', 'src/a.ts'], ['a.tsx:41', 'a.tsx:41'], ['src\\b.ts', 'src/b.ts'], ['.\\src\\b.ts:3:9', 'src/b.ts:3'], ['b.cs(12,5)', 'b.cs:12'], ['C:\\Work\\My app\\src\\a.ts', 'src/a.ts'], ['c:/work/my app/src/a.ts:7', 'src/a.ts:7'],
     ['src/My page.tsx', 'src/My page.tsx'], ['My notes.md', 'My notes.md'], ['app/[id]/(group)/page.tsx', 'app/[id]/(group)/page.tsx'], ['café/één.ts', 'café/één.ts'], ['src/a.ts#L19-L25', 'src/a.ts:19'], ['src/a.ts:19-25', 'src/a.ts:19']]) assert.equal(named(text, own), to, text)
   for (const text of ['C:\\Windows\\win.ini', 'C:\\Work\\My app2\\a.ts', '..\\x.ts', 'node src/a.js', 'npm run build.js', 'tool.sh src/a.ts', 'Get-Content a.ts; b.ts', '\\\\server\\share\\a.ts', '/etc/x.conf', '$x/a.ts', 'a b', 'x ', 'https://a.b/c.ts', 'git add -A a.ts']) assert.equal(named(text, own), null, text)
-  assert.equal(named('D:\\Savrion\\copies\\t1\\src\\a.ts', copy), 'src/a.ts')
-  assert.equal(named('D:\\Savrion\\copies\\t2\\src\\a.ts', copy), null)
+  assert.equal(named('D:\\Jetto\\copies\\t1\\src\\a.ts', copy), 'src/a.ts')
+  assert.equal(named('D:\\Jetto\\copies\\t2\\src\\a.ts', copy), null)
   assert.equal(named('C:\\a\\b.ts', null), null)
   assert.deepEqual(fileIn('src\\a.ts(3,1)', 't1', null), { path: 'src/a.ts', line: 3 }); assert.equal(fileIn('a.ts', 't1', null), null)
 })

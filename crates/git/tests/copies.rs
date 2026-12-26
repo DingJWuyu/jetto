@@ -186,7 +186,7 @@ fn restore_gives_every_byte_back() {
     write(&c.folder, "src/a.ts", "never saved by hand");
     w.git.restore(&id("t"), &one).unwrap();
     let t = w.dir.path().join("data/snaps/t/raw.git");
-    let all = sh(&t, &["log", "--format=%H", "refs/savrion/last"]);
+    let all = sh(&t, &["log", "--format=%H", "refs/jetto/last"]);
     let found = all.lines().any(|h| sh_out(&t, &["show", &format!("{h}:src/a.ts")]).stdout == b"never saved by hand");
     assert!(found);
 
@@ -524,7 +524,7 @@ fn killed_while_making_a_copy_or_a_snapshot() {
     commit_all(&w.user, "many");
     let before = all(&w.user);
     for round in 0..20 {
-        let mut c = child("child_copies", w.dir.path()).env("SAVRION_TASK", format!("t{round}")).spawn().unwrap();
+        let mut c = child("child_copies", w.dir.path()).env("JETTO_TASK", format!("t{round}")).spawn().unwrap();
         std::thread::sleep(std::time::Duration::from_millis(60 * round));
         c.kill().unwrap();
         c.wait().unwrap();
@@ -543,8 +543,8 @@ fn killed_while_making_a_copy_or_a_snapshot() {
 #[test]
 #[ignore = "only runs as a child of the test above"]
 fn child_copies() {
-    let dir = std::env::var("SAVRION_DIR").unwrap();
-    let task = std::env::var("SAVRION_TASK").unwrap();
+    let dir = std::env::var("JETTO_DIR").unwrap();
+    let task = std::env::var("JETTO_TASK").unwrap();
     let git = git::Git::new(Path::new(&dir).join("data")).unwrap();
     let project = protocol::Project {
         id: id("p"),

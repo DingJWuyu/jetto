@@ -88,7 +88,7 @@ pub fn begin(window: &WebviewWindow) {
     });
 }
 
-/// AppKit puts the buttons back in their own place after these. One set of listeners for all windows, for as long as Savrion runs.
+/// AppKit puts the buttons back in their own place after these. One set of listeners for all windows, for as long as Jetto runs.
 fn listen() {
     static ONCE: std::sync::Once = std::sync::Once::new();
     ONCE.call_once(|| {

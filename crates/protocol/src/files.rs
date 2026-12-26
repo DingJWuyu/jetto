@@ -26,7 +26,7 @@ pub struct FileLook {
     #[ts(type = "number | null")] pub size: Option<u64>,
     /// Pages of Word and PDF, sheets, slides, or rows of a CSV. None: the file doesn't say.
     pub count: Option<u32>,
-    /// What goes in `files` of a message: the file itself, or what Savrion made of it in its own folder.
+    /// What goes in `files` of a message: the file itself, or what Jetto made of it in its own folder.
     pub give: String,
     /// The user's own file.
     pub from: String,

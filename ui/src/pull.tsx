@@ -194,7 +194,7 @@ function Whole({ page, p, g, problem, again }: { page: PullPage; p: Pull; g: Git
         <Want ok={p.fits === 'clean' || p.fits === 'blocked'} no={p.fits === 'clash'} text={p.fits === 'clash' ? `Clashes with ${p.into}` : p.fits === 'behind' ? `Catches up with ${p.into}` : p.fits === 'unknown' ? 'GitHub looks if it fits' : 'Merges cleanly'} />
         {p.matter.length > 0 && <Want ok={!left.length} text={left.length ? `You read ${count(left.length, 'file')}` : 'You read what matters'} />}</ul></>}
     </div></>
-  const whyNot = !g.can_write ? 'You may not merge in this repository' : left.length ? 'First read what matters' : canMerge(g, p) ? `${wayName[wayOf(g)]}, with 10 seconds to undo it` : canWait(g, p) ? 'Only while Savrion is open. New commits stop it' : ''
+  const whyNot = !g.can_write ? 'You may not merge in this repository' : left.length ? 'First read what matters' : canMerge(g, p) ? `${wayName[wayOf(g)]}, with 10 seconds to undo it` : canWait(g, p) ? 'Only while Jetto is open. New commits stop it' : ''
   const bar = !open ? <><small>{p.state === 'merged' ? `Merged${p.merged_by ? ` by ${p.merged_by === g.me ? 'you' : person(p.merged_by)}` : ''}${p.merged ? `, ${when(p.merged)}` : ''}` : 'This pull request is closed'}</small><span className="gap" />{t && <B k="gho" icon="message-square" onClick={() => openTask(t)}>Go to its task</B>}</>
     : p.merging ? <div className="gh-merging"><MergeSays g={g} p={p} /></div> : <>
       <B k="gho" icon={t ? 'message-square' : 'square-pen'} onClick={() => (t ? openTask(t) : onTask(g, p))}>{t ? 'Go to its task' : 'Open as a task'}</B>

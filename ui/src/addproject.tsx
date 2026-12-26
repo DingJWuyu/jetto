@@ -21,10 +21,10 @@ export function repoProblem(u: string) {
   if (/\s/.test(s)) return 'An address has no spaces. Copy it again from the page of the repository.'
   if (/^-/.test(s) || /[/\\:]-/.test(s)) return `A name can’t start with “-”. Check “${s}” on the page of the repository.`
   if (/^http:\/\//i.test(s)) return 'This address starts with http://, which isn’t encrypted. Use the https:// address of the repository.'
-  if (/^\\\\/.test(s)) return 'Savrion doesn’t clone from a network folder. Copy the repository to this computer first, or use its web address.'
+  if (/^\\\\/.test(s)) return 'Jetto doesn’t clone from a network folder. Copy the repository to this computer first, or use its web address.'
   if (/^[A-Za-z]:[\\/]/.test(s)) return null
   if (/^[a-z][a-z0-9+.-]*:\/\//i.test(s)) {
-    if (!/^(https|ssh|git):\/\//i.test(s)) return `Savrion can’t clone from a ${s.split(':')[0]}:// address. Use https:// or git@.`
+    if (!/^(https|ssh|git):\/\//i.test(s)) return `Jetto can’t clone from a ${s.split(':')[0]}:// address. Use https:// or git@.`
     let url: URL; try { url = new URL(s) } catch { return 'This isn’t a whole address. Copy it again from the page of the repository.' }
     const bits = url.pathname.split('/').filter(Boolean)
     if (!url.hostname.includes('.') && url.hostname !== 'localhost') return `“${url.hostname}” isn’t a web address. It needs a dot, such as github.com.`

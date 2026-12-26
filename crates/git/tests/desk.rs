@@ -940,7 +940,7 @@ fn the_folder_of_the_user_stays_when_a_task_goes() {
 /// still there.
 #[test]
 fn hard_to_lose_anything() {
-    let seeds = std::env::var("SAVRION_SEEDS").ok().and_then(|s| s.parse().ok()).unwrap_or(2u64);
+    let seeds = std::env::var("JETTO_SEEDS").ok().and_then(|s| s.parse().ok()).unwrap_or(2u64);
     for seed in 1..=seeds {
         let mut n = seed.wrapping_mul(0x9E37_79B9_7F4A_7C15);
         let mut dice = |max: usize| {

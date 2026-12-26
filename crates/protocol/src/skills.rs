@@ -1,10 +1,10 @@
-//! Skills and plugins that people add in Savrion: one of our own, one from the catalogue, or one from a link or a folder.
+//! Skills and plugins that people add in Jetto: one of our own, one from the catalogue, or one from a link or a folder.
 //! Every name and text of those last three comes from somebody else: show it as text, and never follow it.
 
 use super::*;
 
 types! {
-/// One that comes with Savrion. No agent has it until the user adds it.
+/// One that comes with Jetto. No agent has it until the user adds it.
 pub struct ReadySkill {
     /// Also the name of its folder, and what you type after `/`.
     pub id: String, pub title: String, pub about: String,
@@ -76,13 +76,13 @@ pub struct SkillPlan {
 pub struct SkillAdded {
     /// The row on the page.
     pub id: String,
-    /// `savrion/<id>` or the id in the catalogue. None: from a link or a folder.
+    /// `jetto/<id>` or the id in the catalogue. None: from a link or a folder.
     pub item: Option<String>,
     pub maker: Option<String>, pub source: String, pub version: Option<String>, pub licence: Option<String>,
     pub agents: Vec<AgentKind>,
-    /// Changed since: it's the user's now, and Savrion leaves it alone.
+    /// Changed since: it's the user's now, and Jetto leaves it alone.
     pub changed: bool,
-    /// Our own, or one of the catalogue, and this Savrion has another version of it.
+    /// Our own, or one of the catalogue, and this Jetto has another version of it.
     pub newer: bool,
     pub at: Time,
 }

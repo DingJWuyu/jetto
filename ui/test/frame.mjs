@@ -110,7 +110,7 @@ await withEdge(async (p) => {
   await part('merge', async () => {
     await open('?full&still'); await task('Fix double charge'); await there('.review .sect'); await wait(300); await asked()
     // A program that still runs changes a file. The window doesn't know, so the merge must not happen.
-    await p.run(() => window.savrionDemo.sneak('Fix double charge', 'payments/keys.ts'))
+    await p.run(() => window.jettoDemo.sneak('Fix double charge', 'payments/keys.ts'))
     await p.key('M', { ctrl: true, shift: true }); await sees('1 file changed since you looked'); assert.ok(!(await p.run(has('Nothing is merged yet'))))
     await click('.newer .b'); await sees('// added while you looked')
     const heard = await asked(), i = heard.findIndex((r) => r.cmd === 'task.merge'); assert.ok(heard[i].args.seen, 'it says which list you saw'); assert.ok(!heard.slice(0, i).some((r) => r.cmd === 'task.files'), 'the list is not read again in the press itself')
@@ -256,7 +256,7 @@ await withEdge(async (p) => {
   })
 
   await part('slow changes', async () => {
-    await open('?full&still'); await p.run(() => window.savrionDemo.slow(1500))
+    await open('?full&still'); await p.run(() => window.jettoDemo.slow(1500))
     // When the first grey line came, counted from the click.
     await p.run(() => { addEventListener('pointerdown', () => { const t = performance.now(), o = new MutationObserver(() => { if (document.querySelector('.ghost')) { window.ghost = performance.now() - t; o.disconnect() } }); o.observe(document.body, { subtree: true, childList: true }) }, { once: true, capture: true }) })
     await task('Fix double charge'); await there('.ghost'); const at = await p.run('window.ghost'); assert.ok(at > 280 && at < 600, `grey lines after 0.3 s, not at once: ${at}`)

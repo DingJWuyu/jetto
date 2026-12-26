@@ -13,11 +13,11 @@ const vite = await createServer({ configFile: false, server: { middlewareMode: t
 after(() => vite.close())
 const { chatFile, closed, fileName, safe } = await vite.ssrLoadModule('/src/chatfile.ts')
 
-const from = { title: 'Fix the login', agent: 'Claude', model: 'Opus 5.5', project: 'Tidepool', at: new Date('2026-12-22T10:00:00'), id: 'T1', folder: null, homes: ['C:\\Users\\Sam de Wit\\AppData\\Local\\Savrion'], busy: false }
+const from = { title: 'Fix the login', agent: 'Claude', model: 'Opus 5.5', project: 'Tidepool', at: new Date('2026-12-22T10:00:00'), id: 'T1', folder: null, homes: ['C:\\Users\\Sam de Wit\\AppData\\Local\\Jetto'], busy: false }
 const step = (kind, title, more = {}, state = 'ok') => ({ k: 'step', id: title, state, from: '', ms: 1, output: 'secret output', full: null, step: { kind, title, ...more } })
 const rows = [
   { k: 'ready', key: 'r', items: [], at: '' },
-  { k: 'me', key: 'm:1', id: '1', text: 'Why does it fail?', files: ['C:\\Users\\Sam de Wit\\AppData\\Local\\Savrion\\files\\K1\\screen.png'], at: '2026-12-22T09:15:00', commit: null },
+  { k: 'me', key: 'm:1', id: '1', text: 'Why does it fail?', files: ['C:\\Users\\Sam de Wit\\AppData\\Local\\Jetto\\files\\K1\\screen.png'], at: '2026-12-22T09:15:00', commit: null },
   { k: 'work', key: 'w', run: false, from: '', ms: 1, end: 'done', items: [{ k: 'think', id: 't', text: 'private thinking', ms: 1, live: false }, { k: 'note', id: 'n', text: 'I look at the form.' }, step('read', 'src/login.ts'), step('command', 'npm test', { why: 'Run the tests' }, 'fail'), step('edit', 'src/login.ts', { file: 'src/login.ts' })] },
   { k: 'say', key: 's', text: 'It was **one line**.\n\n```ts\nlet a = 1', live: false },
   { k: 'line', key: 'l', icon: 'merge', soft: 'Merged into', text: 'main', at: '' },
@@ -27,7 +27,7 @@ const rows = [
 test('a chat becomes a file that anybody can read', () => {
   assert.equal(chatFile(rows, from), `# Fix the login
 
-Project Tidepool, with Claude (Opus 5.5). Saved from Savrion on 22 December 2026.
+Project Tidepool, with Claude (Opus 5.5). Saved from Jetto on 22 December 2026.
 
 ---
 
@@ -82,7 +82,7 @@ test('the home folder is a ~, and files of the project keep only their place in 
   for (const [a, b] of [
     ['C:\\Users\\Sam de Wit\\notes.txt', '~\\notes.txt'], ['C:\\\\Users\\\\Sam de Wit\\\\notes.txt', '~\\\\notes.txt'], ['c:/users/sam de wit/x', '~/x'], ['"C:\\Users\\Sam de Wit"', '"~"'],
     ['C:\\Users\\kim\\a.txt and D:/Users/kim', '~\\a.txt and ~'], ['/c/Users/kim/a', '~/a'], ['/mnt/c/Users/kim/a', '~/a'], ['/home/kim/a', '~/a'], ['cd /Users/kim', 'cd ~'], ['file:///C:/Users/kim/a.html', 'file:///~/a.html'],
-    ['C:\\Users\\Sam de Wit\\AppData\\Local\\Savrion\\copies\\T1\\src\\a.ts', 'src\\a.ts'], ['see /home/kim/.local/share/savrion/copies/T1/src/a.ts:4', 'see src/a.ts:4'],
+    ['C:\\Users\\Sam de Wit\\AppData\\Local\\Jetto\\copies\\T1\\src\\a.ts', 'src\\a.ts'], ['see /home/kim/.local/share/jetto/copies/T1/src/a.ts:4', 'see src/a.ts:4'],
   ]) assert.equal(safe(a, from), b)
   for (const t of ['https://a.dev/home/kim', 'C:\\Users\\Public\\x', 'src/home/page.ts', 'D:\\Work\\app\\a.ts']) assert.equal(safe(t, from), t)
   const at = { ...from, folder: 'D:\\Work\\my app' }

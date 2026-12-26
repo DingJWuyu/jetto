@@ -44,7 +44,7 @@ await withEdge(async (p) => {
     let dir = 0; for (let i = 1; i < f.length; i++) { const d = f[i].all[0].y - f[i - 1].all[0].y; if (Math.abs(d) < 3) continue; assert.ok(!dir || Math.sign(d) === dir, `${why}: turns back at ${f[i].t - f[0].t} ms, ${str(f.slice(Math.max(0, i - 3), i + 2).map((x) => x.all[0].y))}`); dir = Math.sign(d) }
   }
 
-  const T = 'Upgrade to Vite 8', reads = (apart, end = false) => p.run(`savrionDemo.reads(${str(T)}, ${apart}, ${end})`), none = async () => { while ((await waits()).length) { const n = (await waits()).length; await cancel(0); await until(p, `document.querySelectorAll('.waits').length === ${n - 1}`, 'cancelled'); await p.run(() => document.querySelector('.box textarea').select()); await p.key('Backspace'); await wait(100) } }
+  const T = 'Upgrade to Vite 8', reads = (apart, end = false) => p.run(`jettoDemo.reads(${str(T)}, ${apart}, ${end})`), none = async () => { while ((await waits()).length) { const n = (await waits()).length; await cancel(0); await until(p, `document.querySelectorAll('.waits').length === ${n - 1}`, 'cancelled'); await p.run(() => document.querySelector('.box textarea').select()); await p.key('Backspace'); await wait(100) } }
   for (const w of [1366, 760]) for (const [how, apart, end] of [['after a step', 0], ['after a step, told in two parts', 40], ['when the turn is done', 30, true]]) await test(`Enter puts it at the end at once, and it is sent in place ${how}, ${w} wide`, async () => {
     await open(T, '?full&still', w); await none(); await wait(400)
     const came = await film(() => send(WORDS))
@@ -99,7 +99,7 @@ await withEdge(async (p) => {
     await until(p, () => document.querySelectorAll('.waits').length === 1, 'gone'); assert.deepEqual(await waits(), [b]); assert.equal(await box(), 'Something else')
     await p.run(() => [...document.querySelectorAll('.toast .b')].find((x) => x.innerText.startsWith('Undo')).click()); await until(p, () => document.querySelectorAll('.waits').length === 2, 'back'); await wait(500); assert.deepEqual(await waits(), [a, b]); assert.equal(await box(), 'Something else')
   })
-  const put = async (title, ...texts) => { await p.run(() => document.querySelector('.q-more[aria-expanded=true]')?.click()); await p.run((t, l) => { window.asked = []; window.heard = (r) => { if (/^(task\.(send|answer|unqueue|continue)|queue\.)/.test(r.cmd)) window.asked.push(r) }; savrionDemo.wait(t, ...l) }, title, texts); await until(p, `document.querySelectorAll('.waits').length === ${Math.min(texts.length, texts.length > 4 ? 3 : 9)}`, 'they wait') }
+  const put = async (title, ...texts) => { await p.run(() => document.querySelector('.q-more[aria-expanded=true]')?.click()); await p.run((t, l) => { window.asked = []; window.heard = (r) => { if (/^(task\.(send|answer|unqueue|continue)|queue\.)/.test(r.cmd)) window.asked.push(r) }; jettoDemo.wait(t, ...l) }, title, texts); await until(p, `document.querySelectorAll('.waits').length === ${Math.min(texts.length, texts.length > 4 ? 3 : 9)}`, 'they wait') }
   const toasts = () => p.run(() => [...document.querySelectorAll('.toast')].map((x) => x.querySelector('span[dir]').innerText)), undo = () => p.run(() => [...document.querySelectorAll('.toast .b')].find((x) => x.innerText.startsWith('Undo')).click()), left = (n) => until(p, `document.querySelectorAll('.waits').length === ${n}`, n + ' wait'), clear = async () => { await p.run(() => { const e = document.querySelector('.box textarea'); e.focus(); e.select() }); await p.key('Backspace'); await wait(60) }
   await test('several cancelled together have one Undo, which brings all of them back in their order', async () => {
     await open(T, '?full&still'); await put(T, 'A', 'B', 'C', 'D')
@@ -145,13 +145,13 @@ await withEdge(async (p) => {
     const R = 'Rewrite the hosting guide'
     for (const lost of [false, true]) {
       await open(R, '?full&still' + (lost ? '&nobackup' : '')); await put(R, 'A', 'B', 'C'); await p.run(() => document.querySelector('.box textarea').focus()); await p.type('My own'); await cancel(0); await left(2); await undo(); await wait(500)
-      assert.deepEqual(await p.run(() => window.asked.map((r) => r.cmd)), ['task.unqueue', 'queue.back']); assert.equal(await p.run((t) => savrionDemo.state(t), R), 'stopped')
+      assert.deepEqual(await p.run(() => window.asked.map((r) => r.cmd)), ['task.unqueue', 'queue.back']); assert.equal(await p.run((t) => jettoDemo.state(t), R), 'stopped')
       if (lost) { assert.deepEqual(await waits(), ['B', 'C']); assert.equal(await box(), 'My own\nA') } else { assert.deepEqual(await waits(), ['A', 'B', 'C']); assert.equal(await box(), 'My own'); assert.equal(await p.run(() => document.querySelector('.waits .q-when').innerText.trim()), 'Waits') }
       await clear(); await wait(500)
     }
   })
   await test('what stays drawn far away leaves its own empty space, once', async () => {
-    await open(T, '?full&still'); await put(T, 'A'); for (let i = 0; i < 40; i++) { await p.run((t) => savrionDemo.said(t, 'Here is what I found.\n\n' + 'One more line about it.\n\n'.repeat(12)), T); await wait(20) }
+    await open(T, '?full&still'); await put(T, 'A'); for (let i = 0; i < 40; i++) { await p.run((t) => jettoDemo.said(t, 'Here is what I found.\n\n' + 'One more line about it.\n\n'.repeat(12)), T); await wait(20) }
     await p.run(() => document.querySelector('.waits [data-pen]').click()); await until(p, () => document.activeElement?.matches('.waits textarea'), 'the editor'); await p.type(' please')
     const to = async (part) => { const [x, y, d] = await p.run((part) => { const b = document.querySelector('[data-chat]'), r = b.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2, (b.scrollHeight - b.clientHeight) * part - b.scrollTop] }, part); await p.cdp('Input.dispatchMouseEvent', { type: 'mouseWheel', x, y, deltaX: 0, deltaY: d }); await wait(350) }
     await to(0); await p.run(() => { const r = document.querySelector('.row[data-i]'); getSelection().selectAllChildren(r) }); await wait(100)

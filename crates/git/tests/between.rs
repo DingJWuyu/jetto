@@ -1,4 +1,4 @@
-//! A merge gets its objects from Savrion's own folder. The settings of the project don't change from where or with what.
+//! A merge gets its objects from Jetto's own folder. The settings of the project don't change from where or with what.
 
 mod common;
 use common::*;

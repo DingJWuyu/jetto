@@ -133,7 +133,7 @@ impl Fake {
         if r.who.background
             && r.at + 1 == r.who.does.len()
             && matches!(r.who.does.last(), Some(Does::Say(_)))
-            && let Some(gate) = std::env::var_os("SAVRION_FAKE_BACKGROUND_GATE")
+            && let Some(gate) = std::env::var_os("JETTO_FAKE_BACKGROUND_GATE")
             && std::path::Path::new(&gate).exists()
         {
             self.crowd[i].due = Some(At::now() + Duration::from_millis(10));

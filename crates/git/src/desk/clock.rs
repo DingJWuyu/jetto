@@ -4,7 +4,7 @@
 //! file that a command wrote looks as if nothing ran then. We may not write in the folder of the user to find out, but each
 //! edit of an agent tells it: it was written between the begin and the end of that step.
 //!
-//! And our own clock can go back, when the computer sets it right. [`turns`] sees that while Savrion runs.
+//! And our own clock can go back, when the computer sets it right. [`turns`] sees that while Jetto runs.
 
 use super::book::now;
 use super::steps::BEHIND;
@@ -54,7 +54,7 @@ pub fn learn(dir: &Path, top: &Path, time: u64, from: u64, to: u64) {
     }
 }
 
-/// How often the clock of this computer went back since Savrion started. It counts when it's asked, so ask it with each step.
+/// How often the clock of this computer went back since Jetto started. It counts when it's asked, so ask it with each step.
 pub fn turns() -> u64 {
     static LAST: Mutex<(Option<(u64, Instant)>, u64)> = Mutex::new((None, 0));
     let mut last = LAST.lock().unwrap_or_else(PoisonError::into_inner);

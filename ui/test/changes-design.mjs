@@ -6,7 +6,7 @@ await withEdge(async p => {
   await p.size(1440, 900)
   async function show(checks, running = false) {
     await p.open('?full&still')
-    await until(p, 'window.savrionDemo && document.querySelector(".nav.task")', 'demo')
+    await until(p, 'window.jettoDemo && document.querySelector(".nav.task")', 'demo')
     await p.run((checks, running) => {
       const copy = window.structuredClone
       window.structuredClone = (value, options) => {

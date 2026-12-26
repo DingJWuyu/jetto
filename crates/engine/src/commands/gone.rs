@@ -2718,7 +2718,7 @@ impl Walk<'_> {
             None => match self.var(name, at) {
                 Some(v) => return Some(v),
                 None if self.world.env(name).is_some() => return None,
-                // The shell of the agent can have one that Savrion doesn't see. Then it's most likely a name in the folder.
+                // The shell of the agent can have one that Jetto doesn't see. Then it's most likely a name in the folder.
                 None => Some(Val::Inside),
             },
         };

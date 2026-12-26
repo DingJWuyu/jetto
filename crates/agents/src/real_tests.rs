@@ -1505,11 +1505,11 @@ async fn fifty_kills_lose_no_finished_message() {
 
 // ---------- our own program crashes, or has no console
 
-/// Not a test: what the two below start as a program of its own, the way Savrion runs. It never ends by itself.
+/// Not a test: what the two below start as a program of its own, the way Jetto runs. It never ends by itself.
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "only started by other tests"]
 async fn engine() {
-    let Some(folder) = std::env::var_os("SAVRION_TEST_FOLDER").map(PathBuf::from) else {
+    let Some(folder) = std::env::var_os("JETTO_TEST_FOLDER").map(PathBuf::from) else {
         return;
     };
     let all =
@@ -1544,7 +1544,7 @@ async fn crash_engine(folder: &Path) -> (PathBuf, Vec<String>) {
     let before = terminals();
     let mut c = command(std::env::current_exe().unwrap());
     c.args(["--ignored", "--exact", "real_tests::engine"])
-        .env("SAVRION_TEST_FOLDER", folder);
+        .env("JETTO_TEST_FOLDER", folder);
     c.creation_flags(windows_sys::Win32::System::Threading::DETACHED_PROCESS);
     c.stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::null())
@@ -1595,7 +1595,7 @@ fn terminals() -> Vec<(usize, String)> {
 
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "starts the installed Claude Code"]
-async fn when_savrion_crashes_everything_ends_and_no_terminal_ever_opens() {
+async fn when_jetto_crashes_everything_ends_and_no_terminal_ever_opens() {
     let folder = tempfile::tempdir().unwrap();
     let (file, opened) = crash_engine(folder.path()).await;
     sleep(Duration::from_millis(500)).await;
@@ -1626,7 +1626,7 @@ async fn at_paths_bring_nothing_from_anywhere() {
     let theirs =
         json!({ "env": { "CLAUDE_CODE_DISABLE_ATTACHMENTS": "0", "ENABLE_TOOL_SEARCH": "true" } });
     std::fs::write(place.config("settings.json"), theirs.to_string()).unwrap();
-    let pipe = format!("savrion-at-{}", std::process::id());
+    let pipe = format!("jetto-at-{}", std::process::id());
     let server = ServerOptions::new()
         .reject_remote_clients(false)
         .create(format!(r"\\.\pipe\{pipe}"))
@@ -2032,14 +2032,14 @@ async fn our_name_arrives_and_skills_are_told_once() {
     assert!(last.contains("First answer."));
     assert_eq!(last.matches("MARK-SKILL").count(), 1);
     assert!(
-        last.contains("cc_entrypoint=savrion"),
+        last.contains("cc_entrypoint=jetto"),
         "{}",
         &last[..2000.min(last.len())]
     );
 }
 
 /// A chat that another program made: ours goes on in a chat of its own that knows all of it, and the old file stays as it is,
-/// byte for byte. `SAVRION_KEEP_CHATS`: a folder to copy the files to, to see what Claude writes.
+/// byte for byte. `JETTO_KEEP_CHATS`: a folder to copy the files to, to see what Claude writes.
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "starts the installed Claude Code"]
 async fn a_chat_of_another_program_goes_on_in_a_new_one() {
@@ -2075,7 +2075,7 @@ async fn a_chat_of_another_program_goes_on_in_a_new_one() {
     let file = file.map(|f| f.path().join(format!("{session}.jsonl")));
     let file = file.into_iter().find(|f| f.exists()).unwrap();
     let before = std::fs::read(&file).unwrap();
-    if let Some(to) = std::env::var_os("SAVRION_KEEP_CHATS") {
+    if let Some(to) = std::env::var_os("JETTO_KEEP_CHATS") {
         std::fs::copy(&file, Path::new(&to).join(file.file_name().unwrap())).unwrap();
     }
     // Also in another folder: there Claude finds it by its file.

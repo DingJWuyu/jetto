@@ -71,7 +71,7 @@ impl Codex {
 
 fn start(p: &Place, codex: &Path) -> Engine {
     let mut c = p.command("50", &["--fake"]);
-    c.env("SAVRION_FAKE_CODEX", pretend())
+    c.env("JETTO_FAKE_CODEX", pretend())
         .env("PRETEND_CODEX_HOME", codex)
         .env_remove("CODEX_HOME");
     Engine(c.spawn().unwrap())
@@ -283,7 +283,7 @@ async fn a_restart_halfway_keeps_the_same_key() {
     let mut w = window(&p).await;
     let offer = look(&mut w, "").await.0.unwrap();
     w.send(901, use_it(&offer)).await;
-    // Codex has it, and Savrion is killed before the answer.
+    // Codex has it, and Jetto is killed before the answer.
     let began = std::time::Instant::now();
     while codex.asked().is_empty() {
         assert!(began.elapsed().as_secs() < 20);
@@ -376,7 +376,7 @@ async fn what_changed_since_the_question_uses_nothing() {
         (ResetEnd::Gone, Some(0), 0)
     );
     w.until("none", |w| info(w).unwrap().resets.is_none()).await;
-    // A key that Savrion never gave out.
+    // A key that Jetto never gave out.
     let made_up = Call::ResetUse {
         agent: AgentKind::Codex,
         account: "".into(),

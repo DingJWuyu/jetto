@@ -8,7 +8,7 @@ import { join } from 'node:path'
 import { until, wait, withEdge } from './edge.mjs'
 import { gaps, said } from './gaps.mjs'
 
-const only = process.argv[2], folder = process.env.GAPS || join(tmpdir(), 'savrion-gaps'), failed = []
+const only = process.argv[2], folder = process.env.GAPS || join(tmpdir(), 'jetto-gaps'), failed = []
 
 async function drive(p) {
   const { begin, end } = gaps(p, folder)
@@ -59,7 +59,7 @@ async function drive(p) {
   const writes = 'Where do we round', others = ['Upgrade to Vite 8', 'Old price table']
   await test('going to another chat while an answer comes', async () => {
     await p.open('?full'); await until(p, `document.querySelector('.nav.task')`, 'the chats'); await chat(writes); await begin()
-    await p.run((t) => { window.wrote = false; void savrionDemo.stream(t, 'Every price is rounded once, to whole cents, right before it is saved. '.repeat(50), 6, 16).then(() => { window.wrote = true }) }, writes)
+    await p.run((t) => { window.wrote = false; void jettoDemo.stream(t, 'Every price is rounded once, to whole cents, right before it is saved. '.repeat(50), 6, 16).then(() => { window.wrote = true }) }, writes)
     let n = 0; for (let i = 0; i < 4; i++) for (const t of others) { await wait(300); await chat(t); await wait(300); await chat(writes); if (!(await p.run(() => window.wrote))) n++ }
     assert.ok(n >= 2, `the answer was still coming after ${n} visits`); await until(p, () => window.wrote, 'the end of the answer', 60_000); await wait(300)
   })

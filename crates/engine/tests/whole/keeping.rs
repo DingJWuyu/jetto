@@ -37,7 +37,7 @@ fn store(p: &Place) -> PathBuf {
     desks.flatten().next().unwrap().path()
 }
 
-/// Nobody else in Savrion can look at the folder while this is open.
+/// Nobody else in Jetto can look at the folder while this is open.
 async fn hold(p: &Place) -> std::fs::File {
     let key = store(p).file_name().unwrap().to_string_lossy().into_owned();
     let path = p.data().join("holds").join(format!("desk-{key}"));
@@ -116,7 +116,7 @@ async fn started(w: &mut Window, top: &Path) -> Id {
 fn gated(p: &Place) -> Engine {
     Engine(
         p.command("2", &["--fake"])
-            .env("SAVRION_FAKE_COMMAND_GATE", "1")
+            .env("JETTO_FAKE_COMMAND_GATE", "1")
             .spawn()
             .unwrap(),
     )
@@ -203,7 +203,7 @@ async fn after_stop_a_command_that_waited_never_runs() {
     assert_eq!(count("begin"), count("end"), "{steps}");
 }
 
-/// Savrion can't write in its own folder, as with a full disk. Then the agent hears that, and nobody is asked anything.
+/// Jetto can't write in its own folder, as with a full disk. Then the agent hears that, and nobody is asked anything.
 #[tokio::test]
 async fn without_any_copy_nothing_that_writes_runs() {
     let p = Place::new();

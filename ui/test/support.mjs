@@ -22,7 +22,7 @@ await withEdge(async p=>{
     const result=await p.run(()=>{const e=document.querySelector('.support-page'); return [e.innerText,e.scrollWidth-e.clientWidth,window.opened??[]]})
     assert.match(result[0],/free and open source/i)
     assert.doesNotMatch(result[0],/donat|sponsor|money|coming|\$\d/i,'nothing about what doesn’t exist')
-    for(const t of ['Report a problem','Ask a question','Read the guide','What’s new','This copy','Star Savrion on GitHub']) assert.ok(result[0].includes(t),t)
+    for(const t of ['Report a problem','Ask a question','Read the guide','What’s new','This copy','Star Jetto on GitHub']) assert.ok(result[0].includes(t),t)
     assert.ok(result[1]<=1,`no overflow at ${scheme} ${w}, exceeded by ${result[1]}px`)
     assert.deepEqual(result[2],[])
     assert.ok(await p.run(()=>[...document.querySelectorAll('.support-page .ln')].every(row=>{
@@ -37,17 +37,17 @@ await withEdge(async p=>{
     if(process.env.SHOT)writeFileSync(process.env.SHOT+'-'+scheme+'-'+w+'.png',await p.shot())
   }
   await p.size(1440,900)
-  // The versions: Savrion, the system and each agent that is here. Nothing about the person.
+  // The versions: Jetto, the system and each agent that is here. Nothing about the person.
   const copy=await p.run(()=>[...document.querySelectorAll('.sup-copy dl > div')].map(d=>d.innerText.replace(/\s+/g,' ')))
-  assert.ok(copy[0].startsWith('Savrion ')&&copy.some(x=>/^Claude Code \d/.test(x))&&copy.some(x=>/^Codex \d/.test(x)),copy.join('|'))
+  assert.ok(copy[0].startsWith('Jetto ')&&copy.some(x=>/^Claude Code \d/.test(x))&&copy.some(x=>/^Codex \d/.test(x)),copy.join('|'))
   assert.doesNotMatch(copy.join(' '),/Users|\\|@/)
   // Each help tile opens its own GitHub page in the browser, and only when pressed.
   for(const [k,url] of [['discussions','/discussions'],['docs','/blob/main/docs/guide/start.md'],['releases','/releases']]){
     await p.run(k=>document.querySelector(`[data-support="${k}"]`).click(),k)
-    assert.equal(await p.run(()=>window.opened.at(-1)),'https://github.com/savrion-example/savrion'+url)
+    assert.equal(await p.run(()=>window.opened.at(-1)),'https://github.com/jetto-example/jetto'+url)
   }
   await p.run(()=>document.querySelector('[data-support-repo]').click())
-  assert.equal(await p.run(()=>window.opened.at(-1)),'https://github.com/savrion-example/savrion')
+  assert.equal(await p.run(()=>window.opened.at(-1)),'https://github.com/jetto-example/jetto')
   // The tiles can be reached and used with the keyboard.
   await p.run(()=>document.querySelector('[data-support="discussions"]').focus())
   await p.key('Tab',{shift:true})

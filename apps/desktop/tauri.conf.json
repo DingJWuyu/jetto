@@ -1,6 +1,6 @@
 {
-  "productName": "Savrion",
-  "identifier": "dev.savrion.desktop",
+  "productName": "Jetto",
+  "identifier": "dev.jetto.desktop",
   "build": { "frontendDist": "../../ui/dist" },
   "app": {
     "windows": [],

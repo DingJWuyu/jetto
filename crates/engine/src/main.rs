@@ -240,7 +240,7 @@ fn run(data: &Path) -> Result<(), String> {
     // A newer engine may have finished between the first check and the lock.
     // Opening the store can already rewrite the list of tasks.
     check_format(data)?;
-    // After the change an older Savrion can't open the data. Without a backup, nothing changes and the engine stops here.
+    // After the change an older Jetto can't open the data. Without a backup, nothing changes and the engine stops here.
     backup::before_change(data, format::FORMAT, env!("CARGO_PKG_VERSION"))?;
     if let Ok(me) = std::env::current_exe() {
         git::end_gently_with(me, vec!["--end-git".into()]);
@@ -429,7 +429,7 @@ async fn window(
         replied: false,
     };
     if v != VERSION {
-        let text = "The window and the engine of Savrion have different versions. Close Savrion and start it again.";
+        let text = "The window and the engine of Jetto have different versions. Close Jetto and start it again.";
         hello.reply(Err(problem(text, None)));
         window.close();
         return window.write(to).await;

@@ -24,7 +24,7 @@ pub struct Keys {
 }
 
 impl Keys {
-    /// `group`: "Savrion" for the user's own data. Tests and other folders with data have a name of their own, so that they never
+    /// `group`: "Jetto" for the user's own data. Tests and other folders with data have a name of their own, so that they never
     /// touch those keys.
     pub fn new(group: &str) -> Self {
         Self {
@@ -55,7 +55,7 @@ impl Keys {
 
 /// `why` is a number or a few words of the system. It never has the key in it.
 fn say(what: &str, why: &str) -> String {
-    format!("Savrion couldn’t {what} the key in {PLACE}. {why}")
+    format!("Jetto couldn’t {what} the key in {PLACE}. {why}")
 }
 
 #[cfg(test)]
@@ -71,7 +71,7 @@ mod tests {
                 let _ = self.0.remove(Service::OpenAi);
             }
         }
-        let keys = Clean(Keys::new(&format!("Savrion test {}", std::process::id())));
+        let keys = Clean(Keys::new(&format!("Jetto test {}", std::process::id())));
         let key = |t: &str| Secret::new(t).unwrap();
         // A build machine without a desktop has no such store on Linux.
         if cfg!(target_os = "linux") && keys.0.put(Service::OpenAi, &key("made-up-first")).is_err()

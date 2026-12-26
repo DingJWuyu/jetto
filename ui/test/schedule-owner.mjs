@@ -1,4 +1,4 @@
-// Run with SAVRION_DEMO pointing to a private demo build. No live agent calls.
+// Run with JETTO_DEMO pointing to a private demo build. No live agent calls.
 import assert from 'node:assert/strict'
 import { until, withEdge } from './edge.mjs'
 

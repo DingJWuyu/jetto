@@ -87,7 +87,7 @@ impl Worker {
             }
             let saved = match ahead {
                 Some((_, look)) => look.await.unwrap_or_else(|e| {
-                    Err(problem("Something in Savrion broke.", Some(e.to_string())))
+                    Err(problem("Something in Jetto broke.", Some(e.to_string())))
                 }),
                 None => blocking(move || ground.snapshot(&e, &task)).await,
             };
@@ -203,7 +203,7 @@ impl Worker {
         });
     }
 
-    /// A step that Savrion didn't have to let go.
+    /// A step that Jetto didn't have to let go.
     pub(super) fn step_began(&self, step: &Step) {
         if self.is_going(&step.id) {
             return;
@@ -429,7 +429,7 @@ impl Worker {
             };
             if !self.add(None, body) {
                 return Err(problem(
-                    "It's committed, but Savrion couldn't save that in the chat.",
+                    "It's committed, but Jetto couldn't save that in the chat.",
                     None,
                 ));
             }

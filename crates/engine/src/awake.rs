@@ -73,7 +73,7 @@ impl Keeper {
         let wanted = c.on && power && needed(e);
         let mut held = lock(&self.held);
         if wanted && held.is_none() {
-            *held = sys::Request::new("Savrion: an agent works, or an automation starts soon");
+            *held = sys::Request::new("Jetto: an agent works, or an automation starts soon");
         } else if !wanted {
             held.take();
         }
@@ -108,10 +108,10 @@ pub async fn run(e: Arc<Engine>) {
     }
 }
 
-/// None: it doesn't say. For tests, `SAVRION_FAKE_POWER` names a file with `battery` or `power`.
+/// None: it doesn't say. For tests, `JETTO_FAKE_POWER` names a file with `battery` or `power`.
 pub fn on_battery(fake: bool) -> Option<bool> {
     if fake {
-        let file = std::env::var_os("SAVRION_FAKE_POWER")?;
+        let file = std::env::var_os("JETTO_FAKE_POWER")?;
         return Some(std::fs::read_to_string(file).ok()?.trim() == "battery");
     }
     sys::on_battery()
@@ -293,7 +293,7 @@ mod sys {
 
         fn of(program: &Path, what: &str, why: &str) -> Option<Self> {
             let mut c = crate::hidden::command(program);
-            c.args([&format!("--what={what}"), "--who=Savrion", "--mode=block"])
+            c.args([&format!("--what={what}"), "--who=Jetto", "--mode=block"])
                 .arg(format!("--why={why}"))
                 // It only begins once it's held, and ends with our pipe.
                 .args(["/bin/sh", "-c", "echo held; exec cat"])
@@ -373,12 +373,11 @@ fn macos_knows_the_request() {
         said.lines().any(|l| {
             l.contains(&me)
                 && l.contains("PreventUserIdleSystemSleep")
-                && l.contains("Savrion: a test")
+                && l.contains("Jetto: a test")
         })
     };
     assert!(!held());
-    let request =
-        sys::Request::new("Savrion: a test").expect("macOS gives it without admin rights");
+    let request = sys::Request::new("Jetto: a test").expect("macOS gives it without admin rights");
     assert!(held());
     drop(request);
     assert!(!held());
@@ -397,12 +396,12 @@ mod linux_tests {
             eprintln!("Not tried: no logind here.");
             return;
         }
-        let why = format!("Savrion: a test of {}", std::process::id());
+        let why = format!("Jetto: a test of {}", std::process::id());
         let held = || {
             let said = crate::hidden::command("systemd-inhibit")
                 .args(["--list", "--no-pager"])
                 .output();
-            String::from_utf8_lossy(&said.unwrap().stdout).contains("Savrion")
+            String::from_utf8_lossy(&said.unwrap().stdout).contains("Jetto")
         };
         let Some(request) = Request::new(&why) else {
             eprintln!("Not tried: this session may not ask it.");
@@ -490,7 +489,7 @@ mod tests {
         };
         let before = awake();
         let held =
-            Request::new("Savrion: a test").expect("Windows gives a request without admin rights");
+            Request::new("Jetto: a test").expect("Windows gives a request without admin rights");
         assert!(awake());
         drop(held);
         // When nothing else did it before, nothing does it now.

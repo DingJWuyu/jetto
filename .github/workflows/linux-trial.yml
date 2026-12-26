@@ -51,26 +51,26 @@ jobs:
             cargo test --release --locked -p "$1" --bin "$2" -- "$3" --exact |
               grep -Fx "test $3 ... ok"
           }
-          check_test engine savrion-engine accounts::tests::account_folders_follow_unix_identity_and_preserve_the_exact_name
-          check_test engine savrion-engine place::tests::profile_migration_validates_recovery_accounts_and_automation_paths
-          check_test savrion savrion place::tests::profile_migration_validates_recovery_accounts_and_automation_paths
-          check_test savrion savrion startup::linux::tests::unsafe_xdg_root_does_not_redirect_or_fall_back_to_home
+          check_test engine jetto-engine accounts::tests::account_folders_follow_unix_identity_and_preserve_the_exact_name
+          check_test engine jetto-engine place::tests::profile_migration_validates_recovery_accounts_and_automation_paths
+          check_test jetto jetto place::tests::profile_migration_validates_recovery_accounts_and_automation_paths
+          check_test jetto jetto startup::linux::tests::unsafe_xdg_root_does_not_redirect_or_fall_back_to_home
       - name: Build and verify a temporary package without launching it
         run: |
           umask 077
           stage=$(mktemp -d)
-          cargo build --release --locked -j 4 -p engine -p savrion
+          cargo build --release --locked -j 4 -p engine -p jetto
           node packaging/speech.mjs build
           cargo metadata --offline --locked --format-version 1 --features dictation/speech \
             --filter-platform x86_64-unknown-linux-gnu > "$stage/metadata.json"
-          python3 -I -B -S packaging/linux/package.py target/release "$stage/metadata.json" "$stage/Savrion"
-          desktop-file-validate "$stage/Savrion/dev.savrion.desktop"
-          for bin in savrion savrion-engine savrion-dictation; do
-            test -x "$stage/Savrion/$bin"
-            cmp "target/release/$bin" "$stage/Savrion/$bin"
+          python3 -I -B -S packaging/linux/package.py target/release "$stage/metadata.json" "$stage/Jetto"
+          desktop-file-validate "$stage/Jetto/dev.jetto.desktop"
+          for bin in jetto jetto-engine jetto-dictation; do
+            test -x "$stage/Jetto/$bin"
+            cmp "target/release/$bin" "$stage/Jetto/$bin"
           done
-          node packaging/speech.mjs check "$stage/Savrion/savrion-dictation"
-          echo "LINUX_APP=$stage/Savrion" >> "$GITHUB_ENV"
+          node packaging/speech.mjs check "$stage/Jetto/jetto-dictation"
+          echo "LINUX_APP=$stage/Jetto" >> "$GITHUB_ENV"
       # A virtual X screen on the disposable runner, so nothing shows anywhere.
       - name: Start the packaged desktop on a virtual screen with a pretend agent
         if: runner.environment == 'github-hosted'
@@ -81,7 +81,7 @@ jobs:
           from pathlib import Path
 
           binaries = Path(os.environ["LINUX_APP"])
-          with tempfile.TemporaryDirectory(prefix="sav-") as temp:
+          with tempfile.TemporaryDirectory(prefix="jet-") as temp:
               home = Path(temp)
               data = home / "data"
               data.mkdir(mode=0o700)
@@ -89,12 +89,12 @@ jobs:
               run.mkdir(mode=0o700)
               env = dict(HOME=temp, TMPDIR=temp, PATH="/usr/bin:/bin:/usr/sbin:/sbin",
                          DISPLAY=os.environ["DISPLAY"], XAUTHORITY=os.environ.get("XAUTHORITY", ""),
-                         XDG_RUNTIME_DIR=str(run), SAVRION_DATA=str(data), SAVRION_POS="-6000,60",
+                         XDG_RUNTIME_DIR=str(run), JETTO_DATA=str(data), JETTO_POS="-6000,60",
                          GIT_CONFIG_GLOBAL="/dev/null", GIT_CONFIG_NOSYSTEM="1", GIT_TERMINAL_PROMPT="0")
               log = home / "desktop.txt"
               with log.open("wb") as out:
                   settings = dict(cwd=temp, env=env, stdin=subprocess.DEVNULL, stdout=out, stderr=out)
-                  proc = subprocess.Popen([binaries / "savrion", "--tray", "--fake"], **settings)
+                  proc = subprocess.Popen([binaries / "jetto", "--tray", "--fake"], **settings)
                   try:
                       until = time.monotonic() + 45
                       while True:
@@ -125,7 +125,7 @@ jobs:
                           except subprocess.TimeoutExpired:
                               proc.kill()
                               proc.wait(timeout=5)
-                      subprocess.run([binaries / "savrion-engine", "--stop"], cwd=temp, env=env,
+                      subprocess.run([binaries / "jetto-engine", "--stop"], cwd=temp, env=env,
                                      stdin=subprocess.DEVNULL, check=False, timeout=30)
                       # Only the window's own messages, from a fresh profile with a pretend agent.
                       print(log.read_text(errors="replace")[-4000:])

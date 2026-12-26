@@ -52,7 +52,7 @@ pub struct AsideSaid { pub question: String, pub answer: String }
 /// It goes on by itself when the limit that stopped it starts again.
 #[derive(Default)]
 pub struct GoesOn {
-    /// When. None: no limit stopped it now, or Savrion doesn't know when that one starts again.
+    /// When. None: no limit stopped it now, or Jetto doesn't know when that one starts again.
     #[serde(default)] #[ts(optional = nullable)] pub at: Option<Time>,
 }
 }

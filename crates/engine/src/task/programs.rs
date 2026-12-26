@@ -1,6 +1,6 @@
 //! What an agent started and that goes on after its turn: which ones of this task run, and how to stop and start them.
 //! `agents::kept` decides what goes on. They end when the user stops them, when the task is merged, put away, deleted or
-//! moved to another folder, and with Savrion. After a restart none starts by itself.
+//! moved to another folder, and with Jetto. After a restart none starts by itself.
 
 use super::*;
 use agents::{Kept, PATIENCE, Run, addresses, listens};
@@ -87,7 +87,7 @@ pub fn any(serving: &Serving) -> bool {
     lock(serving).values().flatten().any(alive)
 }
 
-/// Their names, for who wants to end Savrion.
+/// Their names, for who wants to end Jetto.
 pub fn names(serving: &Serving) -> Vec<String> {
     let alive = |(_, kept): &&(Program, Weak<Kept>)| {
         kept.upgrade().is_some_and(|k| !k.programs().is_empty())
@@ -437,7 +437,7 @@ impl Worker {
 
     /// Saves and shows them.
     fn programs_changed(&mut self) {
-        // A value of `.env` is never saved. Then Savrion can only start it again until it closes.
+        // A value of `.env` is never saved. Then Jetto can only start it again until it closes.
         let hides = |text: &str| self.e.store.hidden(&self.task.chat, text) != text;
         let recipe = |m: &Mine| {
             let r = m.run.as_ref()?;
@@ -479,7 +479,7 @@ impl Worker {
             return Ok(Reply::Done);
         }
         let Some(run) = mine.run.clone() else {
-            let text = "Savrion doesn't know how this was started. Ask the agent to start it.";
+            let text = "Jetto doesn't know how this was started. Ask the agent to start it.";
             return Err(problem(text, None));
         };
         if !run.folder.is_dir() {

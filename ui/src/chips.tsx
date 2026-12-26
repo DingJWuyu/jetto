@@ -27,7 +27,7 @@ export function look(file: string, password: string | null = null): Promise<File
   })
   busy.set(file, x); return x
 }
-/// What Savrion made takes the place of the file, and of what it made of the same file before.
+/// What Jetto made takes the place of the file, and of what it made of the same file before.
 export const put = (files: string[], file: string, l: FileLook) => [...new Set(files.map((f) => (f === file ? l.give : f)))].filter((f) => f === l.give || looks.get(f)?.from !== l.from)
 const asks = (l?: FileLook | null) => l?.state === 'locked' || l?.state === 'wrong_password'
 /// You sent the message while this was still being read, and now it needs you. Then it isn't sent yet.
@@ -48,7 +48,7 @@ const drawings: Partial<Record<FileKind, string>> = {
   table: paper('teal', '<path d="M6.6 9.2h1.4M9.8 9.2h3.6M6.6 11.8h1.4M9.8 11.8h3.6M6.6 14.4h1.4M9.8 14.4h3.6" stroke="#fff" stroke-width="1.4"/>'),
 }
 const MADE = /(\.(?:do[ct][xm]|xl[st][xm]|p[po][ts][xm]|pdf))\.md$/i
-/// The name as you know it: what Savrion made of `Offer.docx` is called `Offer.docx.md`.
+/// The name as you know it: what Jetto made of `Offer.docx` is called `Offer.docx.md`.
 /// Text you pasted has a file too, but you never gave it a name.
 export const nameOf = (f: string) => { const n = base(f.replace(/\\/g, '/')); return /^pasted-text(-\d+)?\.txt$/.test(n) ? 'Pasted text' : shownName(n.replace(MADE, '$1')) }
 const kinds: [RegExp, FileKind][] = [[/\.do[ct][xm]?$/i, 'word'], [/\.xl[st][xmb]?$/i, 'sheets'], [/\.p[po][ts][xm]?$/i, 'slides'], [/\.pdf$/i, 'pdf'], [/\.[ct]sv$/i, 'table'], [/\.hei[cf]$/i, 'photo']]
@@ -117,6 +117,6 @@ export function Chips({ confirmFiles, files, texts = {}, coming = 0, remove, bac
       })}
       {coming > 0 && <span className="chip"><span className="chip-m"><Mark s="work" /><span>{coming === 1 ? 'Adding a file' : `Adding ${coming} files`}</span></span></span>}
     </div>
-    {remove && <div className="chip-l" role="status">{said.map((l) => <p key={l.from}><b title={shownName(l.name)}>{shownName(l.name)}</b><span>{l.state === 'wrong_password' ? 'That isn’t the password. Try it again.' : l.state === 'locked' ? 'It has a password. Savrion uses it once to read the file and doesn’t keep it.' : l.line}</span></p>)}</div>}
+    {remove && <div className="chip-l" role="status">{said.map((l) => <p key={l.from}><b title={shownName(l.name)}>{shownName(l.name)}</b><span>{l.state === 'wrong_password' ? 'That isn’t the password. Try it again.' : l.state === 'locked' ? 'It has a password. Jetto uses it once to read the file and doesn’t keep it.' : l.line}</span></p>)}</div>}
   </>
 }

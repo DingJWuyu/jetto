@@ -510,7 +510,7 @@ impl Room<'_> {
         if crate::above::around(&self.top).is_some() {
             crate::text_file(&to, &self.git.rules_above(&self.top))?;
         } else if rules.is_file() {
-            fs::copy(rules, to).map_err(|e| other("Savrion can't save in its own folder.", e))?;
+            fs::copy(rules, to).map_err(|e| other("Jetto can't save in its own folder.", e))?;
         }
         let Ok(saved) = fs::metadata(&list).and_then(|m| m.modified()).map(nanos) else {
             return Ok(Table::new());

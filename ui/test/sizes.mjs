@@ -308,7 +308,7 @@ function longer() {
 
 const args = process.argv.slice(2), at = args.indexOf('--shots'), folder = at >= 0 ? args.splice(at, 2)[1] : null, [only, way] = args
 // GitHub numbers jobs from zero. Keep all sizes and themes together for each screen.
-const shard = process.env.SAVRION_SIZE_SHARD ?? '0/1'
+const shard = process.env.JETTO_SIZE_SHARD ?? '0/1'
 const [index, total] = shard.split('/').map(Number)
 const entries = Object.entries(screens)
 if (!/^\d+\/\d+$/.test(shard) || index >= total || total > entries.length) throw new Error(`Invalid size shard: ${shard}`)

@@ -227,7 +227,7 @@ export function panelDemo({ on, world, send, files, path }: Needs) {
         case 'task.file.close': shown.delete(`${t!.id} ${r.args.path}`); return done
         case 'task.read': {
           const p = r.args.path
-          if (/(^|\/)\.env/.test(p)) throw bad('This file holds secrets, so Savrion doesn’t show it.', p)
+          if (/(^|\/)\.env/.test(p)) throw bad('This file holds secrets, so Jetto doesn’t show it.', p)
           if (/\.(png|jpe?g|gif|zip|exe)$/.test(p)) throw bad('This isn’t a text file.', p)
           if (!all(t!).has(p) && !p.startsWith('generated/') && !/\.(ts|tsx|md|sql)$/.test(p)) throw bad('This file isn’t there anymore', p)
           if (gone.get(t!.id)?.has(p)) throw bad('This file isn’t there anymore.', p)
@@ -235,13 +235,13 @@ export function panelDemo({ on, world, send, files, path }: Needs) {
         }
         case 'task.document': return fetch('/see/document/' + r.args.path).then(async (a) => { if (!a.ok) throw bad(await a.text()); return { is: 'text', text: await a.text() } })
         case 'term.open': {
-          if (on('noshell')) throw bad('Savrion can’t open a terminal.', 'CreateProcess failed: 2')
+          if (on('noshell')) throw bad('Jetto can’t open a terminal.', 'CreateProcess failed: 2')
           const info: TermInfo = { id: `sh${++n}`, task: t!.id, shell: r.args.runs ? 'Command Prompt' : 'PowerShell', cols: r.args.cols, rows: r.args.rows, alive: true, code: null, began: new Date().toISOString() }
-          const s: Shell = { info, out: '', at: 0, line: '', run: 0, home: `C:\\Savrion\\copies\\${t!.id}`, old: [], back: 0 }; shells.set(info.id, s); world.terms = [...world.terms, info]
+          const s: Shell = { info, out: '', at: 0, line: '', run: 0, home: `C:\\Jetto\\copies\\${t!.id}`, old: [], back: 0 }; shells.set(info.id, s); world.terms = [...world.terms, info]
           send({ is: 'term', term: info }); setTimeout(() => prompt(s), 20); return { is: 'term', term: info }
         }
         case 'task.terminal': {
-          if (on('nointerm')) throw bad('Savrion can’t read Claude Code’s own copy of this chat, so what you say in the terminal couldn’t come back here. Go on here.')
+          if (on('nointerm')) throw bad('Jetto can’t read Claude Code’s own copy of this chat, so what you say in the terminal couldn’t come back here. Go on here.')
           const info: TermInfo = { id: `sh${++n}`, task: t!.id, shell: t!.agent === 'codex' ? 'Codex' : 'Claude Code', cols: r.args.cols, rows: r.args.rows, alive: true, code: null, began: new Date().toISOString(), agent: true, ...(t!.agent === 'codex' ? {} : { same: true }) }
           const s: Shell = { info, out: '', at: 0, line: '', run: 0, home: '', old: [], back: 0 }; shells.set(info.id, s); world.terms = [...world.terms, info]
           send({ is: 'term', term: info }); setTimeout(() => drawAgent(s, t!), 60); return { is: 'term', term: info }

@@ -227,7 +227,7 @@ await withEdge(async p => {
   assert.match(await p.run(() => document.querySelector('[data-recovered-start] .rc-go').textContent), /Put back in the box/)
   console.log('ok   first send interrupted before reply')
   assert.equal(await p.run(() => localStorage.getItem('draft:interrupted')), null)
-  // A marker from an older version has no time. Then Savrion can't tell whether it went, and says so.
+  // A marker from an older version has no time. Then Jetto can't tell whether it went, and says so.
   await restore(marked(undefined))
   await until(p, () => document.querySelector('[data-recovered-start] h3'), 'recovery card without a time')
   // Only once the tasks are there does the card know what it can tell.

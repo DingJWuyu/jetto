@@ -1,7 +1,7 @@
 // How much work a long chat full of code costs: 2,500 answers, one in five with a code block (`?many&codes`).
 // Counts the processor time of the page itself (script, style, layout), which stays steady when other programs are busy,
 // unlike the time on the clock. Only measures and prints, to compare a change before and after. Headless, as every test here.
-// SAVRION_DEMO=<demo build> ROUNDS=5 node test/code-speed.mjs
+// JETTO_DEMO=<demo build> ROUNDS=5 node test/code-speed.mjs
 import { until, wait, withEdge } from './edge.mjs'
 
 const str = JSON.stringify, rounds = +(process.env.ROUNDS ?? 3)

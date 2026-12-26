@@ -186,7 +186,7 @@ function Open({ task, file }: { task: Task; file?: string }) {
     setLate(null); pressed.current = !git.needsName
     void git.merge(state)
   }
-  /// The task goes, and with it what it changed in its own copy. Savrion first says what goes, and then there is Undo.
+  /// The task goes, and with it what it changed in its own copy. Jetto first says what goes, and then there is Undo.
   const canDrop = !direct(task) && !task.deleted && task.state !== 'merging' && task.state !== 'merged', discard = () => remove([task])
   // The list is read again, and what changed isn't read anymore.
   useEffect(() => {

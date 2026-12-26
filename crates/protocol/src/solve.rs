@@ -49,7 +49,7 @@ pub struct ClashCommit { pub commit: String, pub by: String, pub at: Time, pub t
 pub enum SolveStage {
     /// It clashes, and nothing was done about it. `task.solve` begins.
     Found,
-    /// Savrion puts both versions in the copy.
+    /// Jetto puts both versions in the copy.
     Fitting,
     /// The agent works on it, or was stopped in the middle.
     Working,

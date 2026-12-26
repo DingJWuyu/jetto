@@ -73,7 +73,7 @@ jobs:
         run: |
           for tag in $TAGS; do
             mkdir -p "released/$tag"
-            for name in Savrion-linux-x64.tar.gz Savrion-linux-x64.AppImage Savrion-linux-x64.deb SHA256SUMS.txt; do
+            for name in Jetto-linux-x64.tar.gz Jetto-linux-x64.AppImage Jetto-linux-x64.deb SHA256SUMS.txt; do
               curl --proto '=https' --tlsv1.2 -fsSL --retry 3 -o "released/$tag/$name" "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$tag/$name"
             done
             (cd "released/$tag" && sha256sum --check --strict --ignore-missing SHA256SUMS.txt)
@@ -93,11 +93,11 @@ jobs:
         run: bash packaging/pack-for-test.sh "$RUNNER_TEMP/this"
       - name: Root may be asked without a password window, for this one program
         run: |
-          # The runner lets everybody write in /opt, which no Linux of a user does. Savrion refuses to become root from there.
+          # The runner lets everybody write in /opt, which no Linux of a user does. Jetto refuses to become root from there.
           sudo chmod 755 /opt
-          sudo tee /etc/polkit-1/rules.d/49-savrion-test.rules > /dev/null <<'RULE'
+          sudo tee /etc/polkit-1/rules.d/49-jetto-test.rules > /dev/null <<'RULE'
           polkit.addRule(function (action, subject) {
-            if (action.id === 'org.freedesktop.policykit.exec' && action.lookup('program') === '/opt/savrion/savrion' && subject.user === 'runner')
+            if (action.id === 'org.freedesktop.policykit.exec' && action.lookup('program') === '/opt/jetto/jetto' && subject.user === 'runner')
               return polkit.Result.YES
           })
           RULE
@@ -123,9 +123,9 @@ jobs:
         run: |
           failed=0
           for tag in $TAGS; do
-            bash "$RUNNER_TEMP/one.sh" folder Savrion-linux-x64.tar.gz "released/$tag" "$RUNNER_TEMP/this" "$tag" || failed=1
-            bash "$RUNNER_TEMP/one.sh" appimage Savrion-linux-x64.AppImage "released/$tag" "$RUNNER_TEMP/this" "$tag" || failed=1
-            bash "$RUNNER_TEMP/one.sh" deb Savrion-linux-x64.deb "released/$tag" "$RUNNER_TEMP/this" "$tag" || failed=1
+            bash "$RUNNER_TEMP/one.sh" folder Jetto-linux-x64.tar.gz "released/$tag" "$RUNNER_TEMP/this" "$tag" || failed=1
+            bash "$RUNNER_TEMP/one.sh" appimage Jetto-linux-x64.AppImage "released/$tag" "$RUNNER_TEMP/this" "$tag" || failed=1
+            bash "$RUNNER_TEMP/one.sh" deb Jetto-linux-x64.deb "released/$tag" "$RUNNER_TEMP/this" "$tag" || failed=1
           done
           exit "$failed"
       - name: Build and pack a next version
@@ -138,13 +138,13 @@ jobs:
         if: ${{ !cancelled() }}
         timeout-minutes: 40
         run: |
-          failed=0; export SAVRION_TEST_KEYS="$RUNNER_TEMP/keys"
-          bash "$RUNNER_TEMP/one.sh" folder Savrion-linux-x64.tar.gz "$RUNNER_TEMP/this" "$RUNNER_TEMP/next" this || failed=1
-          bash "$RUNNER_TEMP/one.sh" appimage Savrion-linux-x64.AppImage "$RUNNER_TEMP/this" "$RUNNER_TEMP/next" this || failed=1
-          bash "$RUNNER_TEMP/one.sh" deb Savrion-linux-x64.deb "$RUNNER_TEMP/this" "$RUNNER_TEMP/next" this || failed=1
-          bash "$RUNNER_TEMP/one.sh" folder Savrion-linux-x64.tar.gz "$RUNNER_TEMP/this" "$RUNNER_TEMP/next" this-by-hand by-hand || failed=1
-          bash "$RUNNER_TEMP/one.sh" appimage Savrion-linux-x64.AppImage "$RUNNER_TEMP/this" "$RUNNER_TEMP/next" this-by-hand by-hand || failed=1
-          bash "$RUNNER_TEMP/one.sh" deb Savrion-linux-x64.deb "$RUNNER_TEMP/this" "$RUNNER_TEMP/next" this-by-hand by-hand || failed=1
+          failed=0; export JETTO_TEST_KEYS="$RUNNER_TEMP/keys"
+          bash "$RUNNER_TEMP/one.sh" folder Jetto-linux-x64.tar.gz "$RUNNER_TEMP/this" "$RUNNER_TEMP/next" this || failed=1
+          bash "$RUNNER_TEMP/one.sh" appimage Jetto-linux-x64.AppImage "$RUNNER_TEMP/this" "$RUNNER_TEMP/next" this || failed=1
+          bash "$RUNNER_TEMP/one.sh" deb Jetto-linux-x64.deb "$RUNNER_TEMP/this" "$RUNNER_TEMP/next" this || failed=1
+          bash "$RUNNER_TEMP/one.sh" folder Jetto-linux-x64.tar.gz "$RUNNER_TEMP/this" "$RUNNER_TEMP/next" this-by-hand by-hand || failed=1
+          bash "$RUNNER_TEMP/one.sh" appimage Jetto-linux-x64.AppImage "$RUNNER_TEMP/this" "$RUNNER_TEMP/next" this-by-hand by-hand || failed=1
+          bash "$RUNNER_TEMP/one.sh" deb Jetto-linux-x64.deb "$RUNNER_TEMP/this" "$RUNNER_TEMP/next" this-by-hand by-hand || failed=1
           exit "$failed"
       - name: Keep the pictures
         if: ${{ !cancelled() }}

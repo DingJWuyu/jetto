@@ -1,6 +1,6 @@
-# The work of others in Savrion
+# The work of others in Jetto
 
-Savrion’s own code uses Apache-2.0. The package check compares declared licences with the project’s accepted list. Installed copies include third-party notices in `third-party.txt`. Artwork and trademarks need separate review.
+Jetto’s own code uses Apache-2.0. The package check compares declared licences with the project’s accepted list. Installed copies include third-party notices in `third-party.txt`. Artwork and trademarks need separate review.
 
 The Windows app uses unchanged [MPL-2.0](https://www.mozilla.org/en-US/MPL/2.0/) packages. Their source remains under that licence. To obtain it, follow each package’s versioned link in `third-party.txt` and download the crate from crates.io.
 
@@ -8,6 +8,7 @@ The Windows app uses unchanged [MPL-2.0](https://www.mozilla.org/en-US/MPL/2.0/)
 
 | What | From | Licence |
 | --- | --- | --- |
+| The code that Jetto started from, changed since | [Savrion](https://github.com/savrion-app/savrion) 0.2.0, by Dan (Dandr1s) and its contributors | Apache-2.0, in `LICENSE` |
 | Fonts Geist and Geist Mono | [The Geist Project Authors](https://github.com/vercel/geist-font), through Fontsource | [OFL 1.1](https://openfontlicense.org). May be shipped inside the app, with the licence text. Not sold on their own. A changed font needs another name if the authors reserved theirs |
 | Speech model, downloaded only when the user asks | [Parakeet Ultra](https://huggingface.co/handy-computer/parakeet-ultra-gguf) by Moondream, from NVIDIA's Parakeet TDT 0.6B v3 | CC BY 4.0 |
 | Smaller speech model, downloaded only when the user asks | [Whisper small](https://huggingface.co/handy-computer/whisper-small-gguf) by OpenAI | Apache-2.0 |
@@ -29,7 +30,7 @@ WebView2 itself is not in the installer. Windows 11 already has it.
 
 ## Product names and logos
 
-Savrion is independent. A licence for an icon drawing does not grant trademark permission. Review the [Claude Code terms](https://code.claude.com/docs/en/legal-and-compliance), [OpenAI brand guidelines](https://openai.com/brand/), [GitHub logos](https://github.com/logos) and [OpenCode brand assets](https://opencode.ai/brand) before distribution. The same holds for the logos of the other agents in `ui/src/brands.ts` (Google, xAI, Cursor, Alibaba Qwen, Moonshot Kimi, AWS Kiro, Cline, Goose, Mistral, Kilo Code, GitLab, JetBrains, Cognition Devin, Qoder, Amp, Meta Muse, Nous Research Hermes Agent, Poolside, Tencent CodeBuddy, MiniMax, IBM Bob, Augment Code, Factory, Snowflake, Kimchi, VT Code, Stakpak, Autohand, Corust, crow-cli, Harn, Aider, Open Interpreter). Codex shows the OpenAI mark. Cortex Code shows the Snowflake mark, as its own entry in the ACP registry does. Confirm permission for the app and its screenshots or use plain names where permission is missing.
+Jetto is independent. A licence for an icon drawing does not grant trademark permission. Review the [Claude Code terms](https://code.claude.com/docs/en/legal-and-compliance), [OpenAI brand guidelines](https://openai.com/brand/), [GitHub logos](https://github.com/logos) and [OpenCode brand assets](https://opencode.ai/brand) before distribution. The same holds for the logos of the other agents in `ui/src/brands.ts` (Google, xAI, Cursor, Alibaba Qwen, Moonshot Kimi, AWS Kiro, Cline, Goose, Mistral, Kilo Code, GitLab, JetBrains, Cognition Devin, Qoder, Amp, Meta Muse, Nous Research Hermes Agent, Poolside, Tencent CodeBuddy, MiniMax, IBM Bob, Augment Code, Factory, Snowflake, Kimchi, VT Code, Stakpak, Autohand, Corust, crow-cli, Harn, Aider, Open Interpreter). Codex shows the OpenAI mark. Cortex Code shows the Snowflake mark, as its own entry in the ACP registry does. Confirm permission for the app and its screenshots or use plain names where permission is missing.
 
 ## Package inventory
 

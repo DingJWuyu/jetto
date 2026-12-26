@@ -1,5 +1,5 @@
 //! Reaching another computer of the user: over SSH with the `ssh` that this computer has, or a Linux of WSL on Windows.
-//! `ssh` does the sign-in with the user's own settings. Savrion never sees a key or a password, and never answers for the
+//! `ssh` does the sign-in with the user's own settings. Jetto never sees a key or a password, and never answers for the
 //! user whether a computer is the right one.
 //!
 //! Names of computers and folders are text of somebody else. Two rules keep them from becoming an option or a command:
@@ -31,7 +31,7 @@ pub const OPEN: &str = r#"exec sh -c 'IFS= read -r line && eval "$line"'"#;
 const OPEN_SH: &str = r#"IFS= read -r line && eval "$line""#;
 
 /// Starts a line that is ours. What a shell there prints at its start comes before it, and means nothing.
-pub const MARK: &str = "SAVRION ";
+pub const MARK: &str = "JETTO ";
 
 fn name(text: &str, more: &str) -> bool {
     let plain = |c: char| c.is_ascii_alphanumeric() || more.contains(c);
@@ -165,8 +165,8 @@ pub fn quoted(word: &str) -> Option<String> {
 /// Makes the program findable: the shell of a sign-in over SSH often doesn't have the PATH that a terminal there has. The
 /// user's own shell is asked for it, and nothing it prints or reads touches our pipe.
 const PATH: &str = concat!(
-    r#"s=${SHELL:-/bin/sh}; p=$("$s" -lc 'printf "SAVRION-PATH %s\n" "$PATH"' </dev/null 2>/dev/null | "#,
-    r#"sed -n 's/^SAVRION-PATH //p' | tail -n 1); PATH=${p:-$PATH}:$HOME/.local/bin:/usr/local/bin:/opt/homebrew/bin:"#,
+    r#"s=${SHELL:-/bin/sh}; p=$("$s" -lc 'printf "JETTO-PATH %s\n" "$PATH"' </dev/null 2>/dev/null | "#,
+    r#"sed -n 's/^JETTO-PATH //p' | tail -n 1); PATH=${p:-$PATH}:$HOME/.local/bin:/usr/local/bin:/opt/homebrew/bin:"#,
     r#"$HOME/.npm-global/bin; for d in "$HOME"/.nvm/versions/node/*/bin; do PATH=$PATH:$d; done; export PATH; unset CDPATH; "#,
     // In WSL the programs of Windows are in PATH too, and those would work on the wrong side.
     r#"has() { f=$(command -v "$1" 2>/dev/null) || return 1; case $f in /mnt/*) return 1;; /*) return 0;; esac; return 1; }; "#,
@@ -411,7 +411,7 @@ mod tests {
     }
 
     /// Never the name of a real agent: the PATH of the computer that runs the tests counts too, and then that one starts.
-    const PRETEND: &str = "savrion-pretend";
+    const PRETEND: &str = "jetto-pretend";
 
     /// Runs a line as the other side would, with `home` as the whole world. None: this computer has no `sh`.
     fn there(home: &std::path::Path, line: &str, rest: &str) -> Option<String> {
@@ -430,7 +430,7 @@ mod tests {
     }
 
     fn world(name: &str) -> std::path::PathBuf {
-        let home = std::env::temp_dir().join(format!("savrion-reach-{name}-{}", std::process::id()));
+        let home = std::env::temp_dir().join(format!("jetto-reach-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&home);
         std::fs::create_dir_all(home.join(".local/bin")).unwrap();
         home

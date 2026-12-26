@@ -6,20 +6,20 @@ import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { extname, join, normalize, resolve } from 'node:path'
 
-const root = resolve(process.env.SAVRION_DEMO ?? join(import.meta.dirname, '../node_modules/.demo'))
+const root = resolve(process.env.JETTO_DEMO ?? join(import.meta.dirname, '../node_modules/.demo'))
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.woff2': 'font/woff2', '.wasm': 'application/wasm' }
 const exe = ['C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Microsoft/Edge/Application/msedge.exe', '/usr/bin/microsoft-edge', '/usr/bin/google-chrome'].find(existsSync)
 export const wait = (ms) => new Promise((r) => setTimeout(r, ms))
 
 const alive = (pid) => { try { process.kill(pid, 0); return true } catch (e) { return e.code === 'EPERM' } }
 
-/// At most two test browsers on this computer at once (SAVRION_EDGES changes it): each takes up to 1.5 GB. The next one waits
+/// At most two test browsers on this computer at once (JETTO_EDGES changes it): each takes up to 1.5 GB. The next one waits
 /// for a place. A place whose test crashed is free again.
 async function place() {
-  const most = Math.max(1, Number(process.env.SAVRION_EDGES) || 2)
+  const most = Math.max(1, Number(process.env.JETTO_EDGES) || 2)
   for (let told = false; ; await wait(300 + Math.random() * 300)) {
     for (let i = 0; i < most; i++) {
-      const f = join(tmpdir(), `savrion-edge-place-${i}`)
+      const f = join(tmpdir(), `jetto-edge-place-${i}`)
       try { writeFileSync(f, String(process.pid), { flag: 'wx' }); return () => { try { rmSync(f, { force: true }) } catch { /* gone already */ } } } catch { /* taken */ }
       try { const by = +readFileSync(f, 'utf8'); if (by ? !alive(by) : Date.now() - statSync(f).mtimeMs > 5000) rmSync(f, { force: true }) } catch { /* just given back */ }
     }
@@ -57,8 +57,8 @@ async function drive(use, how) {
   const sites = []
   let site = -1
   // The number of this process is in the name, so that the next test can clean up after one that crashed.
-  for (const f of readdirSync(tmpdir())) { const m = /^savrion-ui-(?:(\d+)-)?/.exec(f); if (m && !(m[1] && alive(+m[1])) && (m[1] || Date.now() - statSync(join(tmpdir(), f)).mtimeMs > 3.6e6)) try { rmSync(join(tmpdir(), f), { recursive: true, force: true }) } catch { /* still open somewhere */ } }
-  const profile = mkdtempSync(join(tmpdir(), `savrion-ui-${process.pid}-`))
+  for (const f of readdirSync(tmpdir())) { const m = /^jetto-ui-(?:(\d+)-)?/.exec(f); if (m && !(m[1] && alive(+m[1])) && (m[1] || Date.now() - statSync(join(tmpdir(), f)).mtimeMs > 3.6e6)) try { rmSync(join(tmpdir(), f), { recursive: true, force: true }) } catch { /* still open somewhere */ } }
+  const profile = mkdtempSync(join(tmpdir(), `jetto-ui-${process.pid}-`))
   // Edge talks through a pipe instead of a port: nothing else on this computer can reach it, and it closes by itself when this process is gone.
   // Without the skip, Edge starts itself a second time, and that one would stay behind after the test.
   // Test machines have motion off, and then nobody sees a fault of something that moves. A test that wants it off says so with `p.media`.

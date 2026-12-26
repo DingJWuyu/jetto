@@ -1,6 +1,6 @@
-# Savrion: for every agent that works here
+# Jetto: for every agent that works here
 
-Savrion is a fast, light desktop app for Windows that runs coding agents (Claude Code, Codex and others) side by side. Rust engine (`crates/`), Tauri 2 window (`apps/desktop`), React 19 + TypeScript + plain CSS (`ui/`). It was called Astrion until 16 December 2026; the project folder can still have that name.
+Jetto is a fast, light desktop app for Linux, macOS and Windows that runs coding agents (Claude Code, Codex and others) side by side. Rust engine (`crates/`), Tauri 2 window (`apps/desktop`), React 19 + TypeScript + plain CSS (`ui/`). It started from Savrion 0.2.0 in December 2026 and takes nothing over from there anymore. The measurements and test reports in `docs/` from before 26 December 2026 are about Savrion.
 
 ## Read first
 1. `docs/PARTS.md`: how the parts talk, and what the tests taught. Long: search the heading you need.
@@ -10,15 +10,15 @@ Savrion is a fast, light desktop app for Windows that runs coding agents (Claude
 ```
 npm --prefix ui install
 npm --prefix ui run build                           # before every cargo build
-cargo build --release -j 4 -p engine -p savrion      # about 7 minutes
+cargo build --release -j 4 -p engine -p jetto        # about 7 minutes
 cargo test -p <crate> <name>                         # only what you touched
 npm --prefix ui test                                 # unit tests of the interface
 cd ui && npx tsc                                     # types
 ```
-- Click tests: `npx vite build --mode demo --outDir node_modules/.demo-look --emptyOutDir` in `ui`, then `SAVRION_DEMO=<that folder> node ui/test/<name>.mjs`.
+- Click tests: `npx vite build --mode demo --outDir node_modules/.demo-look --emptyOutDir` in `ui`, then `JETTO_DEMO=<that folder> node ui/test/<name>.mjs`.
 - The real window, off screen, with a pretend agent: `node ui/test/window/agent.mjs "<target/release>"`.
 - The key flows end to end (real window and engine, pretend agents, a fresh data folder each): `node ui/test/e2e/run.mjs <target/release>`, see `ui/test/e2e/README.md`.
-- Engine and window understand `SAVRION_DATA=<folder>` (own data), `SAVRION_POS=-6000,60` (off screen) and `--fake` (pretend agent).
+- Engine and window understand `JETTO_DATA=<folder>` (own data), `JETTO_POS=-6000,60` (off screen) and `--fake` (pretend agent).
 
 ## Light and fast
 This is a feature, not a later clean-up. These are goals: measure before and after a change that could touch them, and say it when one gets worse.
@@ -36,7 +36,7 @@ Draw only what can be seen. Nothing on a timer when an event can start it. Load 
 
 ## Rules
 - Never open a window or terminal on the user's screen in a test. Every process starts through the shared function of the crate (`CREATE_NO_WINDOW`), browsers run headless.
-- Never stop programs by name, only what you started, by its id. The user may have Savrion open: leave it and `%LOCALAPPDATA%\Savrion` alone.
+- Never stop programs by name, only what you started, by its id. The user may have Jetto open: leave it and its data (`~/.jetto`, `%LOCALAPPDATA%\Jetto`) alone.
 - Tests use the pretend agent and no AI usage. Don't read or print tokens or sign-in files. Don't touch `~/.claude`, `~/.codex`, WSL or the global Git settings.
 - Commit, push and publish only when the user asks for it.
 - `ui/src/protocol.ts` is made from `crates/protocol`; don't edit it by hand.

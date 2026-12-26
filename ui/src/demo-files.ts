@@ -2,7 +2,7 @@ import type { FileKind, FileLook, Reply } from './types'
 import { keep } from './store'
 
 /// What the engine would say of these files. The password of every locked one is "geheim 12". `slow` in a name takes a second.
-const MB = 1024 * 1024, DATA = 'C:\\Savrion\\files'
+const MB = 1024 * 1024, DATA = 'C:\\Jetto\\files'
 const known: [RegExp, FileKind, Partial<FileLook>, string | null][] = [
   [/\.docx$/i, 'word', { size: 1.2 * MB, count: 12 }, '.md'],
   [/long.*\.xlsx$/i, 'sheets', { size: 38 * MB, count: 4, line: 'Very long. The agent gets the first part, and knows that.' }, '.md'],

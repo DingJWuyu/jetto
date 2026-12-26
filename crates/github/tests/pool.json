@@ -32,7 +32,7 @@
    }
   ]
  },
- "graphql SavrionPulls": {
+ "graphql JettoPulls": {
   "body": {
    "data": {
     "viewer": {
@@ -544,7 +544,7 @@
    "state": "success"
   }
  },
- "graphql SavrionPull": {
+ "graphql JettoPull": {
   "body": {
    "data": {
     "viewer": {
@@ -877,7 +877,7 @@
   },
   "status": 201
  },
- "graphql SavrionReady": {
+ "graphql JettoReady": {
   "body": {
    "data": {
     "markPullRequestReadyForReview": {
@@ -935,7 +935,7 @@
      }
     ]
    },
-   "graphql SavrionPulls": {
+   "graphql JettoPulls": {
     "body": {
      "data": {
       "viewer": {

@@ -355,7 +355,7 @@ async fn allowed_from_now_on_is_only_that_and_only_there() {
     })
     .await;
 
-    // It's kept in Savrion's own data, and nothing of it is in the project.
+    // It's kept in Jetto's own data, and nothing of it is in the project.
     assert!(p.data().join("allowed.json").is_file());
     assert_eq!(p.git(&["status", "--porcelain"]), "");
     let before = w.allowed.clone();
@@ -366,7 +366,7 @@ async fn allowed_from_now_on_is_only_that_and_only_there() {
     assert_eq!(w.allowed, before);
 }
 
-/// Not looser than before Plan first, also when Savrion closed in between.
+/// Not looser than before Plan first, also when Jetto closed in between.
 #[tokio::test]
 async fn an_approved_plan_goes_on_with_what_was_chosen_before() {
     for (before, window) in [

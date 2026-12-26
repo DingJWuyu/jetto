@@ -146,7 +146,7 @@ pub fn docx_parts(body: &str) -> Vec<(String, String)> {
                 ("r1", "styles", "styles.xml"),
                 ("r2", "numbering", "numbering.xml"),
                 ("r3", "footnotes", "footnotes.xml"),
-                ("r9", "hyperlink", "https://savrion.example/a?b=1&amp;c=2"),
+                ("r9", "hyperlink", "https://jetto.example/a?b=1&amp;c=2"),
             ]),
         ),
         ("word/styles.xml", styles),

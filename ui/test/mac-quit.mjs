@@ -9,7 +9,7 @@ test('Command-Q in the application menu follows the same safe quit path as the t
   assert.match(main, /#\[cfg\(target_os = "macos"\)\]\s+let builder = mac_menu::install\(builder\)/)
   const menu = source('mac_menu')
   assert.match(menu, /Menu::default\(app\)/)
-  assert.match(menu, /"Quit Savrion",\s+true,\s+Some\("Cmd\+Q"\)/)
+  assert.match(menu, /"Quit Jetto",\s+true,\s+Some\("Cmd\+Q"\)/)
   assert.match(menu, /if event.id\(\).as_ref\(\) == QUIT[\s\S]*shell::act\(app, "quit\|"\)/)
   assert.doesNotMatch(menu, /\.exit\(|PredefinedMenuItem::quit/)
   const shell = source('shell')
@@ -50,7 +50,7 @@ test('Mac quit saves before stopping the engine and checks again after waiting',
   assert.match(updates, /pub fn windows_drafts[\s\S]*\.typed\(app\)/)
 })
 
-test('Quit in the Dock and the end of the session get an answer from Savrion', () => {
+test('Quit in the Dock and the end of the session get an answer from Jetto', () => {
   const main = source('main'), dock = source('mac_quit'), shell = source('shell')
   assert.match(main, /#\[cfg\(target_os = "macos"\)\]\s+mac_quit::begin\(app\.handle\(\)\)/)
   assert.match(dock, /sel!\(applicationShouldTerminate:\)/)

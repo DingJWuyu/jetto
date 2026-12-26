@@ -7,11 +7,11 @@ import type { AgentKind, Computer, Computers, Reply, Request, Spot, Task } from 
 type Needs = { on: (k: string) => boolean; wait: (ms: number) => Promise<unknown>; no: (text: string) => never; make: (words: string, agent: AgentKind, more: Partial<Task>) => Task }
 const why: Record<string, string> = {
   new_key: 'This computer doesn’t know Studio yet. Connect to it once in a terminal, compare the key it shows with the key of that computer, and then check again.',
-  other_key: 'Studio has another key than before. That happens when it was installed again, but also when something sits in between. Savrion doesn’t connect until you looked at it in a terminal.',
-  wants_key: 'Studio asks for a key or a password that ssh can’t give by itself. Set up a key for it, or add your key to ssh-agent, and then check again. Savrion never asks for it.',
+  other_key: 'Studio has another key than before. That happens when it was installed again, but also when something sits in between. Jetto doesn’t connect until you looked at it in a terminal.',
+  wants_key: 'Studio asks for a key or a password that ssh can’t give by itself. Set up a key for it, or add your key to ssh-agent, and then check again. Jetto never asks for it.',
   no_name: 'There is no computer with the address of Studio. Look at the address in Settings, Agents and models, Other computers.',
   no_answer: 'Studio doesn’t answer. It can be off, asleep or on another network.',
-  no_shell: 'Studio seems to run Windows. Savrion can work there through WSL on that computer, or on Linux and Mac.',
+  no_shell: 'Studio seems to run Windows. Jetto can work there through WSL on that computer, or on Linux and Mac.',
 }
 export function spotsDemo({ on, wait, no, make }: Needs) {
   const q = new URLSearchParams(location.search), goes = q.get('spot'), seen = () => ({ system: 'Linux', agents: on('noagent') ? [] : [{ agent: 'claude' as const, version: '2.1.350' }, { agent: 'codex' as const, version: '0.179.0' }], at: new Date().toISOString() })
@@ -32,7 +32,7 @@ export function spotsDemo({ on, wait, no, make }: Needs) {
         case 'computers.read': return list()
         case 'computer.add': {
           const { kind, name, address } = r.args
-          if (!/^[\w.@:\- ]+$/.test(address) || address.startsWith('-')) no('This isn’t an address that Savrion can use. Type it like name@computer, or the name that you gave it in your ssh settings.')
+          if (!/^[\w.@:\- ]+$/.test(address) || address.startsWith('-')) no('This isn’t an address that Jetto can use. Type it like name@computer, or the name that you gave it in your ssh settings.')
           if (all.some((c) => c.address === address)) no('This computer is in your list already.')
           all = [...all, one({ id: `${kind}:${address}`, kind, name: name || address.split('@').at(-1)!, address })]
           return list()

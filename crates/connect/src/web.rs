@@ -74,7 +74,7 @@ fn settings(ask: &Ask, body: Option<&std::path::Path>) -> Option<String> {
         ("max-redirs", "0".into()),
         ("proto", quoted(if safe { "=https" } else { "=http" })?),
         ("connect-timeout", "15".into()),
-        ("user-agent", quoted("Savrion")?),
+        ("user-agent", quoted("Jetto")?),
         ("header", quoted(&format!("Accept: {}", ask.accept))?),
         // Otherwise it asks first whether it may send a large body, and waits.
         ("header", quoted("Expect:")?),
@@ -102,12 +102,12 @@ fn settings(ask: &Ask, body: Option<&std::path::Path>) -> Option<String> {
 }
 
 pub async fn open(ask: Ask<'_>) -> Result<Answer, Fail> {
-    let here = |e: std::io::Error| Fail::Here(format!("Savrion couldn’t send this. {e}"));
+    let here = |e: std::io::Error| Fail::Here(format!("Jetto couldn’t send this. {e}"));
     let body = match &ask.body {
         Some(bytes) => {
             // Only this user can read it, and it's gone with the answer.
             let mut file = tempfile::Builder::new()
-                .prefix("savrion-")
+                .prefix("jetto-")
                 .tempfile()
                 .map_err(here)?;
             std::io::Write::write_all(&mut file, bytes).map_err(here)?;
@@ -116,7 +116,7 @@ pub async fn open(ask: Ask<'_>) -> Result<Answer, Fail> {
         None => None,
     };
     let settings = settings(&ask, body.as_ref().map(|f| f.path()))
-        .ok_or_else(|| Fail::Here("Savrion doesn’t send anything to such an address.".into()))?;
+        .ok_or_else(|| Fail::Here("Jetto doesn’t send anything to such an address.".into()))?;
     let mut c = Command::new(curl());
     // Without the user's own settings of curl. That has to be the first word.
     c.args(["-q", "--config", "-"])
@@ -130,7 +130,7 @@ pub async fn open(ask: Ask<'_>) -> Result<Answer, Fail> {
     c.creation_flags(windows_sys::Win32::System::Threading::CREATE_NO_WINDOW);
     let mut child = c.spawn().map_err(|e| match e.kind() {
         std::io::ErrorKind::NotFound => Fail::Here(
-            "The program curl isn’t on this computer. Savrion needs it to reach your services."
+            "The program curl isn’t on this computer. Jetto needs it to reach your services."
                 .into(),
         ),
         _ => here(e),

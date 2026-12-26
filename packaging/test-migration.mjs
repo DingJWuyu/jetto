@@ -13,8 +13,8 @@ import { setTimeout as sleep } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 
 const target = resolve(process.env.CARGO_TARGET_DIR || fileURLToPath(new URL('../target', import.meta.url)))
-const engine = 'savrion-engine.exe'
-// SHA-256 of savrion-engine.exe from the first Windows beta build.
+const engine = 'jetto-engine.exe'
+// SHA-256 of jetto-engine.exe from the first Windows beta build.
 const baseline = '2be3e964349a39c4b7008c4b56d0509d58d4552d988db0817a76e2b1a7df0e00'
 const hash = bytes => createHash('sha256').update(bytes).digest('hex')
 function builds(args) {
@@ -36,8 +36,8 @@ function checkEngine(bytes) {
   const pe = bytes.readUInt32LE(60)
   assert.equal(bytes.readUInt32LE(pe), 0x4550)
   assert.equal(bytes.readUInt16LE(pe + 4), 0x8664)
-  for (const flag of ['engine.lock', 'engine.address', 'SAVRION_FAKE_SPEED', 'SAVRION_FAKE_LIMITS'])
-    assert(bytes.includes(flag), 'Expected a Windows Savrion engine')
+  for (const flag of ['engine.lock', 'engine.address', 'JETTO_FAKE_SPEED', 'JETTO_FAKE_LIMITS'])
+    assert(bytes.includes(flag), 'Expected a Windows Jetto engine')
 }
 function version({ format, by }, want) {
   assert.equal(format, want, 'Wrong data format or swapped builds')
@@ -49,7 +49,7 @@ function version({ format, by }, want) {
 }
 function checkAddress(address) {
   const [pipe, secret, end, ...extra] = address.split('\n')
-  assert(/^\\\\\.\\pipe\\savrion-[a-f0-9]{32}$/.test(pipe) && /^[a-f0-9]{32}$/.test(secret) &&
+  assert(/^\\\\\.\\pipe\\jetto-[a-f0-9]{32}$/.test(pipe) && /^[a-f0-9]{32}$/.test(secret) &&
     end === '' && !extra.length, 'Unexpected test pipe')
   return { pipe, secret }
 }
@@ -121,7 +121,7 @@ async function session({ binary, v }, data, visit, refusedBy) {
     env: {
       SystemRoot: root, WINDIR: root, PATH: join(root, 'System32'),
       HOME: home, USERPROFILE: home, APPDATA: home, LOCALAPPDATA: home, TEMP: home, TMP: home,
-      SAVRION_DATA: data, SAVRION_POS: '-6000,60', SAVRION_FAKE_SPEED: '50',
+      JETTO_DATA: data, JETTO_POS: '-6000,60', JETTO_FAKE_SPEED: '50',
       GIT_CONFIG_GLOBAL: join(home, 'no-git-config'), GIT_CONFIG_NOSYSTEM: '1', GIT_TERMINAL_PROMPT: '0',
     },
   })
@@ -139,7 +139,7 @@ async function session({ binary, v }, data, visit, refusedBy) {
   try {
     if (refusedBy) {
       assert.equal(await ended, 1)
-      assert(stderr.includes('Your chats were last used by Savrion ' + refusedBy))
+      assert(stderr.includes('Your chats were last used by Jetto ' + refusedBy))
       return
     }
     while (!existsSync(address)) {
@@ -314,7 +314,7 @@ async function run(names) {
   }
 }
 function guards() {
-  for (const bad of ['../first-beta', 'C:\\profile', 'savrion.exe', 'FIRST-BETA', '--profile'])
+  for (const bad of ['../first-beta', 'C:\\profile', 'jetto.exe', 'FIRST-BETA', '--profile'])
     assert.throws(() => builds(['--run', 'first-beta', bad]))
   assert.throws(() => builds(['--run', 'first-beta', 'next', '--data']))
   assert.throws(() => checkEngine(Buffer.alloc(100)))
@@ -325,8 +325,8 @@ function guards() {
   assert.throws(() => version(old, 2))
   assert.throws(() => version({ ...next, by: old.by }, 2))
   const sample = 'a'.repeat(32)
-  checkAddress('\\\\.\\pipe\\savrion-' + sample + '\n' + sample + '\n')
-  assert.throws(() => checkAddress('\\\\other\\pipe\\savrion-' + sample + '\n' + sample + '\n'))
+  checkAddress('\\\\.\\pipe\\jetto-' + sample + '\n' + sample + '\n')
+  assert.throws(() => checkAddress('\\\\other\\pipe\\jetto-' + sample + '\n' + sample + '\n'))
   console.log('Migration guard checks passed. No programs started.')
 }
 const args = process.argv.slice(2)

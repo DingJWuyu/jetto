@@ -1,6 +1,6 @@
 import type { ConnectService, MadeCost } from './types'
 
-/// What Savrion says about each service. To add one: a line here, and its side in the engine.
+/// What Jetto says about each service. To add one: a line here, and its side in the engine.
 export type Facts = { name: string; /** One line, before it's connected. */ does: string; site: string; /** Where a key is made. */ key: string; costs: string }
 export const facts: Record<ConnectService, Facts> = {
   openai: { name: 'OpenAI', does: 'Makes and changes pictures', site: 'api.openai.com', key: 'https://platform.openai.com/api-keys', costs: 'https://platform.openai.com/usage' },

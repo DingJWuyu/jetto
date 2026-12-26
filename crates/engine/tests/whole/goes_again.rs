@@ -1,4 +1,4 @@
-//! Work that a restart of Savrion cut off: it waits, or goes on by itself when the user wants that, and never twice.
+//! Work that a restart of Jetto cut off: it waits, or goes on by itself when the user wants that, and never twice.
 
 use crate::window::*;
 use protocol::*;
@@ -8,7 +8,7 @@ fn start(p: &Place, speed: &str) -> Engine {
     let mut c = p.command(speed, &["--fake"]);
     // The pretend agent still knows what it was told, also after the crash.
     let memory = p.data().join("memory");
-    Engine(c.env("SAVRION_FAKE_MEMORY", memory).spawn().unwrap())
+    Engine(c.env("JETTO_FAKE_MEMORY", memory).spawn().unwrap())
 }
 
 fn count(chat: &[Event], is: fn(&Body) -> bool) -> usize {
@@ -154,7 +154,7 @@ async fn work_that_is_cut_off_again_right_away_waits_for_the_user() {
     w.allow_all(&task, TaskState::Answered).await;
 }
 
-/// It was sent without internet, for when the agent is done. Then the internet came back, and Savrion ended halfway.
+/// It was sent without internet, for when the agent is done. Then the internet came back, and Jetto ended halfway.
 #[tokio::test]
 async fn work_goes_on_first_and_then_the_message_that_waits_for_the_internet() {
     let p = Place::new();

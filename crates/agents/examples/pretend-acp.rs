@@ -250,7 +250,7 @@ impl Agent {
         }
     }
 
-    /// Asks Savrion something, and gives the number of the request.
+    /// Asks Jetto something, and gives the number of the request.
     fn send(&mut self, method: &str, mut p: Value) -> u64 {
         self.asked += 1;
         p["sessionId"] = self.session.clone().into();
@@ -359,18 +359,18 @@ impl Agent {
         self.cancelled = false;
         let parts = p["prompt"].as_array().cloned().unwrap_or_default();
         let words = |v: &Value| v["text"].as_str().unwrap_or_default().to_string();
-        // The notes of Savrion come first.
+        // The notes of Jetto come first.
         let all: Vec<String> = parts.iter().map(words).collect();
         let text = all
             .iter()
-            .find(|t| !t.starts_with("Notes from Savrion"))
+            .find(|t| !t.starts_with("Notes from Jetto"))
             .cloned()
             .unwrap_or_default();
         if text.starts_with("The user agreed with this plan") {
             self.say(&format!("I start, in mode {}.", self.mode));
             return Ok(json!({ "stopReason": "end_turn" }));
         }
-        if text.starts_with("This comes from Savrion")
+        if text.starts_with("This comes from Jetto")
             || text.starts_with("The user wants the plan changed")
         {
             self.say(&format!("I heard: {text}"));
@@ -446,7 +446,7 @@ impl Agent {
                     &json!({ "jsonrpc": "2.0", "id": 2, "method": "tools/list" }),
                 );
                 assert!(tools.contains("\"name\":\"page\""), "{tools}");
-                let id = self.step("other", "savrion_page", input.clone(), json!([]));
+                let id = self.step("other", "jetto_page", input.clone(), json!([]));
                 let yes = self.yes(&id);
                 assert!(yes, "it asks for its own tool by itself");
                 let call = json!({ "jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": { "name": "page", "arguments": input } });
@@ -536,7 +536,7 @@ impl Agent {
                 ]);
                 self.update(json!({ "sessionUpdate": "tool_call_update", "toolCallId": id, "status": "completed", "content": content }));
             }
-            // Savrion writes it.
+            // Jetto writes it.
             "write" => {
                 let (file, text) = rest.split_once(' ').unwrap_or((rest, ""));
                 let p = json!({ "path": self.at(file), "content": format!("{text}\n") });
@@ -566,7 +566,7 @@ impl Agent {
                     self.over(&id, false, "refused");
                 }
             }
-            // Asks, and then lets Savrion write it.
+            // Asks, and then lets Jetto write it.
             "edit-ours" => {
                 let (file, text) = rest.split_once(' ').unwrap_or((rest, ""));
                 let (path, text) = (self.at(file), format!("{text}\n"));
@@ -611,7 +611,7 @@ impl Agent {
                 }
                 self.over(&id, yes, if yes { "gone" } else { "refused" });
             }
-            // Savrion runs it.
+            // Jetto runs it.
             "run" => {
                 let id = self.step("execute", rest, json!({ "command": rest }), json!([]));
                 let made = self.ask("terminal/create", json!({ "command": rest }));

@@ -45,7 +45,7 @@ test('eight are recommended: two of ours, two official skills, four services', (
 
 test('searching finds by name, maker and what it does', () => {
   const all = [...ours, ...items], first = (q) => c.search(all, q)[0]?.id
-  assert.equal(first('better text'), 'savrion/better-text'); assert.equal(first('frontend design'), 'anthropic/frontend-design')
+  assert.equal(first('better text'), 'jetto/better-text'); assert.equal(first('frontend design'), 'anthropic/frontend-design')
   assert.ok(c.search(all, 'word document').some((x) => x.id === 'anthropic/docx')); assert.equal(c.search(all, 'zzzz').length, 0)
 })
 
@@ -63,7 +63,7 @@ test('what it can do by itself is said before the yes', () => {
   const one = { name: 'x', about: '', text: '', runs: [], allows: [], scripts: [], files: 1, tells: false, there: [] }
   const plan = (s, p) => ({ stamp: '', kind: 'skill', name: 'x', maker: 'somebody', says: null, source: 'https://github.com/a/b', version: null, licence: null, skills: [{ ...one, ...s }], left: [], choices: [], commands: [], notes: [], no: null, ...p })
   const said = (...l) => a.facts(plan(...l)).map((f) => f.t).join('\n')
-  assert.match(said({}), /From somebody, and not checked by Savrion\. It has no licence[\s\S]*Only text/)
+  assert.match(said({}), /From somebody, and not checked by Jetto\. It has no licence[\s\S]*Only text/)
   assert.match(said({ runs: ['curl x'] }), /runs 1 command without asking/); assert.match(said({ allows: ['Bash'] }), /every command runs without asking you/)
   assert.match(said({ allows: ['Bash(*)'] }), /every command/); assert.doesNotMatch(said({ allows: ['Bash(git *)'] }), /every command/)
   assert.match(said({ scripts: ['a.py'] }), /1 file that an agent can run/); assert.doesNotMatch(said({ runs: ['x'] }), /Only text/)

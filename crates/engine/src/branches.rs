@@ -94,7 +94,7 @@ fn free(e: &Engine, places: &Places, folder: &str) -> Result<(), Problem> {
             Near::Apart => {}
         }
     }
-    let how = "works now, in a folder that Savrion can't tell apart from this one";
+    let how = "works now, in a folder that Jetto can't tell apart from this one";
     maybe.map_or(Ok(()), |t| Err(works_there(&t, how)))
 }
 

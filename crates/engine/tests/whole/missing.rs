@@ -10,7 +10,7 @@ fn without_git(p: &Place) -> (std::path::PathBuf, Engine) {
     let file = p.data().parent().unwrap().join("no git");
     std::fs::write(&file, "").unwrap();
     let mut c = p.command("50", &["--fake"]);
-    c.env("SAVRION_NO_GIT", &file);
+    c.env("JETTO_NO_GIT", &file);
     (file, Engine(c.spawn().unwrap()))
 }
 
@@ -65,7 +65,7 @@ async fn without_git_a_chat_works_and_the_window_knows_what_is_missing() {
         _ => None,
     });
 
-    // Installed in the meantime. Nobody has to start Savrion again.
+    // Installed in the meantime. Nobody has to start Jetto again.
     std::fs::remove_file(file).unwrap();
     w.ask(Call::GitCheck {}).await.unwrap();
     w.until("Git is there", |w| w.no_git.is_none()).await;
@@ -85,7 +85,7 @@ async fn without_git_a_chat_works_and_the_window_knows_what_is_missing() {
 async fn work_that_waits_for_another_git_is_shown_and_stops() {
     let p = Place::new();
     let mut c = p.command("50", &["--fake"]);
-    c.env("SAVRION_SLOW", "300");
+    c.env("JETTO_SLOW", "300");
     let _engine = Engine(c.spawn().unwrap());
     let mut w = p.window().await;
     let project = w.add_project(&p.project()).await;

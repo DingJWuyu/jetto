@@ -45,7 +45,7 @@ await withEdge(async (p) => {
   })
   await test('the first start says what is there, and one press brings all of it', async () => {
     await open('empty&old'); await until(p, has('We found 14 projects'), 'what was found'); await until(p, `document.querySelector('.first-m p')`, 'the choice')
-    assert.match(await text(), /tidepool, coach-app, docs-site and 11 more, with 642 chats[\s\S]*Claude Code[\s\S]*Codex[\s\S]*Savrion only copies/)
+    assert.match(await text(), /tidepool, coach-app, docs-site and 11 more, with 642 chats[\s\S]*Claude Code[\s\S]*Codex[\s\S]*Jetto only copies/)
     assert.equal(await p.run(() => document.activeElement.innerText), 'Bring them over')
     assert.match(await text(), /Agents can run anything on this computer without asking/)
     await asks(); await p.key('Enter'); await until(p, `document.querySelector('.box textarea')`, 'the box'); await until(p, has('642 chats are here'), 'what came')

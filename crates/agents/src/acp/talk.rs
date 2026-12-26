@@ -505,7 +505,7 @@ impl Talk {
             }
             if !notes.is_empty() {
                 let words = format!(
-                    "Notes from Savrion, the app that the user works in. The user's message comes after them.\n\n{}",
+                    "Notes from Jetto, the app that the user works in. The user's message comes after them.\n\n{}",
                     notes.join("\n\n")
                 );
                 content.insert(0, json!({ "type": "text", "text": words }));
@@ -768,7 +768,7 @@ impl Talk {
         if r["protocolVersion"].as_u64() != Some(super::VERSION) {
             let detail = format!("protocolVersion: {}", r["protocolVersion"]);
             return self.cannot(
-                "speaks another version of the Agent Client Protocol than Savrion",
+                "speaks another version of the Agent Client Protocol than Jetto",
                 detail,
             );
         }
@@ -913,7 +913,7 @@ impl Talk {
             super::saw_unasked(self.kind);
         }
         let words = format!(
-            "{} can't be set to ask before each step, so Savrion didn't send your message and nothing ran. Choose \
+            "{} can't be set to ask before each step, so Jetto didn't send your message and nothing ran. Choose \
              Full access to let it work without asking, or choose another agent.",
             self.name
         );
@@ -942,7 +942,7 @@ impl Talk {
             let to = match (self.setting, self.kind) {
                 (Setting::PlanFirst, _) => has("plan"),
                 (_, AgentKind::OpenCode) => has("build"),
-                // Never a mode that does more by itself: the yes for a step comes from Savrion.
+                // Never a mode that does more by itself: the yes for a step comes from Jetto.
                 (Setting::OnItsOwn, _) => self
                     .first_mode
                     .clone()
@@ -1279,7 +1279,7 @@ impl Talk {
         self.close(&id, ok);
     }
 
-    /// Notes an agent that did a step which changes something, or a command that isn't clearly only a look, while Savrion
+    /// Notes an agent that did a step which changes something, or a command that isn't clearly only a look, while Jetto
     /// wanted a question first. From then on the window says that it can't be held.
     fn unasked(&mut self, id: &str) {
         if self.setting == Setting::OnItsOwn || !matches!(self.kind, AgentKind::Acp(_)) {
@@ -1304,7 +1304,7 @@ impl Talk {
         super::saw_unasked(self.kind);
         if first {
             let text = format!(
-                "{} did a step without asking first, so Savrion couldn't hold it for your answer. Ask me and \
+                "{} did a step without asking first, so Jetto couldn't hold it for your answer. Ask me and \
                  Automatic can't hold its steps.",
                 self.name
             );
@@ -1404,7 +1404,7 @@ impl Talk {
             // Otherwise it would never know why, and what it can do about it.
             let whys = std::mem::take(&mut self.whys).join("\n\n");
             self.follow = Some(format!(
-                "This comes from Savrion, the app that the user works in. It's about what you asked and what didn't \
+                "This comes from Jetto, the app that the user works in. It's about what you asked and what didn't \
                  happen.\n\n{whys}\n\nGo on with your work."
             ));
             self.keep_plan();

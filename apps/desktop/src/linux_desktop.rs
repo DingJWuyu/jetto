@@ -1,4 +1,4 @@
-//! What Savrion asks of a Linux desktop itself: whether it is Wayland, the number on its icon, and a message before there is a
+//! What Jetto asks of a Linux desktop itself: whether it is Wayland, the number on its icon, and a message before there is a
 //! window.
 
 use gtk::prelude::*;
@@ -14,7 +14,7 @@ pub fn wayland() -> bool {
     gtk::gdk::Display::default().is_some_and(|d| d.type_().name() == "GdkWaylandDisplay")
 }
 
-/// Says why Savrion can't start, where nothing of it runs yet. False: there is no screen.
+/// Says why Jetto can't start, where nothing of it runs yet. False: there is no screen.
 pub fn message(text: &str) -> bool {
     if gtk::init().is_err() {
         return false;
@@ -24,16 +24,16 @@ pub fn message(text: &str) -> bool {
         gtk::DialogFlags::empty(),
         gtk::MessageType::Error,
         gtk::ButtonsType::Close,
-        "Savrion can’t start",
+        "Jetto can’t start",
     );
     dialog.set_secondary_text(Some(text));
-    dialog.set_title("Savrion");
+    dialog.set_title("Jetto");
     dialog.run();
     true
 }
 
-/// The entry in the menu that the desktop knows Savrion by (packaging/linux/bundle.sh).
-const ENTRY: &str = "application://dev.savrion.desktop";
+/// The entry in the menu that the desktop knows Jetto by (packaging/linux/bundle.sh).
+const ENTRY: &str = "application://dev.jetto.desktop";
 /// What docks listen to for a number on an icon. Unity made it up; Ubuntu's dock, Dash to Dock and KDE read it.
 const LAUNCHER: &str = "com.canonical.Unity.LauncherEntry";
 
@@ -76,7 +76,7 @@ fn say(bus: &Connection, n: usize) -> bool {
     ]);
     bus.emit_signal(
         None::<&str>,
-        "/dev/savrion/desktop",
+        "/dev/jetto/desktop",
         LAUNCHER,
         "Update",
         &(ENTRY, says),
@@ -145,9 +145,9 @@ mod tests {
             .unwrap()
             .build();
         let mut heard = MessageIterator::for_match_rule(rule, &dock, None).unwrap();
-        let savrion = bus.connect();
+        let jetto = bus.connect();
         for (n, seen) in [(3, true), (0, false)] {
-            assert!(say(&savrion, n));
+            assert!(say(&jetto, n));
             let m = heard.next().unwrap().unwrap();
             let (who, what): (String, HashMap<String, OwnedValue>) =
                 m.body().deserialize().unwrap();

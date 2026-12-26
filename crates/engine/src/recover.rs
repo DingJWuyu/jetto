@@ -46,11 +46,11 @@ pub fn worker_broke(e: &Engine, id: &Id, detail: String) {
     extra.interrupted_chat = Some(task.chat.clone());
     lock(&e.extras).insert(id.clone(), extra.clone());
     let text = if !task.queue.is_empty() {
-        "Savrion stopped unexpectedly. Check the chat before sending queued messages again."
+        "Jetto stopped unexpectedly. Check the chat before sending queued messages again."
     } else if before > 0 {
-        "The agent received your message before Savrion stopped. Check the chat before continuing."
+        "The agent received your message before Jetto stopped. Check the chat before continuing."
     } else {
-        "Something in Savrion broke. Your files and the chat are still here."
+        "Something in Jetto broke. Your files and the chat are still here."
     };
     task.state = TaskState::Failed;
     task.since = time::now();
@@ -156,7 +156,7 @@ pub fn after_restart(e: &Engine, task: &mut Task, extra: &mut Extra) -> Result<(
     let restarted = || {
         Problem {
         kind: ProblemKind::EngineRestarted,
-        text: "The engine of Savrion stopped while this task was working. Everything that was finished is still here.".into(),
+        text: "The engine of Jetto stopped while this task was working. Everything that was finished is still here.".into(),
         detail: None,
     }
     };
@@ -194,7 +194,7 @@ pub fn after_restart(e: &Engine, task: &mut Task, extra: &mut Extra) -> Result<(
                 };
                 let mut p = restarted();
                 p.text = format!(
-                    "The engine of Savrion stopped while {what} working. What was finished is still here."
+                    "The engine of Jetto stopped while {what} working. What was finished is still here."
                 );
                 (TaskState::Stopped, Some(p))
             }
@@ -252,7 +252,7 @@ fn interrupted(events: &[Event]) -> String {
         matches!(&e.body, Body::StepStarted { step } if step.kind == StepKind::Command && !done(&step.id))
     });
     let what = if command { "the command" } else { "the agent" };
-    format!("The engine of Savrion restarted, so {what} was interrupted.")
+    format!("The engine of Jetto restarted, so {what} was interrupted.")
 }
 
 /// Nothing merges if the engine ended in the 10 seconds. A merge that had begun was finished, or Git puts it back.
@@ -261,7 +261,7 @@ fn after_merge(
     task: &Task,
     merge: MergeWait,
 ) -> Result<(Body, TaskState, Option<Problem>), Problem> {
-    let text = "The merge stopped because the engine of Savrion stopped. Nothing was merged.";
+    let text = "The merge stopped because the engine of Jetto stopped. Nothing was merged.";
     let undone = |p: Option<Problem>| {
         let body = Body::MergeStopped { text: text.into() };
         let detail = p.map(|p| p.detail.unwrap_or(p.text));

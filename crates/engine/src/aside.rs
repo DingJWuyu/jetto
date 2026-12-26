@@ -245,7 +245,7 @@ fn all(events: &[Event]) -> Origin {
     let more = longer.map_or("", |_| "\n\nThat isn't all of it. Say so when the answer could be in the part that is left out.");
     Origin {
         cut: None,
-        words: format!("This is the chat so far, as Savrion saved it.{words}{doing}{more}\n"),
+        words: format!("This is the chat so far, as Jetto saved it.{words}{doing}{more}\n"),
     }
 }
 

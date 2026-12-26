@@ -8,7 +8,7 @@ pub fn exit(code: Option<i32>) -> Value {
     json!({ "exitCode": code, "signal": code.is_none().then_some("killed") })
 }
 
-const NO_PLACE: &str = "Savrion can't tell where this file is. Use its whole path.";
+const NO_PLACE: &str = "Jetto can't tell where this file is. Use its whole path.";
 
 /// A folder, a setting or an unclear step needs a separate question.
 fn plain_shell(more: &[String]) -> Option<bool> {
@@ -146,7 +146,7 @@ impl Talk {
                 // What it still has to know about a command that ended.
                 _ if its && terminal => self.terminal(method, request, &p),
                 _ if its => self.fail(&request, -32800, STOPPED),
-                _ => self.fail(&request, -32602, "Savrion doesn't know this session."),
+                _ => self.fail(&request, -32602, "Jetto doesn't know this session."),
             };
         }
         if terminal {
@@ -172,7 +172,7 @@ impl Talk {
                     }
                 }
             }
-            _ => self.fail(&request, -32601, "Savrion doesn't have this."),
+            _ => self.fail(&request, -32601, "Jetto doesn't have this."),
         }
     }
 
@@ -269,7 +269,7 @@ impl Talk {
             .map(|r| (r.step.clone(), r.place))
             .collect::<Vec<_>>();
         if all.is_empty() {
-            return self.refuse(ask, "Savrion couldn't read what this step does.");
+            return self.refuse(ask, "Jetto couldn't read what this step does.");
         }
         let (step, place) = all.remove(0);
         let id = new_id();
@@ -369,7 +369,7 @@ impl Talk {
         }
     }
 
-    /// Only for this one time: what is allowed from now on is decided in Savrion, and not by the agent.
+    /// Only for this one time: what is allowed from now on is decided in Jetto, and not by the agent.
     fn choose_option(&self, request: &Value, options: &Value, yes: bool) {
         let find = |kind: &str| options.as_array()?.iter().find(|o| o["kind"] == kind);
         let found = match yes {
@@ -512,7 +512,7 @@ impl Talk {
         if let Some((id, _)) = open.iter().find(|(_, t)| same(&t.call)).or(only) {
             return id.to_string();
         }
-        let id = format!("savrion {}", new_id());
+        let id = format!("jetto {}", new_id());
         self.tools.insert(id.clone(), Tool::new(&Value::Null));
         id
     }
@@ -641,8 +641,7 @@ impl Talk {
 
     fn wants_run(&mut self, request: Value, p: &Value) {
         let Some(wish) = Wish::read(p, &self.root) else {
-            let why =
-                "Savrion can't run this: there is no command in it, or its folder isn't there.";
+            let why = "Jetto can't run this: there is no command in it, or its folder isn't there.";
             return self.fail(&request, -32602, why);
         };
         if let Some(tool) = take_run(&mut self.tools, &wish.title, &wish.more) {

@@ -20,7 +20,7 @@ pub struct Program {
     /// To open it. None: it has a window of its own, or it isn't something for a browser.
     #[serde(default)] #[ts(optional = nullable)] pub address: Option<String>,
     pub state: ProgramState,
-    /// How `task.program.start` starts it again. None: Savrion doesn't know that, or it was never there.
+    /// How `task.program.start` starts it again. None: Jetto doesn't know that, or it was never there.
     #[serde(default)] #[ts(optional = nullable)] pub command: Option<String>,
     /// When it got this state.
     pub since: Time,

@@ -1,4 +1,4 @@
-// A send that got no answer because Savrion restarted in between: nothing that can send it twice. Also a Retry that shows
+// A send that got no answer because Jetto restarted in between: nothing that can send it twice. Also a Retry that shows
 // one bubble, a failed message that keeps its card when the same words go later, and Search your chats when Search is open.
 // Each part runs on its own; the test fails at the end if one of them did.
 import assert from 'node:assert/strict'

@@ -13,9 +13,9 @@ fn list(p: &Place) -> PathBuf {
 /// `slow`: how long the pretend agent needs to start. `rest`: how long it stays without anything to do. In milliseconds.
 fn start(p: &Place, slow: u32, rest: u32) -> Engine {
     let mut c = p.command("50", &["--fake"]);
-    c.env("SAVRION_FAKE_STARTS", list(p))
-        .env("SAVRION_FAKE_START", slow.to_string())
-        .env("SAVRION_FAKE_SLEEP", rest.to_string());
+    c.env("JETTO_FAKE_STARTS", list(p))
+        .env("JETTO_FAKE_START", slow.to_string())
+        .env("JETTO_FAKE_SLEEP", rest.to_string());
     Engine(c.spawn().unwrap())
 }
 
@@ -386,9 +386,9 @@ async fn begin(w: &mut Window, project: &Project, setting: Setting, at: WorksIn)
 
 fn with_spare(p: &Place, slow: u32, stays: u32) -> Engine {
     let mut c = p.command("50", &["--fake"]);
-    c.env("SAVRION_FAKE_STARTS", list(p))
-        .env("SAVRION_FAKE_START", slow.to_string())
-        .env("SAVRION_FAKE_SPARE", stays.to_string());
+    c.env("JETTO_FAKE_STARTS", list(p))
+        .env("JETTO_FAKE_START", slow.to_string())
+        .env("JETTO_FAKE_SPARE", stays.to_string());
     Engine(c.spawn().unwrap())
 }
 
@@ -511,8 +511,8 @@ async fn an_update_ends_what_started_ahead_and_nothing_starts_meanwhile() {
     };
     let p = Place::new();
     let mut c = p.command("50", &["--fake"]);
-    c.env("SAVRION_FAKE_STARTS", list(&p))
-        .env("SAVRION_FAKE_OLD", line);
+    c.env("JETTO_FAKE_STARTS", list(&p))
+        .env("JETTO_FAKE_OLD", line);
     let _engine = Engine(c.spawn().unwrap());
     let (mut w, mut other) = (p.window().await, p.window().await);
     let project = w.add_project(&p.project()).await;
@@ -555,9 +555,9 @@ async fn a_task_right_after_the_first_letter_has_one_agent() {
     }
 }
 
-/// `SAVRION_MEASURE_FILES`: so many files more in the project.
+/// `JETTO_MEASURE_FILES`: so many files more in the project.
 fn larger(p: &Place) {
-    let many = std::env::var("SAVRION_MEASURE_FILES").ok();
+    let many = std::env::var("JETTO_MEASURE_FILES").ok();
     let Some(many) = many.and_then(|n| n.parse::<u32>().ok()) else {
         return;
     };

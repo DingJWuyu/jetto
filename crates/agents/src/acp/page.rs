@@ -155,7 +155,7 @@ pub(super) fn is_ours(call: &Value) -> bool {
         let rest = name.strip_prefix("mcp").unwrap_or(&name);
         let rest = rest.strip_prefix(page::SERVER).unwrap_or(rest);
         rest.strip_prefix(&tool)
-            .is_some_and(|end| matches!(end, "" | "savrion" | "savrionmcpserver"))
+            .is_some_and(|end| matches!(end, "" | "jetto" | "jettomcpserver"))
     };
     let input = &call["rawInput"];
     let plain = matches!(text(&call["kind"]), "" | "other" | "fetch");

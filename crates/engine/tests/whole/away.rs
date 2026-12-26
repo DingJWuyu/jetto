@@ -9,7 +9,7 @@ use tokio::time::sleep;
 fn away(p: &Place, ms: &str) -> Engine {
     Engine(
         p.command("50", &["--fake"])
-            .env("SAVRION_FAKE_AWAY", ms)
+            .env("JETTO_FAKE_AWAY", ms)
             .spawn()
             .unwrap(),
     )
@@ -23,7 +23,7 @@ fn rescued(w: &Window) -> Vec<(Vec<String>, Vec<LeftAlone>)> {
     w.events.iter().filter_map(one).collect()
 }
 
-/// The test agent only says that it runs something. So what is gone afterwards was moved by Savrion.
+/// The test agent only says that it runs something. So what is gone afterwards was moved by Jetto.
 pub async fn run(w: &mut Window, task: &Id, command: &str) {
     let ends = |w: &Window| {
         w.events

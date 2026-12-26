@@ -15,7 +15,7 @@ use tokio::time::timeout;
 
 /// Longer than the window itself waits for a page.
 const PATIENCE: Duration = Duration::from_secs(60);
-const CLOSED: &str = "Savrion's window is closed. An action already sent may have happened. Do not retry it automatically. Go on without the page and mention this at the end.";
+const CLOSED: &str = "Jetto's window is closed. An action already sent may have happened. Do not retry it automatically. Go on without the page and mention this at the end.";
 const SILENT: &str =
     "The page didn't answer in time. It can show a question that only the user can answer.";
 

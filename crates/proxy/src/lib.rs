@@ -190,7 +190,7 @@ impl Proxy {
         let port = listener.local_addr().map_err(|e| failed(&e))?.port();
 
         let (events, out) = mpsc::channel(256);
-        let login = company::base64(format!("savrion:{secret}").as_bytes());
+        let login = company::base64(format!("jetto:{secret}").as_bytes());
         let shared = Arc::new(shared(login, events));
         let (list, seen) = watch::channel(List {
             rules,
@@ -209,7 +209,7 @@ impl Proxy {
 
     /// With the secret in it. Only for the programs of this task.
     pub fn url(&self) -> String {
-        format!("http://savrion:{}@127.0.0.1:{}", self.secret, self.port)
+        format!("http://jetto:{}@127.0.0.1:{}", self.secret, self.port)
     }
 
     /// For the environment of the agent. Its own dev servers inside the sandbox don't go through here.

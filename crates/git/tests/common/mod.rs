@@ -42,7 +42,7 @@ pub fn own_settings() {
         // A marker or a path inherited from the caller says nothing about who owns that file.
         // Keep this one for children that can outlive the test process.
         let file = tempfile::Builder::new()
-            .prefix("savrion-test-")
+            .prefix("jetto-test-")
             .suffix(".gitconfig")
             .tempfile()
             .unwrap()
@@ -279,7 +279,7 @@ pub fn junction(link: &Path, to: &Path) {
 /// Runs one ignored test of this test file as another process.
 pub fn child(name: &str, dir: &Path) -> Command {
     let mut c = program(std::env::current_exe().unwrap());
-    c.args(["--exact", name, "--nocapture", "--ignored"]).env("SAVRION_DIR", dir);
+    c.args(["--exact", name, "--nocapture", "--ignored"]).env("JETTO_DIR", dir);
     c.stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null());
     c
 }

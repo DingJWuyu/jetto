@@ -1,14 +1,14 @@
-// Set SAVRION_DEMO to an absolute demo folder. No agent or network account is involved.
+// Set JETTO_DEMO to an absolute demo folder. No agent or network account is involved.
 import assert from 'node:assert/strict'
 import { until, wait, withEdge } from './edge.mjs'
 
 // 90783, second viewport, step 40. Original hit Agents. Replay hit Support, which opens from a line on General now.
-for (const [label, ready, line] of [['Agents and models', 'Ready to work'], ['Help and support', 'Savrion is free and open source', 'support']]) await withEdge(async p => {
+for (const [label, ready, line] of [['Agents and models', 'Ready to work'], ['Help and support', 'Jetto is free and open source', 'support']]) await withEdge(async p => {
   await p.size(900, 640)
   await p.cdp('Network.enable')
   await p.cdp('Network.setCacheDisabled', { cacheDisabled: true })
   p.slow(!line ? /[\\/]set-agents-[\w-]+\.js$/ : /[\\/]set-support-[\w-]+\.js$/)
-  await p.open('?full&still')
+  await p.open('?full&still&repo')
   await until(p, () => document.querySelector('.side-b .nav') && document.querySelector('.box textarea'), 'task screen')
   await p.run(() => [...document.querySelectorAll('.side-b .nav')].at(-1).click())
   await until(p, () => document.querySelector('aside[aria-label="Settings"] .side-l .nav'), 'settings')

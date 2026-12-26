@@ -7,7 +7,7 @@ import { ask, shell, useSignal } from './store'
 import type { Program, Task } from './types'
 import { pageOf, sPage } from './webpage'
 
-/// "Run it" in Review: what the task made, to try before you merge. Only what Savrion already knows: a website or program that the
+/// "Run it" in Review: what the task made, to try before you merge. Only what Jetto already knows: a website or program that the
 /// agent started, a page the task's browser showed before, or a page of the project. Nothing is started by looking at it.
 
 const alive = (p: Program) => p.state === 'running' || p.state === 'starting'

@@ -12,8 +12,7 @@ use crate::{Git, other, problem};
 use protocol::{Id, LeftOut, Problem, ProblemKind, Project, Theirs};
 use std::collections::{BTreeMap, HashSet};
 
-const FILTER: &str =
-    "The project keeps this file outside Git (LFS), and Savrion can't send those from your folder yet.";
+const FILTER: &str = "The project keeps this file outside Git (LFS), and Jetto can't send those from your folder yet.";
 
 /// How the task had each file. None: it was gone.
 type Mine = BTreeMap<String, Option<String>>;
@@ -46,7 +45,7 @@ impl Git {
             let _ = self.fetch(project, base, &hold);
         }
         let in_mirror = || self.git.own(&mirror).env("GIT_DIR", &mirror);
-        let here = format!("refs/savrion/github/{task}");
+        let here = format!("refs/jetto/github/{task}");
 
         let mut sent = self.sent(task)?.filter(|s| place(&s.url) == place(how.url) && s.branch == how.branch);
         let head = self.head(how.net, how.url, how.branch)?;
@@ -80,7 +79,7 @@ impl Git {
         // What changed since the last push, or since the task began.
         let pushed: Mine = match &sent {
             Some(s) if !s.mine.is_empty() => {
-                serde_json::from_str(&s.mine).map_err(|e| other("Savrion's own data of this task is damaged.", e))?
+                serde_json::from_str(&s.mine).map_err(|e| other("Jetto's own data of this task is damaged.", e))?
             }
             _ => Mine::new(),
         };
@@ -173,7 +172,7 @@ impl Git {
             let id = if let Side::Blob(id) = after { Some(id.clone()) } else { None };
             mine.insert(path.clone(), id);
         }
-        let mine = serde_json::to_string(&mine).map_err(|e| other("Savrion can't save the task.", e))?;
+        let mine = serde_json::to_string(&mine).map_err(|e| other("Jetto can't save the task.", e))?;
         let mut sent = sent.unwrap_or(Sent { url: place(how.url), branch: how.branch.into(), ..Sent::default() });
         sent.trying = Some((commit.clone(), mine.clone()));
         self.save_sent(task, &sent)?;

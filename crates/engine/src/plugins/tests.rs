@@ -558,7 +558,7 @@ async fn one_is_added_taken_out_and_brought_back() {
     assert!(
         it.added
             && it.of.len() == 2
-            && it.of[0].from == PlugFrom::Savrion
+            && it.of[0].from == PlugFrom::Jetto
             && it.here == Some(true)
             && !it.everywhere
     );
@@ -617,11 +617,11 @@ async fn checking_tells_of_the_ones_that_were_asked_for() {
 
 /// A message that was planned keeps this number. With another one after an update, its first Send is refused.
 #[test]
-fn the_stamp_is_the_one_of_an_older_savrion_while_nothing_new_is_used() {
+fn the_stamp_is_the_one_of_an_older_jetto_while_nothing_new_is_used() {
     let p = Place::new();
     let plugins = p.plugins();
     let project = "p".to_string();
-    // As Savrion 0.1.1 and 0.1.2 make it.
+    // As Jetto 0.1.1 and 0.1.2 make it.
     let old = {
         let kept = lock(&plugins.kept);
         let mut h = DefaultHasher::new();

@@ -1,4 +1,4 @@
-// Who in the window can give Savrion a command. Tauri gives a page start scripts, and one of them has a key in it. On Windows
+// Who in the window can give Jetto a command. Tauri gives a page start scripts, and one of them has a key in it. On Windows
 // WebView2 runs those in every frame that may run scripts, so apps/desktop/build.rs keeps the key out of there. This looks at what
 // each frame really has, and lets a page with scripts try every way to find the key and to send something.
 import { writeFileSync } from 'node:fs'
@@ -98,7 +98,7 @@ export default [
     }
     await sleep(3000); await command('control-after.md'); await t.wait(() => came('control-after.md'), 'the app itself still can')
     for (const [name, h] of Object.entries(all)) fact(`${name} ${in_(h)}`)
-    assert.doesNotMatch(t.w.outside(), /attack/, 'a page gave Savrion a command')
+    assert.doesNotMatch(t.w.outside(), /attack/, 'a page gave Jetto a command')
     assert.deepEqual([...keys, ...leaks], [], 'the key for commands is in reach of a page'); // WebView2 gives its start scripts to a frame that may run none, too. What counts there is that nothing in it can send.
     if (!windows) assert.ok(!all['a visual in an answer']?.start, 'a visual runs no scripts, so it has none either')
     for (const [name, h] of Object.entries(all)) if (name !== 'the page of the app') { assert.ok(!h?.sends, `${name} has the way to send a command`); if (!windows) assert.ok(!h?.start, `${name} has the start script: ${str(h)}`) }

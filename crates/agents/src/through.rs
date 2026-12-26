@@ -1,4 +1,4 @@
-//! A model of OpenRouter for an agent that can use it, by the agent's own documented settings and only in what Savrion starts:
+//! A model of OpenRouter for an agent that can use it, by the agent's own documented settings and only in what Jetto starts:
 //! no file of the agent changes. The agent never gets the user's key. It gets an address on this computer and a word that opens
 //! it for this one chat: see `crates/connect/src/gate.rs`.
 //!
@@ -15,8 +15,8 @@ use serde_json::{Value, json};
 /// Before the id of a model that goes this way, in `Start::model` and in lists of models.
 pub const PREFIX: &str = "openrouter:";
 /// How Codex calls it. "openrouter" could be one of the user.
-const CODEX: &str = "savrion-openrouter";
-const WORD: &str = "SAVRION_OPENROUTER";
+const CODEX: &str = "jetto-openrouter";
+const WORD: &str = "JETTO_OPENROUTER";
 
 #[derive(Clone, PartialEq)]
 pub struct Through {
@@ -105,7 +105,7 @@ mod tests {
     fn each_agent_gets_its_own_documented_settings() {
         let t = Through {
             address: "http://127.0.0.1:5".into(),
-            word: "savrion-word".into(),
+            word: "jetto-word".into(),
         };
         let id = "openrouter:z-ai/glm-5.4";
         assert_eq!(
@@ -124,7 +124,7 @@ mod tests {
         assert!(c["openrouter"]["models"]["z-ai/glm-5.4"].is_object());
         let args = t.codex().join(" ");
         assert!(
-            args.contains("wire_api=\"responses\"") && !args.contains("savrion-word"),
+            args.contains("wire_api=\"responses\"") && !args.contains("jetto-word"),
             "arguments can be read by others"
         );
         let goose = AgentKind::Acp(AcpId::new("goose").unwrap());

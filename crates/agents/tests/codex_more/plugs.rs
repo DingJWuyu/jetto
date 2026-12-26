@@ -1,4 +1,4 @@
-//! What Codex starts without and with, when the user switched things in Savrion. Every server here is a small one of this
+//! What Codex starts without and with, when the user switched things in Jetto. Every server here is a small one of this
 //! test, which writes down that it was started.
 
 use super::*;

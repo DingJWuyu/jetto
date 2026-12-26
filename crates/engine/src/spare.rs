@@ -87,7 +87,7 @@ fn end(mut session: Session, moving: Moving) {
 
 /// The user types on New task with these choices.
 pub fn warm(e: &Arc<Engine>, call: Call, window: Arc<Window>) {
-    let stays = std::env::var("SAVRION_FAKE_SPARE").ok();
+    let stays = std::env::var("JETTO_FAKE_SPARE").ok();
     let stays = stays.filter(|_| e.fake).and_then(|ms| ms.parse().ok());
     let until = Instant::now() + stays.map_or(STAYS, Duration::from_millis);
     let number = {

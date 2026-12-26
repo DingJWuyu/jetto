@@ -48,8 +48,8 @@ export function AgentsNewRow() {
   const them = here.map((a) => name(a.kind)).join(' and '), one = here.length === 1
   const set = (on: boolean) => { is({ ...n, on }); void tell({ cmd: 'agents.new.set', args: { on } }).then((r) => is(r?.is === 'agents_new' ? r.new : { ...n, on: !on })) }
   return <>
-    <Line className="agents-new" r={{ t: `Keep ${them} up to date`, note: n.on ? `Only when nothing on this computer works with ${one ? 'it' : 'them'}, while Savrion is open` : `Now you update ${one ? 'it' : 'them'} yourself`,
-      hint: `Savrion asks npm once a day for the newest version, and then runs the agent’s own update command. The old version comes back if the new one doesn’t start.`,
+    <Line className="agents-new" r={{ t: `Keep ${them} up to date`, note: n.on ? `Only when nothing on this computer works with ${one ? 'it' : 'them'}, while Jetto is open` : `Now you update ${one ? 'it' : 'them'} yourself`,
+      hint: `Jetto asks npm once a day for the newest version, and then runs the agent’s own update command. The old version comes back if the new one doesn’t start.`,
       ui: <Switch label={`Keep ${them} up to date`} on={n.on} set={set} /> }} />
     {n.on && n.agents.map((a) => a.trouble && <div key={a.agent} className="agent-more" data-trouble={a.agent}><span role="status">{shown(a.trouble)}</span></div>)}
   </>

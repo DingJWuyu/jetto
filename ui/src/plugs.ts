@@ -13,9 +13,9 @@ export const live = (p: Plug) => p.of.filter((o) => !o.never && !o.off)
 /// The agents where the switch counts.
 export const free = (p: Plug) => live(p).filter((o) => !o.stuck)
 export const isOn = (p: Plug) => p.here ?? p.everywhere
-export const fromOf = (o: PlugOf) => ({ you: 'Yours', project: 'From this project', plugin: `From the plugin ${o.from.is === 'plugin' ? shownName(o.from.name) : ''}`, account: 'From your Claude account', savrion: 'Added in Savrion', written: `Added here, kept in ${nameOf(o.agent)}` })[o.from.is]
+export const fromOf = (o: PlugOf) => ({ you: 'Yours', project: 'From this project', plugin: `From the plugin ${o.from.is === 'plugin' ? shownName(o.from.name) : ''}`, account: 'From your Claude account', jetto: 'Added in Jetto', written: `Added here, kept in ${nameOf(o.agent)}` })[o.from.is]
 /// The same, short, for a row.
-export const shortFrom = (o: PlugOf) => ({ you: 'Yours', project: 'This project', plugin: o.from.is === 'plugin' ? shownName(o.from.name) : '', account: 'Claude account', savrion: 'Added in Savrion', written: 'Added in Savrion' })[o.from.is]
+export const shortFrom = (o: PlugOf) => ({ you: 'Yours', project: 'This project', plugin: o.from.is === 'plugin' ? shownName(o.from.name) : '', account: 'Claude account', jetto: 'Added in Jetto', written: 'Added in Jetto' })[o.from.is]
 export const words = { works: 'Works', sign_in: 'Not connected', failed: 'Doesn’t work' }
 /// The worst of what its agents said. Works in one and not in the other is not "Works".
 const worst = (l: PlugOf[]) => { const s = l.flatMap((o) => (o.seen ? [o.seen.state] : [])); return s.find((x) => x.is === 'failed') ?? s.find((x) => x.is === 'sign_in') ?? s[0] }
@@ -99,7 +99,7 @@ export function stateOf(it: Item): { t: string; sign?: 'ready' | 'fail' | 'warn'
 // ---------- signing in
 
 const onlineOf = (o: PlugOf) => /^https?:/.test(o.runs ?? '')
-/// The agents that Savrion can sign in to this one. Not for what comes from the Claude account or a project: that isn't ours to start.
+/// The agents that Jetto can sign in to this one. Not for what comes from the Claude account or a project: that isn't ours to start.
 export const signable = (it: Item) => (it.kind === 'server' ? it.parts.flatMap((p) => live(p).filter((o) => onlineOf(o) && o.from.is !== 'account' && o.from.is !== 'project').map((o) => ({ id: p.id, agent: o.agent, o }))) : [])
 export const toSign = (it: Item) => signable(it).filter((x) => x.o.seen?.state.is === 'sign_in')
 export const signedIn = (it: Item) => signable(it).filter((x) => x.o.seen?.state.is === 'works' && x.o.seen.sign === 'in')
@@ -147,11 +147,11 @@ export function setUpIn(it: Item): string[] {
     by('project').length ? 'The folder of this project' : '',
     ...[...new Set(l.flatMap((o) => (o.from.is === 'plugin' ? [shownName(o.from.name)] : [])))].map((n) => `The plugin ${n}`),
     by('account').length ? 'Your Claude account' : '',
-    by('savrion').length ? 'Savrion' : '',
-    by('written').length ? `Savrion, kept in ${both(by('written'))}` : '',
+    by('jetto').length ? 'Jetto' : '',
+    by('written').length ? `Jetto, kept in ${both(by('written'))}` : '',
   ].filter(Boolean)
 }
-/// How to remove one that Savrion didn't add: the words, and a command to copy when there is one.
+/// How to remove one that Jetto didn't add: the words, and a command to copy when there is one.
 export function removeHow(it: Item): { t: string; run?: string } | null {
   const l = it.parts.flatMap((p) => p.of), you = l.filter((o) => o.from.is === 'you').map((o) => o.agent), name = it.name
   if (l.some((o) => o.from.is === 'plugin')) return { t: 'To remove it, remove its plugin.' }

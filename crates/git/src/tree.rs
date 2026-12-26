@@ -11,7 +11,7 @@ use std::time::{Duration, SystemTime};
 
 /// Turns off everything that would change bytes on the way in or out, and everything a file in the folder can ask for.
 pub const EXACT: &str = "* -text -eol -ident -filter -working-tree-encoding !diff !merge\n";
-const NOTHING: &str = "Savrion's own data of this task is damaged.";
+const NOTHING: &str = "Jetto's own data of this task is damaged.";
 
 pub struct Tree<'a> {
     pub git: &'a Programs,
@@ -298,7 +298,7 @@ fn list_sum(dir: &Path) -> Option<String> {
 
 /// The tree of the list in this Git folder, if it's still the list that we last wrote a tree of.
 pub fn known_tree(dir: &Path) -> Option<String> {
-    let note = std::fs::read_to_string(dir.join("savrion.tree")).ok()?;
+    let note = std::fs::read_to_string(dir.join("jetto.tree")).ok()?;
     let (sum, tree) = note.strip_suffix('\n')?.split_once(' ')?;
     (list_sum(dir)? == sum).then(|| tree.to_string())
 }
@@ -311,15 +311,15 @@ pub fn write_tree(dir: &Path, git: Run) -> Result<String, Problem> {
     let tree = git.args(["write-tree"]).text()?;
     if let Some(sum) = list_sum(dir) {
         // Without this note we only do it again.
-        let _ = std::fs::write(dir.join("savrion.tree"), format!("{sum} {tree}\n"));
+        let _ = std::fs::write(dir.join("jetto.tree"), format!("{sum} {tree}\n"));
     }
     Ok(tree)
 }
 
 /// Lets a name in a Git folder of ours point to a commit, as `git update-ref` does. Nobody else works there now.
 pub fn point(dir: &Path, name: &str, commit: &str) -> Result<(), Problem> {
-    let failed = |e| other("Savrion can't save in its own folder.", e);
-    let (path, new) = (dir.join(name), dir.join("savrion.ref"));
+    let failed = |e| other("Jetto can't save in its own folder.", e);
+    let (path, new) = (dir.join(name), dir.join("jetto.ref"));
     std::fs::create_dir_all(path.parent().unwrap_or(&path)).map_err(failed)?;
     let mut f = std::fs::File::create(&new).map_err(failed)?;
     f.write_all(format!("{commit}\n").as_bytes()).and_then(|()| f.sync_all()).map_err(failed)?;

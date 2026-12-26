@@ -1,4 +1,4 @@
-//! `savrion-engine --stop`, for setup. It asks the engine like a window does, with the same secret.
+//! `jetto-engine --stop`, for setup. It asks the engine like a window does, with the same secret.
 
 use crate::{frame, place};
 use protocol::*;
@@ -26,7 +26,7 @@ pub fn stop(data: &Path) -> Result<(), String> {
                 }
             }
             if began.elapsed() > Duration::from_secs(20) {
-                return Err("Savrion's engine doesn't answer.".into());
+                return Err("Jetto's engine doesn't answer.".into());
             }
             sleep(Duration::from_millis(50)).await;
         }

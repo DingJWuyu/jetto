@@ -16,7 +16,7 @@ const states = {
   ready: { q: 'newversion', says: /0\.2\.0 is ready/, dialog: /Restart when agents finish/ },
   waiting: { says: /Restarts by itself/, dialog: /isn’t done yet/ },
   installing: { says: /restarting/, dialog: /opens again/ },
-  installed: { q: 'updated', says: /Updated since your last start/, dialog: /Savrion is now 0\.2\.0/ },
+  installed: { q: 'updated', says: /Updated since your last start/, dialog: /Jetto is now 0\.2\.0/ },
   failed: { says: /didn’t install/, dialog: /didn’t install[\s\S]*Try again/ },
   gone: { says: /didn’t install[\s\S]*Check again/, dialog: /Check again/ },
   drafts: { says: /draft hasn’t been saved/, dialog: /didn’t restart/ },

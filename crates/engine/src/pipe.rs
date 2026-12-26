@@ -33,7 +33,7 @@ mod system {
 
     impl Listener {
         pub fn open(_data: &Path, random: &str) -> io::Result<Self> {
-            let name = format!(r"\\.\pipe\savrion-{random}");
+            let name = format!(r"\\.\pipe\jetto-{random}");
             let rights = only_this_account()?;
             let next = instance(&name, rights, true)?;
             Ok(Self { name, rights, next })
@@ -132,7 +132,7 @@ mod system {
         }
     }
 
-    /// Names the account itself. "Owner" would be all administrators when Savrion runs as one.
+    /// Names the account itself. "Owner" would be all administrators when Jetto runs as one.
     fn only_this_account() -> io::Result<usize> {
         // SAFETY: every pointer is to a local variable that lives long enough, and every result is checked.
         unsafe {

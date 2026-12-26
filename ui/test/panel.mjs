@@ -46,7 +46,7 @@ await withEdge(async (p) => {
   })
 
   await part('menu', async () => {
-    // What Savrion shows itself opens here, and otherwise in its own program: an editor has nothing to change in it.
+    // What Jetto shows itself opens here, and otherwise in its own program: an editor has nothing to change in it.
     await open('?full&still&seefiles=plan.pdf'); await task('Fix double'); await click('[data-tab=files]'); await row('files'); await row('plan.pdf', { right: true })
     assert.deepEqual((await menu()).slice(0, 3), ['Open', 'Open in its own program', 'Show in folder']); await p.key('Escape')
     await open('?full&still'); await task('Fix double'); await click('[data-tab=files]'); await row('retry.ts', { right: true })
@@ -69,9 +69,9 @@ await withEdge(async (p) => {
     await open('?full&still'); await task('Fix double'); await click('[data-tab=files]'); await row('src'); await row('retry.ts'); await there('.fp .dl')
     await p.run(() => { document.querySelector('.ft-r').scrollTop = 140; document.querySelector('.fp-s').scrollTop = 200 }); await wait(80)
     const y = () => p.run(() => [...document.querySelectorAll('.tr')].find((e) => e.innerText.startsWith('webhook.ts')).getBoundingClientRect().top), was = await y()
-    await p.run(() => window.savrionDemo.touch('Fix double', 'aaa-new.ts')); await wait(150)
+    await p.run(() => window.jettoDemo.touch('Fix double', 'aaa-new.ts')); await wait(150)
     assert.equal(await y(), was, 'a new file above keeps the rest in place'); assert.equal(await p.run(`document.querySelector('.fp-s').scrollTop`), 200); await p.run(() => { document.querySelector('.ft-r').scrollTop = 999 }); await sees('aaa-new.ts', '.ft-r')
-    await p.run(() => window.savrionDemo.touch('Fix double', 'aaa-new.ts', true)); await until(p, `!document.querySelector('.ft-r').innerText.includes('aaa-new.ts')`, 'gone again')
+    await p.run(() => window.jettoDemo.touch('Fix double', 'aaa-new.ts', true)); await until(p, `!document.querySelector('.ft-r').innerText.includes('aaa-new.ts')`, 'gone again')
     // Another part, another task and back: everything is as it was. The engine started anew: it's asked again.
     await p.run(() => { document.querySelector('.ft-r').scrollTop = 140 }); await wait(50); await click('[data-tab=changes]'); await there('.file'); await click('[data-tab=files]'); await there('.fp .dl'); await wait(100); assert.equal(await p.run(`document.querySelector('.ft-r').scrollTop`), 140); assert.equal(await p.run(`document.querySelector('.fp-s').scrollTop`), 200)
     await asked(''); await p.run(() => window.restart()); await wait(200); const again = (await asked('task.tree')).map((a) => a.folder); assert.ok(again.includes('') && again.includes('src') && again.includes('payments'), 'asked again after a new start')
@@ -108,7 +108,7 @@ await withEdge(async (p) => {
     await open('?full&still'); await task('Fix double'); await click('[data-tab=files]'); await row('charge.ts'); const i = await index('.tr', 'charge.ts'), [x, y] = await spot('.tr', i), [bx, by] = await spot('.box textarea')
     const drag = async (end) => { await send('mouseMoved', x, y, { button: 'none' }); await send('mousePressed', x, y, { button: 'left', clickCount: 1 }); for (let k = 1; k <= 8; k++) await send('mouseMoved', x + ((bx - x) * k) / 8, y + ((by - y) * k) / 8, { button: 'left', buttons: 1 }); await there('.ft-ghost'); await end(); await wait(80) }
     await drag(async () => { await p.key('Escape'); await not('.ft-ghost'); await send('mouseReleased', bx, by, { button: 'left', clickCount: 1 }) }); assert.equal(await n('.box .chip'), 0, 'Esc gives up')
-    await drag(() => send('mouseReleased', bx, by, { button: 'left', clickCount: 1 })); await sees('charge.ts', '.box .chips'); await not('.ft-ghost'); await wait(500); assert.equal(await p.run(() => JSON.parse(Object.entries(localStorage).find(([k]) => k.endsWith(':files'))[1])[0]), 'C:\\Savrion\\copies\\' + (await p.run(`window.asked.find((r) => r.cmd === 'task.tree').args.task`)) + '\\payments\\charge.ts')
+    await drag(() => send('mouseReleased', bx, by, { button: 'left', clickCount: 1 })); await sees('charge.ts', '.box .chips'); await not('.ft-ghost'); await wait(500); assert.equal(await p.run(() => JSON.parse(Object.entries(localStorage).find(([k]) => k.endsWith(':files'))[1])[0]), 'C:\\Jetto\\copies\\' + (await p.run(`window.asked.find((r) => r.cmd === 'task.tree').args.task`)) + '\\payments\\charge.ts')
   })
 
   await part('terminal', async () => {
@@ -167,6 +167,6 @@ await withEdge(async (p) => {
   await part('small', async () => {
     await open('?full&still', 900, 620); await task('Fix double'); await p.key('p', ctrl); await there('.panel.over .ft'); await wait(250); await row('0001_start.sql'); await there('.fp'); assert.equal(await n('.ft-t'), 0, 'the file takes the place of the folders'); await click('.fp [aria-label="Back to all files"]'); await there('.ft-t')
     await click('[data-tab=term]'); await click('.sh-none .b'); await there('.panel.over .sh-x'); await wait(200); await p.key('Escape'); await there('.panel.over')
-    await open('?full&still&noshell'); await task('Fix double'); await click('[data-tab=term]'); await click('.sh-none .b'); await sees('Savrion can’t open a terminal.')
+    await open('?full&still&noshell'); await task('Fix double'); await click('[data-tab=term]'); await click('.sh-none .b'); await sees('Jetto can’t open a terminal.')
   })
 })

@@ -206,7 +206,7 @@ impl Test {
 
     /// Adds the secret after the first line.
     fn with_login(&self, text: &str) -> String {
-        let login = company::base64(format!("savrion:{}", self.proxy.secret).as_bytes());
+        let login = company::base64(format!("jetto:{}", self.proxy.secret).as_bytes());
         let line = format!("\r\nProxy-Authorization: Basic {login}\r\n");
         text.replacen("\r\n", &line, 1)
     }

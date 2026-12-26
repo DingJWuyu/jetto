@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { tell } from './ask'
 import { Line, Switch } from './setkit'
 
-/// Settings, General: work that a restart of Savrion cut off goes on by itself. The engine does it, also before a window opens.
+/// Settings, General: work that a restart of Jetto cut off goes on by itself. The engine does it, also before a window opens.
 /// Only Claude Code and Codex: `has_it` in again.rs reads in their own files that they have your message.
 export function GoesAgain() {
   const [on, setOn] = useState<boolean | null>(null)

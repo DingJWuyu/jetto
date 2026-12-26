@@ -29,14 +29,14 @@ await withEdge(async (p) => {
   const find = async (t, want) => { await p.run(() => { const e = document.querySelector('.pl-find input'); e.focus(); e.select() }); await p.type(t); for (let i = 0; i < 50 && (await keys()).join() !== [...want].sort().join(); i++) await wait(100); assert.deepEqual(await keys(), [...want].sort(), `“${t}” finds`) }
   await find('connection', ['service:openai', 'service:openrouter', 'service:elevenlabs']); await find('voice', ['service:elevenlabs'])
   await find('mcp server', ['server:claude.ai gmail', 'server:playwright', 'server:postgres', 'server:sentry']); await p.key('Escape')
-  await open('elevenlabs'); assert.match(await flat('.pl-det'), /With your own key[\s\S]*Reads text aloud[\s\S]*bills you, not Savrion[\s\S]*api\.elevenlabs\.io[\s\S]*Windows Credential Manager/); await snap('page-not-added'); await back()
+  await open('elevenlabs'); assert.match(await flat('.pl-det'), /With your own key[\s\S]*Reads text aloud[\s\S]*bills you, not Jetto[\s\S]*api\.elevenlabs\.io[\s\S]*Windows Credential Manager/); await snap('page-not-added'); await back()
   assert.ok(await p.run(() => document.activeElement?.closest('[data-key]')?.dataset.key === 'service:elevenlabs'), 'back on its row')
   console.log('ok three apps with a key, one line each, one Add')
 
   // A wrong key says so and stays; a right one is out of the page at once.
   await p.run((s) => { const b = document.querySelector(s); b.focus(); b.click() }, `${row('openai')} > .b`); await there('.cn-k input[type=password]', 'the key'); await wait(80)
   assert.ok(await p.run(() => document.activeElement?.matches('.cn-k input')), 'ready to paste'); await snap('add-key')
-  assert.match(await text('.cn-k'), /bills you, not Savrion[\s\S]*Windows Credential Manager[\s\S]*api\.openai\.com/)
+  assert.match(await text('.cn-k'), /bills you, not Jetto[\s\S]*Windows Credential Manager[\s\S]*api\.openai\.com/)
   await p.key('Escape'); await until(p, `!document.querySelector('.cn-k')`, 'closed'); assert.ok(await p.run((s) => document.activeElement?.matches(s), `${row('openai')} > .b`), 'back on Add'); await press(`${row('openai')} > .b`); await there('.cn-k input'); await wait(80)
   await p.key('Enter'); await sees('/Paste your key first/')
   await p.type('made-up-wrong-key'); await p.key('Enter'); await sees('/doesn’t accept this key/'); await snap('wrong-key')
@@ -123,11 +123,11 @@ await withEdge(async (p) => {
 
   await harbour('making&drafts'); await until(p, `/^data:image/.test(document.querySelector('.mk-under')?.src ?? '')`, 'how it looks so far'); assert.ok(await p.run(() => !!document.querySelector('.mk-tiles.over')), 'with the tiles over it')
 
-  // Stop, an error, no credit, and Savrion that closed halfway.
+  // Stop, an error, no credit, and Jetto that closed halfway.
   await harbour('making'); await named('.mk-pic .b', 'Stop'); await sees('/Stopped before it was done/'); assert.equal(await p.run(() => document.querySelectorAll('.mk-place').length), 2, 'only that one')
   await named('.mk-no .b', 'Try again'); await until(p, `document.querySelectorAll('.mk-place .mk-tiles').length === 3`, 'it is made again')
   await harbour('making&makingfails'); await sees('/no credit left at OpenAI/'); await sees('/too many requests/'); assert.equal(await p.run(() => document.querySelectorAll('.mk-tiles').length), 0); await snap('making-failed')
-  await harbour('making&makingcut'); await sees('/Savrion closed before this was done/'); await until(p, `document.querySelectorAll('.mk-no .b').length === 4`, 'each says so, a moment apart')
+  await harbour('making&makingcut'); await sees('/Jetto closed before this was done/'); await until(p, `document.querySelectorAll('.mk-no .b').length === 4`, 'each says so, a moment apart')
   // Without motion.
   await p.media({ 'prefers-reduced-motion': 'reduce' }); await harbour('making'); await there('.mk-tiles'); await wait(300); assert.ok(!(await moves('.mk-tiles')).some(Boolean), 'it stands still'); assert.ok(await p.run(() => { const c = document.querySelector('.mk-tiles canvas'), t = document.createElement('canvas'); t.width = 200; t.height = 200; const x = t.getContext('2d'); x.drawImage(c, 0, 0, 200, 200); return x.getImageData(0, 0, 200, 200).data.some((v, i) => i % 4 === 3 && v > 60) }), 'and there is something to see'); await snap('making-still', [{ name: 'prefers-reduced-motion', value: 'reduce' }]); await p.media({}); await p.size(1440, 900)
   console.log('ok stopped, failed, cut off and without motion')

@@ -25,7 +25,7 @@ pub fn read_text(copy: &Path, path: &str) -> Result<String, Problem> {
     }
     let mut bytes = Vec::new();
     if let Err(e) = (&open).take(LARGEST).read_to_end(&mut bytes) {
-        return wrong("Savrion can't read this file.", &e);
+        return wrong("Jetto can't read this file.", &e);
     }
     let text = decode(&bytes);
     if text.contains('\0') {
@@ -38,7 +38,7 @@ pub fn read_text(copy: &Path, path: &str) -> Result<String, Problem> {
 pub fn open_shown(copy: &Path, path: &str) -> Result<File, Problem> {
     let wrong = |text: &str, detail: &dyn ToString| Err(problem(text, Some(detail.to_string())));
     let path = path.trim();
-    let outside = "Savrion only opens files in the folder where the task works.";
+    let outside = "Jetto only opens files in the folder where the task works.";
     match agents::place(copy, path) {
         Place::Inside => {}
         Place::Git => return wrong("This file belongs to Git and not to the project.", &path),
@@ -53,7 +53,7 @@ pub fn open_shown(copy: &Path, path: &str) -> Result<File, Problem> {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
             return wrong("This file isn't there anymore.", &path);
         }
-        Err(e) => return wrong("Savrion can't open this file.", &e),
+        Err(e) => return wrong("Jetto can't open this file.", &e),
     };
     // A program of the agent could have put a link here just now. So ask where the opened file really is.
     let (real, top) = match (real_path(&open, &file), copy.canonicalize()) {
@@ -67,10 +67,7 @@ pub fn open_shown(copy: &Path, path: &str) -> Result<File, Problem> {
         .map(|c| c.as_os_str().to_string_lossy());
     for name in names {
         if git::is_env(&name) {
-            return wrong(
-                "This file holds secrets, so Savrion doesn't show it.",
-                &path,
-            );
+            return wrong("This file holds secrets, so Jetto doesn't show it.", &path);
         }
         if name.eq_ignore_ascii_case(".git") {
             return wrong("This file belongs to Git and not to the project.", &path);
@@ -84,7 +81,7 @@ pub fn keeps_keys(copy: &Path, path: &str, kept: &[String]) -> Result<(), Proble
     let real = |p: &str| copy.join(p).canonicalize().ok();
     let this = real(path.trim());
     if this.is_some() && kept.iter().any(|k| real(k) == this) {
-        let text = "This file is your own and can hold secrets, so Savrion doesn't show it.";
+        let text = "This file is your own and can hold secrets, so Jetto doesn't show it.";
         return Err(problem(text, Some(path.into())));
     }
     Ok(())
@@ -99,8 +96,8 @@ pub struct Before {
     pub bytes: Option<Vec<u8>>,
 }
 
-/// None: Savrion can't keep this one, so an Undo leaves it as the agent made it. That is the case for anything outside
-/// the copy, in `.git`, a folder, and a file with secrets, which Savrion never reads.
+/// None: Jetto can't keep this one, so an Undo leaves it as the agent made it. That is the case for anything outside
+/// the copy, in `.git`, a folder, and a file with secrets, which Jetto never reads.
 pub fn before(copy: &Path, path: &str) -> Option<Before> {
     let file = inside(copy, path)?;
     let bytes = match File::open(&file) {
@@ -191,7 +188,7 @@ pub fn picture(copy: &Path, named: &str) -> Option<String> {
     (!parts.iter().any(hidden)).then(|| parts.join("/"))
 }
 
-/// The file in the copy, if it is a plain one that Savrion may touch.
+/// The file in the copy, if it is a plain one that Jetto may touch.
 fn inside(copy: &Path, path: &str) -> Option<PathBuf> {
     let path = path.trim();
     if agents::place(copy, path) != Place::Inside {
@@ -261,7 +258,7 @@ fn folder(data: &Path) -> PathBuf {
 
 pub fn keep(data: &Path, name: &str, base64: &str) -> Result<PathBuf, Problem> {
     let broke =
-        |e: &dyn ToString| problem("Savrion can't save what you pasted.", Some(e.to_string()));
+        |e: &dyn ToString| problem("Jetto can't save what you pasted.", Some(e.to_string()));
     let bytes = STANDARD.decode(base64).map_err(|e| broke(&e))?;
     keep_bytes(data, name, &bytes).map_err(|e| broke(&e))
 }
@@ -269,7 +266,7 @@ pub fn keep(data: &Path, name: &str, base64: &str) -> Result<PathBuf, Problem> {
 /// A file of our own for a task, such as the notes of a handover. Its agent may read it, and it goes with the task.
 pub fn keep_for(data: &Path, task: &Id, name: &str, text: &str) -> Result<PathBuf, Problem> {
     let file = keep_bytes(data, name, text.as_bytes())
-        .map_err(|e| problem("Savrion can't save a file.", Some(e.to_string())))?;
+        .map_err(|e| problem("Jetto can't save a file.", Some(e.to_string())))?;
     belongs(data, task, &[file.to_string_lossy().into_owned()]);
     Ok(file)
 }
@@ -344,7 +341,7 @@ fn keep_bytes(data: &Path, name: &str, bytes: &[u8]) -> std::io::Result<PathBuf>
     Ok(file)
 }
 
-// What Savrion made of a file for the agent (look.rs): in a folder here too, with what it knows of it in `files/<id>.look`.
+// What Jetto made of a file for the agent (look.rs): in a folder here too, with what it knows of it in `files/<id>.look`.
 
 /// Where that goes. True: a new folder. A file that was dropped without a path is in one already, and then it goes next to it,
 /// so that both stay as long as the task.
@@ -371,7 +368,7 @@ pub fn keep_look(dir: &Path, look: &FileLook) {
     }
 }
 
-/// None: this isn't something that Savrion made.
+/// None: this isn't something that Jetto made.
 pub fn looked(data: &Path, file: &str) -> Option<FileLook> {
     let dir = own_folder(data, Path::new(file))?;
     let look: FileLook =
@@ -422,7 +419,7 @@ pub fn belongs(data: &Path, task: &Id, files: &[String]) {
     }
 }
 
-/// The same for what the user sends. A task that an older Savrion doesn't know keeps its files there too, also when the
+/// The same for what the user sends. A task that an older Jetto doesn't know keeps its files there too, also when the
 /// computer stops before this one can end.
 pub fn belongs_to(data: &Path, task: &protocol::Task, files: &[String]) {
     belongs(data, &task.id, files);
@@ -434,7 +431,7 @@ pub fn belongs_to(data: &Path, task: &protocol::Task, files: &[String]) {
 /// What others wrote on GitHub, as our words quote it. It's marked in a place that no window and no agent can write, so it
 /// never passes for a file of the user.
 pub fn keep_github(data: &Path, name: &str, text: &str) -> Result<PathBuf, Problem> {
-    let broke = |e: std::io::Error| problem("Savrion can't save a file.", Some(e.to_string()));
+    let broke = |e: std::io::Error| problem("Jetto can't save a file.", Some(e.to_string()));
     let file = keep_bytes(data, name, text.as_bytes()).map_err(broke)?;
     if let Some(dir) = file.parent() {
         fs::write(dir.with_extension("github"), "").map_err(broke)?;
@@ -482,7 +479,7 @@ fn given(data: &Path) -> impl Iterator<Item = (PathBuf, Vec<String>)> {
     })
 }
 
-/// Savrion 0.1.1 doesn't have these tasks in its list, and removes the files of tasks that aren't. It leaves files alone
+/// Jetto 0.1.1 doesn't have these tasks in its list, and removes the files of tasks that aren't. It leaves files alone
 /// whose list of tasks has an empty line, so these get one.
 pub fn hold(data: &Path, tasks: &[Id]) {
     if tasks.is_empty() {
@@ -553,9 +550,9 @@ mod tests {
         }
     }
 
-    /// Savrion 0.1.1 leaves files alone when their list has an empty line. Here they're still of the task.
+    /// Jetto 0.1.1 leaves files alone when their list has an empty line. Here they're still of the task.
     #[test]
-    fn files_that_an_older_savrion_has_to_leave_alone() {
+    fn files_that_an_older_jetto_has_to_leave_alone() {
         let tmp = tempfile::tempdir().unwrap();
         let data = tmp.path();
         let now = SystemTime::now();

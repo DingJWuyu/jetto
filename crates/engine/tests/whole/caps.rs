@@ -5,11 +5,7 @@ use protocol::*;
 
 fn start(p: &Place, tokens: u32) -> Engine {
     let mut c = p.command("50", &["--fake"]);
-    Engine(
-        c.env("SAVRION_FAKE_USE", tokens.to_string())
-            .spawn()
-            .unwrap(),
-    )
+    Engine(c.env("JETTO_FAKE_USE", tokens.to_string()).spawn().unwrap())
 }
 
 fn cap(unit: CapUnit, per: CapPer, amount: f64) -> Cap {
@@ -232,7 +228,7 @@ async fn a_percentage_of_the_plan() {
     let p = Place::new();
     let mut c = p.command("50", &["--fake"]);
     let _engine = Engine(
-        c.env("SAVRION_FAKE_LIMITS", "5 hours=80@3h;Week=30")
+        c.env("JETTO_FAKE_LIMITS", "5 hours=80@3h;Week=30")
             .spawn()
             .unwrap(),
     );

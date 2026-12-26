@@ -1,5 +1,5 @@
 //! What this version writes down, an older one can still use, and the other way around. The three tests run one after the
-//! other on the same data, in SAVRION_DOWN: `make` here, `older` in a checkout of the older version, and `newer` here again.
+//! other on the same data, in JETTO_DOWN: `make` here, `older` in a checkout of the older version, and `newer` here again.
 //! `bench/undoclock/round1.sh` does that. So this file only uses what both versions have.
 
 use git::{Desk, Git};
@@ -9,7 +9,7 @@ use std::{env, fs};
 const FILES: [&str; 4] = ["a.txt", "b.txt", "c.txt", "d.txt"];
 
 fn open() -> (Git, Desk, String) {
-    let dir = PathBuf::from(env::var_os("SAVRION_DOWN").unwrap());
+    let dir = PathBuf::from(env::var_os("JETTO_DOWN").unwrap());
     let top = dir.join("letters");
     fs::create_dir_all(&top).unwrap();
     (Git::new(dir.join("data")).unwrap(), Desk { key: "p".into(), top }, "task-a".into())

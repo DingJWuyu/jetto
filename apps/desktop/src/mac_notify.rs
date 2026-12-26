@@ -5,7 +5,7 @@
 //! macOS only allows this for an app bundle, and asks the user once. Where the notification centre can't be used, [`show`]
 //! gives false and shell.rs falls back to `osascript`, which has no buttons and whose click doesn't open the task: for a
 //! copy outside a bundle (a build of its own), and when macOS gives an error instead of an answer, which it may do because
-//! Savrion's bundle is signed ad hoc, not by a registered developer. When the user said no, or didn't answer yet, nothing
+//! Jetto's bundle is signed ad hoc, not by a registered developer. When the user said no, or didn't answer yet, nothing
 //! shows at all: another way around that would go against the answer. See `Asked` in news.rs.
 //!
 //! **What a click may do.** Each question has a notification of its own ([`Card::shown`]), and a button only counts while
@@ -32,7 +32,7 @@ use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 pub type OnClick = Arc<dyn Fn(String) + Send + Sync>;
 
 /// The category of a question with buttons.
-const ASK: &str = "savrion.ask";
+const ASK: &str = "jetto.ask";
 
 struct State {
     on_click: OnClick,
@@ -54,14 +54,14 @@ pub struct Ivars;
 define_class!(
     // SAFETY: NSObject has no rules for subclasses, and this class doesn't implement Drop.
     #[unsafe(super(NSObject))]
-    #[name = "SavrionNotificationDelegate"]
+    #[name = "JettoNotificationDelegate"]
     #[ivars = Ivars]
     struct Delegate;
 
     unsafe impl NSObjectProtocol for Delegate {}
 
     unsafe impl UNUserNotificationCenterDelegate for Delegate {
-        /// Also while Savrion is in front: shell.rs only tells when the task isn't on screen.
+        /// Also while Jetto is in front: shell.rs only tells when the task isn't on screen.
         #[unsafe(method(userNotificationCenter:willPresentNotification:withCompletionHandler:))]
         fn will_present(
             &self,
@@ -127,7 +127,7 @@ fn keep(asked: Asked) {
     *ALLOWED.lock().unwrap_or_else(PoisonError::into_inner) = asked;
 }
 
-/// Sets up the notification centre once, and asks the user whether Savrion may notify. Early, so that the first
+/// Sets up the notification centre once, and asks the user whether Jetto may notify. Early, so that the first
 /// notification doesn't wait for the answer.
 pub fn begin(on_click: OnClick) {
     STATE.get_or_init(|| {
@@ -136,11 +136,11 @@ pub fn begin(on_click: OnClick) {
             return None;
         }
         let center = UNUserNotificationCenter::currentNotificationCenter();
-        // The centre holds its delegate weakly: this one lives as long as Savrion.
+        // The centre holds its delegate weakly: this one lives as long as Jetto.
         let delegate = Delegate::new();
         center.setDelegate(Some(ProtocolObject::from_ref(&*delegate)));
         std::mem::forget(delegate);
-        // What a Savrion that crashed left there can't be answered anymore.
+        // What a Jetto that crashed left there can't be answered anymore.
         center.removeAllDeliveredNotifications();
         let allow = UNNotificationAction::actionWithIdentifier_title_options(
             &NSString::from_str("allow"),
@@ -247,7 +247,7 @@ fn remove(shown: &str) {
     center.removePendingNotificationRequestsWithIdentifiers(&ids);
 }
 
-/// Everything, when Savrion ends: nothing may stay that can't be answered anymore.
+/// Everything, when Jetto ends: nothing may stay that can't be answered anymore.
 pub fn close_all() {
     let Some(Some(state)) = STATE.get() else {
         return;
@@ -266,7 +266,7 @@ mod tests {
         let card = crate::news::still_here_card();
         for loud in [true, false] {
             let made = content(&card, loud);
-            assert_eq!(made.title().to_string(), "Savrion");
+            assert_eq!(made.title().to_string(), "Jetto");
             assert!(made.body().to_string().contains("menu bar"));
             assert_eq!(made.sound().is_some(), loud);
         }

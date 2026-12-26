@@ -1,9 +1,9 @@
-//! A copy installed from the .deb. Its files belong to the system, so Savrion can't swap them itself. It fetches the
+//! A copy installed from the .deb. Its files belong to the system, so Jetto can't swap them itself. It fetches the
 //! new .deb and checks it like every other download, and after the user clicks Restart it asks for the computer's password
 //! with `pkexec`, in the desktop's own window. Nothing runs as root without that. A failed or cancelled install leaves
 //! the old version, which opens again. docs/RELEASE.md has the trade-offs.
 //!
-//! **What runs as root is the installed Savrion itself** (`/opt/savrion/savrion --install-deb`), which only root can
+//! **What runs as root is the installed Jetto itself** (`/opt/jetto/jetto --install-deb`), which only root can
 //! change, and not apt-get with a file of the user. The download lies in the user's own folder, where any program of the
 //! user can change it at any moment, also between a check and apt-get. So root never opens that file or hears its name:
 //! - The user's side sends the signed list and then the bytes of the .deb through stdin ([`send`]).
@@ -11,7 +11,7 @@
 //!   bytes to a new folder that only root can enter, and compares their size and sum with the signed list ([`receive`]).
 //! - Only then apt-get installs that copy. The command line is fixed, apart from the random name of root's own folder.
 //!
-//! Without pkexec or apt-get Savrion only says that a new version is out, with a link, as before.
+//! Without pkexec or apt-get Jetto only says that a new version is out, with a link, as before.
 
 use super::{here, release};
 use std::ffi::OsString;
@@ -23,7 +23,7 @@ use std::path::{Path, PathBuf};
 #[cfg_attr(not(unix), allow(dead_code))]
 pub const ROOT: &str = "--install-deb";
 /// The name of the package in packaging/linux/bundle.sh.
-const PACKAGE: &str = "savrion";
+const PACKAGE: &str = "jetto";
 /// Which signed list. See `release::PLATFORMS`.
 const PLATFORM: &str = "linux-x64-deb";
 /// Where dpkg keeps the list of the files of each installed package.
@@ -135,7 +135,7 @@ pub fn receive(
     if release::version(&r.version) <= Some(mine) {
         return Err(io::Error::other("It isn't newer than what is installed."));
     }
-    let file = folder.join("savrion.deb");
+    let file = folder.join("jetto.deb");
     let mut to = fs::File::create_new(&file)?;
     let mut sum = here::Sum::new().ok_or_else(|| io::Error::other("no SHA-256"))?;
     let mut part = vec![0; 1 << 16];
@@ -169,7 +169,7 @@ pub fn install_as_root(keys: &[String], mine: release::Version) -> i32 {
     }
     let Some(tools) = tools() else { return 1 };
     // Only root can write in /var/cache, so nobody else can have made it, and `create` refuses one that is there.
-    let name = format!("savrion-update.{:016x}", {
+    let name = format!("jetto-update.{:016x}", {
         use std::hash::BuildHasher;
         std::hash::RandomState::new().hash_one(0)
     });
@@ -206,35 +206,28 @@ mod tests {
     #[test]
     fn only_a_program_that_dpkg_lists_belongs_to_the_package() {
         let d = tempfile::tempdir().unwrap();
-        let exe = Path::new("/opt/savrion/savrion");
+        let exe = Path::new("/opt/jetto/jetto");
         assert!(!owned(d.path(), exe), "no list at all");
         fs::write(
-            d.path().join("savrion.list"),
-            "/.\n/opt\n/opt/savrion\n/opt/savrion/savrion-engine\n/usr/bin/savrion\n",
+            d.path().join("jetto.list"),
+            "/.\n/opt\n/opt/jetto\n/opt/jetto/jetto-engine\n/usr/bin/jetto\n",
         )
         .unwrap();
         assert!(!owned(d.path(), exe), "only the engine and the link");
         fs::write(
-            d.path().join("savrion.list"),
-            "/.\n/opt/savrion\n/opt/savrion/savrion\n/opt/savrion/savrion-engine\n",
+            d.path().join("jetto.list"),
+            "/.\n/opt/jetto\n/opt/jetto/jetto\n/opt/jetto/jetto-engine\n",
         )
         .unwrap();
         assert!(owned(d.path(), exe));
-        assert!(!owned(d.path(), Path::new("/opt/savrion/savrion-engine2")));
-        assert!(
-            !owned(d.path(), Path::new("opt/savrion/savrion")),
-            "relative"
-        );
+        assert!(!owned(d.path(), Path::new("/opt/jetto/jetto-engine2")));
+        assert!(!owned(d.path(), Path::new("opt/jetto/jetto")), "relative");
         let other = tempfile::tempdir().unwrap();
-        fs::write(
-            other.path().join("savrion:amd64.list"),
-            "/opt/savrion/savrion\n",
-        )
-        .unwrap();
+        fs::write(other.path().join("jetto:amd64.list"), "/opt/jetto/jetto\n").unwrap();
         assert!(owned(other.path(), exe), "multiarch name");
-        fs::write(other.path().join("savrion-other.list"), "/x/savrion\n").unwrap();
+        fs::write(other.path().join("jetto-other.list"), "/x/jetto\n").unwrap();
         assert!(
-            !owned(other.path(), Path::new("/x/savrion")),
+            !owned(other.path(), Path::new("/x/jetto")),
             "another package"
         );
     }
@@ -269,7 +262,7 @@ mod tests {
 
     #[test]
     fn apt_gets_exactly_roots_own_file() {
-        let deb = Path::new("/var/cache/savrion-update.1/savrion.deb");
+        let deb = Path::new("/var/cache/jetto-update.1/jetto.deb");
         let args = apt_args(deb).unwrap();
         let args: Vec<_> = args.iter().map(|a| a.to_str().unwrap()).collect();
         assert_eq!(
@@ -278,11 +271,11 @@ mod tests {
                 "install",
                 "--yes",
                 "--no-remove",
-                "/var/cache/savrion-update.1/savrion.deb"
+                "/var/cache/jetto-update.1/jetto.deb"
             ]
         );
         // A relative name would be read as a package from the internet, or as an option.
-        for bad in ["savrion.deb", "-o=x.deb", "/tmp/Savrion.tar.gz"] {
+        for bad in ["jetto.deb", "-o=x.deb", "/tmp/Jetto.tar.gz"] {
             assert_eq!(apt_args(Path::new(bad)), None, "{bad}");
         }
     }
@@ -294,7 +287,7 @@ mod tests {
         let mut sum = here::Sum::new().unwrap();
         sum.add(bytes);
         let json = format!(
-            r#"{{"what":"savrion {platform}","version":"{version}","file":"Savrion-linux-x64.deb","size":{},"sha256":"{}"}}"#,
+            r#"{{"what":"jetto {platform}","version":"{version}","file":"Jetto-linux-x64.deb","size":{},"sha256":"{}"}}"#,
             bytes.len(),
             here::hex(&sum.done().unwrap())
         );
@@ -317,7 +310,7 @@ mod tests {
         let (keys, list) = signed_list("0.2.0", PLATFORM, DEB);
         let d = tempfile::tempdir().unwrap();
         let file = receive(&mut &sent(&list, DEB)[..], d.path(), &keys, MINE).unwrap();
-        assert_eq!(file, d.path().join("savrion.deb"));
+        assert_eq!(file, d.path().join("jetto.deb"));
         assert_eq!(fs::read(file).unwrap(), DEB);
         // What comes after the signed size is never read.
         let more = [DEB, b"more"].concat();
@@ -372,22 +365,19 @@ mod tests {
     fn a_file_that_is_there_already_is_never_written_through() {
         let (keys, list) = signed_list("0.2.0", PLATFORM, DEB);
         let d = tempfile::tempdir().unwrap();
-        fs::write(d.path().join("savrion.deb"), "somebody's").unwrap();
+        fs::write(d.path().join("jetto.deb"), "somebody's").unwrap();
         assert!(receive(&mut &sent(&list, DEB)[..], d.path(), &keys, MINE).is_err());
-        assert_eq!(
-            fs::read(d.path().join("savrion.deb")).unwrap(),
-            b"somebody's"
-        );
+        assert_eq!(fs::read(d.path().join("jetto.deb")).unwrap(), b"somebody's");
     }
 
     #[cfg(unix)]
     #[test]
     fn a_program_that_a_user_can_change_never_becomes_root() {
         let d = tempfile::tempdir().unwrap();
-        let exe = d.path().join("savrion");
+        let exe = d.path().join("jetto");
         fs::write(&exe, "").unwrap();
         assert!(!only_root_writes(&exe));
-        assert!(!only_root_writes(Path::new("savrion")));
-        assert!(!only_root_writes(Path::new("/no/such/savrion")));
+        assert!(!only_root_writes(Path::new("jetto")));
+        assert!(!only_root_writes(Path::new("/no/such/jetto")));
     }
 }

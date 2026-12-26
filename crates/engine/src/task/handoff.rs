@@ -5,7 +5,7 @@ use store::PendingHandoff;
 
 pub(super) fn unresolved() -> Problem {
     problem(
-        "Savrion couldn't check which agent received this task. Restart Savrion before continuing.",
+        "Jetto couldn't check which agent received this task. Restart Jetto before continuing.",
         None,
     )
 }
@@ -78,7 +78,7 @@ impl Worker {
         self.e.hub.change(Change::Event { event });
         let Some(handover) = handover else {
             let p = problem(
-                "Savrion couldn't save the handoff. The original agent is still selected.",
+                "Jetto couldn't save the handoff. The original agent is still selected.",
                 None,
             );
             self.disk_broke(p.clone());
@@ -91,7 +91,7 @@ impl Worker {
         // the committed move, and disk_broke holds messages for the user.
         self.publish().map_err(|mut p| {
             let name = crate::handover::name(self.task.agent);
-            p.text = format!("The task moved to {name}, but Savrion couldn't save the task list. Check the disk before continuing.");
+            p.text = format!("The task moved to {name}, but Jetto couldn't save the task list. Check the disk before continuing.");
             p
         })
     }

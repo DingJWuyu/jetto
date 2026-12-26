@@ -22,7 +22,7 @@ impl Git {
             let there = ask.names(all.lines()).run()?;
             let there = String::from_utf8_lossy(&there.out).into_owned();
             let known = there.lines().find_map(|l| l.split_once(" commit ").map(|(id, _)| id.to_string()));
-            (t.info.start.clone(), known.ok_or_else(|| other("Savrion can't find where this copy began.", all))?)
+            (t.info.start.clone(), known.ok_or_else(|| other("Jetto can't find where this copy began.", all))?)
         };
         // First what it has to become. When that moment is gone, nothing has been made yet.
         let (puts, left) = self.take_until(task, &start, Some(&at))?;

@@ -11,10 +11,10 @@ const ROOM: usize = 40_000;
 /// Of one message. The rest of it is in the file.
 const ONE: usize = 8_000;
 
-pub const FIRST: &str = "Your own copy of this chat was lost. This is the chat so far, as Savrion saved it. Go on from there.";
+pub const FIRST: &str = "Your own copy of this chat was lost. This is the chat so far, as Jetto saved it. Go on from there.";
 
 /// The same for a chat that another program had, and that it can't go on with.
-pub const BEGINS: &str = "The user goes on with an older chat that you don't have anymore. This is that chat, as Savrion saved it.";
+pub const BEGINS: &str = "The user goes on with an older chat that you don't have anymore. This is that chat, as Jetto saved it.";
 
 /// The chat for the message, and all of it for a file when that isn't the same.
 pub fn words(events: &[Event]) -> (String, Option<String>) {
@@ -27,7 +27,7 @@ pub fn words(events: &[Event]) -> (String, Option<String>) {
             _ => None,
         })
         .collect();
-    // Quoted, so nothing in it can pass for words of Savrion or of the user.
+    // Quoted, so nothing in it can pass for words of Jetto or of the user.
     let quoted = |who: &str, text: &str| format!("\n\n{who}:\n{}", fenced(text));
     let short = |(who, text): &(&str, &str)| match cut(text) {
         Some(part) => (quoted(&format!("{who} (shortened)"), &part), true),

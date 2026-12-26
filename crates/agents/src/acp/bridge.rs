@@ -1,13 +1,13 @@
 //! A tool server for an agent that only starts programs: it reads lines, passes each one on to our own address on this
-//! computer, and writes what comes back. The engine is that program (`savrion-engine --tools`), and it does nothing else then.
+//! computer, and writes what comes back. The engine is that program (`jetto-engine --tools`), and it does nothing else then.
 
 use serde_json::Value;
 use std::io::{BufRead, Read, Write};
 use std::net::TcpStream;
 
 pub const ARGUMENT: &str = "--tools";
-pub(crate) const PORT: &str = "SAVRION_TOOLS_PORT";
-pub(crate) const WORD: &str = "SAVRION_TOOLS_WORD";
+pub(crate) const PORT: &str = "JETTO_TOOLS_PORT";
+pub(crate) const WORD: &str = "JETTO_TOOLS_WORD";
 
 /// Until the agent closes its side. Several calls can wait at the same time.
 pub fn pass_on() {
@@ -26,7 +26,7 @@ pub fn pass_on() {
             let said = ask(port, &word, &line).unwrap_or_default();
             let said = match said.trim() {
                 "" if id.is_null() => return,
-                "" => serde_json::json!({ "jsonrpc": "2.0", "id": id, "error": { "code": -32000, "message": "Savrion didn't answer." } }).to_string(),
+                "" => serde_json::json!({ "jsonrpc": "2.0", "id": id, "error": { "code": -32000, "message": "Jetto didn't answer." } }).to_string(),
                 said => said.to_string(),
             };
             let mut out = std::io::stdout().lock();

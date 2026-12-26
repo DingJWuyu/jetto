@@ -45,7 +45,7 @@ export default [
     // The last thing it said is on the screen in full.
     const last = ev.filter((e) => e.type === 'message.agent').at(-1).data.text
     await t.until(`document.body.innerText.includes(${str(last.split('\n')[0].slice(0, 40))})`, 'the last answer')
-  }, { env: { SAVRION_FAKE_SPEED: '3' } }],
+  }, { env: { JETTO_FAKE_SPEED: '3' } }],
 
   ['stop', async (t) => {
     const dir = shop(join(t.top, 'shop'))
@@ -65,9 +65,9 @@ export default [
     // Continue goes on where it was.
     await sleep(700); await t.click('.halt-r button', 'Continue')
     await t.wait(() => t.events().some((e) => e.type === 'turn.done'), 'it finished after Continue', 60_000)
-  }, { env: { SAVRION_FAKE_SPEED: '1' } }],
+  }, { env: { JETTO_FAKE_SPEED: '1' } }],
 
-  // Savrion has no single message to two agents; this is the nearest: two tasks with two agents, at the same time.
+  // Jetto has no single message to two agents; this is the nearest: two tasks with two agents, at the same time.
   ['two agents at once', async (t) => {
     const start = async (agent, text) => {
       await t.key('n', { ctrl: true }); await t.until(`!document.querySelector('.title h1') && !!document.querySelector('.start textarea')`, 'a new task')
@@ -87,5 +87,5 @@ export default [
     await t.run(`document.querySelector(${str(`.nav.task[data-key="${a}"]`)}).click()`)
     await t.until(`document.querySelector('.nav.task.on')?.dataset.key === ${str(a)} && [...document.querySelectorAll('.r-me, .bubble')].some((e) => e.innerText.includes('hello from the first'))`, 'the first chat')
     assert.ok(!(await t.run(`[...document.querySelectorAll('.r-me, .bubble')].some((e) => e.innerText.includes('hello from the second'))`)), 'without the other one')
-  }, { env: { SAVRION_FAKE_SPEED: '1' } }],
+  }, { env: { JETTO_FAKE_SPEED: '1' } }],
 ]

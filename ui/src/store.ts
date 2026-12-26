@@ -38,7 +38,7 @@ export const hears = new Set<(c: Change | null) => void>()
 
 // ---------- the world
 
-export const world = { projects: new Map<Id, Project>(), tasks: new Map<Id, Task>(), agents: [] as AgentInfo[], /** Also the ones that are switched off in Settings, which nothing else shows. */ all: [] as AgentInfo[], /** The engine still looks for some, so one that isn't in the list can be there. */ looking: false, /** Why there is no Git to work with. */ git: null as Problem | null, /** Work that Savrion waits for, and that takes long. */ waits: [] as Wait[], /** Two tasks that change the same lines. */ clashes: [] as TaskClash[], ready: false }
+export const world = { projects: new Map<Id, Project>(), tasks: new Map<Id, Task>(), agents: [] as AgentInfo[], /** Also the ones that are switched off in Settings, which nothing else shows. */ all: [] as AgentInfo[], /** The engine still looks for some, so one that isn't in the list can be there. */ looking: false, /** Why there is no Git to work with. */ git: null as Problem | null, /** Work that Jetto waits for, and that takes long. */ waits: [] as Wait[], /** Two tasks that change the same lines. */ clashes: [] as TaskClash[], ready: false }
 /// A problem with a way out, such as a folder that moved. `again` does what you wanted once more. Drawn by computer.tsx.
 export const trouble = { now: null as { problem: Problem; folder: string; project?: Project; again?: () => void } | null }, sTrouble = new Signal()
 /// Which projects and tasks there are, and the agents. Not what happens inside a task.
@@ -54,7 +54,7 @@ export const useWorld = () => { useSignal(sWorld); return world }
 const names: Record<string, string> = { claude: 'Claude', codex: 'Codex', opencode: 'OpenCode', fake: 'Test agent' }
 /// One that you took out again only has its id left: `my-agent`.
 export const agentName = (k: AgentKind) => names[k] ?? world.all.find((a) => a.kind === k)?.acp?.name ?? k.replace(/^acp:/, '').replace(/-/g, ' ').replace(/^./, (x) => x.toUpperCase())
-/// The agent that Savrion knows by name behind one that you added, for its logo.
+/// The agent that Jetto knows by name behind one that you added, for its logo.
 export const presetOf = (k: AgentKind) => world.all.find((a) => a.kind === k)?.acp?.preset ?? null
 /// OpenCode and what you added are only there for the rest of the window when they are on.
 const agentsAre = (all: AgentInfo[]) => { world.all = all; world.agents = all.filter((a) => a.acp?.on !== false) }
@@ -133,7 +133,7 @@ export const seen = {
 /// A message of yours that the engine hasn't saved yet. It shows at once. `waits`: it goes in the queue. `failed`: it
 /// couldn't be saved, why, and how often it was tried. It stays in the chat until you send it again, edit it or remove it.
 /// `seq`: the last event of the chat when it was sent, and `queued` the messages that waited then, so that only a newer one
-/// counts as this one. `failed.unsure`: no answer came, because Savrion restarted. It may have arrived all the same.
+/// counts as this one. `failed.unsure`: no answer came, because Jetto restarted. It may have arrived all the same.
 /// `id`: the name it got in the queue.
 export type Mine = { key: string; id?: string; text: string; files: string[]; at: string; waits: boolean; when?: When; seq?: number; queued?: string[]; failed?: { why: string; tries: number; last: string; unsure?: boolean } }
 export class Chat {
@@ -201,7 +201,7 @@ export class Chat {
     this.signal.fire()
     return ok
   }
-  /// A message that got no answer because Savrion restarted may have reached it all the same: then it stands in the chat,
+  /// A message that got no answer because Jetto restarted may have reached it all the same: then it stands in the chat,
   /// came back to the box, or waits in the queue, and the card goes. `read`: when a reading of the chat began. One that
   /// began after the failure comes from the engine as it is now, so what it doesn't have never arrived.
   private settle(read = 0) {
@@ -218,7 +218,7 @@ export class Chat {
       if (hit) { used.add(hit); changed = true; return [] }
       if (read <= Date.parse(f.last)) return [m]
       changed = true
-      return [{ ...m, failed: { ...f, why: 'Savrion restarted before it got your message', unsure: false } }]
+      return [{ ...m, failed: { ...f, why: 'Jetto restarted before it got your message', unsure: false } }]
     })
     if (changed) { this.mine = next; this.keepUnsent(); this.signal.fire() }
   }

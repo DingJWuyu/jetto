@@ -621,12 +621,12 @@ fn refusal(stop: Stop) -> Vec<u8> {
         ),
         Stop::Slow => ("408 Request Timeout", "nothing came for too long".into()),
         Stop::Login { .. } => (
-            "407 Proxy Authentication Required\r\nProxy-Authenticate: Basic realm=\"Savrion\"",
+            "407 Proxy Authentication Required\r\nProxy-Authenticate: Basic realm=\"Jetto\"",
             "this proxy belongs to one task".into(),
         ),
         Stop::Gone => return Vec::new(),
     };
-    let text = format!("Savrion didn't let this through: {text}.\n");
+    let text = format!("Jetto didn't let this through: {text}.\n");
     let length = text.len();
     format!(
         "HTTP/1.1 {status}\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Length: {length}\r\nConnection: close\r\n\r\n{text}"

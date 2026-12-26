@@ -24,7 +24,7 @@ use std::time::SystemTime;
 const CHANGED: &str = "It changed again afterwards, in the same lines.";
 const JUST_NOW: &str = "It changed just now.";
 const OPEN: &str = "It's open in another program, or it can't be changed.";
-const EITHER: &str = "Savrion isn't sure that this task changed it. Undo it by itself if you are.";
+const EITHER: &str = "Jetto isn't sure that this task changed it. Undo it by itself if you are.";
 const DATABASE: &str =
     "It's a database, and another program can have written in it. Undo it by itself if it was this task.";
 const OTHER: &str = "The folder already has another version of it.";
@@ -324,7 +324,7 @@ impl Room<'_> {
 
     /// The change from `base` to `to`, put on `on`. None: not a text, or both changed the same lines.
     fn mix(&self, on: &str, base: &str, to: &str) -> Result<Option<String>, Problem> {
-        let failed = |e| other("Savrion can't save in its own folder.", e);
+        let failed = |e| other("Jetto can't save in its own folder.", e);
         let bytes = self.bytes(&[on, base, to])?;
         if bytes.iter().any(|b| b.contains(&0)) {
             return Ok(None);
@@ -356,8 +356,7 @@ impl Room<'_> {
         let mut failed = BTreeMap::new();
         // The log still says that we are writing, so the next one who comes here puts every file back first.
         let half = |path: &str, e: String| {
-            let text =
-                format!("{path} could only be written halfway. Savrion puts it back as soon as that is possible.");
+            let text = format!("{path} could only be written halfway. Jetto puts it back as soon as that is possible.");
             crate::problem(protocol::ProblemKind::FolderBusy, &text, Some(e))
         };
         for one in &plan {
@@ -511,7 +510,7 @@ impl Room<'_> {
         let failed = |p: Problem| io::Error::other(p.text);
         let kept = self.keep(vec![From::Bytes(bytes)]).map_err(failed)?.pop();
         let Some(id) = kept.and_then(|k| k.has.ok()) else {
-            return Err(io::Error::other("Savrion couldn't keep a copy of the file."));
+            return Err(io::Error::other("Jetto couldn't keep a copy of the file."));
         };
         let one = One { before: Side::Blob(id), after: one.before.clone(), tasks: vec![], ..one.clone() };
         self.book.add(Line::Look { at: now(), snap: None, full: false, dids: vec![one] }, true).map_err(failed)

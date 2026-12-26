@@ -1,14 +1,13 @@
 //! Updates use the signed lists attached to the latest GitHub release: one list for each platform, all signed with the same
-//! offline key (docs/RELEASE.md).
+//! offline key (docs/RELEASE.md). Jetto has no releases of its own yet, so RELEASES and KEYS are empty: `source` gives None, no
+//! copy looks for a new version, and the page hides the buttons for it.
 
 /// The folder with the list and the setup programs, with `/` at the end. On GitHub:
-/// `https://github.com/<owner>/<repository>/releases/latest/download/`
-const RELEASES: &str = "https://github.com/savrion-app/savrion/releases/latest/download/";
+/// `https://github.com/<owner>/<repository>/releases/latest/download/`. Set it together with KEYS, and with REPO in ui/src/repo.ts.
+const RELEASES: &str = "";
 /// The public half of the key that signs new versions, as `node packaging/release.mjs key` prints it. One key only: a new key
 /// comes with a new name for its lists, see LIST. `node packaging/release.mjs trust <public half>` changes both.
-const KEYS: &[&str] = &[
-    "20a426e4cae15747d32d6e1c4aa6a00cb0c5d7bda60b4605ef152925721c856192d57911afe1bc5e414a97ab1ccbbf2f8b1d604ab9c3807eb558141da73e5399",
-];
+const KEYS: &[&str] = &[];
 
 /// How the name of the list ends that this key signs. The copies up to 0.2.0 read `.txt` and know only the first key, so a
 /// later release also has those lists, signed with that key, and those copies can always go to the newest version. A copy with the
@@ -74,12 +73,12 @@ pub fn source(appimage: bool, deb: bool) -> Option<Source> {
     tests(platform).or_else(usual)
 }
 
-/// `SAVRION_UPDATES` is `<address> <key> <milliseconds>`. Only in a test, so with its own data and its window out of sight, and
+/// `JETTO_UPDATES` is `<address> <key> <milliseconds>`. Only in a test, so with its own data and its window out of sight, and
 /// only from this computer itself.
 fn tests(platform: &'static str) -> Option<Source> {
     let set = |name| std::env::var(name).ok().filter(|v| !v.is_empty());
-    (set("SAVRION_DATA").is_some() && set("SAVRION_POS").is_some()).then_some(())?;
-    let all = set("SAVRION_UPDATES")?;
+    (set("JETTO_DATA").is_some() && set("JETTO_POS").is_some()).then_some(())?;
+    let all = set("JETTO_UPDATES")?;
     let mut parts = all.split(' ');
     let (at, key) = (parts.next()?, parts.next()?);
     at.starts_with("http://127.0.0.1:").then(|| Source {
@@ -112,11 +111,20 @@ mod tests {
         }
     }
 
+    /// An address without a key, or a key without an address, is a release that was set up halfway.
+    #[test]
+    fn the_address_and_the_key_come_together() {
+        assert_eq!(RELEASES.is_empty(), KEYS.is_empty());
+        assert!(RELEASES.is_empty() || RELEASES.starts_with("https://") && RELEASES.ends_with('/'));
+    }
+
     /// A wrong letter in the key would leave every copy without updates for good, and it is seen too late.
     #[test]
-    fn this_program_trusts_one_real_key() {
-        let [key] = KEYS else {
-            panic!("one key, or the one before it still counts")
+    fn this_program_trusts_one_real_key_at_most() {
+        let key = match KEYS {
+            [] => return,
+            [key] => key,
+            _ => panic!("one key, or the one before it still counts"),
         };
         assert!(key.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')));
         let bytes: Vec<u8> = (0..key.len() / 2)
@@ -135,7 +143,7 @@ mod tests {
         let mut sum = here::Sum::new().unwrap();
         sum.add(DEB);
         let json = format!(
-            r#"{{"what":"savrion linux-x64-deb","version":"{version}","file":"Savrion-linux-x64.deb","size":{},"sha256":"{}"}}"#,
+            r#"{{"what":"jetto linux-x64-deb","version":"{version}","file":"Jetto-linux-x64.deb","size":{},"sha256":"{}"}}"#,
             DEB.len(),
             here::hex(&sum.done().unwrap())
         );

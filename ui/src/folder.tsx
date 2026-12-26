@@ -51,7 +51,7 @@ async function now(t: Task, from: string | null, files: string[] | null) {
 /// Takes the last Undo of this task back.
 export async function redo(t: Task) {
   const e = chatOf(t).events.findLast((e) => e.type === 'files.undone')
-  if (e?.type !== 'files.undone') return say('Savrion can’t find that moment in the chat anymore', { bad: true })
+  if (e?.type !== 'files.undone') return say('Jetto can’t find that moment in the chat anymore', { bad: true })
   // Before the call, because the line in the chat comes before the answer.
   brought.add(e.data.commit)
   const r = await tell({ cmd: 'task.undo', args: { task: t.id, from: e.data.commit, files: null, look: false } })
@@ -232,7 +232,7 @@ function Made1({ task, f }: { task: Task; f: FileChange }) {
   // Everything that can be shown opens next to the chat. The rest has a program of its own, and that one is always in the menu.
   const opens = OPENS.test(f.path) || READS.test(f.path), svg = SVG.test(f.path) && image, here = showsHere(f.path)
   const read = (code = false) => { const s = treeOf(task.id).source; if (code) s.add(f.path); else s.delete(f.path); showFile(task.id, f.path); openTab('files', false) }, look = () => { if (image) showPictures([p], 0); else if (here || READS.test(f.path)) read(); else use() }
-  // A drawing shows here. Outside Savrion only a browser draws one, and that would run what is in it.
+  // A drawing shows here. Outside Jetto only a browser draws one, and that would run what is in it.
   const use = () => (svg ? showPictures([p], 0) : here ? read() : opens ? open(task, f) : where(task, f)), says = opens ? 'Open' : 'Show in folder'
   return <li className="made-f"><button type="button" className="made-b" title={shownName(f.path)} onClick={look}>{image ? <span className="made-p"><Thumb p={p} /></span> : <Icon n={iconOf(f.path)} z={18} />}<span><b dir="auto">{name}</b><small>{lost ? `${kind(f.path)}, can’t be loaded` : f.why ?? kind(f.path)}</small></span></button>
     <B k="gho" onClick={use} aria-label={`${says}, ${name}`}>{says}</B><B k="gho" className="made-s" onClick={() => void save(task, f)} aria-label={`Save as, ${name}`}>Save as</B>

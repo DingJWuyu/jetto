@@ -42,7 +42,7 @@ impl Worker {
                     // Someone who just took an answer back is there.
                     if self.reopened.as_ref() != Some(&id) && !self.e.allowed.waits() {
                         let ms = match self.e.fake {
-                            true => std::env::var("SAVRION_FAKE_AWAY")
+                            true => std::env::var("JETTO_FAKE_AWAY")
                                 .ok()
                                 .and_then(|t| t.parse().ok())
                                 .unwrap_or(WAIT),

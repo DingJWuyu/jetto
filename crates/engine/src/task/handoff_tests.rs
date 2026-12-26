@@ -179,7 +179,7 @@ async fn handoff_restart_clears_a_stage_whose_move_was_never_saved() {
     let w = original(tmp.path());
     let route = stage(&w, tmp.path());
     let note = Body::Note {
-        text: "Savrion couldn't save the handoff.".into(),
+        text: "Jetto couldn't save the handoff.".into(),
     };
     let event =
         w.e.store

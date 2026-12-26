@@ -77,7 +77,7 @@ await withEdge(async (p) => {
 
   await part('change', async () => {
     await open(); await click('[data-auto=au2] .au-name'); await there('.au-e'); await asked()
-    assert.match(await text('.au-p h2'), /^Next /); assert.match(await text('.au-p'), /late: Savrion or this computer was off/)
+    assert.match(await text('.au-p h2'), /^Next /); assert.match(await text('.au-p'), /late: Jetto or this computer was off/)
     await p.run(() => document.querySelector('.au-text textarea').focus()); await p.type('More. '); await sees('Undo changes'); await click('.au-f .b', 2); await until(p, `document.querySelector('.au-f .b').innerText === 'Run it now'`, 'nothing changed')
     await click('[aria-label^="Limit:"]'); await p.type('20'); await p.key('Escape'); assert.match(await text('.au-l'), /20 minutes/)
     await click('[aria-label^="When it fails:"]'); await choose('Switches off after 3 in a row'); await click('[aria-label^="Look first:"]'); await choose('Only if a command finds work'); await there('.au-x')
@@ -103,7 +103,7 @@ await withEdge(async (p) => {
 
   await part('windows', async () => {
     // The first automation that starts by itself asks for it, once.
-    await open('?full&autos&still&noboot'); await click('[data-auto=au5] .tog'); await there('.au-yes'); assert.match(await text('.au-yes'), /Start Savrion with Windows/)
+    await open('?full&autos&still&noboot'); await click('[data-auto=au5] .tog'); await there('.au-yes'); assert.match(await text('.au-yes'), /Start Jetto with Windows/)
     await click('.au-yes .b', 1); await not('.au-yes'); await click('[data-auto=au5] .tog'); await wait(200); await click('[data-auto=au5] .tog'); await wait(400); assert.equal(await n('.au-yes'), 0, 'only once')
     await click('.side-b .nav', -1); await there('.side-l .nav'); await click('.side-l .nav'); await there('.set-page .tog')
     const on = () => p.run(`document.querySelector('.set-page .tog').getAttribute('aria-checked')`); assert.equal(await on(), 'false')

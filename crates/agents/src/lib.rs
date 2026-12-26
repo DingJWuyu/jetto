@@ -214,7 +214,7 @@ pub enum Out {
         file: Option<String>,
         what: PageDo,
     },
-    /// What the user could say next, as the agent itself guessed it after its turn. Savrion never asks for one: an agent
+    /// What the user could say next, as the agent itself guessed it after its turn. Jetto never asks for one: an agent
     /// makes it with a request of its own, and that counts for the plan.
     Suggests {
         text: String,
@@ -316,7 +316,7 @@ pub fn codex_program() -> Option<PathBuf> {
     installed::find(AgentKind::Codex)
 }
 
-/// The oldest versions Savrion was tried with, and how the user updates: the program's own way, from its documentation.
+/// The oldest versions Jetto was tried with, and how the user updates: the program's own way, from its documentation.
 /// Change these together with the version the tests with the real programs run against.
 const OLDEST: [(AgentKind, [u32; 3], &str); 3] = [
     (AgentKind::Claude, [2, 1, 206], "claude update"),
@@ -324,7 +324,7 @@ const OLDEST: [(AgentKind, [u32; 3], &str); 3] = [
     (AgentKind::OpenCode, [1, 19, 6], "opencode upgrade"),
 ];
 
-/// How to update a version that is older than what Savrion was tried with. An odd version says nothing.
+/// How to update a version that is older than what Jetto was tried with. An odd version says nothing.
 fn old(kind: AgentKind, version: &str) -> Option<String> {
     let (_, oldest, update) = OLDEST.iter().find(|(k, ..)| *k == kind)?;
     let plain = version.split(['-', '+']).next().unwrap_or_default();
@@ -354,7 +354,7 @@ pub const REVIEW: &str = "Look at these changes as a careful reviewer.";
 /// The same for the text of a commit.
 pub const COMMIT: &str = "Write a commit message for these changes.";
 /// What an agent hears about charts and small visuals in its answer (ui/src/drawnkind.ts). One line and without quotes too.
-pub(crate) const DRAWS: &str = "Savrion, the app that shows your answers, draws a fenced block with the language chart \
+pub(crate) const DRAWS: &str = "Jetto, the app that shows your answers, draws a fenced block with the language chart \
     from JSON with type (line, bar, area or share), title, unit, labels and series (a list of name and values), and one \
     with the language visual from self-contained HTML or SVG without scripts or links. Use either only where it says \
     more than words.";

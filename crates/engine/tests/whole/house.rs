@@ -40,7 +40,7 @@ async fn rules_reach_the_agent_and_the_pages_have_their_numbers() {
     let Reply::Resources { resources } = w.ask(Call::ResourcesRead {}).await.unwrap() else {
         panic!()
     };
-    // The one without a task is Savrion itself.
+    // The one without a task is Jetto itself.
     let own = resources.loads.iter().find(|l| l.task.is_none()).unwrap();
     if cfg!(windows) {
         assert!(own.memory > 0 && resources.free < resources.memory);

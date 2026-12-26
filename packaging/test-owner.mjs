@@ -13,7 +13,7 @@ import test, { after } from 'node:test'
 import { checkout as madeUp, commit, released, releaseFolder as builtFolder, serve } from './made-up-release.mjs'
 
 // With a space, a letter outside ASCII and a percent sign, as a real folder can have.
-const top = mkdtempSync(join(tmpdir(), 'savrion owner é 5% '))
+const top = mkdtempSync(join(tmpdir(), 'jetto owner é 5% '))
 // Not rmSync: see owner.mjs.
 after(async () => { await server.end(); await rm(top, { recursive: true, force: true }) })
 /// The double-click files, the console and the windows are of Windows. The rest is checked everywhere.
@@ -25,12 +25,12 @@ const site = join(top, 'site'), server = (mkdirSync(site), await serve(site)); r
 const checkout = (name, version, first) => madeUp(join(top, name), version, first, server.at), releaseFolder = (name, root) => builtFolder(root, join(top, name))
 const source = (root) => readFileSync(join(root, 'apps/desktop/src/update/source.rs'), 'utf8')
 function node(root, script, args, pick, word = WORD) {
-  const r = spawnSync(process.execPath, [join(root, 'packaging', script), ...args], { encoding: 'utf8', windowsHide: true, input: '', env: { ...process.env, SAVRION_KEY_PASSWORD: word, SAVRION_PICK: pick ?? '' } })
+  const r = spawnSync(process.execPath, [join(root, 'packaging', script), ...args], { encoding: 'utf8', windowsHide: true, input: '', env: { ...process.env, JETTO_KEY_PASSWORD: word, JETTO_PICK: pick ?? '' } })
   return { good: r.status === 0, said: r.stdout + r.stderr, last: r.stdout.trim().split('\n\n').at(-1).trim() }
 }
 const folder = (name) => { const d = join(top, name); mkdirSync(d, { recursive: true }); return d }
 const halfOf = (key) => { const { x, y } = createPublicKey(key).export({ format: 'jwk' }); return Buffer.concat([x, y].map((n) => Buffer.from(n, 'base64url'))).toString('hex') }
-const pem = 'savrion-new-update-key.pem', shared = 'savrion-new-update-key-public.txt'
+const pem = 'jetto-new-update-key.pem', shared = 'jetto-new-update-key-public.txt'
 
 /// Starts a .cmd in a console without a window, types these lines when it asks, and gives what was on that screen, all the time.
 function typed(cmd, pick, lines) {
@@ -76,8 +76,8 @@ while p.poll() is None and time.time() < end: time.sleep(0.05)
 if p.poll() is None: p.kill(); sys.exit('still busy: ' + seen[-1])
 sys.stdout.buffer.write(json.dumps(seen).encode())
 `
-  const env = { ...process.env, SAVRION_PICK: pick }
-  delete env.SAVRION_KEY_PASSWORD
+  const env = { ...process.env, JETTO_PICK: pick }
+  delete env.JETTO_KEY_PASSWORD
   const r = spawnSync('python', ['-I', '-c', code, cmd], { encoding: 'utf8', windowsHide: true, input: JSON.stringify(lines), env })
   assert.equal(r.status, 0, r.stderr)
   return JSON.parse(r.stdout)
@@ -157,10 +157,10 @@ test('a release that isn’t whole gets no SIGN.cmd, and one that changed later 
   const before = checkout('before', '0.2.1', old.half), b = releaseFolder('before release', before)
   assert.equal(node(before, 'release.mjs', ['which']).said, '0.2.1 key\n')
   for (const what of ['ready', 'sign']) { const r = node(before, 'owner.mjs', [what, b], old.file); assert.ok(!r.good); assert.match(r.said, /still trusts the first key/); assert.match(r.last, /^NOT SIGNED\./) }
-  const root = during('whole', '0.2.0'), d = releaseFolder('whole release', root), file = join(d, 'sign-in/Savrion-macos-x64.tar.gz'), bytes = readFileSync(file)
+  const root = during('whole', '0.2.0'), d = releaseFolder('whole release', root), file = join(d, 'sign-in/Jetto-macos-x64.tar.gz'), bytes = readFileSync(file)
   assert.ok(node(root, 'owner.mjs', ['ready', d]).good); assert.ok(existsSync(join(d, 'SIGN.cmd')))
   unlinkSync(file)
-  const late = node(root, 'owner.mjs', ['sign', d], both); assert.ok(!late.good); assert.match(late.said, /sign-in has no Savrion-macos-x64\.tar\.gz\./); assert.match(late.last, /^NOT SIGNED\. .*changed after it was made ready/)
+  const late = node(root, 'owner.mjs', ['sign', d], both); assert.ok(!late.good); assert.match(late.said, /sign-in has no Jetto-macos-x64\.tar\.gz\./); assert.match(late.last, /^NOT SIGNED\. .*changed after it was made ready/)
   assert.deepEqual(readdirSync(d).sort(), ['SIGN.cmd', 'builds', 'news.txt', 'sign-in'])
   // The double-click file of before goes too.
   const again = node(root, 'owner.mjs', ['ready', d]); assert.ok(!again.good); assert.match(again.last, /^NOT SIGNED\. .*there is no SIGN\.cmd/); assert.ok(!existsSync(join(d, 'SIGN.cmd')))
@@ -168,16 +168,16 @@ test('a release that isn’t whole gets no SIGN.cmd, and one that changed later 
 })
 
 test('SIGN.cmd asks for the old key and then the new one, and every file gets both lists', { skip }, () => {
-  const root = during('during', '0.2.0'), d = releaseFolder('Savrion 0.2.0', root)
-  const r = node(root, 'owner.mjs', ['ready', d]); assert.ok(r.good, r.said); assert.match(r.said, /signs Savrion 0\.2\.0 with the OLD key and the NEW key/)
-  assert.match(readFileSync(join(d, 'SIGN.cmd'), 'utf8'), /\r\ntitle SIGN Savrion 0\.2\.0\r\n/)
+  const root = during('during', '0.2.0'), d = releaseFolder('Jetto 0.2.0', root)
+  const r = node(root, 'owner.mjs', ['ready', d]); assert.ok(r.good, r.said); assert.match(r.said, /signs Jetto 0\.2\.0 with the OLD key and the NEW key/)
+  assert.match(readFileSync(join(d, 'SIGN.cmd'), 'utf8'), /\r\ntitle SIGN Jetto 0\.2\.0\r\n/)
   const [first, second, stop] = [['The password of the OLD key', WORD], ['The password of the NEW key', WORD], ['Press any key', '']]
   // The second password is wrong: nothing stays, also not what the first key signed.
   const wrong = typed(join(d, 'SIGN.cmd'), both, [first, [second[0], WRONG], stop])
   assert.match(wrong.at(-1), /1 of 2: your OLD key.*2 of 2: your NEW key.*doesn’t open this key.*NOT SIGNED\./)
   assert.deepEqual(readdirSync(d).sort(), ['SIGN.cmd', 'builds', 'news.txt', 'sign-in'])
   const good = typed(join(d, 'SIGN.cmd'), both, [first, second, stop])
-  assert.match(good.at(-1), / SIGNED\. Savrion 0\.2\.0 is signed for 6 of 6 systems, with both keys/); assert.ok(!good.at(-1).includes('NOT SIGNED'))
+  assert.match(good.at(-1), / SIGNED\. Jetto 0\.2\.0 is signed for 6 of 6 systems, with both keys/); assert.ok(!good.at(-1).includes('NOT SIGNED'))
   for (const s of [...wrong, ...good]) { quiet(s, old.file); quiet(s, fresh.file) }
   assert.equal(readdirSync(join(d, 'signed')).length, 18)
   assert.ok(signedBy(d, old.half, 'windows-x64.txt')); assert.ok(!signedBy(d, fresh.half, 'windows-x64.txt'))
@@ -190,14 +190,14 @@ test('SIGN.cmd asks for the old key and then the new one, and every file gets bo
 // The owner chose to keep the first key in 0.2.0.
 test('0.2.0 with the first key: SIGN.cmd asks once, and every file gets one list', { skip }, () => {
   const root = checkout('one key', '0.2.0', old.half), d = releaseFolder('one key release', root)
-  const r = node(root, 'owner.mjs', ['ready', d]); assert.ok(r.good, r.said); assert.match(r.said, /SIGN\.cmd signs Savrion 0\.2\.0 with the key\./)
+  const r = node(root, 'owner.mjs', ['ready', d]); assert.ok(r.good, r.said); assert.match(r.said, /SIGN\.cmd signs Jetto 0\.2\.0 with the key\./)
   const ask = 'The password of the key', stop = ['Press any key', '']
   const wrong = typed(join(d, 'SIGN.cmd'), old.file, [[ask, WRONG], stop])
   assert.match(wrong.at(-1), /doesn’t open this key.*NOT SIGNED\./); assert.deepEqual(readdirSync(d).sort(), ['SIGN.cmd', 'builds', 'news.txt', 'sign-in'])
   const other = typed(join(d, 'SIGN.cmd'), fresh.file, [[ask, WORD], stop])
   assert.match(other.at(-1), /isn’t in KEYS.*NOT SIGNED\./); assert.deepEqual(readdirSync(d).sort(), ['SIGN.cmd', 'builds', 'news.txt', 'sign-in'])
   const good = typed(join(d, 'SIGN.cmd'), old.file, [[ask, WORD], stop]), last = good.at(-1)
-  assert.match(last, / SIGNED\. Savrion 0\.2\.0 is signed for 6 of 6 systems, with your key\./); assert.ok(!last.includes('NOT SIGNED')); assert.equal(last.split(ask).length, 2, 'asked once'); assert.doesNotMatch(last, /OLD|NEW/)
+  assert.match(last, / SIGNED\. Jetto 0\.2\.0 is signed for 6 of 6 systems, with your key\./); assert.ok(!last.includes('NOT SIGNED')); assert.equal(last.split(ask).length, 2, 'asked once'); assert.doesNotMatch(last, /OLD|NEW/)
   for (const s of [...wrong, ...other, ...good]) { quiet(s, old.file); quiet(s, fresh.file) }
   assert.deepEqual(readdirSync(join(d, 'signed')).filter((f) => f.endsWith('.txt')).sort(), ['linux-x64-appimage.txt', 'linux-x64-deb.txt', 'linux-x64.txt', 'macos-arm64.txt', 'macos-x64.txt', 'windows-x64.txt'])
   assert.equal(readdirSync(join(d, 'signed')).length, 12); for (const f of readdirSync(join(d, 'signed')).filter((f) => f.endsWith('.txt'))) assert.ok(signedBy(d, old.half, f), f)
@@ -205,7 +205,7 @@ test('0.2.0 with the first key: SIGN.cmd asks once, and every file gets one list
 test('0.2.0 with the first key: what changed after it was made ready isn’t signed', () => {
   const root = checkout('one key later', '0.2.0', old.half), d = releaseFolder('one key later release', root), ready = () => node(root, 'owner.mjs', ['ready', d])
   assert.ok(ready().good)
-  for (const [file, why] of [['sign-in/Savrion-macos-x64.tar.gz', /isn’t the same file as builds/], ['news.txt', /news\.txt needs 1 to 12 lines/]]) {
+  for (const [file, why] of [['sign-in/Jetto-macos-x64.tar.gz', /isn’t the same file as builds/], ['news.txt', /news\.txt needs 1 to 12 lines/]]) {
     const bytes = readFileSync(join(d, file)); writeFileSync(join(d, file), file === 'news.txt' ? '' : Buffer.concat([bytes, Buffer.from('x')]))
     const late = node(root, 'owner.mjs', ['sign', d], old.file); assert.ok(!late.good); assert.match(late.said, why); assert.match(late.last, /^NOT SIGNED\. .*changed after it was made ready/)
     assert.ok(!existsSync(join(d, 'signed'))); writeFileSync(join(d, file), bytes)
@@ -265,8 +265,18 @@ test('a key and a name of the list that don’t belong together stop before a pa
     assert.notEqual(after, source(root)); writeFileSync(join(root, 'apps/desktop/src/update/source.rs'), after)
     assert.match(node(root, 'release.mjs', ['which']).said, /^Stopped: KEYS and LIST/)
   }
-  // And the real one can be read.
-  assert.match(node(join(import.meta.dirname, '..'), 'release.mjs', ['which']).said, /^\d+\.\d+\.\d+ (key|OLD key, NEW key|NEW key)\n$/)
+  // And the real one can be read. Before the first release it has no key.
+  assert.match(node(join(import.meta.dirname, '..'), 'release.mjs', ['which']).said, /^(\d+\.\d+\.\d+ (key|OLD key, NEW key|NEW key)|Stopped: this version has no update key yet\..*)\n$/)
+})
+
+test('trust puts in the first key of all, and a release then has one kind of list', () => {
+  const root = checkout('none yet', '0.2.0', old.half), none = (s) => s.replace(`&[\n    "${old.half}",\n]`, '&[]'), f = join(root, 'packaging/release.mjs')
+  writeFileSync(f, readFileSync(f, 'utf8').replace(/const OLD = '[0-9a-f]{128}'/, "const OLD = ''"))
+  const before = none(source(root)); assert.notEqual(before, source(root)); writeFileSync(join(root, 'apps/desktop/src/update/source.rs'), before)
+  assert.match(node(root, 'release.mjs', ['which']).said, /^Stopped: this version has no update key yet/)
+  assert.ok(!node(root, 'release.mjs', ['trust', 'ab'.repeat(64)]).good); assert.equal(source(root), before)
+  assert.ok(node(root, 'release.mjs', ['trust', fresh.half]).good)
+  assert.equal(source(root), before.replace('&[]', `&[\n    "${fresh.half}",\n]`)); assert.equal(node(root, 'release.mjs', ['which']).said, '0.2.0 key\n')
 })
 
 test('the other tests of release.mjs also hold after a new key', () => {
@@ -280,9 +290,9 @@ test('the other tests of release.mjs also hold after a new key', () => {
 })
 
 test('the window shows every file, names the version and stays in front', { skip }, () => {
-  const look = (what) => spawnSync('powershell', ['-NoProfile', '-STA', '-ExecutionPolicy', 'Bypass', '-File', join(import.meta.dirname, 'pick.ps1'), '-What', what, '-Title', 'SAVRION 0.2.0: choose the file of your OLD key', '-Try'], { encoding: 'utf8', windowsHide: true }).stdout
-  assert.equal(look('file'), 'OpenFileDialog|SAVRION 0.2.0: choose the file of your OLD key|All files (*.*)|*.*|True')
-  assert.equal(look('folder'), 'FolderBrowserDialog|SAVRION 0.2.0: choose the file of your OLD key||True')
+  const look = (what) => spawnSync('powershell', ['-NoProfile', '-STA', '-ExecutionPolicy', 'Bypass', '-File', join(import.meta.dirname, 'pick.ps1'), '-What', what, '-Title', 'JETTO 0.2.0: choose the file of your OLD key', '-Try'], { encoding: 'utf8', windowsHide: true }).stdout
+  assert.equal(look('file'), 'OpenFileDialog|JETTO 0.2.0: choose the file of your OLD key|All files (*.*)|*.*|True')
+  assert.equal(look('folder'), 'FolderBrowserDialog|JETTO 0.2.0: choose the file of your OLD key||True')
 })
 
 test('the real window is in front of all others', { skip: skip || (!process.env.GITHUB_ACTIONS && 'only on GitHub: it opens a window') }, () => {
@@ -315,7 +325,7 @@ if p.poll() is None: p.kill(); sys.exit('it stayed open')
 print(p.stdout.read())
 `
   for (const what of ['file', 'folder']) {
-    const r = spawnSync('python', ['-I', '-c', code, 'powershell', '-NoProfile', '-STA', '-ExecutionPolicy', 'Bypass', '-File', join(import.meta.dirname, 'pick.ps1'), '-What', what, '-Title', 'SAVRION 0.2.0: a test'], { encoding: 'utf8', windowsHide: true })
+    const r = spawnSync('python', ['-I', '-c', code, 'powershell', '-NoProfile', '-STA', '-ExecutionPolicy', 'Bypass', '-File', join(import.meta.dirname, 'pick.ps1'), '-What', what, '-Title', 'JETTO 0.2.0: a test'], { encoding: 'utf8', windowsHide: true })
     assert.equal(r.status, 0, what + ': ' + r.stderr)
     // Closed without a choice: it says nothing.
     assert.equal(r.stdout.replace(/\s+/g, ' ').trim(), "True True b''", what)

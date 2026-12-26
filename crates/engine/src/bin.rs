@@ -311,7 +311,7 @@ mod windows_bin {
     #[test]
     fn it_goes_in_the_bin_and_comes_back() {
         let tmp = tempfile::tempdir().unwrap();
-        let folder = tmp.path().canonicalize().unwrap().join("savrion test é");
+        let folder = tmp.path().canonicalize().unwrap().join("jetto test é");
         std::fs::create_dir_all(folder.join("in")).unwrap();
         std::fs::write(folder.join("in/a.txt"), "words").unwrap();
         let Put::In(Some(place)) = put(&folder).unwrap() else {

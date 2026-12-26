@@ -1,4 +1,4 @@
-/* A new version of Savrion: the line in the sidebar, what is new, and the top of Settings, General. Shades and a purple glow, no frames. */
+/* A new version of Jetto: the line in the sidebar, what is new, and the top of Settings, General. Shades and a purple glow, no frames. */
 :root { --upd-g: linear-gradient(90deg, #6A4FE8, #B49BFF); --upd-glow: color-mix(in srgb, var(--ion) 26%, transparent) }
 [data-theme=light] { --upd-g: linear-gradient(90deg, #5B3FD9, #9A7CFF); --upd-glow: color-mix(in srgb, var(--ion) 16%, transparent) }
 

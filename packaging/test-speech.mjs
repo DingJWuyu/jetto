@@ -6,7 +6,7 @@ import test from 'node:test'
 import { speechArgs, speechEnv } from './speech.mjs'
 
 const read = (file) => readFileSync(join(import.meta.dirname, '..', file), 'utf8').replaceAll('\r\n', '\n')
-const programs = ['savrion', 'savrion-engine', 'savrion-dictation']
+const programs = ['jetto', 'jetto-engine', 'jetto-dictation']
 const quoted = (text) => [...text.matchAll(/"([^"]+)"/g)].map((m) => m[1])
 
 test('setup, its uninstaller and the repair after a power cut know the same files, the window last', () => {
@@ -14,7 +14,7 @@ test('setup, its uninstaller and the repair after a power cut know the same file
   const each = quoted(/!macro Each how\n(.*?)!macroend/s.exec(setup)[1])
   const speech = /const SPEECH: &str = "([^"]+)"/.exec(mend)[1]
   const others = [.../const OTHERS: \[&str; \d+\] = \[(.*?)\];/s.exec(mend)[1].matchAll(/"([^"]+)"|SPEECH/g)].map((m) => m[1] ?? speech)
-  assert.deepEqual(each, [...others, 'savrion.exe'])
+  assert.deepEqual(each, [...others, 'jetto.exe'])
   const unpack = /Function Unpack\n(.*?)FunctionEnd/s.exec(setup)[1]
   for (const file of each.filter((f) => f !== 'uninstall.exe')) assert.ok(unpack.includes('File "${FILES}\\' + file + '"'), file)
   for (const name of programs) {
@@ -24,14 +24,14 @@ test('setup, its uninstaller and the repair after a power cut know the same file
 })
 
 test('every installer and its hashes have all three programs', () => {
-  const list = (file, pattern) => pattern.exec(read(file))?.[1].match(/savrion[\w-]*/g)
-  assert.deepEqual(list('packaging/build.mjs', /const PROGRAMS = \[(.*)\]/), ['savrion', 'savrion-engine', 'savrion-dictation'])
+  const list = (file, pattern) => pattern.exec(read(file))?.[1].match(/jetto[\w-]*/g)
+  assert.deepEqual(list('packaging/build.mjs', /const PROGRAMS = \[(.*)\]/), ['jetto', 'jetto-engine', 'jetto-dictation'])
   assert.deepEqual(list('packaging/mac/bundle.mjs', /const programs = \[(.*)\]/), programs)
   assert.deepEqual(list('packaging/linux/bundle.sh', /\nprograms=\((.*)\)/), programs)
   assert.deepEqual(list('packaging/linux/package.py', /\nPROGRAMS = \((.*)\)/), programs)
   const release = read('.github/workflows/release.yml')
-  for (const line of ['cp target/packaging/app/{savrion,savrion-engine,savrion-dictation}.exe keep/programs/',
-    'programs/{savrion,savrion-engine,savrion-dictation}.exe > SHA256SUMS.txt']) assert.equal(release.split(line).length, 3, 'both builds: ' + line)
+  for (const line of ['cp target/packaging/app/{jetto,jetto-engine,jetto-dictation}.exe keep/programs/',
+    'programs/{jetto,jetto-engine,jetto-dictation}.exe > SHA256SUMS.txt']) assert.equal(release.split(line).length, 3, 'both builds: ' + line)
 })
 
 test('C++ gets the flag that leaves out the folder of its source, next to what was asked', () => {

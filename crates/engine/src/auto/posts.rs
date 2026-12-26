@@ -1,8 +1,8 @@
-//! What an agent of an automation wants to say on GitHub. It names that at the end of its last message, and Savrion puts
+//! What an agent of an automation wants to say on GitHub. It names that at the end of its last message, and Jetto puts
 //! it there: after a click of the user, or at once when the user gave the automation that right. So there is one door, and
 //! every word of it stands in the run.
 //!
-//! **Never twice.** That a comment is on its way is written down first. When Savrion closes at that moment, or the answer
+//! **Never twice.** That a comment is on its way is written down first. When Jetto closes at that moment, or the answer
 //! gets lost, it says that it isn't sure, and it never tries again by itself.
 
 use super::*;
@@ -48,7 +48,7 @@ pub fn named(said: &str, usual: Option<u32>) -> Vec<(u32, String)> {
 }
 
 impl Auto {
-    /// The agent of this task may not write on GitHub itself now, so it has to leave that to Savrion.
+    /// The agent of this task may not write on GitHub itself now, so it has to leave that to Jetto.
     pub fn refuses(&self, task: &Id, step: &Step) -> bool {
         if !speaks::writes(step) {
             return false;
@@ -206,7 +206,7 @@ pub fn after_restart(dir: &Path, runs: &mut [AutoRun]) {
         {
             c.state = CommentState::Unsure;
             c.problem = Some(
-                "Savrion closed while it posted this. Look on GitHub before you post it again."
+                "Jetto closed while it posted this. Look on GitHub before you post it again."
                     .into(),
             );
             any = true;

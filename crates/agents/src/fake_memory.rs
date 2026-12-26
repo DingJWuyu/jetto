@@ -1,7 +1,7 @@
 //! What the test agent knows of a chat: every message it got, also after it was started again. So a test can ask
 //! "what do you know?" and see what a chat that went back really forgot.
 //!
-//! It's kept as long as the engine runs, and in the folder `SAVRION_FAKE_MEMORY` also after that.
+//! It's kept as long as the engine runs, and in the folder `JETTO_FAKE_MEMORY` also after that.
 
 use super::*;
 use std::collections::HashMap;
@@ -9,10 +9,10 @@ use std::sync::{LazyLock, Mutex, PoisonError};
 
 static ALL: LazyLock<Mutex<HashMap<String, Vec<String>>>> = LazyLock::new(Mutex::default);
 
-/// With `SAVRION_FAKE_WRITER`, a folder: this agent is the only one that writes in its chat, and it doesn't begin when there is
+/// With `JETTO_FAKE_WRITER`, a folder: this agent is the only one that writes in its chat, and it doesn't begin when there is
 /// another one. The pretend program in a terminal has the same lock.
 pub fn writer(how: &Start, session: &str) -> Result<Option<std::fs::File>, Problem> {
-    let Some(dir) = setting(how, "SAVRION_FAKE_WRITER").filter(|_| !how.aside) else {
+    let Some(dir) = setting(how, "JETTO_FAKE_WRITER").filter(|_| !how.aside) else {
         return Ok(None);
     };
     let two = |e: String| Problem {
@@ -39,7 +39,7 @@ pub struct Memory {
 impl Memory {
     /// False: the place that it should go back to isn't there.
     pub fn open(&mut self, how: &Start, resumed: Option<String>, session: &str) -> bool {
-        let dir = setting(how, "SAVRION_FAKE_MEMORY").map(PathBuf::from);
+        let dir = setting(how, "JETTO_FAKE_MEMORY").map(PathBuf::from);
         let file = |name: &str| dir.as_ref().map(|d| d.join(format!("{name}.json")));
         (self.session, self.file, self.aside) = (session.into(), file(session), how.aside);
         self.heard = match resumed {
@@ -100,7 +100,7 @@ impl Memory {
 
 /// What it still knows of a chat after the engine ended.
 pub(crate) fn told(session: &str) -> Option<Vec<String>> {
-    let dir = PathBuf::from(std::env::var_os("SAVRION_FAKE_MEMORY")?);
+    let dir = PathBuf::from(std::env::var_os("JETTO_FAKE_MEMORY")?);
     serde_json::from_slice(&std::fs::read(dir.join(format!("{session}.json"))).ok()?).ok()
 }
 

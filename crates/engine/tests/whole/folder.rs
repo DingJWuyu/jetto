@@ -428,7 +428,7 @@ async fn after_a_crash_in_the_middle_nothing_is_lost_and_undo_still_works() {
         sleep(Duration::from_millis(2)).await;
     }
     drop(engine);
-    std::fs::write(top.join("mine.txt"), "typed while Savrion was gone\n").unwrap();
+    std::fs::write(top.join("mine.txt"), "typed while Jetto was gone\n").unwrap();
     let _engine = p.start("50");
     let mut w = p.window().await;
     w.state(&task, TaskState::Stopped).await;
@@ -446,7 +446,7 @@ async fn after_a_crash_in_the_middle_nothing_is_lost_and_undo_still_works() {
         assert_eq!((u.back.len(), u.left.len()), (1, 0), "{u:?}");
     }
     assert_eq!(read(&top, "src/cart.js"), before);
-    assert_eq!(read(&top, "mine.txt"), "typed while Savrion was gone\n");
+    assert_eq!(read(&top, "mine.txt"), "typed while Jetto was gone\n");
     // And the chat goes on.
     say(&mut w, &task, "append src/cart.js", TaskState::Done).await;
 }

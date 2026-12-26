@@ -12,7 +12,7 @@ type Needs = {
   stateOf: (f: File[]) => string
 }
 const bad = (text: string, detail: string | null = null): Problem => ({ kind: 'other', text, detail })
-const HOME = 'C:\\Users\\sam\\Documents\\Savrion'
+const HOME = 'C:\\Users\\sam\\Documents\\Jetto'
 const without = ({ diff: _, ...f }: File): FileChange => f
 
 export function folderDemo(n: Needs) {
@@ -73,7 +73,7 @@ export function folderDemo(n: Needs) {
       switch (r.cmd) {
         case 'task.undo': {
           const { from, files: only, look } = r.args, was = from ? snaps.get(from) : [], now = had(t)
-          if (!was) throw bad('Savrion doesn’t know this moment anymore, so it can’t go back to it.')
+          if (!was) throw bad('Jetto doesn’t know this moment anymore, so it can’t go back to it.')
           if (['working', 'starting', 'question'].includes(t.state) && !look) throw bad('Stop the task first, then undo.')
           const same = (a: File, b?: File) => !!b && a.diff === b.diff, at = (l: File[], p: string) => l.find((x) => x.path === p), touched = [...new Set([...now, ...was].map((f) => f.path))].filter((p) => (!only || only.includes(p)) && !(at(now, p) && same(at(now, p)!, at(was, p))))
           const left: LeftAlone[] = [...t.no_undo.filter((l) => touched.includes(l.path)), ...(n.on('changedsince') && from?.startsWith('undone') ? touched.slice(0, n.on('allchanged') ? 99 : 1).map((path) => ({ path, why: 'It changed again afterwards, so it stays as it is now.' })) : [])], moves = touched.filter((p) => !left.some((l) => l.path === p)), part = moves.filter((p) => t.also.some((a) => a.path === p)), undo = { back: moves.filter((p) => !part.includes(p)), part, left, ...(n.on('own') ? { maybe: moves.filter((p) => at(now, p)?.maybe) } : {}) }

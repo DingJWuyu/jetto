@@ -200,7 +200,7 @@ async fn an_agent_that_leaves_marks_cant_be_merged_and_can_go_back() {
     assert_eq!(said.kind, ProblemKind::MergeConflict);
     assert_eq!(p.git(&["rev-parse", "HEAD"]), head);
 
-    // Also after Savrion started again.
+    // Also after Jetto started again.
     drop((w, engine));
     let _engine = p.start("50");
     let mut w = p.window().await;

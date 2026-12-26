@@ -10,7 +10,7 @@ pub struct Account {
     pub id: Id,
     pub name: String,
     pub folder: String,
-    /// Savrion made that folder, so it can delete it.
+    /// Jetto made that folder, so it can delete it.
     pub ours: bool,
     /// None: we don't know until it runs.
     pub signed_in: Option<bool>,
@@ -40,7 +40,7 @@ pub struct MovedAccount { pub from: AccountWas, pub to: AccountWas }
 
 #[derive(Copy, Eq)] #[serde(rename_all = "snake_case")]
 pub enum CapUnit {
-    /// Of one limit of the plan, as the maker of the agent says it. Also what is used outside Savrion.
+    /// Of one limit of the plan, as the maker of the agent says it. Also what is used outside Jetto.
     Percent,
     Tokens,
     /// US dollars, as the agent counts them. Only for an agent that is paid per use.

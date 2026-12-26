@@ -19,5 +19,5 @@ export function oldGit(p: Problem | null, system = systemName()): { title: strin
   if (system === 'macOS') return { title, at: /^\/(usr\/bin|Library\/Developer|Applications\/Xcode[^/]*)\//.test(at) ? '' : at, how: 'Get Git shows how to get a newer one. With Homebrew, type this in Terminal:', type: 'brew install git' }
   return { title, at, how: `Choose Get Git and run its setup.${safe ? '' : ' The newest one has it.'} It’s free.` }
 }
-/// There is a Git, and it isn't about that one: Savrion couldn't try it out. Then only what the engine says is true.
+/// There is a Git, and it isn't about that one: Jetto couldn't try it out. Then only what the engine says is true.
 export const untried = (p: Problem | null) => !!p?.detail && !p.detail.startsWith('git version ')

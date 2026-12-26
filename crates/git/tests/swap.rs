@@ -153,7 +153,7 @@ fn an_undo_that_was_cut_off_is_finished_and_can_be_taken_back() {
     // The power went: one is done, one is cut off, one is gone and has to come, and some still wait.
     write(&c.folder, "keep.txt", lines(&[]));
     write(&c.folder, "long.txt", &lines(&[(1, "long")])[..20]);
-    // And before Savrion opened again, the user wrote in one.
+    // And before Jetto opened again, the user wrote in one.
     write(&c.folder, "yours.txt", "from after the crash");
     let did = undo(&w, &before, &c.start, true);
     assert_eq!(left(&did), ["yours.txt"]);

@@ -54,7 +54,7 @@ impl Chat {
             }
             "session_writes_lost" => Some(
                 "Your disk is full, so Claude Code can't save this chat. Make room, or it forgets what was said last. \
-                 Savrion's own copy of the chat is another one."
+                 Jetto's own copy of the chat is another one."
                     .into(),
             ),
             "model_refusal_fallback" => {
@@ -83,7 +83,7 @@ impl Chat {
         }
     }
 
-    /// Where the money comes from. Only said when it isn't what the user sees in Savrion.
+    /// Where the money comes from. Only said when it isn't what the user sees in Jetto.
     pub(super) fn paid_by(&mut self, v: &Value) {
         let from = match text(&v["apiKeySource"]) {
             "ANTHROPIC_API_KEY" if !crate::key::untold() => return,
@@ -275,7 +275,7 @@ pub(super) fn not_started(reason: &str, v: &Value) -> Problem {
 pub fn crashed(detail: String) -> Problem {
     let old = ["unknown option", "unknown argument", "too many arguments"];
     if old.iter().any(|w| detail.contains(w)) {
-        let text = "This version of Claude Code is too old for Savrion. Update Claude Code.";
+        let text = "This version of Claude Code is too old for Jetto. Update Claude Code.";
         return problem(ProblemKind::AgentOld, text, Some(detail));
     }
     problem(

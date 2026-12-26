@@ -2,9 +2,10 @@ import { savingDraft } from './composer'
 import { editing, inView } from './editkept'
 import type { Calm } from './protocol'
 import { recentInput } from './link'
+import { demo, EXAMPLE, REPO } from './repo'
 import { mine, Signal, useSignal, withShell } from './store'
 
-/// New versions of Savrion itself, as the desktop window says it (apps/desktop/src/update.rs). Read after the first screen.
+/// New versions of Jetto itself, as the desktop window says it (apps/desktop/src/update.rs). Read after the first screen.
 
 export type New = { version: string; news: string[] }
 export type Updates = {
@@ -47,38 +48,40 @@ export const updatesNow = () => now
 export const asked = { open: false, s: new Signal() }
 export const openNew = (open = true) => { asked.open = open; asked.s.fire() }
 
-/// Where the notes of one version are. The same repository the desktop window looks in (apps/desktop/src/update/source.rs).
-export const notesOf = (version: string) => `https://github.com/savrion-app/savrion/releases/tag/v${version.replace(/^v/, '')}`
+const releases = `https://github.com/${demo ? EXAMPLE : REPO}/releases`
+/// Where the notes of one version are. The same repository the desktop window looks in (apps/desktop/src/update/source.rs). The buttons
+/// that open these show only while the window has a place to look.
+export const notesOf = (version: string) => `${releases}/tag/v${version.replace(/^v/, '')}`
 /// Where an installed copy comes from.
-export const installerAt = 'https://github.com/savrion-app/savrion/releases/latest'
+export const installerAt = `${releases}/latest`
 /// What went wrong, from the desktop window's `kind` (update.rs), or from its words when an older window sends none.
 /// `text`: the reason in plain words. `step`: the one safe thing to do next. `calm`: nothing is wrong with this computer, it only has to wait.
 export type Why = { kind: Kind | 'other'; title: string; text: string; step: { t: string; do: 'look' | 'install' } | null; calm: boolean }
-/// `on: false`: Savrion doesn't look by itself, so no text may promise that it tries again.
+/// `on: false`: Jetto doesn't look by itself, so no text may promise that it tries again.
 export function whyOf(problem: string, u: Pick<Updates, 'ready' | 'version' | 'admin'> & { on?: boolean; kind?: Kind | null }): Why {
   const again = { t: 'Check again', do: 'look' } as const, retry = u.ready ? { t: 'Try again', do: 'install' } as const : again, look = { t: 'Try again', do: 'look' } as const
   const is = (title: string, text: string, step: Why['step'], calm = false) => ({ title, text, step, calm })
   const self = u.on !== false
-  const kind = u.kind ?? kindOf(problem), tried = /^Savrion (\S+) couldn.t be installed/i.exec(problem)?.[1] ?? u.ready?.version
+  const kind = u.kind ?? kindOf(problem), tried = /^Jetto (\S+) couldn.t be installed/i.exec(problem)?.[1] ?? u.ready?.version
   switch (kind) {
-    case 'offline': return { kind, ...is('Couldn’t check for new versions', `There is no connection to GitHub right now.${self ? ' Savrion tries again by itself later.' : ''}`, look, true) }
-    case 'pending': return { kind, ...is('The new version isn’t out yet', `Its installer isn’t on GitHub yet.${self ? ' Savrion looks again by itself later.' : ''}`, again, true) }
+    case 'offline': return { kind, ...is('Couldn’t check for new versions', `There is no connection to GitHub right now.${self ? ' Jetto tries again by itself later.' : ''}`, look, true) }
+    case 'pending': return { kind, ...is('The new version isn’t out yet', `Its installer isn’t on GitHub yet.${self ? ' Jetto looks again by itself later.' : ''}`, again, true) }
     case 'unlisted': return { kind, ...is('Couldn’t check for new versions', 'The list of versions isn’t on GitHub right now.', look, true) }
-    case 'broken': return { kind, ...is('The download stopped halfway', `What came in was thrown away, and nothing of it ran.${self ? ' Savrion tries again tomorrow, or now if you ask.' : ''}`, { t: 'Download again', do: 'look' }, true) }
-    case 'unsigned': return { kind, ...is('A download was thrown away', 'It wasn’t signed by the makers of Savrion, so nothing of it ran. Your copy is as it was.', again) }
+    case 'broken': return { kind, ...is('The download stopped halfway', `What came in was thrown away, and nothing of it ran.${self ? ' Jetto tries again tomorrow, or now if you ask.' : ''}`, { t: 'Download again', do: 'look' }, true) }
+    case 'unsigned': return { kind, ...is('A download was thrown away', 'It wasn’t signed by the makers of Jetto, so nothing of it ran. Your copy is as it was.', again) }
     case 'room': return { kind, ...is('The disk is full', 'There isn’t enough room on this disk for the new version. Free some space, then try again.', look) }
     case 'save': return { kind, ...is('The new version couldn’t be saved', problem, look) }
-    case 'install': return { kind, ...is(tried ? `Savrion ${tried} didn’t install` : 'The update didn’t install', `${because(problem)}Nothing on this computer changed. You can try again now${self && !u.admin ? ', or Savrion tries again by itself tomorrow' : ''}.`, retry) }
+    case 'install': return { kind, ...is(tried ? `Jetto ${tried} didn’t install` : 'The update didn’t install', `${because(problem)}Nothing on this computer changed. You can try again now${self && !u.admin ? ', or Jetto tries again by itself tomorrow' : ''}.`, retry) }
     // A draft that is still being saved only has to wait a moment: nothing is wrong.
-    case 'drafts': return { kind, ...is('Savrion didn’t restart', problem, retry, true) }
-    case 'quitting': return { kind, ...is('Savrion didn’t restart', problem, retry, true) }
-    case 'engine': return { kind, ...is('Savrion didn’t restart', problem, retry) }
+    case 'drafts': return { kind, ...is('Jetto didn’t restart', problem, retry, true) }
+    case 'quitting': return { kind, ...is('Jetto didn’t restart', problem, retry, true) }
+    case 'engine': return { kind, ...is('Jetto didn’t restart', problem, retry) }
     // The download is still here, so trying the install again is safe.
-    case 'start': return { kind, ...is('Savrion didn’t restart', problem, retry) }
+    case 'start': return { kind, ...is('Jetto didn’t restart', problem, retry) }
     case 'changed': return { kind, ...is('A download was thrown away', problem, again) }
     case 'uninstalled': return { kind, ...is('This copy can’t update', 'It wasn’t installed, so it doesn’t look for new versions.', null) }
-    // A copy where Savrion can't write, or a .deb without pkexec: the user installs the new version. Settings shows the download.
-    case 'manual': return { kind, ...is(/^Savrion (\S+) is out/i.test(problem) ? `Savrion ${/^Savrion (\S+)/.exec(problem)![1]} is out` : 'A new version is out', 'This copy can’t replace itself. Download the new version from GitHub and install it.', null, true) }
+    // A copy where Jetto can't write, or a .deb without pkexec: the user installs the new version. Settings shows the download.
+    case 'manual': return { kind, ...is(/^Jetto (\S+) is out/i.test(problem) ? `Jetto ${/^Jetto (\S+)/.exec(problem)![1]} is out` : 'A new version is out', 'This copy can’t replace itself. Download the new version from GitHub and install it.', null, true) }
     case 'gone': return { kind, ...is('The update stopped', problem, again) }
     default: return { kind: 'other', ...is('The update stopped', problem, again) }
   }
@@ -96,7 +99,7 @@ function kindOf(problem: string): Kind | null {
   if (/wasn.t signed/i.test(problem)) return 'unsigned'
   if (/not enough room/i.test(problem)) return 'room'
   if (/couldn.t be saved/i.test(problem)) return 'save'
-  if (/^Savrion (\S+) couldn.t be installed/i.test(problem)) return 'install'
+  if (/^Jetto (\S+) couldn.t be installed/i.test(problem)) return 'install'
   if (/draft/i.test(problem)) return 'drafts'
   if (/engine/i.test(problem)) return 'engine'
   return null
@@ -120,12 +123,12 @@ export function phaseOf(u: Updates): Phase {
 /// Beside Look for new versions, while it's on. A .deb installs only after a click on Restart. A copy that can't replace itself, such as an
 /// .rpm, only tells. A desktop window older than `manual` says that only while a newer version is out, with `kind`.
 export const looksWords = (u: Pick<Updates, 'admin' | 'manual' | 'kind'>): { note: string; hint?: string } =>
-  u.manual || u.kind === 'manual' ? { note: 'Once a day from GitHub. Savrion only tells you, and you install it yourself' }
-    : { note: `Once a day from GitHub. ${u.admin ? 'You install it with the Restart button' : 'It can install when you quit or when Savrion is idle in the tray'}`, hint: 'It downloads in the background' }
+  u.manual || u.kind === 'manual' ? { note: 'Once a day from GitHub. Jetto only tells you, and you install it yourself' }
+    : { note: `Once a day from GitHub. ${u.admin ? 'You install it with the Restart button' : 'It can install when you quit or when Jetto is idle in the tray'}`, hint: 'It downloads in the background' }
 /// During a download. An .rpm never downloads one.
-export const untilWords = (u: Pick<Updates, 'admin'>) => `Nothing changes until you ${u.admin ? 'install it with the Restart button' : 'restart or quit Savrion'}.`
+export const untilWords = (u: Pick<Updates, 'admin'>) => `Nothing changes until you ${u.admin ? 'install it with the Restart button' : 'restart or quit Jetto'}.`
 
-/// Somebody here asked to look, so the sidebar may show the download. A download Savrion starts by itself stays out of sight.
+/// Somebody here asked to look, so the sidebar may show the download. A download Jetto starts by itself stays out of sight.
 export const looking = { asked: false }
 let lookSent: Promise<void> | null = null, installSent: Promise<void> | null = null
 /// A second click before the answer asks nothing more.

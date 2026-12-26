@@ -6,14 +6,14 @@ use super::*;
 impl Fake {
     /// Some: both versions are in this copy, and the agent is asked to make one of them.
     pub(super) fn solves(&self, text: &str) -> bool {
-        text.contains(".git/savrion/project")
+        text.contains(".git/jetto/project")
     }
 
     pub(super) async fn solve(&mut self, text: &str) -> Result<(), Halt> {
         let top = self.how.cwd.clone();
         let mut names = vec![];
         for side in ["project", "task"] {
-            let side = top.join(".git/savrion").join(side);
+            let side = top.join(".git/jetto").join(side);
             files_in(&side, &side, &mut names);
         }
         names.sort();

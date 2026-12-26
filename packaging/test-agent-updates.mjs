@@ -1,8 +1,8 @@
-// Real agents that Savrion's real engine updates by itself. ONLY on a clean machine of GitHub: it installs, breaks and removes
+// Real agents that Jetto's real engine updates by itself. ONLY on a clean machine of GitHub: it installs, breaks and removes
 // Claude Code and Codex for the user it runs as. Nobody signs in, there is no key, and no message goes to a model.
 //
 //   cargo build --locked -p engine
-//   node packaging/test-agent-updates.mjs target/debug/savrion-engine [npm|own|all]
+//   node packaging/test-agent-updates.mjs target/debug/jetto-engine [npm|own|all]
 //
 // npm: both from npm. own: both from their own installers. The commands are those of
 // https://code.claude.com/docs/en/setup (Install a specific version, Install with npm) and of the installers of
@@ -20,12 +20,12 @@ if (process.env.GITHUB_ACTIONS !== 'true' || process.env.RUNNER_ENVIRONMENT !== 
   console.error('This installs and breaks real agents, so it only runs on a machine of GitHub.')
   process.exit(2)
 }
-// Older, but not older than what Savrion was tried with.
+// Older, but not older than what Jetto was tried with.
 const OLD = { claude: process.env.CLAUDE_OLD ?? '2.1.340', codex: process.env.CODEX_OLD ?? '0.177.4' }
 const PACKAGE = { claude: '@anthropic-ai/claude-code', codex: '@openai/codex' }, both = ['claude', 'codex']
 const windows = process.platform === 'win32', home = homedir(), engineAt = resolve(process.argv[2] ?? ''), what = process.argv[3] ?? 'all'
 assert(existsSync(engineAt) || existsSync(engineAt + '.exe'), 'Build the engine first'); assert(['npm', 'own', 'all'].includes(what))
-const LARGE = 5 << 20, EVERY = '3000', top = mkdtempSync(join(realpathSync(tmpdir()), 'savrion-agents-'))
+const LARGE = 5 << 20, EVERY = '3000', top = mkdtempSync(join(realpathSync(tmpdir()), 'jetto-agents-'))
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms)), hash = (f) => createHash('sha256').update(readFileSync(f)).digest('hex')
 const tidy = (p) => p.replaceAll('\\', '/').replaceAll(home.replaceAll('\\', '/'), '~')
 const tell = (text) => { console.log(text); if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `- ${process.platform}: ${text}\n`) }
@@ -89,7 +89,7 @@ async function start(name, more = {}) {
   const data = join(top, name)
   if (!existsSync(data)) mkdirSync(data, { mode: 0o700 })
   rmSync(join(data, 'engine.address'), { force: true })
-  const p = begin(engineAt, ['--idle', '1200'], { env: { ...env, SAVRION_DATA: data, SAVRION_AGENTS_EVERY: EVERY, ...more }, stdio: ['ignore', 'inherit', 'inherit'] })
+  const p = begin(engineAt, ['--idle', '1200'], { env: { ...env, JETTO_DATA: data, JETTO_AGENTS_EVERY: EVERY, ...more }, stdio: ['ignore', 'inherit', 'inherit'] })
   const [address, secret] = (await until(() => { try { const t = readFileSync(join(data, 'engine.address'), 'utf8'); return t.split('\n').length > 2 && t } catch { return null } }, 'the engine', 60_000)).split('\n')
   const socket = connect(address); socket.on('error', () => {}); socket.on('data', () => {})
   const body = Buffer.from(JSON.stringify({ id: 1, cmd: 'hello', args: { v: 2, secret } })), size = Buffer.alloc(4); size.writeUInt32LE(body.length); socket.write(Buffer.concat([size, body]))
@@ -166,7 +166,7 @@ async function stays(e, a, name, why) {
   tell(`${name}: ${a} is still ${OLD[a]} and starts. “${told}”`)
   return told
 }
-const ours = (d) => { try { return readdirSync(d).filter((f) => f.includes('.savrion-')) } catch { return [] } }
+const ours = (d) => { try { return readdirSync(d).filter((f) => f.includes('.jetto-')) } catch { return [] } }
 
 /// npm brings a new version that is no program. It says that all went well, so only starting it shows that.
 async function broken() {
@@ -185,9 +185,9 @@ process.exit(r.status ?? 1)
 `)
   if (windows) writeFileSync(join(bin, 'npm.cmd'), `@"${process.execPath}" "${wrap}" %*\r\n`)
   else { writeFileSync(join(bin, 'npm'), `#!/bin/sh\nexec "${process.execPath}" "${wrap}" "$@"\n`); chmodSync(join(bin, 'npm'), 0o755) }
-  // Savrion sets the broken one aside under a name with this word while it puts the old one back.
+  // Jetto sets the broken one aside under a name with this word while it puts the old one back.
   const back = new Set(), look = (a) => { if (ours(join(npmRoot, dirname(PACKAGE[a]))).length) back.add(a) }
-  const eyes = both.map((a) => watch(join(npmRoot, dirname(PACKAGE[a])), (_, name) => { if (name?.includes('.savrion-')) back.add(a) }).on('error', () => {})), clock = setInterval(() => both.forEach(look), 20)
+  const eyes = both.map((a) => watch(join(npmRoot, dirname(PACKAGE[a])), (_, name) => { if (name?.includes('.jetto-')) back.add(a) }).on('error', () => {})), clock = setInterval(() => both.forEach(look), 20)
   try {
     const e = await start('npm-broken', { [pathKey]: [bin, env[pathKey]].join(delimiter) }), was = {}
     // `claude update` ended with code 1 here on Windows and Linux, so its reason is another one than that of Codex.
@@ -196,7 +196,7 @@ process.exit(r.status ?? 1)
     const did = readFileSync(log, 'utf8')
     for (const a of both) {
       assert.match(did, new RegExp(`${PACKAGE[a]} [1-9]`), `the new ${a} was really broken`)
-      tell(`npm: the broken ${a} was replaced by the old one, ${back.has(a) || /didn’t start/.test(was[a]) ? 'by Savrion' : 'and Savrion wasn’t seen doing it'}`)
+      tell(`npm: the broken ${a} was replaced by the old one, ${back.has(a) || /didn’t start/.test(was[a]) ? 'by Jetto' : 'and Jetto wasn’t seen doing it'}`)
     }
     assert(back.has('claude'), 'who put the old claude back?')
   } finally { clearInterval(clock); for (const w of eyes) w.close(); console.log(existsSync(log) ? readFileSync(log, 'utf8') : 'npm was never asked') }

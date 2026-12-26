@@ -18,7 +18,7 @@ pub fn find(kind: AgentKind) -> Option<PathBuf> {
     look(&places(computer::folders(), computer::var), kind)
 }
 
-/// An old Claude Code from npm: only its script, which Savrion can't start on Windows. Only asked when `find` has nothing.
+/// An old Claude Code from npm: only its script, which Jetto can't start on Windows. Only asked when `find` has nothing.
 pub fn only_script() -> bool {
     old_script(&places(computer::folders(), computer::var))
 }
@@ -610,7 +610,7 @@ mod tests {
         h.is(Codex, &["my npm"], &codex);
     }
 
-    /// Seen on a clean Windows with 0.50.0 of npm: Savrion said that Codex isn't installed, and not that it's too old.
+    /// Seen on a clean Windows with 0.50.0 of npm: Jetto said that Codex isn't installed, and not that it's too old.
     #[cfg(windows)]
     #[test]
     fn an_old_codex_has_its_program_in_the_package_itself() {

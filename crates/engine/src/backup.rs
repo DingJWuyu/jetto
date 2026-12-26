@@ -1,4 +1,4 @@
-//! A copy of the saved chats before this version changes how they're kept (`format.rs`). After the change an older Savrion
+//! A copy of the saved chats before this version changes how they're kept (`format.rs`). After the change an older Jetto
 //! can't open them, so this copy is the way back.
 //!
 //! - **Where:** a folder next to the data folder, `<name>-backup-<date>` (UTC), so that restoring it is a rename. See
@@ -6,7 +6,7 @@
 //! - **At once:** it's made as `<name>-backup-<date>.partial` and only gets its name when every file is on disk. What a
 //!   crash leaves behind is removed the next time.
 //! - **Left out:** what is big or made again (copies of projects, Git snapshots, browser data, downloads, what was moved
-//!   aside) and what is only there while Savrion runs. These stay in the data folder; the guide says to move them back.
+//!   aside) and what is only there while Jetto runs. These stay in the data folder; the guide says to move them back.
 //! - **Too little room, or the copy fails:** the format stays as it is and the engine doesn't start. It says why in
 //!   `format::WAITS`, which the window shows, and in `engine.log`. The version from before can still open the data, and
 //!   the next start tries again. There is no read-only mode to fall back on.
@@ -24,7 +24,7 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
-/// Not copied: big or made again, or only there while Savrion runs.
+/// Not copied: big or made again, or only there while Jetto runs.
 const LEFT_OUT: [&str; 21] = [
     // Sign-in files of the agents: never in a copy that outlives an account wipe or an uninstall.
     "accounts",
@@ -57,7 +57,7 @@ const ABOUT: &str = "backup.json";
 /// In the data folder: a random id that each backup of it names. It's copied too, so a restored folder keeps it.
 const ID: &str = "backup-id";
 const KEEP: usize = 2;
-/// Room that stays free after the copy, so Savrion can go on writing.
+/// Room that stays free after the copy, so Jetto can go on writing.
 const SPARE: u64 = 100 << 20;
 const PARTIAL: &str = ".partial";
 /// How often the backup says how far it is. The window shows it.
@@ -121,18 +121,18 @@ pub enum Failed {
 
 impl Failed {
     fn text(&self) -> String {
-        let start = "Savrion backs up your chats before it changes how they're saved, so that the version you used before \
+        let start = "Jetto backs up your chats before it changes how they're saved, so that the version you used before \
                      can still open the copy.";
         let end = "Nothing was changed, and the version you used before can still open your chats.";
         match self {
             Failed::Room { need, free } => format!(
                 "{start} There isn't enough free space on the disk for that: it needs {} and {} is free. {end} Free up some \
-                 space, then open Savrion again.",
+                 space, then open Jetto again.",
                 size(*need),
                 size(*free)
             ),
             Failed::Copy(why) => format!(
-                "{start} That backup didn't work. {end} Open Savrion again to try once more.\n\n{why}"
+                "{start} That backup didn't work. {end} Open Jetto again to try once more.\n\n{why}"
             ),
         }
     }
@@ -226,7 +226,7 @@ fn ours(rest: &str) -> bool {
     shape && extra_ok
 }
 
-/// Backups and leftovers that Savrion made of this data folder, in the folder around it: (complete ones oldest first,
+/// Backups and leftovers that Jetto made of this data folder, in the folder around it: (complete ones oldest first,
 /// partial ones). Only folders right in `parent` that `made_here` accepts.
 fn backups(parent: &Path, prefix: &str, id: &str, me: &str) -> (Vec<PathBuf>, Vec<PathBuf>) {
     let (mut whole, mut partial) = (Vec::new(), Vec::new());
@@ -262,7 +262,7 @@ fn linked(meta: &fs::Metadata) -> bool {
     meta.is_symlink()
 }
 
-/// Savrion made this folder, as this user, of the data folder with this id: a real folder and a plain marker file, both
+/// Jetto made this folder, as this user, of the data folder with this id: a real folder and a plain marker file, both
 /// owned by this user, and the marker names the id and the user. Without an id or a user, nothing is.
 fn made_here(dir: &Path, id: &str, me: &str) -> bool {
     if id.is_empty() || me.is_empty() {
@@ -307,7 +307,7 @@ fn data_id(data: &Path) -> Result<String, String> {
     Ok(id)
 }
 
-/// Who runs Savrion: the user id on Unix, the SID of the user on Windows. None: it can't be told.
+/// Who runs Jetto: the user id on Unix, the SID of the user on Windows. None: it can't be told.
 #[cfg(unix)]
 fn me() -> Option<String> {
     // SAFETY: geteuid has no arguments or preconditions.
@@ -606,7 +606,7 @@ fn make(
         }
     };
 
-    // Only after the new one is complete, and only backups that Savrion made of this data. `remove_dir_all` doesn't
+    // Only after the new one is complete, and only backups that Jetto made of this data. `remove_dir_all` doesn't
     // follow links or junctions inside.
     let (whole, _) = backups(parent, &prefix, &id, &me);
     // The first backup of this change holds the data from before this version first ran. A start that stopped after its
@@ -706,10 +706,10 @@ mod tests {
         Some(1 << 20)
     }
 
-    /// Data of the first beta in `<temp>/Savrion`.
+    /// Data of the first beta in `<temp>/Jetto`.
     fn first_beta() -> (tempfile::TempDir, PathBuf) {
         let dir = tempfile::tempdir().unwrap();
-        let data = dir.path().join("Savrion");
+        let data = dir.path().join("Jetto");
         fs::create_dir_all(data.join("chats")).unwrap();
         fs::write(data.join("list.jsonl"), "{\"v\":1,\"task\":\"T1\"}\n").unwrap();
         fs::write(data.join("chats").join("C1.jsonl"), "{\"seq\":1}\n").unwrap();
@@ -717,7 +717,7 @@ mod tests {
         fs::write(data.join("tasks").join("T1.json"), "{}").unwrap();
         // As 0.1.0 wrote it: without the copy of `format::keep`.
         fs::write(data.join("format.json"), r#"{"by":"0.1.0","format":1}"#).unwrap();
-        // Left out: a copy of a project, browser data, what only runs while Savrion runs.
+        // Left out: a copy of a project, browser data, what only runs while Jetto runs.
         fs::create_dir_all(data.join("copies").join("T1")).unwrap();
         fs::write(
             data.join("copies").join("T1").join("big.bin"),
@@ -752,7 +752,7 @@ mod tests {
         let id = fs::read_to_string(data.join(ID)).unwrap_or_default();
         backups(
             data.parent().unwrap(),
-            "Savrion-backup-",
+            "Jetto-backup-",
             id.trim(),
             &me().unwrap(),
         )
@@ -776,7 +776,7 @@ mod tests {
         assert_eq!(made.len(), 1);
         let b = &made[0];
         assert!(
-            b.ends_with("Savrion-backup-2026-12-20-153000"),
+            b.ends_with("Jetto-backup-2026-12-20-153000"),
             "{}",
             b.display()
         );
@@ -864,14 +864,14 @@ mod tests {
         assert_eq!(
             left,
             [
-                "Savrion-backup-2026-12-20-100000",
-                "Savrion-backup-2026-12-20-120000"
+                "Jetto-backup-2026-12-20-100000",
+                "Jetto-backup-2026-12-20-120000"
             ]
         );
         // Unrelated folders next to the data are left alone.
         let parent = data.parent().unwrap();
-        fs::create_dir(parent.join("Savrion-backup-mine")).unwrap();
-        fs::create_dir(parent.join("Savrion-backup-2026-01-01-000000.partial-not")).unwrap();
+        fs::create_dir(parent.join("Jetto-backup-mine")).unwrap();
+        fs::create_dir(parent.join("Jetto-backup-2026-01-01-000000.partial-not")).unwrap();
         fs::write(data.join("list.jsonl"), "changed").unwrap();
         guard(
             &data,
@@ -882,10 +882,10 @@ mod tests {
             None,
         )
         .unwrap();
-        assert!(parent.join("Savrion-backup-mine").is_dir());
+        assert!(parent.join("Jetto-backup-mine").is_dir());
         assert!(
             parent
-                .join("Savrion-backup-2026-01-01-000000.partial-not")
+                .join("Jetto-backup-2026-01-01-000000.partial-not")
                 .is_dir()
         );
         assert_eq!(whole(&data).len(), 2);
@@ -898,9 +898,9 @@ mod tests {
         // Someone else's folders, named as the newest backups. The newest claims to hold this very data, and one even
         // guesses the shape of our mark.
         let planted = [
-            "Savrion-backup-2099-01-01-000000",
-            "Savrion-backup-2099-01-01-000001",
-            "Savrion-backup-2099-01-01-000002.partial",
+            "Jetto-backup-2099-01-01-000000",
+            "Jetto-backup-2099-01-01-000001",
+            "Jetto-backup-2099-01-01-000002.partial",
         ];
         for p in planted {
             fs::create_dir(parent.join(p)).unwrap();
@@ -932,8 +932,8 @@ mod tests {
         assert_eq!(
             names,
             [
-                "Savrion-backup-2026-12-20-100000",
-                "Savrion-backup-2026-12-20-120000"
+                "Jetto-backup-2026-12-20-100000",
+                "Jetto-backup-2026-12-20-120000"
             ]
         );
         assert!(parent.join(names[1].clone()).join("list.jsonl").is_file());
@@ -942,7 +942,7 @@ mod tests {
         }
 
         // A link (on Windows also a junction) named as a backup is never counted, even when it leads to one of ours.
-        let link = parent.join("Savrion-backup-2098-01-01-000000");
+        let link = parent.join("Jetto-backup-2098-01-01-000000");
         #[cfg(unix)]
         let made = std::os::unix::fs::symlink(parent.join(&names[1]), &link).is_ok();
         #[cfg(windows)]
@@ -1002,14 +1002,14 @@ mod tests {
 
         // A crash halfway leaves a partial folder with our mark: it never counts, and goes at the next start.
         let parent = data.parent().unwrap();
-        let half = parent.join("Savrion-backup-2026-12-20-150000.partial");
+        let half = parent.join("Jetto-backup-2026-12-20-150000.partial");
         fs::create_dir_all(half.join("chats")).unwrap();
         fs::write(half.join("list.jsonl"), "half").unwrap();
         let id = data_id(&data).unwrap();
         let mark = json!({ "id": id, "owner": me().unwrap(), "partial": true });
         fs::write(half.join(ABOUT), mark.to_string()).unwrap();
         // One without our mark isn't ours to remove.
-        let other = parent.join("Savrion-backup-2026-12-20-140000.partial");
+        let other = parent.join("Jetto-backup-2026-12-20-140000.partial");
         fs::create_dir(&other).unwrap();
         fs::write(other.join(ABOUT), "{}").unwrap();
         assert!(whole(&data).is_empty());
@@ -1021,7 +1021,7 @@ mod tests {
     #[test]
     fn nothing_saved_yet_needs_no_backup() {
         let dir = tempfile::tempdir().unwrap();
-        let data = dir.path().join("Savrion");
+        let data = dir.path().join("Jetto");
         fs::create_dir(&data).unwrap();
         fs::write(data.join("window.json"), "{}").unwrap();
         guard(&data, FORMAT, "candidate", AT, little, None).unwrap();
@@ -1046,8 +1046,8 @@ mod tests {
                 "the first beta refuses it now"
             );
 
-            // The guide: quit Savrion, rename the data folder, give the backup its name, move the big folders back.
-            let newer = dir.path().join("Savrion-0.1.1");
+            // The guide: quit Jetto, rename the data folder, give the backup its name, move the big folders back.
+            let newer = dir.path().join("Jetto-0.1.1");
             fs::rename(&data, &newer).unwrap();
             fs::rename(&whole(&newer)[0], &data).unwrap();
             let guide = fs::read_to_string(

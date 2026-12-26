@@ -1,4 +1,4 @@
-//! To Git a name with a `:` in front can be an order, such as `:(glob)x`. For Savrion it's only a name. Windows has no such
+//! To Git a name with a `:` in front can be an order, such as `:(glob)x`. For Jetto it's only a name. Windows has no such
 //! files.
 #![cfg(unix)]
 

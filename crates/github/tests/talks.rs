@@ -97,9 +97,9 @@ fn lists_and_only_what_changed() {
 fn a_list_that_failed_halfway_is_asked_again() {
     let p = Pretend::new();
     let good: Value = serde_json::from_str(include_str!("pool.json")).unwrap();
-    p.set("graphql SavrionPulls", json!({ "status": 502, "body": { "message": "Bad gateway" } }));
+    p.set("graphql JettoPulls", json!({ "status": 502, "body": { "message": "Bad gateway" } }));
     assert_eq!(p.hub.pulls(&p.repo, false).err().unwrap().kind, ProblemKind::Offline);
-    p.set("graphql SavrionPulls", good["graphql SavrionPulls"].clone());
+    p.set("graphql JettoPulls", good["graphql JettoPulls"].clone());
     assert!(p.hub.pulls(&p.repo, false).unwrap().is_some(), "nothing changed, but we never saw it");
 }
 
@@ -134,15 +134,15 @@ fn the_check_after_the_first_hundreds_is_seen_too() {
     all.push(check("the last one", "COMPLETED", Some("FAILURE")));
     let good: Value = serde_json::from_str(include_str!("pool.json")).unwrap();
     for (key, to) in [
-        ("graphql SavrionPulls", "/body/data/repository/open/nodes/1"),
-        ("graphql SavrionPull", "/body/data/repository/pullRequest"),
+        ("graphql JettoPulls", "/body/data/repository/open/nodes/1"),
+        ("graphql JettoPull", "/body/data/repository/pullRequest"),
     ] {
         let mut answer = good[key].clone();
         let one = answer.pointer_mut(to).unwrap();
         one["commits"]["nodes"][0]["commit"]["statusCheckRollup"]["contexts"]["nodes"] = json!(all);
         // The rest is asked for this one alone.
         let one = one.clone();
-        p.set("graphql SavrionChecks", json!({ "body": { "data": { "repository": { "pullRequest": one } } } }));
+        p.set("graphql JettoChecks", json!({ "body": { "data": { "repository": { "pullRequest": one } } } }));
         p.set(key, answer);
     }
     let page = p.hub.page(&p.repo, 418, None, false).unwrap().pull;
@@ -162,7 +162,7 @@ fn ci_is_only_ready_when_github_told_everything() {
             "mergeStateStatus": "CLEAN", "baseRef": {}, "commits": { "nodes": [{ "commit": { "oid": head,
             "checkSuites": { "nodes": [] }, "statusCheckRollup": { "state": "SUCCESS", "contexts": { "nodes": checks } } } }] } });
         change(&mut one);
-        p.set("graphql SavrionChecks", json!({ "body": { "data": { "repository": { "pullRequest": one } } } }));
+        p.set("graphql JettoChecks", json!({ "body": { "data": { "repository": { "pullRequest": one } } } }));
     };
     set(&|_| {});
     assert_eq!(ask(), Ready::Yes(130));
@@ -186,7 +186,7 @@ fn ci_is_only_ready_when_github_told_everything() {
     // A part that GitHub may not tell isn't the same as nothing.
     let error = json!([{ "type": "FORBIDDEN", "path": ["repository"], "message": "Resource not accessible" }]);
     p.set(
-        "graphql SavrionChecks",
+        "graphql JettoChecks",
         json!({ "body": { "data": { "repository": { "pullRequest": {} } }, "errors": error } }),
     );
     assert!(p.hub.ready(&p.repo, 418, &head, "main").is_err());
@@ -400,7 +400,7 @@ fn pull_handoff_checks_the_exact_repository_and_number() {
     let refreshed = p.hub.page(&p.repo, 418, Some(page), false).unwrap();
     assert_eq!(refreshed.pull.url, "https://github.com/tide/pool/pull/418");
     let good: Value = serde_json::from_str(include_str!("pool.json")).unwrap();
-    let key = "graphql SavrionPull";
+    let key = "graphql JettoPull";
     for url in [
         "https://github.com/tide/lake/pull/418",
         "https://github.com/tide/pool/pull/418?extra",
@@ -420,7 +420,7 @@ fn pull_handoff_checks_the_exact_repository_and_number() {
     p.set(key, wrong);
     assert!(p.hub.page(&p.repo, 418, None, true).is_err());
 
-    let key = "graphql SavrionPulls";
+    let key = "graphql JettoPulls";
     let mut list = good[key].clone();
     let repo = &mut list["body"]["data"]["repository"];
     repo["open"]["nodes"][0]["url"] = json!("https://github.com/tide/pool/pull/0");

@@ -1,4 +1,4 @@
-/// Logos of the agents that Savrion knows by name, in their own colours. Loaded the first time one is shown.
+/// Logos of the agents that Jetto knows by name, in their own colours. Loaded the first time one is shown.
 /// Drawings from Lobe Icons (MIT), Simple Icons (CC0, GitLab), the ACP registry (Augment, Factory, crow-cli, Corust, Stakpak), and the makers'
 /// own sites and repositories (Bob, Kimchi, VT Code, Autohand, Harn, Aider, Open Interpreter). Cortex Code shows the Snowflake mark, as in its own
 /// ACP registry icon. The marks belong to their makers: see THIRD_PARTY.md.

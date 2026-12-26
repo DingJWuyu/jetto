@@ -77,7 +77,7 @@ fn at(name: &str, branch: &str) -> Task {
     Task { from: Some(branch.into()), ..task(name) }
 }
 
-/// Savrion 0.1.1 would forget the branch or the computer of such a task, so those get a row that it leaves alone.
+/// Jetto 0.1.1 would forget the branch or the computer of such a task, so those get a row that it leaves alone.
 #[test]
 fn a_task_from_another_branch_or_computer_has_its_own_kind_of_row() {
     let d = tempfile::tempdir().unwrap();

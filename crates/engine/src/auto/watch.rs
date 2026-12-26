@@ -26,7 +26,7 @@ pub struct Watched {
 
 impl Watched {
     /// `fresh`: what changed before this moment doesn't count. Otherwise the first `changes` also has what changed
-    /// while Savrion was closed.
+    /// while Jetto was closed.
     pub fn new(
         e: &Arc<Engine>,
         project: &Project,
@@ -98,7 +98,7 @@ impl Watched {
     }
 
     fn save(&self) {
-        // Without it, only what changes while Savrion is closed is missed.
+        // Without it, only what changes while Jetto is closed is missed.
         if let Ok(json) = serde_json::to_vec(&self.files) {
             let _ = super::write(&self.file, &json);
         }

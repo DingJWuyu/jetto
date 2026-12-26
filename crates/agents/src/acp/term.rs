@@ -1,4 +1,4 @@
-//! The terminals that an agent asks for. Savrion runs the command itself, without a window, so it only begins after a yes
+//! The terminals that an agent asks for. Jetto runs the command itself, without a window, so it only begins after a yes
 //! and Stop really ends it.
 
 use super::own;

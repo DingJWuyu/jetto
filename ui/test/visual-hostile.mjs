@@ -56,7 +56,7 @@ test('the data of a chart', () => {
     const text = JSON.stringify(x); quick(`read: ${name}`, () => { const r = c.read(text); if (!('why' in r)) { c.inWords(r); c.asMarkdown(r); c.rows(r); c.onAxis(1, 1, r.unit) } })
   }
   // None of these is a word, and asking them for one breaks: too deep to write out, or nothing to write.
-  for (const type of ['['.repeat(100_000) + ']'.repeat(100_000), '{"toString":1}', '["bar"]', '1', 'null']) assert.match(c.read(`{"type":${type},"labels":["a"],"values":[1]}`).why, /^This chart can’t be drawn: Savrion doesn’t know/)
+  for (const type of ['['.repeat(100_000) + ']'.repeat(100_000), '{"toString":1}', '["bar"]', '1', 'null']) assert.match(c.read(`{"type":${type},"labels":["a"],"values":[1]}`).why, /^This chart can’t be drawn: Jetto doesn’t know/)
 })
 test('they still say the same about what isn’t hostile', () => {
   for (const t of ['<svg>', ' \n<SVG width="1">', '<?xml version="1.0"?>\n<svg/>', '<?xml version="1.0"?><!DOCTYPE svg PUBLIC "a" "b">\n<!-- a > b -->\n<!----><svg\nid="a">', '<!-- a --><svg>']) assert.equal(k.isSvg(t), true, t)

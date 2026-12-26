@@ -166,7 +166,7 @@ async fn run(
     let mut output = String::from_utf8_lossy(&kept).into_owned();
     if left_out > 0 {
         output = format!(
-            "(Savrion kept only the last {} MB of this output. {} MB before it were left out.)\n{output}",
+            "(Jetto kept only the last {} MB of this output. {} MB before it were left out.)\n{output}",
             KEPT >> 20,
             left_out.div_ceil(1 << 20)
         );
@@ -262,7 +262,7 @@ mod tests {
             ran.output.len()
         );
         assert!(
-            ran.output.starts_with("(Savrion kept only the last 1 MB")
+            ran.output.starts_with("(Jetto kept only the last 1 MB")
                 && ran.output.trim_end().ends_with("THE END")
         );
         assert!(heard.len() < 2 * HEARD);

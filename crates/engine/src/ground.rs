@@ -138,7 +138,7 @@ impl Ground {
     ) -> Result<(Undo, String), Problem> {
         if from == crate::gitless::NONE {
             let text =
-                "There was no Git on this computer at that moment, so Savrion can't go back to it.";
+                "There was no Git on this computer at that moment, so Jetto can't go back to it.";
             return Err(problem(text, None));
         }
         match self {
@@ -244,7 +244,7 @@ pub fn save(top: &Path, path: &str, to: &str, over: bool) -> Result<(), Problem>
         ));
     };
     let failed = |e: std::io::Error| {
-        let text = "Savrion can't save it there. Is the file open in another program?";
+        let text = "Jetto can't save it there. Is the file open in another program?";
         problem(text, Some(e.to_string()))
     };
     let from = top.join(path);

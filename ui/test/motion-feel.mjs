@@ -78,7 +78,7 @@ const scenes = [
 
 const film = async (p, name) => {
   if (!RECORD) return async () => {}
-  const frames = [], dir = mkdtempSync(join(tmpdir(), 'savrion-film-'))
+  const frames = [], dir = mkdtempSync(join(tmpdir(), 'jetto-film-'))
   p.on('Page.screencastFrame', (f) => { frames.push(f); void p.cdp('Page.screencastFrameAck', { sessionId: f.sessionId }) })
   await p.cdp('Page.startScreencast', { format: 'jpeg', quality: 85, everyNthFrame: 1 })
   return async () => {

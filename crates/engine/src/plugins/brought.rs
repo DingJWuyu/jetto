@@ -97,7 +97,7 @@ impl Kept {
                     part(name.to_string_lossy().as_bytes());
                     part(bytes);
                 }
-                // A yes is also for what was shown. When Savrion shows more than before, it asks again.
+                // A yes is also for what was shown. When Jetto shows more than before, it asks again.
                 part(runs(i, files).0.join("\n").as_bytes());
             }
             let print = hex(&hash.finalize());
@@ -397,7 +397,7 @@ fn refused(i: &Item) -> Option<String> {
     };
     if let Some((key, _)) = i.raw.as_object()?.iter().find(|(k, v)| !fine(k, v)) {
         return Some(format!(
-            "It has a setting that Savrion doesn’t know, so it can’t be used: {}",
+            "It has a setting that Jetto doesn’t know, so it can’t be used: {}",
             read::clean(key, 60)
         ));
     }

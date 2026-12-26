@@ -22,7 +22,7 @@ export function NotSent({ m, chat }: { m: Mine; chat: Chat }) {
     if (m.failed?.unsure) {
       const read = await chat.recheck(), now = chat.mine.find((x) => x.key === m.key)
       if (!now) { say('It was sent already. It’s in the chat'); return }
-      if (!read || now.failed?.unsure) { setGoing(false); say('Savrion can’t check yet whether it was sent. Try again in a moment', { bad: true }); return }
+      if (!read || now.failed?.unsure) { setGoing(false); say('Jetto can’t check yet whether it was sent. Try again in a moment', { bad: true }); return }
       it = now
     }
     let why: Problem | null = null
@@ -35,7 +35,7 @@ export function NotSent({ m, chat }: { m: Mine; chat: Chat }) {
     if (r) { setTimeout(off, when === 'now' ? 5000 : 400); speak('Sent'); return }
     const no = why as Problem | null, unsure = unanswered(no), now = new Date().toISOString()
     chat.unsent({ ...shown, waits: false, when: it.when, failed: { why: no?.text ?? it.failed!.why, tries: it.failed!.tries + 1, last: now, ...(unsure && { unsure }) } }, shown)
-    speak(unsure ? 'Not confirmed as sent. Savrion restarted' : 'Not sent again. ' + (no?.text ?? ''))
+    speak(unsure ? 'Not confirmed as sent. Jetto restarted' : 'Not sent again. ' + (no?.text ?? ''))
   }
   const edit = () => {
     if (!giveBack(chat.task, m.text, m.files, false, true)) { say('Couldn’t put it in the box. Copy it first', { bad: true }); return }
@@ -44,7 +44,7 @@ export function NotSent({ m, chat }: { m: Mine; chat: Chat }) {
   const tries = f.tries === 1 ? `Tried at ${clock(f.last)}.` : `Tried ${f.tries} times, last at ${clock(f.last)}.`
   return <div className="ns" ref={el} role="group" aria-label={f.unsure ? 'Not confirmed as sent' : 'Not sent'}>
     <p className="ns-t"><Mark s={f.unsure ? 'warn' : 'fail'} z={14} /><b>{f.unsure ? 'Not confirmed as sent.' : `Couldn’t send. ${f.why.replace(/\.$/, '')}.`}</b></p>
-    <p className="ns-s">{tries} {f.unsure ? 'Savrion restarted while sending it, so it may have arrived. Retry checks the chat first, so it isn’t sent twice.' : `${who} didn’t get it, so Retry sends it once. Your words stay here until you send them.`}</p>
+    <p className="ns-s">{tries} {f.unsure ? 'Jetto restarted while sending it, so it may have arrived. Retry checks the chat first, so it isn’t sent twice.' : `${who} didn’t get it, so Retry sends it once. Your words stay here until you send them.`}</p>
     <div className="ns-a">
       <B k="pri" icon="retry" off={going} onClick={() => void retry()}>{going ? 'Sending…' : 'Retry'}</B>
       <B k="gho" icon="pencil" onClick={edit}>Edit</B>

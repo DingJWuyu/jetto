@@ -17,7 +17,7 @@ def environment(root):
     return dict(HOME=str(root / 'home'), PATH='/usr/bin:/bin', LANG='C.UTF-8',
                 XDG_RUNTIME_DIR=str(root / 'runtime'), XDG_DATA_HOME=str(root / 'data'),
                 XDG_CACHE_HOME=str(root / 'cache'), XDG_CONFIG_HOME=str(root / 'config'),
-                TMPDIR=str(root / 'tmp'), SAVRION_POS='-6000,60', GDK_BACKEND='x11',
+                TMPDIR=str(root / 'tmp'), JETTO_POS='-6000,60', GDK_BACKEND='x11',
                 LIBGL_ALWAYS_SOFTWARE='1', GIT_TERMINAL_PROMPT='0', GIT_CONFIG_NOSYSTEM='1')
 
 
@@ -61,7 +61,7 @@ def private_display(stack, root, env):
 
 def mapped(pid, settings):
     result = sp.run(['/usr/bin/xdotool', 'search', '--all', '--onlyvisible', '--pid', str(pid),
-                     '--name', '(^| - )Savrion$'], timeout=4, stdout=sp.PIPE, stderr=sp.PIPE,
+                     '--name', '(^| - )Jetto$'], timeout=4, stdout=sp.PIPE, stderr=sp.PIPE,
                     env=settings['env'], cwd=settings['cwd'], stdin=sp.DEVNULL)
     if result.returncode == 1 and not result.stdout and not result.stderr:
         return False
@@ -71,7 +71,7 @@ def mapped(pid, settings):
 
 
 def attached(settings):
-    data = Path(settings['env']['SAVRION_DATA'])
+    data = Path(settings['env']['JETTO_DATA'])
     sock = data / 'engine.sock'
     if not ((data / 'window.name').is_file() and sock.is_socket()):
         return False
@@ -98,7 +98,7 @@ def wait(child, settings, services, visible):
 
 
 def recover(folder, child, settings, services):
-    args = [folder / 'savrion', '--fake']
+    args = [folder / 'jetto', '--fake']
     wait(child, settings, services, False)
     sp.run([*args, '--tray'], check=True, timeout=10, **settings)
     wait(child, settings, services, False)
@@ -108,21 +108,21 @@ def recover(folder, child, settings, services):
 
 def first_open(folder, home):
     env = environment(home)
-    env['SAVRION_DATA'] = str(home / 'profile')
+    env['JETTO_DATA'] = str(home / 'profile')
     for key in ('HOME', 'XDG_RUNTIME_DIR', 'XDG_DATA_HOME', 'XDG_CACHE_HOME',
-                'XDG_CONFIG_HOME', 'TMPDIR', 'SAVRION_DATA'):
+                'XDG_CONFIG_HOME', 'TMPDIR', 'JETTO_DATA'):
         Path(env[key]).mkdir(mode=0o700)
     with ExitStack() as stack:
         env, display, bus = private_display(stack, home, env)
         settings = dict(stdout=sp.DEVNULL, **options(home, env))
-        child = sp.Popen([folder / 'savrion', '--fake', '--tray'], **settings)
+        child = sp.Popen([folder / 'jetto', '--fake', '--tray'], **settings)
         try:
             recover(folder, child, settings, (display, bus))
             log = home / 'profile' / 'engine.log'
             require(not log.exists() or not log.stat().st_size, 'Engine reported a startup error.')
         finally:
             stop(child)
-            sp.run([folder / 'savrion-engine', '--stop'], timeout=30, check=True, **settings)
+            sp.run([folder / 'jetto-engine', '--stop'], timeout=30, check=True, **settings)
 
 
 def main(args):

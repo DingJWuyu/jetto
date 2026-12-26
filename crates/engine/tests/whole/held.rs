@@ -1,4 +1,4 @@
-//! What Savrion moved away before a command deleted it belongs to the user, also when the task and the project are gone.
+//! What Jetto moved away before a command deleted it belongs to the user, also when the task and the project are gone.
 
 use crate::away::{films, held, run};
 use crate::window::*;

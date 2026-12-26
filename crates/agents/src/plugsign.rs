@@ -37,7 +37,7 @@ pub async fn plug_sign_in(
         match agent {
             AgentKind::Claude => claude::sign_in_to(plugs, name, env, &mut heard).await,
             AgentKind::Codex => codex::sign_in_to(plugs, name, env, &mut heard).await,
-            _ => Err(no("Savrion can’t sign this agent in to a service.")),
+            _ => Err(no("Jetto can’t sign this agent in to a service.")),
         }
     };
     tokio::select! {
@@ -125,7 +125,7 @@ fn page(url: &str) -> Result<String, Problem> {
     match fine && url.len() <= 8192 && !url.contains(odd) {
         true => Ok(url.into()),
         false => Err(no(
-            "The service gave an address that isn’t safe to open, so Savrion didn’t.",
+            "The service gave an address that isn’t safe to open, so Jetto didn’t.",
         )),
     }
 }

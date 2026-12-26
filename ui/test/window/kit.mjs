@@ -1,4 +1,4 @@
-// The real window of Savrion, off screen and with the test agent. `node test/window/browser.mjs [folder with savrion.exe]`.
+// The real window of Jetto, off screen and with the test agent. `node test/window/browser.mjs [folder with jetto.exe]`.
 // It works on a copy of the two programs, so that a build can go on meanwhile, and ends only what it started.
 // On Windows it talks to WebView2 over its debugging port. Mac and Linux (webkit.mjs) only on a hosted runner: there the window
 // is on the screen of that machine, because WebKit draws nothing in a window that nobody can see.
@@ -91,23 +91,23 @@ export async function cdp(port, ok = () => true) {
 /// are when the window never came.
 export async function withWindow(web, use, env = {}, seed, { programs = from, lost } = {}) {
   if (!windows && !hosted) throw new Error('On Mac and Linux this only runs on a machine of GitHub, because the window is seen there')
-  const top = mkdtempSync(join(tmpdir(), 'savrion-window-')), data = join(top, 'data'), bin = join(top, 'bin')
+  const top = mkdtempSync(join(tmpdir(), 'jetto-window-')), data = join(top, 'data'), bin = join(top, 'bin')
   mkdirSync(data, { mode: 0o700 }); mkdirSync(bin)
   if (seed) env = { ...env, ...(await seed({ data, top, bin })) }
   // Never inherit a caller's WebView2 data. The launcher regression uses only our temporary main profile.
   const childEnv = { ...process.env }
   for (const key of Object.keys(childEnv)) if (key.toUpperCase() === 'WEBVIEW2_USER_DATA_FOLDER') delete childEnv[key]
-  if (process.env.SAVRION_TEST_SHARED_PROFILE === '1') env = { ...env, WEBVIEW2_USER_DATA_FOLDER: join(data, 'webview') }
-  // `SAVRION_POS: undefined` is an ordinary start, with everything that shows on a screen.
-  if ('SAVRION_POS' in env && !env.SAVRION_POS && !hosted) throw new Error('A window that is seen is only for a machine of GitHub')
-  const names = ['savrion' + exe, 'savrion-engine' + exe], put = (folder) => { for (const f of names) { rmSync(join(bin, f), { force: true }); copyFileSync(join(folder, f), join(bin, f)); chmodSync(join(bin, f), 0o755) } }
+  if (process.env.JETTO_TEST_SHARED_PROFILE === '1') env = { ...env, WEBVIEW2_USER_DATA_FOLDER: join(data, 'webview') }
+  // `JETTO_POS: undefined` is an ordinary start, with everything that shows on a screen.
+  if ('JETTO_POS' in env && !env.JETTO_POS && !hosted) throw new Error('A window that is seen is only for a machine of GitHub')
+  const names = ['jetto' + exe, 'jetto-engine' + exe], put = (folder) => { for (const f of names) { rmSync(join(bin, f), { force: true }); copyFileSync(join(folder, f), join(bin, f)); chmodSync(join(bin, f), 0o755) } }
   put(programs)
   const heard = [], server = createServer((q, a) => {
     const url = new URL(q.url, 'http://x'); heard.push(q.method + ' ' + q.url)
     let body = ''; q.on('data', (d) => (body += d)); q.on('end', () => { const r = web(url, q, a, body); if (r !== undefined) a.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }).end(r) })
   })
   await new Promise((r) => server.listen(0, '127.0.0.1', r))
-  const said = join(top, 'window.txt'), all = { ...childEnv, SAVRION_DATA: data, SAVRION_POS: windows ? '-6000,60' : process.platform === 'darwin' ? '0,40' : '20,20', SAVRION_FAKE_SPEED: '20', WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: '--remote-debugging-port=0', GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: join(top, 'none'), ...(process.platform === 'darwin' && { SAVRION_DRIVE_STORE: randomUUID() }), ...env }
+  const said = join(top, 'window.txt'), all = { ...childEnv, JETTO_DATA: data, JETTO_POS: windows ? '-6000,60' : process.platform === 'darwin' ? '0,40' : '20,20', JETTO_FAKE_SPEED: '20', WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: '--remote-debugging-port=0', GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: join(top, 'none'), ...(process.platform === 'darwin' && { JETTO_DRIVE_STORE: randomUUID() }), ...env }
   const logs = { 'window.txt': said, 'engine.log': join(data, 'engine.log'), 'outside.txt': join(data, 'outside.txt') }
   let p = null, own = null // `own`: the window itself. On Linux `p` is the program that drives it.
   const start = () => { const fd = openSync(said, 'a'); try { return spawn(join(bin, names[0]), ['--fake'], { stdio: ['ignore', 'ignore', fd], windowsHide: true, env: all }) } finally { closeSync(fd) } }

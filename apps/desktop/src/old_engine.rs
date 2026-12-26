@@ -1,4 +1,4 @@
-//! An engine of an older Savrion that still works when a newer window opens. The engine goes on without a window, so it can be
+//! An engine of an older Jetto that still works when a newer window opens. The engine goes on without a window, so it can be
 //! there after an update, or after the user put the new version in its place by hand. It would answer this window too, but it
 //! doesn't know what is new.
 //!
@@ -157,7 +157,7 @@ mod tests {
             {
                 use tokio::net::windows::named_pipe::ServerOptions;
                 let id = at.file_name().unwrap().to_string_lossy().into_owned();
-                let name = format!(r"\\.\pipe\savrion-test-{}-{id}", std::process::id());
+                let name = format!(r"\\.\pipe\jetto-test-{}-{id}", std::process::id());
                 std::fs::write(place::address(&at), format!("{name}\nsecret\n")).unwrap();
                 let mut next = ServerOptions::new().create(&name).unwrap();
                 tokio::spawn(async move {

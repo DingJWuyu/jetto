@@ -1,11 +1,11 @@
 //! Claude Code and Codex keep themselves up to date, unless the user turned that off.
 //!
-//! Once a day Savrion asks npm which version is the newest. When there is one, the agent's own command gets it
+//! Once a day Jetto asks npm which version is the newest. When there is one, the agent's own command gets it
 //! (`updates::change`), as after a click on Update, but only when nothing works with that agent on this computer, also not
-//! outside Savrion, and only when Savrion knows how it was installed. What can't be told is only said in Settings.
+//! outside Jetto, and only when Jetto knows how it was installed. What can't be told is only said in Settings.
 //!
 //! It happens while the engine runs. That is as long as a window is open or something works, and a minute after. The system
-//! gets no task for the time after that, so nothing stays behind when Savrion is uninstalled.
+//! gets no task for the time after that, so nothing stays behind when Jetto is uninstalled.
 
 use crate::engine::{Engine, blocking, disk};
 use crate::hub::lock;
@@ -165,7 +165,7 @@ pub fn start(e: &Arc<Engine>) {
             let why = match back {
                 Ok(false) => continue,
                 Ok(true) => format!(
-                    "The last update of {} was cut off, so Savrion put the old version back.",
+                    "The last update of {} was cut off, so Jetto put the old version back.",
                     agents::name(agent)
                 ),
                 Err(why) => lost(agent, &why),
@@ -177,7 +177,7 @@ pub fn start(e: &Arc<Engine>) {
     });
 }
 
-/// `SAVRION_AGENTS_EVERY`, in ms: the short clock of packaging/test-agent-updates.mjs, which runs with real agents on a clean
+/// `JETTO_AGENTS_EVERY`, in ms: the short clock of packaging/test-agent-updates.mjs, which runs with real agents on a clean
 /// computer. Only in an engine that is built for tests, as that one is: a released one keeps its own pace, whatever it's told.
 fn short_clock(for_tests: bool, said: Option<String>) -> Option<Duration> {
     let ms = said?.parse().ok().filter(|ms| *ms > 0)?;
@@ -185,8 +185,8 @@ fn short_clock(for_tests: bool, said: Option<String>) -> Option<Duration> {
 }
 
 async fn run(e: Arc<Engine>) {
-    // A pretend Savrion asks nobody. A test says itself which version is the newest.
-    let pretend = std::env::var("SAVRION_FAKE_NEWEST").ok();
+    // A pretend Jetto asks nobody. A test says itself which version is the newest.
+    let pretend = std::env::var("JETTO_FAKE_NEWEST").ok();
     if e.fake && pretend.is_none() {
         return;
     }
@@ -194,7 +194,7 @@ async fn run(e: Arc<Engine>) {
         true => Some(Duration::from_millis(200)),
         false => short_clock(
             cfg!(debug_assertions),
-            std::env::var("SAVRION_AGENTS_EVERY").ok(),
+            std::env::var("JETTO_AGENTS_EVERY").ok(),
         ),
     };
     let mut pause = quick.unwrap_or(FIRST);
@@ -271,20 +271,20 @@ async fn one(e: &Arc<Engine>, agent: AgentKind, version: &str) -> bool {
     };
     let Some(parts) = parts else {
         let why = format!(
-            "{who} {version} isn’t the newest: {newest} is out. Savrion can’t tell how it was installed, so update it the way you installed it."
+            "{who} {version} isn’t the newest: {newest} is out. Jetto can’t tell how it was installed, so update it the way you installed it."
         );
         trouble(e, agent, Some(why));
         return false;
     };
     if says_no(e, agent) {
         let why = format!(
-            "{who} {version} isn’t the newest: {newest} is out. Its own settings turn automatic updates off, so Savrion leaves it."
+            "{who} {version} isn’t the newest: {newest} is out. Its own settings turn automatic updates off, so Jetto leaves it."
         );
         trouble(e, agent, Some(why));
         return false;
     }
     let command = match e.fake {
-        true => std::env::var("SAVRION_FAKE_OLD").ok(),
+        true => std::env::var("JETTO_FAKE_OLD").ok(),
         false => agents::update::command(agent).map(Into::into),
     };
     let Some(command) = command else {
@@ -329,7 +329,7 @@ async fn update(
         Ok(done) => done,
         Err(p) => {
             let why = format!(
-                "{who} stays on {version}: Savrion couldn’t keep a copy of it first. {} It tries again tomorrow.",
+                "{who} stays on {version}: Jetto couldn’t keep a copy of it first. {} It tries again tomorrow.",
                 p.text
             );
             return trouble(e, agent, Some(why));
@@ -360,13 +360,13 @@ async fn update(
         }
         Some(ended) => because(&ran.output).map_or(ended, Into::into),
     };
-    let why = format!("{who} stays on {version}. {why} Savrion tries again tomorrow.");
+    let why = format!("{who} stays on {version}. {why} Jetto tries again tomorrow.");
     trouble(e, agent, Some(why));
 }
 
 fn lost(agent: AgentKind, why: &str) -> String {
     format!(
-        "{} may not work now: its update failed, and Savrion couldn’t put the old version back. It tries again when Savrion starts. If that doesn’t help, install it again. ({why})",
+        "{} may not work now: its update failed, and Jetto couldn’t put the old version back. It tries again when Jetto starts. If that doesn’t help, install it again. ({why})",
         agents::name(agent)
     )
 }
@@ -451,9 +451,9 @@ fn codex_says_no(config: &str) -> bool {
         == Some(false)
 }
 
-/// The program of the pretend Claude is one file. `SAVRION_FAKE_INSTALL`: it was installed in a way that nobody knows.
+/// The program of the pretend Claude is one file. `JETTO_FAKE_INSTALL`: it was installed in a way that nobody knows.
 fn pretend_parts(e: &Engine) -> Option<Parts> {
-    let odd = std::env::var_os("SAVRION_FAKE_INSTALL").is_some();
+    let odd = std::env::var_os("JETTO_FAKE_INSTALL").is_some();
     (!odd).then(|| Parts {
         links: vec![],
         whole: vec![e.data.join("updated")],

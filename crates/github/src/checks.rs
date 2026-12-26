@@ -19,7 +19,7 @@ pub enum Ready {
 
 /// GitHub never gives more at once.
 const ASK: &str =
-    "query SavrionChecks($owner: String!, $name: String!, $number: Int!, $checks: String, $suites: String) {
+    "query JettoChecks($owner: String!, $name: String!, $number: Int!, $checks: String, $suites: String) {
   repository(owner: $owner, name: $name) { pullRequest(number: $number) {
     state isDraft headRefOid baseRefName mergeable mergeStateStatus
     baseRef { refUpdateRule { requiredStatusCheckContexts }
@@ -163,7 +163,7 @@ fn judge(p: &Value, state: &Value, ci: &[Ci], suites: &[Value], whole: bool) -> 
     }
     let rules = &base["rules"];
     if !whole || rules["totalCount"].as_u64().is_some_and(|n| n as usize > all(&rules["nodes"]).count()) {
-        return wait("GitHub didn't tell all checks. Savrion asks again.".into());
+        return wait("GitHub didn't tell all checks. Jetto asks again.".into());
     }
     match state.as_str() {
         Some("SUCCESS") => {}

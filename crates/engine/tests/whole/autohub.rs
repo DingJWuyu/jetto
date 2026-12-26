@@ -79,9 +79,9 @@ impl Both {
 
     fn start(&self, more: &[(&str, &str)]) -> Engine {
         let mut c = self.hub.p.command("50", &["--fake"]);
-        c.env("SAVRION_GH", gh())
+        c.env("JETTO_GH", gh())
             .env("PRETEND_GH_DIR", self.hub.dir());
-        c.env("SAVRION_FAKE_CLOCK", self.d.file())
+        c.env("JETTO_FAKE_CLOCK", self.d.file())
             .envs(more.iter().copied());
         Engine(c.spawn().unwrap())
     }
@@ -242,7 +242,7 @@ async fn a_new_issue_starts_one_run_also_after_a_restart() {
     b.pool.tell(&b.hub);
     b.later(2);
     w.quiet(&id, 2).await;
-    // One question each time, and GitHub hears what Savrion has already.
+    // One question each time, and GitHub hears what Jetto has already.
     let (looks, again) = b.looks();
     assert!(looks <= 9 && again >= looks - 2, "{looks} {again}");
     assert!(b.posts().is_empty());
@@ -431,7 +431,7 @@ async fn a_review_on_my_pull_request_starts_it_and_my_own_words_dont() {
     b.pool.add(420, "mira", None, &ago(2900))["pull_request"] = json!({});
     b.pool.tell(&b.hub);
     b.hub.edit(|all| {
-        all["graphql SavrionPull"]["body"]["data"]["repository"]["pullRequest"]["author"]["login"] =
+        all["graphql JettoPull"]["body"]["data"]["repository"]["pullRequest"]["author"]["login"] =
             json!("sam")
     });
     let _engine = b.start(&[]);
@@ -597,7 +597,7 @@ async fn it_asks_less_on_the_battery_and_after_errors() {
     let mut b = Both::new();
     let power = b.hub.dir().join("power");
     std::fs::write(&power, "battery").unwrap();
-    let _engine = b.start(&[("SAVRION_FAKE_POWER", power.to_str().unwrap())]);
+    let _engine = b.start(&[("JETTO_FAKE_POWER", power.to_str().unwrap())]);
     let mut w = b.hub.p.window().await;
     let project = w.add_project(&b.hub.p.project()).await;
     let p = AutoPlan {

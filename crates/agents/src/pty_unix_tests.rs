@@ -21,7 +21,7 @@ fn dimensions(fd: i32) -> (u16, u16) {
 #[test]
 #[ignore = "Only runs as the private terminal fixture"]
 fn terminal_fixture() {
-    let Ok(mode) = std::env::var("SAVRION_PTY_FIXTURE") else {
+    let Ok(mode) = std::env::var("JETTO_PTY_FIXTURE") else {
         return;
     };
     #[cfg(target_os = "linux")]
@@ -120,7 +120,7 @@ fn terminal_fixture() {
 fn fixture_command(mode: &str) -> tokio::process::Command {
     let mut command = crate::job::command_for_session(std::env::current_exe().unwrap());
     let cmd = command.as_std_mut();
-    cmd.env_clear().env("SAVRION_PTY_FIXTURE", mode).args([
+    cmd.env_clear().env("JETTO_PTY_FIXTURE", mode).args([
         "--exact",
         "pty::unix::tests::terminal_fixture",
         "--ignored",

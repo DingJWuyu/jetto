@@ -8,7 +8,7 @@ use protocol::AgentKind;
 use std::path::Path;
 use tokio::sync::Notify;
 
-/// The program's own way, from its documentation. None: Savrion doesn't know one.
+/// The program's own way, from its documentation. None: Jetto doesn't know one.
 pub fn command(kind: AgentKind) -> Option<&'static str> {
     let known = crate::OLDEST.iter().find(|(k, ..)| *k == kind)?;
     Some(known.2)
@@ -47,7 +47,7 @@ pub fn newer(a: &str, b: &str) -> bool {
 pub async fn run(folder: &Path, line: &str, stop: &Notify) -> Ran {
     computer::refresh();
     crate::ready().await;
-    // Also where installers put their commands without telling PATH, because Savrion finds an agent there too.
+    // Also where installers put their commands without telling PATH, because Jetto finds an agent there too.
     let mut path = computer::folders();
     for f in installed::folders() {
         if !path.contains(&f) {

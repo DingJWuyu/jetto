@@ -73,7 +73,7 @@ export function plugsDemo({ brought, on, wait, no, long, changes, world }: Needs
       case 'plugins.read': if (fails) { fails = false; return no('The settings of Claude Code and Codex can’t be read now.') } return page(r.args.project)
       case 'plugins.switch': {
         await wait(160)
-        if (stuck) { stuck = false; return no('Savrion couldn’t save the choice, because the disk is full. Make some room and try again.') }
+        if (stuck) { stuck = false; return no('Jetto couldn’t save the choice, because the disk is full. Make some room and try again.') }
         const { id, project, on } = r.args, p = [...list, ...own].find((p) => p.id === id)!
         if (project) { const m = here.get(project) ?? new Map<string, boolean>(); if (on === null || on === p.everywhere) m.delete(id); else m.set(id, on); here.set(project, m) } else p.everywhere = !!on
         menu(); return page(project)
@@ -102,7 +102,7 @@ export function plugsDemo({ brought, on, wait, no, long, changes, world }: Needs
       case 'plugins.add': {
         const { text, name, agents, write, project } = r.args, p = plan(text, name), id = `server:${name.toLowerCase()}`
         await wait(200); if (list.some((x) => x.id === id)) return no(`Claude Code already has one with the name ${name}. Choose another name.`)
-        list.unshift(plug(id, name, p.online ? `Online, at ${p.source}` : 'Runs a program on this computer', agents.map((a) => of(a, { is: write ? 'written' : 'savrion' }, { runs: p.runs })), { added: true, everywhere: !project })); if (project) here.set(project, new Map([...(here.get(project) ?? []), [id, true]]))
+        list.unshift(plug(id, name, p.online ? `Online, at ${p.source}` : 'Runs a program on this computer', agents.map((a) => of(a, { is: write ? 'written' : 'jetto' }, { runs: p.runs })), { added: true, everywhere: !project })); if (project) here.set(project, new Map([...(here.get(project) ?? []), [id, true]]))
         return page(project)
       }
       case 'skills.look': return { is: 'skill_plan', plan: await skills.look(r.args.from) }

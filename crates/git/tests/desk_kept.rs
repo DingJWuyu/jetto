@@ -158,7 +158,7 @@ fn a_file_outside_the_folder_comes_back_too() {
     assert_eq!(read_text(&out, "list.txt"), "mine again\n");
 }
 
-/// A step that Savrion didn't see begin: then nobody may say that the file is new.
+/// A step that Jetto didn't see begin: then nobody may say that the file is new.
 #[test]
 fn a_file_outside_that_was_there_already_is_never_deleted() {
     let w = World::documents();
@@ -268,7 +268,7 @@ fn thousands_of_files_that_the_project_leaves_out_are_one_line() {
     assert!(d.no_undo.len() == 1 && d.no_undo[0].why.starts_with("2100 files"), "{:?}", d.no_undo);
 }
 
-/// The disk of Savrion's own folder doesn't take it. Then nobody may think that there is a copy.
+/// The disk of Jetto's own folder doesn't take it. Then nobody may think that there is a copy.
 #[test]
 fn when_no_copy_can_be_made_it_says_so() {
     let r = Room::new(World::documents());

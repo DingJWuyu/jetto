@@ -3,7 +3,7 @@
 use super::*;
 
 types! {
-/// Kept by Savrion and never in the project or the copy. Only an answer of the user makes one, and it covers exactly what
+/// Kept by Jetto and never in the project or the copy. Only an answer of the user makes one, and it covers exactly what
 /// that question showed: the same command in the same folder, as long as the files that decide what it does stay the same.
 pub struct AllowRule {
     pub id: Id, pub project: Id,

@@ -1,5 +1,5 @@
 //! An agent that works somewhere else: on another computer of the user, in WSL, or in the cloud of its maker. How to get
-//! to a computer is in `crates/computer/src/reach.rs`. What Savrion knows of files and links only counts here, so nothing
+//! to a computer is in `crates/computer/src/reach.rs`. What Jetto knows of files and links only counts here, so nothing
 //! of an agent there is ever looked up on this computer: its steps have no `file`, and a path is judged by its name.
 
 use crate::job::{Job, command};
@@ -54,7 +54,7 @@ pub async fn start_at(kind: AgentKind, how: Start, spot: Spot) -> Result<Session
             None,
         )),
         (_, Spot::Cloud { .. }) => Err(other(
-            "Savrion can't start this agent in the cloud. It can with Codex.",
+            "Jetto can't start this agent in the cloud. It can with Codex.",
             None,
         )),
     }
@@ -73,11 +73,11 @@ pub fn words(name: &str, why: Why) -> String {
         ),
         Why::OtherKey => format!(
             "{name} has another key than before. That happens when it was installed again, but also when something sits \
-             in between. Savrion doesn't connect until you looked at it in a terminal."
+             in between. Jetto doesn't connect until you looked at it in a terminal."
         ),
         Why::WantsKey => format!(
             "{name} asks for a key or a password that ssh can't give by itself. Set up a key for it, or add your key to \
-             ssh-agent, and then check again. Savrion never asks for it."
+             ssh-agent, and then check again. Jetto never asks for it."
         ),
         Why::NoName => format!(
             "There is no computer with the address of {name}. Look at the address in Settings, Agents and models, Other computers."
@@ -87,9 +87,9 @@ pub fn words(name: &str, why: Why) -> String {
         }
         Why::HungUp => format!("{name} ended the connection. Try it again in a moment."),
         Why::NoShell => format!(
-            "{name} seems to run Windows. Savrion can work there through WSL on that computer, or on Linux and Mac."
+            "{name} seems to run Windows. Jetto can work there through WSL on that computer, or on Linux and Mac."
         ),
-        Why::Unknown => format!("Savrion can't connect to {name}."),
+        Why::Unknown => format!("Jetto can't connect to {name}."),
     }
 }
 
@@ -133,7 +133,7 @@ fn dial(way: &Way, name: &str, program: Option<&Path>) -> Result<Line, (Why, Pro
     })?;
     let mut c = command(program);
     c.args(way.args())
-        // A window that asks for a password would come from `ssh`, and nobody expects one from Savrion.
+        // A window that asks for a password would come from `ssh`, and nobody expects one from Jetto.
         .env("SSH_ASKPASS_REQUIRE", "never")
         .env_remove("SSH_ASKPASS")
         .env("WSL_UTF8", "1")
@@ -143,7 +143,7 @@ fn dial(way: &Way, name: &str, program: Option<&Path>) -> Result<Line, (Why, Pro
         .stderr(Stdio::piped());
     let failed = |e: std::io::Error| {
         cannot(
-            format!("Savrion can't connect to {name}."),
+            format!("Jetto can't connect to {name}."),
             Some(e.to_string()),
         )
     };
@@ -343,7 +343,7 @@ pub async fn folders(
     let line = reach::list(folder).ok_or_else(too_long)?;
     let (_, rest) = ask(way, name, program, line).await.map_err(|(_, p)| p)?;
     reach::folders(&rest)
-        .ok_or_else(|| other(&format!("Savrion can't read the folders on {name}."), None))
+        .ok_or_else(|| other(&format!("Jetto can't read the folders on {name}."), None))
 }
 
 /// The Linuxes of WSL 2 on this computer. Empty on anything but Windows, and without WSL.

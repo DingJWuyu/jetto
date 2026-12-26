@@ -5,27 +5,27 @@ static class StandIn {
   static int Main(string[] args) {
     // Like the engine: it stops when `idle` exists, which stands for "no agent works". Otherwise it says why not.
     if (args.Length == 1 && args[0] == "--stop") {
-      string at = Environment.GetEnvironmentVariable("SAVRION_DATA");
+      string at = Environment.GetEnvironmentVariable("JETTO_DATA");
       if (!File.Exists(Path.Combine(at, "idle"))) { Console.Write("\u201cfix it\u201d is still working."); return 1; }
       File.WriteAllText(Path.Combine(at, "stopped"), "");
       return 0;
     }
     // What was moved aside before a delete. `stuck` stands for a file that another program has open.
     if (args.Length == 1 && args[0].StartsWith("--held")) {
-      string aside = Path.Combine(Environment.GetEnvironmentVariable("SAVRION_DATA"), "aside");
+      string aside = Path.Combine(Environment.GetEnvironmentVariable("JETTO_DATA"), "aside");
       if (args[0] == "--held") { Console.Write("1 thing, 4 KB"); return 0; }
       if (File.Exists(Path.Combine(aside, "stuck"))) return 1;
       Directory.Delete(aside, true); return 0;
     }
-    // The line that starts Savrion with Windows goes. In a test that is a file.
+    // The line that starts Jetto with Windows goes. In a test that is a file.
     if (args.Length == 1 && args[0] == "--uninstall") {
       // An inherited test position would make startup::kept skip the real startup entry.
-      if (Environment.GetEnvironmentVariable("SAVRION_POS") != null) return 7;
-      File.Delete(Path.Combine(Environment.GetEnvironmentVariable("SAVRION_DATA"), "startup.txt")); return 0;
+      if (Environment.GetEnvironmentVariable("JETTO_POS") != null) return 7;
+      File.Delete(Path.Combine(Environment.GetEnvironmentVariable("JETTO_DATA"), "startup.txt")); return 0;
     }
-    // Setup starts Savrion again.
+    // Setup starts Jetto again.
     if (args.Length > 0 && args[0] == "--fake") {
-      File.WriteAllText(Path.Combine(Environment.GetEnvironmentVariable("SAVRION_DATA"), "began"), string.Join(" ", args)); return 0;
+      File.WriteAllText(Path.Combine(Environment.GetEnvironmentVariable("JETTO_DATA"), "began"), string.Join(" ", args)); return 0;
     }
     // Holds a file so that nobody else can change it, until `busy` is gone.
     if (args[0] == "--hold") {

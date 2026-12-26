@@ -221,7 +221,7 @@ pub fn refused() -> Value {
 pub fn not_shown(server: &str) -> Body {
     let server = crate::one_line(server);
     let text = format!(
-        "The tool “{server}” asked something that Savrion can’t show, so it got no answer. What it was doing may have failed."
+        "The tool “{server}” asked something that Jetto can’t show, so it got no answer. What it was doing may have failed."
     );
     Body::Note { text }
 }

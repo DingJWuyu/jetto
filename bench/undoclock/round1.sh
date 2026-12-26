@@ -37,17 +37,17 @@ clock)
   sudo timedatectl set-ntp true || true
   ;;
 down)
-  export SAVRION_DOWN="$PWD/out/down"
-  mkdir -p "$SAVRION_DOWN"
+  export JETTO_DOWN="$PWD/out/down"
+  mkdir -p "$JETTO_DOWN"
   one make --test down
   git fetch --depth=1 origin tag v0.1.2
-  git worktree add --detach ../savrion-old v0.1.2
-  cp crates/git/tests/down.rs ../savrion-old/crates/git/tests/down.rs
-  cd ../savrion-old
+  git worktree add --detach ../jetto-old v0.1.2
+  cp crates/git/tests/down.rs ../jetto-old/crates/git/tests/down.rs
+  cd ../jetto-old
   one older --test down
   cd - >/dev/null
   one newer --test down
-  rm -rf "$SAVRION_DOWN"
+  rm -rf "$JETTO_DOWN"
   ;;
 engine)
   part cargo build --locked -p agents --examples

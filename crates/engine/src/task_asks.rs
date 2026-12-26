@@ -194,7 +194,7 @@ async fn pictures_of_a_step_are_files_of_the_task() {
     assert_eq!(*of, step);
     assert!(why.as_ref().unwrap().starts_with("1 picture isn't shown"));
     assert_eq!(std::fs::read(&files[0]).unwrap(), png);
-    // Nothing of it stands in the chat file, and a Savrion that doesn't know this event shows a grey line.
+    // Nothing of it stands in the chat file, and a Jetto that doesn't know this event shows a grey line.
     let line = serde_json::to_string(&all.last()).unwrap();
     assert!(
         line.len() < 1000 && line.contains("\"type\":\"pictures\""),

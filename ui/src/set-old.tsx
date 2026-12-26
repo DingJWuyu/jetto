@@ -3,7 +3,7 @@ import './set-old.css'
 import { tell, useOnce } from './ask'
 import { firstMode } from './first'
 import { FirstMode } from './firstmode'
-import { AgentLogo, Savrion, B, count, Icon, Mark } from './kit/kit'
+import { AgentLogo, Jetto, B, count, Icon, Mark } from './kit/kit'
 import { Planet } from './kit/planet'
 import { dayOf } from './later'
 import { Block, More } from './setkit'
@@ -74,7 +74,7 @@ export function OldPage() {
       {picks.open.length > 0 && <><div className="ln old-mode"><span className="ln-t"><b>Their tasks start on</b></span><FirstMode value={setting} set={set} /></div><div className="old-a"><B k="pri" h={34} off={busy || !picks.on.length} onClick={() => once(async () => { if (await bring(picks.on, setting)) await look() })}>{busy ? 'Bringing them over' : bringWords(picks.on)}</B></div></>}
       {left > 0 && <p className="old-s old-left" role="status"><Mark s="work" />{`${count(left, 'chat')} still to copy. You can open them all already.`}</p>}
     </Block> : <Block t="Projects"><p className="old-w">No chats of Claude Code or Codex on this computer.</p></Block>}
-    <p className="old-s old-note">Savrion only copies. Your chats over there stay as they are.</p>
+    <p className="old-s old-note">Jetto only copies. Your chats over there stay as they are.</p>
     <More t="More about copying">
       {leftOut(old) && <p>{leftOut(old)}</p>}
       <p>Sign-ins and settings don’t come along. You can go on with a chat here, with the same agent. Claude Code normally deletes a chat after 30 days. A copy here stays.</p>
@@ -100,13 +100,13 @@ export function Welcome({ mode, setting, done }: { mode: ReactNode; setting: Set
     <div className="sky low" aria-hidden><div><Planet id="hello" w={3600} h={420} top={choose ? 330 : 240} R={1500} k={2} light={isLight()} /></div></div>
     {choose && old ? <div className="hello-in pick"><h1>Choose what to bring</h1><p>Chats are copied. Over there everything stays as it is.</p>{mode}<List old={old} picks={picks} />
       <div className="old-a"><button ref={main} type="button" className="b pri" style={{ height: '34rem' }} aria-disabled={busy || !picks.on.length || undefined} onClick={() => { if (!busy && picks.on.length) take(picks.on) }}>{busy ? 'Bringing them over' : bringWords(picks.on)}</button><B k="gho" h={34} off={busy} onClick={() => setChoose(false)}>Back</B></div></div>
-      : <div className="hello-in"><Savrion z={46} />
+      : <div className="hello-in"><Jetto z={46} />
         {!old ? <><h1>Looking for your projects</h1><p className="old-w" role="status"><Mark s="work" />Chats of Claude Code and Codex on this computer</p></> : <>
           <h1>We found {list.length === 1 && few.length ? few[0] : count(list.length, 'project')}</h1><p>{list.length > 1 ? `${names3}, with ` : 'with '}{count(sum(list, chatsOf), 'chat')}</p>
           <div className="hello-f">{old.programs.filter((a) => list.some((o) => o[a as 'claude' | 'codex'])).map((a) => <span key={a}><AgentLogo a={a} z={16} />{names[a]}</span>)}</div>
           {mode}
           <div className="old-a"><button ref={main} type="button" className="b pri" style={{ height: '36rem' }} aria-disabled={busy || undefined} onClick={() => { if (!busy) take(list) }}>{busy ? 'Bringing them over' : list.length === 1 ? 'Bring it over' : 'Bring them over'}</button><B h={36} off={busy} onClick={() => setChoose(true)}>Choose what</B></div>
-          <small>Savrion only copies. Nothing is sent, and your other apps stay as they are.</small></>}
+          <small>Jetto only copies. Nothing is sent, and your other apps stay as they are.</small></>}
         <div className="hello-e"><B k="gho" h={32} off={busy} onClick={() => done()}>Start empty</B></div></div>}
   </div>
 }

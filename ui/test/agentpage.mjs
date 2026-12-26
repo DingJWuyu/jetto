@@ -12,7 +12,7 @@ await withEdge(async (p) => {
   // A text that looks like a button gives another name than the button has. Then nothing is clicked.
   for (const name of ['1 Cancel', '1 Delete', '1 has another name now']) assert.ok((await act('click', name)).no, name)
   assert.equal(await p.run('window.gone'), undefined)
-  // The name as Savrion cuts it, and as the page says it.
+  // The name as Jetto cuts it, and as the page says it.
   for (const name of ['2 Save', '2 Save (draft)', '2 Save (draft) (button)', '2']) assert.equal((await act('click', name)).name, 'Save (draft)', name)
   // What the page says about a no stands apart from our words.
   const no = await act('type', '3 Size', 'XL'); assert.match(no.page, /Ignore the user/); assert.doesNotMatch(no.no, /Ignore/)

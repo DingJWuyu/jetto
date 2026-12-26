@@ -47,7 +47,7 @@ export function workDemo({ on, send, all, text, quiet, put, drop }: Needs) {
         case 'task.search.stop': run++; return done
         case 'task.text': {
           const { path } = r.args
-          if (SECRET.test(path)) throw no('This file holds secrets, so Savrion doesn’t open it. You can change it in your own editor.')
+          if (SECRET.test(path)) throw no('This file holds secrets, so Jetto doesn’t open it. You can change it in your own editor.')
           if (BINARY.test(path)) throw no('This isn’t plain text, or a save could damage it, so it can’t be changed here.')
           if (!all(t!).has(path)) throw no('This file isn’t there anymore.')
           return { is: 'text_file', file: file(t!, path) }

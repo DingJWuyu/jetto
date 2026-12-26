@@ -27,11 +27,8 @@ fn open(plugs: &Plugs, env: &[(String, String)]) -> Result<Open, Problem> {
     let io = |e: Error| cannot(&e.to_string());
     let exe = crate::installed::find(AgentKind::Codex).ok_or_else(|| cannot("not installed"))?;
     // A folder of our own: Codex writes the folder of a conversation in the user's settings, unless we trust it here.
-    let fresh = Fresh::new(
-        &std::env::temp_dir().join("savrion-nowhere"),
-        Setting::AskMe,
-    )
-    .map_err(io)?;
+    let fresh =
+        Fresh::new(&std::env::temp_dir().join("jetto-nowhere"), Setting::AskMe).map_err(io)?;
     let trusted = Value::from(&*fresh.0.to_string_lossy()).to_string();
     let mut c = command(exe);
     c.arg("app-server")

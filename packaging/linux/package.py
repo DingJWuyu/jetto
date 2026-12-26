@@ -103,8 +103,8 @@ def check_ui(root, reviewed):
 
 
 # What goes into the package, and the workspace members it comes from.
-PROGRAMS = ('savrion', 'savrion-engine', 'savrion-dictation')
-MEMBERS = ['dictation', 'engine', 'savrion']
+PROGRAMS = ('jetto', 'jetto-engine', 'jetto-dictation')
+MEMBERS = ['dictation', 'engine', 'jetto']
 
 
 def dependencies(graph, reviewed):
@@ -200,7 +200,7 @@ def notices(root, graph, reviewed):
         if package['name'] != name or package['version'] != version:
             raise ValueError(f'Wrong UI dependency: {name}')
         entries.append((name, version, license_id, folder))
-    sections = ['Savrion uses the components below. See LICENSE.txt for Savrion itself.',
+    sections = ['Jetto uses the components below. See LICENSE.txt for Jetto itself.',
                 text(packaging / 'notices.txt')]
     for name, version, license_id, folder in sorted(entries):
         label = f'{name} {version} {license_id}'
@@ -258,14 +258,14 @@ def package(root, binaries, metadata, destination):
             raise ValueError(f'{one.name} and {other.name} are identical')
     icon = regular(root / 'apps/desktop/icons/icon.png').read_bytes()
     if not valid_icon(icon):
-        raise ValueError('Expected the complete 256 pixel RGBA Savrion PNG')
+        raise ValueError('Expected the complete 256 pixel RGBA Jetto PNG')
     license_file = regular(root / 'LICENSE')
     list_file = root / 'THIRD_PARTY.md'
     third_party = notices(root, json.loads(text(metadata)), inventory(text(list_file)))
-    entry = ('[Desktop Entry]\nType=Application\nName=Savrion\nComment=Work with coding agents\n'
-             f'Exec="{path}/savrion"\nIcon={path}/savrion.png\nTerminal=false\nCategories=Development;\n')
+    entry = ('[Desktop Entry]\nType=Application\nName=Jetto\nComment=Work with coding agents\n'
+             f'Exec="{path}/jetto"\nIcon={path}/jetto.png\nTerminal=false\nCategories=Development;\n')
     out.mkdir(mode=0o700)
-    (out / 'savrion.png').write_bytes(icon)
+    (out / 'jetto.png').write_bytes(icon)
     for source, name in [(license_file, 'LICENSE.txt'), (list_file, 'THIRD_PARTY.md')]:
         shutil.copyfile(source, out / name)
     (out / 'third-party.txt').write_text(third_party, encoding='utf8', newline='\n')
@@ -273,7 +273,7 @@ def package(root, binaries, metadata, destination):
         target = out / program.name
         shutil.copyfile(program, target)
         target.chmod(0o755)
-    (out / 'dev.savrion.desktop').write_text(entry, encoding='utf8', newline='\n')
+    (out / 'dev.jetto.desktop').write_text(entry, encoding='utf8', newline='\n')
     return out
 
 

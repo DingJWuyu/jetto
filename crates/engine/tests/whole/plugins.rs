@@ -16,8 +16,8 @@ fn save(p: &Place, file: &str, text: &str) {
 
 fn start(p: &Place) -> Engine {
     let mut c = p.command("50", &["--fake"]);
-    c.env("SAVRION_PLUGS_CLAUDE", home(p, "claude"))
-        .env("SAVRION_PLUGS_CODEX", home(p, "codex"));
+    c.env("JETTO_PLUGS_CLAUDE", home(p, "claude"))
+        .env("JETTO_PLUGS_CODEX", home(p, "codex"));
     Engine(c.spawn().unwrap())
 }
 
@@ -142,7 +142,7 @@ async fn without_homes_of_its_own_a_test_sees_nothing() {
 }
 
 #[tokio::test]
-async fn a_skill_of_savrion_is_added_and_taken_out() {
+async fn a_skill_of_jetto_is_added_and_taken_out() {
     let p = Place::new();
     let _engine = start(&p);
     let mut w = p.window().await;

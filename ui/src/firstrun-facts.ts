@@ -17,7 +17,7 @@ export function standOf(a: AgentInfo): Stand {
   return a.signed_in === false ? 'signin' : 'ready'
 }
 
-/// There is one on this computer, but so old that Savrion can't start it: an old Claude Code from npm.
+/// There is one on this computer, but so old that Jetto can't start it: an old Claude Code from npm.
 export const outdated = (a: AgentInfo) => !a.found && !!a.old
 
 export const fullName = (k: AgentKind, fallback?: string) => (k === 'claude' ? 'Claude Code' : k === 'codex' ? 'Codex' : k === 'opencode' ? 'OpenCode' : fallback ?? k)
@@ -30,7 +30,7 @@ export const getIt: Partial<Record<AgentKind, { page?: string; command?: string;
   opencode: { command: 'npm i -g opencode-ai@latest', label: 'Copy the install command' },
 }
 
-/// What each one asks of you. True for the versions Savrion was tried with, as of December 2026.
+/// What each one asks of you. True for the versions Jetto was tried with, as of December 2026.
 export type Facts = { install: string; signin: string; models: string; pays: string; offline: string }
 const facts: Partial<Record<AgentKind, Facts>> = {
   claude: { install: `One command in ${onWindows() ? 'PowerShell' : 'a terminal'}, from Anthropic’s guide`, signin: 'Your Claude account, or an Anthropic API key', models: 'Opus, Sonnet and Haiku', pays: 'A paid Claude plan, or per use with a key', offline: 'Needs the internet' },
@@ -58,7 +58,7 @@ export function lineOf(a: AgentInfo, s = standOf(a), platform?: string): string 
     case 'signin': return a.kind === 'claude' ? 'Sign in with your Claude account. Your browser opens for it. The free plan doesn’t include Claude Code.' : a.kind === 'codex' ? 'Sign in with your ChatGPT account. Your browser opens for it.' : 'Sign in with its own program, then check again.'
     case 'install': return a.kind === 'codex' ? `Use your ChatGPT account. In the guide, ${guidePart(platform)}.` : outdated(a) ? 'The one on this computer is too old. Install or update Claude Code with Anthropic’s guide.' : a.kind === 'claude' ? 'Install it with Anthropic’s guide. You need a paid Claude plan or an API account.' : a.kind === 'opencode' ? 'Optional. For other AI companies, or models on this computer.' : 'Install it, then check again.'
     case 'silent': return 'It’s installed, but it didn’t answer. The first start can be slow.'
-    case 'trouble': return a.acp?.trouble ?? 'It didn’t answer when Savrion asked.'
+    case 'trouble': return a.acp?.trouble ?? 'It didn’t answer when Jetto asked.'
     case 'off': return 'Optional, for your own keys and models on this computer.'
   }
 }

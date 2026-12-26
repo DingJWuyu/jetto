@@ -50,7 +50,7 @@ function Tiles({ of, row, over, img, done }: { of: string; row?: boolean; over?:
   return <span ref={c} className={over ? 'mk-tiles over' : 'mk-tiles'} aria-hidden />
 }
 
-/// Whether it is still on its way, and how it looks so far. The engine knows: after Savrion closed halfway, nothing in the chat
+/// Whether it is still on its way, and how it looks so far. The engine knows: after Jetto closed halfway, nothing in the chat
 /// says so. It isn't asked while nobody can see it.
 function useMaking(m: MadeOf, at: string) {
   const going = !m.file && !m.trouble, box = useRef<HTMLElement>(null), seen = useRef(true), [cut, setCut] = useState(false), [draft, setDraft] = useState<string | null>(null)
@@ -77,7 +77,7 @@ function useMaking(m: MadeOf, at: string) {
     void look()
     return () => { on = false; clearTimeout(t) }
   }, [going, m.id, at])
-  return { going: going && !cut, box, draft, why: m.trouble ?? (cut ? 'Savrion closed before this was done.' : null) }
+  return { going: going && !cut, box, draft, why: m.trouble ?? (cut ? 'Jetto closed before this was done.' : null) }
 }
 
 const Stop = ({ m }: { m: MadeOf }) => <B k="gho" h={26} onClick={() => void tell({ cmd: 'connect.stop', args: { id: m.id } })}>Stop</B>

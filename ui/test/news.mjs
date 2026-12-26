@@ -1,4 +1,4 @@
-// What a task says while Savrion is in front: a quiet message when you can't see the task, and what a screen reader hears.
+// What a task says while Jetto is in front: a quiet message when you can't see the task, and what a screen reader hears.
 // Nothing here shows a notification or plays a sound: the page only asks for the sound, and the test counts that.
 import assert from 'node:assert/strict'
 import { writeFileSync } from 'node:fs'
@@ -67,7 +67,7 @@ await withEdge(async (p) => {
 
   // A normal chat ends as answered, or as done when it changed files in your own folder. A screen reader hears both.
   t = await start()
-  const heard = () => p.run(() => document.querySelector('.hidden[aria-live=polite]').textContent), put = (title, state) => p.run((t, s) => savrionDemo.put(t, s), title, state)
+  const heard = () => p.run(() => document.querySelector('.hidden[aria-live=polite]').textContent), put = (title, state) => p.run((t, s) => jettoDemo.put(t, s), title, state)
   // The page hears changes once per drawn frame, so what comes within one frame is one change.
   const drawn = () => p.run(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(() => r(1), 50)))))
   await drawn(); await put(t.chat, 'working'); await drawn(); await put(t.chat, 'answered'); await until(p, `document.querySelector('.hidden[aria-live=polite]').textContent.includes('answered in ${t.chat}')`, 'answered is read out')
@@ -77,8 +77,8 @@ await withEdge(async (p) => {
   console.log('ok   a screen reader hears that a normal chat finished')
   // The name of the window, for Alt Tab and the taskbar.
   const named = () => p.run(() => asked.filter((x) => x.do === 'title').at(-1)?.text)
-  await open(t.asks); await until(p, `document.title === 'Keys for old orders - Savrion'`, 'the name of the chat'); assert.equal(await named(), 'Keys for old orders - Savrion')
-  await settings(); await until(p, `document.title === 'Settings - Savrion'`, 'the settings'); assert.equal(await named(), 'Settings - Savrion')
+  await open(t.asks); await until(p, `document.title === 'Keys for old orders - Jetto'`, 'the name of the chat'); assert.equal(await named(), 'Keys for old orders - Jetto')
+  await settings(); await until(p, `document.title === 'Settings - Jetto'`, 'the settings'); assert.equal(await named(), 'Settings - Jetto')
   console.log('ok   the window is called after what is open')
   assert.deepEqual(p.errors, [])
 })

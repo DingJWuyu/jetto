@@ -3,7 +3,7 @@ import type { AgentKind, TaskState } from '../types'
 import { agentName, presetOf, Signal, useSignal } from '../store'
 import { useLayer, useUi } from '../ui'
 import { piece } from '../part'
-import { icons, type IconName, logos } from './icons'
+import { icons, type IconName, logos, mark } from './icons'
 import { shortcutLabel } from '../command'
 export { base, Card, dir, fileIcon, groups, Over, Pm, Ring } from './more'
 
@@ -18,7 +18,7 @@ export const Icon = ({ n, z = 16, className, label, s }: { n: IconName; z?: numb
 )
 let brands: typeof import('../agent-brands').brands | null = null, loading = false
 const sBrands = new Signal()
-/// The logo of an agent that Savrion knows by name. The drawings load the first time one is needed; until then a plain one.
+/// The logo of an agent that Jetto knows by name. The drawings load the first time one is needed; until then a plain one.
 /// A drawing with a gradient names it with `$`: each logo on the screen gets its own names.
 export const BrandLogo = ({ id, z = 14, label }: { id: string; z?: number; label?: string }) => {
   useSignal(sBrands)
@@ -34,10 +34,10 @@ export function AgentLogo({ a, z = 14 }: { a: AgentKind; z?: number }) {
   return <svg role="img" aria-label={agentName(a)} className={'i ' + a} width={z + 'rem'} height={z + 'rem'} viewBox="0 0 24 24" fill={a === 'claude' ? '#D97757' : 'currentColor'} fillRule="evenodd"
     dangerouslySetInnerHTML={{ __html: logos[a as keyof typeof logos] }} />
 }
-export const Savrion = ({ z = 18 }: { z?: number }) => (
+export const Jetto = ({ z = 18 }: { z?: number }) => (
   <svg aria-hidden width={z + 'rem'} height={z + 'rem'} viewBox="0 0 20 20" className="i">
     <defs><radialGradient id={'mk' + z} gradientUnits="userSpaceOnUse" cx="15" cy="3.5" r="17.5"><stop offset="0" stopColor="var(--logo-0)" /><stop offset=".28" stopColor="var(--logo-1)" /><stop offset=".62" stopColor="var(--logo-2)" /><stop offset="1" stopColor="var(--logo-3)" /></radialGradient></defs>
-    <mask id={'mm' + z}><rect width="20" height="20" fill="#fff" /><path d="M0.5 15.5C8 14.8 14.2 9.2 15.6 0.5" fill="none" stroke="#000" strokeWidth="2.1" /></mask>
+    <mask id={'mm' + z}><rect width="20" height="20" fill="#fff" /><path d={mark} fill="none" stroke="#000" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" /></mask>
     <circle cx="10" cy="10" r="8.7" fill={`url(#mk${z})`} mask={`url(#mm${z})`} />
   </svg>
 )

@@ -42,14 +42,14 @@ export function fromHere({ pages, files, kinds, says }) {
     if (path === '/') { a.setHeader('content-security-policy', CSP.replaceAll('http://doc.localhost doc://localhost', root).replace('http://run.localhost', runs(root)).replace('connect-src', "connect-src 'self'")); return false }
     if (path.startsWith('/pdf/')) { a.setHeader('access-control-allow-origin', '*'); return false }
     if (path.startsWith('/see/bytes/')) { if (says[name]) return no(says[name]); a.end(files[name]()); return true }
-    if (path.startsWith('/see/document/')) { if (!DOCUMENTS[name]) return no('This file is damaged, so Savrion can\'t show it.'); a.writeHead(200, { 'content-type': 'application/json; charset=utf-8' }).end(JSON.stringify(DOCUMENTS[name])); return true }
+    if (path.startsWith('/see/document/')) { if (!DOCUMENTS[name]) return no('This file is damaged, so Jetto can\'t show it.'); a.writeHead(200, { 'content-type': 'application/json; charset=utf-8' }).end(JSON.stringify(DOCUMENTS[name])); return true }
     if (path === '/see/page') { const file = url.searchParams.get('path'); if (!pages[file.split('/').at(-1)]) return no('This file is empty.'); const word = randomBytes(20).toString('hex'); open.set(word, [url.searchParams.get('scripts') === 'true', url.searchParams.get('net') === 'true']); a.end(`${open.get(word)[0] ? runs(root) : ''}/page/${word}/${file}`); return true }
     if (path.startsWith('/page/')) {
       const word = path.split('/')[2], here = `${root}/page/${word}/`, nonce = randomBytes(20).toString('hex'), may = open.get(word), head = { 'access-control-allow-origin': '*', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' }
       if (!may || may[0] !== q.headers.host.startsWith('localhost')) { a.writeHead(404).end(); return true }
-      if (name === '.savrion.js') { a.writeHead(200, { ...head, 'content-type': 'text/javascript' }).end(PAGE); return true }
-      const text = pages[name], is = types[name.split('.').at(-1)], scripts = may[0], plain = path.includes('/.savrion/'); if (text === undefined) { a.writeHead(404, head).end(); return true }
-      a.writeHead(200, { ...head, 'content-type': plain ? 'text/plain; charset=utf-8' : is, 'content-security-policy': rules(here, nonce, ...may), ...(is.startsWith('text/html') ? {} : { 'content-disposition': 'attachment' }) }).end(plain || !is.startsWith('text/html') ? text : scripts ? text.replace(/^(<!doctype html>)?/i, (x) => `${x}<script nonce="${nonce}" src="${here}.savrion.js"></script>`) : `${/^(<!doctype html>)?/i.exec(text)[0]}<script nonce="${nonce}" src="${here}.savrion.js" data-still></script>`); return true
+      if (name === '.jetto.js') { a.writeHead(200, { ...head, 'content-type': 'text/javascript' }).end(PAGE); return true }
+      const text = pages[name], is = types[name.split('.').at(-1)], scripts = may[0], plain = path.includes('/.jetto/'); if (text === undefined) { a.writeHead(404, head).end(); return true }
+      a.writeHead(200, { ...head, 'content-type': plain ? 'text/plain; charset=utf-8' : is, 'content-security-policy': rules(here, nonce, ...may), ...(is.startsWith('text/html') ? {} : { 'content-disposition': 'attachment' }) }).end(plain || !is.startsWith('text/html') ? text : scripts ? text.replace(/^(<!doctype html>)?/i, (x) => `${x}<script nonce="${nonce}" src="${here}.jetto.js"></script>`) : `${/^(<!doctype html>)?/i.exec(text)[0]}<script nonce="${nonce}" src="${here}.jetto.js" data-still></script>`); return true
     }
     if (path.startsWith('/see/play/')) {
       const all = files[name](), r = /bytes=(\d+)-(\d*)/.exec(q.headers.range ?? ''), head = { 'content-type': kinds[name.split('.').at(-1)], 'accept-ranges': 'bytes', 'x-content-type-options': 'nosniff' }

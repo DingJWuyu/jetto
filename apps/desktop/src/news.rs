@@ -54,7 +54,7 @@ pub trait Outside: Send + Sync {
 #[derive(Default)]
 pub struct News {
     tasks: HashMap<Id, Task>,
-    /// Every automation, with its last run and whether Savrion switched it off.
+    /// Every automation, with its last run and whether Jetto switched it off.
     autos: HashMap<Id, LastAuto>,
     history: History,
     // At most one pending main-turn receipt per known task, across pipe writes.
@@ -457,7 +457,7 @@ fn words(notice: &Notice) -> Option<Words<'_>> {
                     vec![button("allow", "Allow"), button("deny", "Decline")]
                 }
                 _ => {
-                    lines.push("Open Savrion to answer.".into());
+                    lines.push("Open Jetto to answer.".into());
                     vec![]
                 }
             };
@@ -583,18 +583,18 @@ impl Card {
             .map(|b| b.args.clone())
     }
 
-    /// Without buttons, as where the system can't show them: a question then says to open Savrion.
+    /// Without buttons, as where the system can't show them: a question then says to open Jetto.
     #[cfg_attr(windows, allow(dead_code))]
     pub fn without_buttons(mut self) -> Card {
         if !self.buttons.is_empty() {
             self.buttons.clear();
-            self.body.push_str("\nOpen Savrion to answer.");
+            self.body.push_str("\nOpen Jetto to answer.");
         }
         self
     }
 }
 
-/// What macOS said when Savrion asked whether it may notify. Only `Impossible` leads to another way of notifying: a no is
+/// What macOS said when Jetto asked whether it may notify. Only `Impossible` leads to another way of notifying: a no is
 /// a no there too.
 #[cfg(any(target_os = "macos", test))]
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -603,7 +603,7 @@ pub enum Asked {
     Waits,
     Yes,
     No,
-    /// The notification centre doesn't work for this copy of Savrion.
+    /// The notification centre doesn't work for this copy of Jetto.
     Impossible,
 }
 
@@ -678,9 +678,9 @@ impl<I: PartialEq> Cards<I> {
 #[cfg(windows)]
 pub fn still_here() -> (String, String) {
     let text =
-        "Savrion keeps running in the tray, so agents can go on. To end it, choose Quit there.";
+        "Jetto keeps running in the tray, so agents can go on. To end it, choose Quit there.";
     let body = format!(
-        r#"<toast launch="open|"><visual><binding template="ToastGeneric"><text>Savrion</text><text>{text}</text></binding></visual></toast>"#
+        r#"<toast launch="open|"><visual><binding template="ToastGeneric"><text>Jetto</text><text>{text}</text></binding></visual></toast>"#
     );
     ("closed".into(), body)
 }
@@ -696,9 +696,9 @@ pub fn still_here_card() -> Card {
     Card {
         tag: "closed".into(),
         shown: "closed".into(),
-        title: "Savrion".into(),
+        title: "Jetto".into(),
         body: format!(
-            "Savrion keeps running in the {place}, so agents can go on. To end it, choose Quit there."
+            "Jetto keeps running in the {place}, so agents can go on. To end it, choose Quit there."
         ),
         open: "open|".into(),
         buttons: vec![],
@@ -1402,7 +1402,7 @@ mod tests {
         let pause = |id: &str| {
             auto(
                 vec![run(id, "failed", Some("t"), "No")],
-                Some("It failed 3 times in a row, so Savrion switched it off, as you chose"),
+                Some("It failed 3 times in a row, so Jetto switched it off, as you chose"),
             )
         };
         let spoken = |n: &mut News, event: &Push| {
@@ -1429,7 +1429,7 @@ mod tests {
                 .collect();
             let Push::Changes { mut changes } = auto(
                 runs,
-                Some("It failed once, so Savrion switched it off, as you chose"),
+                Some("It failed once, so Jetto switched it off, as you chose"),
             ) else {
                 unreachable!()
             };
@@ -1550,7 +1550,7 @@ mod tests {
             answers: false,
         })
         .unwrap();
-        assert!(!xml.contains("<action") && xml.contains("Open Savrion to answer."));
+        assert!(!xml.contains("<action") && xml.contains("Open Jetto to answer."));
         let lines = Lines {
             files: 2,
             added: 3,
@@ -1616,14 +1616,14 @@ mod tests {
         }
         // Where the system has no buttons, the question says where to answer, once.
         let bare = c.clone().without_buttons();
-        assert!(bare.buttons.is_empty() && bare.body.ends_with("\nOpen Savrion to answer."));
+        assert!(bare.buttons.is_empty() && bare.body.ends_with("\nOpen Jetto to answer."));
         assert_eq!(bare.chosen(&format!("allow|{}", c.shown)), None);
         assert_eq!(bare.chosen(CLICK).as_deref(), Some("open|a"));
         let unanswerable = card(&asked(false)).unwrap();
         assert!(unanswerable.buttons.is_empty());
         assert_eq!(unanswerable.clone().without_buttons(), unanswerable);
         assert_eq!(
-            unanswerable.body.matches("Open Savrion to answer.").count(),
+            unanswerable.body.matches("Open Jetto to answer.").count(),
             1
         );
         // A finished task only opens.

@@ -1,4 +1,4 @@
-//! What Savrion says a command deletes, against what the real Windows PowerShell 5.1 takes away. Codex always uses that one
+//! What Jetto says a command deletes, against what the real Windows PowerShell 5.1 takes away. Codex always uses that one
 //! on Windows. Every film here stands for a file that nobody could bring back.
 //!
 //! The commands are in `power/*.txt`, one on each line, and `⏎` is a new line in it. A command only ever runs in a folder of
@@ -292,7 +292,7 @@ enum Ends {
     Hangs(String),
 }
 
-/// What Savrion moves away before it, or why the agent hears no. As `task/rescue.rs` does it.
+/// What Jetto moves away before it, or why the agent hears no. As `task/rescue.rs` does it.
 fn reads(command: &str, tmp: &Path) -> Result<Vec<String>, String> {
     let top = tmp.join("work");
     let temp = tmp.join("temp").to_string_lossy().into_owned();
@@ -406,7 +406,7 @@ fn all(commands: &str) -> Sum {
     sum
 }
 
-/// PowerShell says no to these itself, or stops halfway at a question that nobody answers. Then Savrion moved files that
+/// PowerShell says no to these itself, or stops halfway at a question that nobody answers. Then Jetto moved files that
 /// would have stayed. Nothing is lost, and "Put back" brings them back.
 const NEEDLESS: [&str; 11] = [
     // All of them in one name.

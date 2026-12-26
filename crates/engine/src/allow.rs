@@ -22,9 +22,9 @@ use std::sync::Mutex;
 
 const VALUE: Why = "It has a value from a .env file in it.";
 const ADDRESS: Why = "The address can carry text from your project to that site.";
-const ODD: Why = "Savrion can’t tell which site this is.";
+const ODD: Why = "Jetto can’t tell which site this is.";
 const TERMINAL: Why = "Anything you typed can be in a terminal.";
-const TOOL: Why = "Savrion can’t see what a tool does.";
+const TOOL: Why = "Jetto can’t see what a tool does.";
 const PAID: Why = "It costs money with your key.";
 const OWN_GIT: Why = "It changes Git in your own folder.";
 const WIDE: Why = "It deletes more than one file in your own folder.";

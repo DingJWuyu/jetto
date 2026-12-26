@@ -1,9 +1,9 @@
 import { lazy, Suspense } from 'react'
+import { demo, EXAMPLE, REPO } from './repo'
 import { Signal, useSignal } from './store'
 
 /// Demo sessions stay local and use an example repository only when requested.
-const REPO = 'savrion-app/savrion'
-export const repo = import.meta.env.MODE === 'demo' ? (new URLSearchParams(location.search).has('repo') ? 'savrion-example/savrion' : '') : REPO
+export const repo = demo ? (new URLSearchParams(location.search).has('repo') ? EXAMPLE : '') : REPO
 
 /// The window comes when it's asked for, from Settings or from Ctrl K. Never by itself.
 const on = { open: false }, sOn = new Signal()

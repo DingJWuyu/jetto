@@ -125,7 +125,7 @@ await withEdge(async (p) => {
   }, problem)
 
   await part('overview merge waits for review', async () => {
-    await open('?full&still'); await until(p, 'window.savrionDemo && document.querySelector(".nav.task")', 'the demo')
+    await open('?full&still'); await until(p, 'window.jettoDemo && document.querySelector(".nav.task")', 'the demo')
     await withProblem({ kind: 'other', text: '1 file changed since you looked. Look at the changes again, then merge.', detail: 'payments/keys.ts' }); await until(p, 'window.ready', 'the changed files')
     await p.run(() => { window.said = []; window.heard = (r) => window.said.push(r) })
     await click('.side .nav', 'Overview'); await there('.ov-task'); await wait(400)

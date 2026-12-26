@@ -145,7 +145,7 @@ pub struct Worker {
     sent: HashSet<Id>,
     /// The user wants these back. The agent may still read them first.
     taken: HashMap<Id, (Asker, Instant)>,
-    /// Words of Savrion itself that the agent gets next. They aren't shown as a message of the user.
+    /// Words of Jetto itself that the agent gets next. They aren't shown as a message of the user.
     nudge: Option<(String, When)>,
     /// The ids of those in `sent`.
     own: HashSet<Id>,
@@ -436,7 +436,7 @@ pub(crate) fn start_of(e: &Engine, task: &Task, extra: &Extra) -> Start {
         false => e.pretend.clone(),
     };
     if let Some(full) = crate::pretend::for_agent(&plan).filter(|_| e.fake) {
-        env.push(("SAVRION_FAKE_FULL".into(), full));
+        env.push(("JETTO_FAKE_FULL".into(), full));
     }
     Start {
         cwd: extra.copy.clone(),
@@ -513,7 +513,7 @@ impl Worker {
         let differs = Arc::new(Notify::new());
         lock(&e.differs).insert(task.id.clone(), differs.clone());
         // Tests don't wait for minutes.
-        let own = std::env::var("SAVRION_FAKE_SLEEP").ok();
+        let own = std::env::var("JETTO_FAKE_SLEEP").ok();
         let own = own.filter(|_| e.fake).and_then(|ms| ms.parse().ok());
         let sleep = own.map_or(SLEEP, Duration::from_millis);
         // Only a task that was made just now is still starting here. Others wait for the user.
@@ -745,7 +745,7 @@ impl Worker {
             return self.ahead_is_needed();
         }
         self.check_schedule();
-        // Savrion stopped between the chat and its files.
+        // Jetto stopped between the chat and its files.
         if self.extra.going.is_some() {
             return self.files_follow(None);
         }
@@ -1081,7 +1081,7 @@ impl Worker {
                 .find(|l| l.name == name)
                 .and_then(|l| l.resets)
                 .filter(|r| time::millis(r) > now);
-            let text = "Savrion doesn't know when this limit starts again. Choose a time instead.";
+            let text = "Jetto doesn't know when this limit starts again. Choose a time instead.";
             return resets.map(Some).ok_or_else(|| problem(text, None));
         }
         match until {
@@ -1413,7 +1413,7 @@ impl Worker {
         }));
     }
 
-    /// Commands of the user run in the copy, or Savrion asks if they may.
+    /// Commands of the user run in the copy, or Jetto asks if they may.
     fn own_runs(&self) -> bool {
         let asks = self.task.setup.as_ref().is_some_and(|s| s.ask.is_some());
         self.checker.is_some() || self.getter.is_some() || asks
@@ -1825,9 +1825,8 @@ impl Worker {
         }
         self.extra.session = None;
         let name = self.agent_name();
-        let text = format!(
-            "{name} lost its own copy of this chat, so Savrion continued from its own copy."
-        );
+        let text =
+            format!("{name} lost its own copy of this chat, so Jetto continued from its own copy.");
         if !self.add(None, Body::Note { text }) {
             return;
         }
@@ -2287,7 +2286,7 @@ impl Worker {
                     });
                     let (output, full) = match saved {
                         Ok((output, full)) => (output, Some(full)),
-                        Err(_) => ("Savrion couldn't save this output.".into(), None),
+                        Err(_) => ("Jetto couldn't save this output.".into(), None),
                     };
                     let output = Some(output);
                     self.add(
@@ -2725,7 +2724,7 @@ impl Worker {
             self.add(
                 None,
                 Body::Note {
-                    text: format!("Savrion couldn't count the changes. {}", p.text),
+                    text: format!("Jetto couldn't count the changes. {}", p.text),
                 },
             );
         }
@@ -3183,7 +3182,7 @@ impl Worker {
         }
         if self.checking {
             return Err(problem(
-                "Savrion is looking if this task can be merged. Wait a moment, and send it again.",
+                "Jetto is looking if this task can be merged. Wait a moment, and send it again.",
                 None,
             ));
         }
@@ -3314,7 +3313,7 @@ impl Worker {
     /// Undo of a cancelled message. It never starts an agent, also not when that one was done in the meantime.
     fn uncancel(&mut self, id: &Id) -> Result<Reply, Problem> {
         let Some(n) = self.cancelled.iter().position(|c| &c.q.id == id) else {
-            return Err(problem("Savrion doesn't have this message anymore.", None));
+            return Err(problem("Jetto doesn't have this message anymore.", None));
         };
         let c = self.cancelled.remove(n);
         let place = |id: &Id| self.task.queue.iter().position(|q| &q.id == id);
@@ -3493,7 +3492,7 @@ impl Worker {
             Some(p)
         } else if agent == AgentKind::Fake && !self.e.fake {
             Some(no(
-                "The test agent only works when Savrion is started with --fake.",
+                "The test agent only works when Jetto is started with --fake.",
             ))
         } else if let Some(p) = self.e.own.refuse(agent) {
             Some(p)
@@ -3559,7 +3558,7 @@ impl Worker {
                 .into_iter()
                 .any(|l| l.name == *name);
             if !known {
-                let text = "Savrion doesn't know this limit of the agent. Choose a time instead.";
+                let text = "Jetto doesn't know this limit of the agent. Choose a time instead.";
                 return Err(problem(text, Some(name.clone())));
             }
         }
@@ -4132,7 +4131,7 @@ impl Worker {
         (self.nudge, self.stopping, self.merge, self.undoing) = (None, None, None, None);
         self.backing = None;
         self.only_plan = false;
-        // True if deleting fails, or if Savrion ends halfway.
+        // True if deleting fails, or if Jetto ends halfway.
         self.cut_turn();
         if self.task.merge.take().is_some() {
             self.add(None, Body::MergeUndone {});
@@ -4144,7 +4143,7 @@ impl Worker {
         }
         if !gone {
             // Deleted at once. The copy stays too, for 30 days, and the snapshot for Undo follows: it can take long, and
-            // nothing can change the files meanwhile. If Savrion ends before it, the task is deleted without one, as when
+            // nothing can change the files meanwhile. If Jetto ends before it, the task is deleted without one, as when
             // the snapshot fails.
             self.task.deleted = Some(time::now());
             let saved = self.publish();
@@ -4363,7 +4362,7 @@ impl Worker {
         };
         if !self.add(None, waiting) {
             return to.reply(Err(problem(
-                "Savrion can't save anything, so nothing is merged.",
+                "Jetto can't save anything, so nothing is merged.",
                 None,
             )));
         }
@@ -4452,7 +4451,7 @@ fn merged_words(into: &str, files: usize) -> String {
         n => format!(" {n} files in it changed in the meantime."),
     };
     format!(
-        "Savrion says: the user merged your work into {into}. Your copy of the project now is the newest {into}, with your \
+        "Jetto says: the user merged your work into {into}. Your copy of the project now is the newest {into}, with your \
          work in it.{others} Read a file again before you edit it."
     )
 }
@@ -4609,7 +4608,7 @@ fn env_text(file: &Path) -> Result<String, Problem> {
             Ok(String::new())
         }
         Err(e) => {
-            let text = "Savrion can't read the .env file of this project, so it can't keep its values out of the chat.";
+            let text = "Jetto can't read the .env file of this project, so it can't keep its values out of the chat.";
             Err(problem(text, Some(format!("{}: {e}", file.display()))))
         }
     }
@@ -5330,7 +5329,7 @@ mod tests {
                     .any(|x| matches!(x, In::Send { id: sent, .. } if sent == id))
             );
 
-            // The agent has the message. Savrion never received its acknowledgement.
+            // The agent has the message. Jetto never received its acknowledgement.
             let e = w.e.clone();
             let task = w.task.id.clone();
             drop(w);
@@ -5730,7 +5729,7 @@ mod tests {
     }
 
     // A remove request may still race an agent reading the message.
-    /// Stop while the agent hasn't said yet that it has the message. It can still begin, and Savrion can end right then.
+    /// Stop while the agent hasn't said yet that it has the message. It can still begin, and Jetto can end right then.
     #[tokio::test]
     async fn a_stop_before_the_turn_began_is_about_that_turn() {
         let tmp = tempfile::tempdir().unwrap();

@@ -159,13 +159,13 @@ function attachment(root, folder) {
 }
 
 test('Add to message keeps native separators in managed copies and project folders', () => {
-  const unix = attachment('/tmp/Savrion/', null)
-  assert.equal(unix.add('shots/É #1.png'), '/tmp/Savrion/copies/T1/shots/É #1.png')
+  const unix = attachment('/tmp/Jetto/', null)
+  assert.equal(unix.add('shots/É #1.png'), '/tmp/Jetto/copies/T1/shots/É #1.png')
   assert.equal(attachment(null, '/work/client/').add('docs/a.txt'), '/work/client/docs/a.txt')
   assert.equal(attachment(null, '/').add('docs/a.txt'), '/docs/a.txt')
   assert.equal(attachment(null, null).add('docs/a.txt'), null)
-  unix.learn('/tmp/Savrion/files/K1/image.png')
-  assert.equal(unix.add('docs/a.txt'), '/tmp/Savrion/copies/T1/docs/a.txt')
+  unix.learn('/tmp/Jetto/files/K1/image.png')
+  assert.equal(unix.add('docs/a.txt'), '/tmp/Jetto/copies/T1/docs/a.txt')
 })
 
 test('Windows task paths and case-folded previews keep working on drives and network shares', () => {

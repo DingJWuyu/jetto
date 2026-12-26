@@ -121,7 +121,7 @@ fn open_file(file: File, end: &str, unseen: bool) -> Result<Opened, Problem> {
             });
         }
         _ => {
-            return Err(odd("Savrion can't show this kind of file.", end));
+            return Err(odd("Jetto can't show this kind of file.", end));
         }
     };
     let mut package = Package::open(file)?;
@@ -163,7 +163,7 @@ fn odd(text: &str, detail: impl ToString) -> Problem {
     }
 }
 fn broken(detail: impl ToString) -> Problem {
-    odd("This file is damaged, so Savrion can't show it.", detail)
+    odd("This file is damaged, so Jetto can't show it.", detail)
 }
 fn big(detail: impl ToString) -> Problem {
     odd(
@@ -172,5 +172,5 @@ fn big(detail: impl ToString) -> Problem {
     )
 }
 fn closed(e: std::io::Error) -> Problem {
-    odd("Savrion can't open this file.", e)
+    odd("Jetto can't open this file.", e)
 }

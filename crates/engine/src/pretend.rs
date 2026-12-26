@@ -1,4 +1,4 @@
-//! The pretend plan of the test agent, with `--fake`. `SAVRION_FAKE_LIMITS` steers it, so that a test can reach a used-up
+//! The pretend plan of the test agent, with `--fake`. `JETTO_FAKE_LIMITS` steers it, so that a test can reach a used-up
 //! limit with a reset time: `5 hours=100@2m;Week=30` is a name, how much of it is used (0 to 100) and, after `@`, when it
 //! starts again (`90s`, `2m`, `3h`; a bare number is minutes). While a limit is at 100 every turn of the test agent ends
 //! as a used-up plan, until that limit starts again.

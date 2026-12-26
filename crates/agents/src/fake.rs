@@ -1,20 +1,20 @@
 //! An agent that replays a recording from `fixtures/`. It really waits for answers and really changes files.
-//! `SAVRION_FAKE` names the recording (fix, question, plan, fail, crash). Without it the first message decides:
+//! `JETTO_FAKE` names the recording (fix, question, plan, fail, crash). Without it the first message decides:
 //! one that contains such a name gets it, others get fix. A recording that was stopped goes on where it was with the next
 //! message; an answer given again after Undo is followed (the step again, left out, or the new choice). Edits that the
 //! folder already has are left out. A later message with `append src/cart.js` in it really adds a line to that file, for
 //! tests of a task that goes on, and one with `run: npm test` asks for that command. Other later messages get a short
 //! answer. `serve: <command> || <answer>` really runs a command, see `fake_serves.rs`.
 //! `subagents` starts several subagents at once, and some go on after its answer. `fifty` starts 50 of them.
-//! `SAVRION_FAKE_SPEED` is how much faster than real it goes, 1 without it. Both also work in `Start::env`.
+//! `JETTO_FAKE_SPEED` is how much faster than real it goes, 1 without it. Both also work in `Start::env`.
 //! `page: {"do":"read"}` in a message uses the page in the browser tab, see `fake_page.rs`.
-//! `SAVRION_FAKE_USE`: so many tokens go before every step.
-//! `SAVRION_FAKE_LOST`: it doesn't know any chat that it should go on with.
-//! `SAVRION_FAKE_START`: so many milliseconds it needs before it hears anything, as a real one that loads its tool servers.
-//! `SAVRION_FAKE_STARTS`: a file that gets a line for every start and every end. `<that file>.broken`: while it's there, one
+//! `JETTO_FAKE_USE`: so many tokens go before every step.
+//! `JETTO_FAKE_LOST`: it doesn't know any chat that it should go on with.
+//! `JETTO_FAKE_START`: so many milliseconds it needs before it hears anything, as a real one that loads its tool servers.
+//! `JETTO_FAKE_STARTS`: a file that gets a line for every start and every end. `<that file>.broken`: while it's there, one
 //! that goes on with a chat ends at once. With `all` in that file every one does.
-//! `SAVRION_FAKE_MEMORY`: a folder where it keeps what it was told, see `fake_memory.rs`.
-//! `SAVRION_FAKE_FULL` (from the engine's pretend plan) makes every turn end as a used-up plan until a time.
+//! `JETTO_FAKE_MEMORY`: a folder where it keeps what it was told, see `fake_memory.rs`.
+//! `JETTO_FAKE_FULL` (from the engine's pretend plan) makes every turn end as a used-up plan until a time.
 
 use crate::step::unified;
 use crate::*;
@@ -159,7 +159,7 @@ const LEFT_OUT: &str = "Okay, I left that out. Tell me how you want to go on.";
 pub fn start(how: Start, subagent_model: Option<String>) -> Session {
     let (tx, rx) = unbounded_channel();
     let (out, out_rx) = unbounded_channel();
-    let speed = setting(&how, "SAVRION_FAKE_SPEED")
+    let speed = setting(&how, "JETTO_FAKE_SPEED")
         .and_then(|s| s.parse().ok())
         .unwrap_or(1.0);
     let mut fake = Fake {
@@ -184,9 +184,9 @@ pub fn start(how: Start, subagent_model: Option<String>) -> Session {
         used: 0,
     };
     tokio::spawn(async move {
-        let starts = setting(&fake.how, "SAVRION_FAKE_STARTS");
+        let starts = setting(&fake.how, "JETTO_FAKE_STARTS");
         note(&starts, "start");
-        let slow = setting(&fake.how, "SAVRION_FAKE_START").and_then(|s| s.parse().ok());
+        let slow = setting(&fake.how, "JETTO_FAKE_START").and_then(|s| s.parse().ok());
         tokio::time::sleep(std::time::Duration::from_millis(slow.unwrap_or(0))).await;
         let resumes = fake.how.resume.is_some();
         let broken = |file: &String| {
@@ -231,7 +231,7 @@ impl Fake {
     async fn live(&mut self) -> Option<Problem> {
         let resumed = self.how.resume.clone();
         let mut first = resumed.is_none();
-        if !first && setting(&self.how, "SAVRION_FAKE_LOST").is_some() {
+        if !first && setting(&self.how, "JETTO_FAKE_LOST").is_some() {
             return Some(Problem {
                 kind: ProblemKind::ChatLost,
                 text: "The test agent lost this chat.".into(),
@@ -399,7 +399,7 @@ impl Fake {
             until: Option<u64>,
             limits: Vec<Limit>,
         }
-        let full: Full = serde_json::from_str(&setting(&self.how, "SAVRION_FAKE_FULL")?).ok()?;
+        let full: Full = serde_json::from_str(&setting(&self.how, "JETTO_FAKE_FULL")?).ok()?;
         // A test with a pretend Codex (examples/pretend-codex.rs) starts the limit again there, also while this one runs.
         let plan = setting(&self.how, "PRETEND_CODEX_HOME")
             .and_then(|home| std::fs::read(PathBuf::from(home).join("pretend.json")).ok())
@@ -414,7 +414,7 @@ impl Fake {
     }
 
     fn choose(&self, text: &str) -> &'static str {
-        let wanted = setting(&self.how, "SAVRION_FAKE").unwrap_or_else(|| text.to_lowercase());
+        let wanted = setting(&self.how, "JETTO_FAKE").unwrap_or_else(|| text.to_lowercase());
         let named = RECORDINGS
             .iter()
             .map(|(name, _)| *name)
@@ -622,8 +622,8 @@ impl Fake {
 
     async fn run(&mut self, title: String) -> Result<(), Halt> {
         // Tests can pause this pretend command until the desk is locked.
-        if let Some(data) = std::env::var_os("SAVRION_DATA")
-            && std::env::var_os("SAVRION_FAKE_COMMAND_GATE").is_some()
+        if let Some(data) = std::env::var_os("JETTO_DATA")
+            && std::env::var_os("JETTO_FAKE_COMMAND_GATE").is_some()
         {
             let gate = std::path::Path::new(&data).join("wait-for-desk");
             let end = tokio::time::Instant::now() + Duration::from_secs(60);
@@ -788,8 +788,7 @@ impl Fake {
         self.pause(400).await?;
         let ask = new_id();
         self.steps += 1;
-        if let Some(n) = setting(&self.how, "SAVRION_FAKE_USE").and_then(|n| n.parse::<u64>().ok())
-        {
+        if let Some(n) = setting(&self.how, "JETTO_FAKE_USE").and_then(|n| n.parse::<u64>().ok()) {
             self.used += n;
             self.send(Out::Used {
                 tokens: self.used,

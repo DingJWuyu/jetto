@@ -139,15 +139,15 @@ impl One {
 
 impl Connect {
     pub fn open(data: &Path, fake: bool) -> Self {
-        let own = !fake && std::env::var_os("SAVRION_DATA").is_none_or(|v| v.is_empty());
-        // Tests and a second Savrion never touch the keys of the user.
+        let own = !fake && std::env::var_os("JETTO_DATA").is_none_or(|v| v.is_empty());
+        // Tests and a second Jetto never touch the keys of the user.
         let group = match own {
-            true => "Savrion".to_string(),
+            true => "Jetto".to_string(),
             false => {
                 use sha2::{Digest, Sha256};
                 let mark = Sha256::digest(data.to_string_lossy().as_bytes());
                 format!(
-                    "Savrion test {}",
+                    "Jetto test {}",
                     mark[..6]
                         .iter()
                         .map(|b| format!("{b:02x}"))
@@ -156,7 +156,7 @@ impl Connect {
             }
         };
         // Pretend services on this computer, only for the test agent.
-        let port = std::env::var("SAVRION_FAKE_SERVICES").ok().filter(|_| fake);
+        let port = std::env::var("JETTO_FAKE_SERVICES").ok().filter(|_| fake);
         let site = port
             .and_then(|p| p.parse().ok())
             .map_or(Site::default(), Site::pretend);
@@ -442,7 +442,7 @@ struct Router(Weak<Engine>);
 
 impl connect::Rules for Router {
     fn line(&self) -> Result<Line, String> {
-        let e = self.0.upgrade().ok_or("Savrion is closing.")?;
+        let e = self.0.upgrade().ok_or("Jetto is closing.")?;
         e.connect.line(Service::OpenRouter)
     }
 
@@ -477,7 +477,7 @@ pub async fn way(
     }
     let cannot = |e: std::io::Error| {
         problem(
-            "Savrion couldn’t open the way to OpenRouter.",
+            "Jetto couldn’t open the way to OpenRouter.",
             Some(e.to_string()),
         )
     };
@@ -845,7 +845,7 @@ async fn make(
     (said, Some(body))
 }
 
-const BROKE: &str = "Something in Savrion broke.";
+const BROKE: &str = "Something in Jetto broke.";
 
 /// The request itself. It fills in `body`. `Err`: the words for the agent, and those for the user.
 #[allow(clippy::too_many_arguments)]
@@ -926,7 +926,7 @@ async fn ask(
     let kept =
         tokio::task::spawn_blocking(move || files::keep_made(&data, &of, &name, &bytes)).await;
     let Ok(Ok(kept)) = kept else {
-        let why = "It was made, but Savrion couldn’t save the file. Is the disk full?";
+        let why = "It was made, but Jetto couldn’t save the file. Is the disk full?";
         return Err(ours(why.into()));
     };
     let kept = kept.to_string_lossy().into_owned();
@@ -1057,7 +1057,7 @@ pub fn call(e: &Arc<Engine>, call: Call, to: Asker) {
     tokio::spawn(async move { to.reply(answer(&e, call).await) });
 }
 
-/// The key without the limit: looking at an account costs nothing. After an update a Mac can ask its user whether Savrion may
+/// The key without the limit: looking at an account costs nothing. After an update a Mac can ask its user whether Jetto may
 /// read it, so Quit doesn't wait for this.
 async fn line_of(e: &Arc<Engine>, service: Service) -> Result<Line, Problem> {
     let e = e.clone();

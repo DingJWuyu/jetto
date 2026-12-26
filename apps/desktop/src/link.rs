@@ -444,7 +444,7 @@ async fn talk(
     from_browser.close();
     // Nobody will answer these anymore, and a button must not wait forever.
     for id in waiting {
-        let text = "Savrion's engine was restarted before this was done. Try it again.";
+        let text = "Jetto's engine was restarted before this was done. Try it again.";
         let problem = Problem {
             kind: ProblemKind::EngineRestarted,
             text: text.into(),
@@ -474,7 +474,7 @@ async fn connect(app: &tauri::AppHandle) -> Pipe {
     let mut first_start: Option<std::time::SystemTime> = None;
     let (mut told, mut asked) = (false, false);
     let mut backup = Backup::default();
-    // A newer Savrion kept the chats, and this one can't do anything with them.
+    // A newer Jetto kept the chats, and this one can't do anything with them.
     if let Some(text) =
         crate::format::newer(&data, crate::format::FORMAT, env!("CARGO_PKG_VERSION"))
     {
@@ -489,7 +489,7 @@ async fn connect(app: &tauri::AppHandle) -> Pipe {
                 let folder = data.clone();
                 app.dialog()
                     .message(text)
-                    .title("Savrion")
+                    .title("Jetto")
                     .buttons(buttons)
                     .show(move |open| {
                         if open {
@@ -502,7 +502,7 @@ async fn connect(app: &tauri::AppHandle) -> Pipe {
             } else {
                 app.dialog()
                     .message(text)
-                    .title("Savrion")
+                    .title("Jetto")
                     .show(move |_| done.exit(0));
             }
         }
@@ -534,7 +534,7 @@ async fn connect(app: &tauri::AppHandle) -> Pipe {
                 first_start.get_or_insert_with(std::time::SystemTime::now);
                 start(&data)
                     .err()
-                    .map(|e| format!("Savrion's engine can't be started: {e}"))
+                    .map(|e| format!("Jetto's engine can't be started: {e}"))
             }
             Err(_) => None,
         };
@@ -553,14 +553,14 @@ async fn connect(app: &tauri::AppHandle) -> Pipe {
             );
             if crate::seam(&text).is_none() {
                 let done = app.clone();
-                app.dialog().message(log).title("Savrion").show(move |_| {
+                app.dialog().message(log).title("Jetto").show(move |_| {
                     if last {
                         done.exit(0)
                     }
                 });
             }
             if last {
-                // Each start would copy the data again. Opening Savrion again tries once more.
+                // Each start would copy the data again. Opening Jetto again tries once more.
                 std::future::pending::<()>().await;
             }
         }
@@ -618,7 +618,7 @@ fn still_quiet(quiet: Instant, busy: bool, now: Instant) -> Instant {
 
 /// What the window says while no engine answers, once: a problem, or that the engine is slow. Not while the engine
 /// still backs up the data. Why a backup failed is said also after that, and is the last word (true): then nothing
-/// starts the engine again until Savrion is opened again.
+/// starts the engine again until Jetto is opened again.
 fn say(
     problem: Option<String>,
     waits: Option<String>,
@@ -630,7 +630,7 @@ fn say(
         return Some((text, true));
     }
     let slow = (!busy && waited > Duration::from_secs(20))
-        .then(|| "Savrion's engine doesn't answer.".to_owned());
+        .then(|| "Jetto's engine doesn't answer.".to_owned());
     (!told)
         .then(|| problem.or(slow))
         .flatten()
@@ -686,14 +686,14 @@ async fn handshake<T: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin>(
     // A stalled connection is not evidence that the engine is missing.
     tokio::time::timeout(wait, attempt)
         .await
-        .unwrap_or_else(|_| Ok(Err("Savrion's engine doesn't answer.".into())))
+        .unwrap_or_else(|_| Ok(Err("Jetto's engine doesn't answer.".into())))
 }
 
 fn start(data: &Path) -> io::Result<()> {
     let name = if cfg!(windows) {
-        "savrion-engine.exe"
+        "jetto-engine.exe"
     } else {
-        "savrion-engine"
+        "jetto-engine"
     };
     let engine = std::env::current_exe()?.with_file_name(name);
     let command = || {
@@ -702,8 +702,8 @@ fn start(data: &Path) -> io::Result<()> {
             .current_dir(data);
         // A relative override would otherwise resolve inside the data folder a second time.
         #[cfg(unix)]
-        if std::env::var_os("SAVRION_DATA").is_some_and(|p| !p.is_empty()) {
-            c.env("SAVRION_DATA", data);
+        if std::env::var_os("JETTO_DATA").is_some_and(|p| !p.is_empty()) {
+            c.env("JETTO_DATA", data);
         }
         c.stdin(Stdio::null())
             .stdout(Stdio::null())
@@ -849,7 +849,7 @@ mod tests {
                 .await
                 .expect("a stalled engine left the window waiting")
                 .expect("only a missing engine should trigger a start");
-            assert!(matches!(result, Err(text) if text == "Savrion's engine doesn't answer."));
+            assert!(matches!(result, Err(text) if text == "Jetto's engine doesn't answer."));
         }
     }
 

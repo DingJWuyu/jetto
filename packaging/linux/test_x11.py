@@ -13,13 +13,13 @@ class Recovery(unittest.TestCase):
         self.addCleanup(guard.stop)
         self.addCleanup(guard.start().assert_not_called)
 
-    def test_only_the_original_savrion_window_is_queried(self):
+    def test_only_the_original_jetto_window_is_queried(self):
         reply = subprocess.CompletedProcess([], 0, b'724\n', b'')
         with patch.object(x.sp, 'run', return_value=reply) as query:
             settings = dict(env={}, cwd=Path('/test'))
             self.assertTrue(x.mapped(37, settings))
             self.assertEqual(query.call_args.args[0], [
-                '/usr/bin/xdotool', 'search', '--all', '--onlyvisible', '--pid', '37', '--name', '(^| - )Savrion$'])
+                '/usr/bin/xdotool', 'search', '--all', '--onlyvisible', '--pid', '37', '--name', '(^| - )Jetto$'])
             self.assertEqual(query.call_args.kwargs['timeout'], 4)
             reply.returncode, reply.stdout = 1, b''
             self.assertFalse(x.mapped(37, settings))
@@ -37,7 +37,7 @@ class Recovery(unittest.TestCase):
         self.assertEqual([c.args[-1] for c in wait.call_args_list], [False, False, True])
         self.assertTrue(all(c.args[0] is child for c in wait.call_args_list))
         self.assertEqual([c.args[0] for c in run.call_args_list],
-                         [[folder/'savrion','--fake','--tray'], [folder/'savrion','--fake']])
+                         [[folder/'jetto','--fake','--tray'], [folder/'jetto','--fake']])
         self.assertTrue(all(c.kwargs['check'] and c.kwargs['timeout'] == 10 for c in run.call_args_list))
 
     def test_initially_visible_or_dead_children_fail(self):
@@ -75,7 +75,7 @@ class Recovery(unittest.TestCase):
         child, display, bus = Mock(), Mock(), Mock()
         home, folder = Path('/tmp/synthetic'), Path('/package')
         with patch.object(Path, 'mkdir'), patch.object(x, 'private_display', return_value=(
-                {'DISPLAY': ':99', 'SAVRION_DATA': str(home/'profile')}, display, bus)) as private, \
+                {'DISPLAY': ':99', 'JETTO_DATA': str(home/'profile')}, display, bus)) as private, \
                 patch.object(x.sp, 'Popen', return_value=child) as launch, \
                 patch.object(x, 'recover', side_effect=x.Stop('failed')), \
                 patch.object(x, 'stop') as stop, patch.object(x.sp, 'run') as run:
@@ -83,11 +83,11 @@ class Recovery(unittest.TestCase):
                 x.first_open(folder, home)
         env = private.call_args.args[2]
         self.assertFalse(set(env) & {'DISPLAY','SWAYSOCK','WAYLAND_DISPLAY','DBUS_SESSION_BUS_ADDRESS'})
-        self.assertEqual(env['SAVRION_DATA'], str(home/'profile'))
-        self.assertEqual(env['SAVRION_POS'], '-6000,60')
-        self.assertEqual(launch.call_args.args[0], [folder/'savrion','--fake','--tray'])
+        self.assertEqual(env['JETTO_DATA'], str(home/'profile'))
+        self.assertEqual(env['JETTO_POS'], '-6000,60')
+        self.assertEqual(launch.call_args.args[0], [folder/'jetto','--fake','--tray'])
         stop.assert_called_once_with(child)
-        self.assertEqual(run.call_args.args[0], [folder/'savrion-engine','--stop'])
+        self.assertEqual(run.call_args.args[0], [folder/'jetto-engine','--stop'])
         self.assertEqual(run.call_args.kwargs['env'], launch.call_args.kwargs['env'])
 
     def test_explicit_trial_and_common_guard_required(self):

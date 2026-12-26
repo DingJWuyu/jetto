@@ -37,7 +37,7 @@ impl Git {
         let _ = std::fs::remove_file(&list);
         let goal = made?;
         if goal.is_empty() {
-            return Err(other("Savrion can't put these files back.", "no tree"));
+            return Err(other("Jetto can't put these files back.", "no tree"));
         }
         self.put(&t, &now.state, &goal)
     }

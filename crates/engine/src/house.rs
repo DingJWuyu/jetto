@@ -83,7 +83,7 @@ impl House {
         let intro = match (before.is_empty(), now.is_empty()) {
             (_, true) => "The user's own rules that you were told before don't count anymore.",
             (true, _) => {
-                "The user's own rules, from the settings of Savrion. Follow them in all you do, unless a message of the user says otherwise:"
+                "The user's own rules, from the settings of Jetto. Follow them in all you do, unless a message of the user says otherwise:"
             }
             _ => "The user changed their own rules. These take the place of the ones before:",
         };

@@ -1,7 +1,7 @@
 // How smooth the window feels under load: switching chats, scrolling a long chat, a long answer that streams in, typing while
 // it streams, Review with a big diff, the sidebar with 5,000 tasks and the Settings pages. Only measures and prints, to compare
 // a change before and after. Headless, as every test here. Clicks and keys are real input events, so Event Timing sees them.
-// SAVRION_DEMO=<demo build> SLOW=4 ROUNDS=5 node test/smooth.mjs [switch scroll stream type review side settings]
+// JETTO_DEMO=<demo build> SLOW=4 ROUNDS=5 node test/smooth.mjs [switch scroll stream type review side settings]
 import { until, wait, withEdge } from './edge.mjs'
 
 const str = JSON.stringify, rounds = +(process.env.ROUNDS ?? 5), slow = +(process.env.SLOW ?? 1), only = process.argv.slice(2)
@@ -95,7 +95,7 @@ await withEdge(async (p) => {
       await start('?full&still&codes')
       await timed('.nav.task', 'Code in answers', chatShows('Code in answers', true)); await wait(600)
       if (typing) { await p.run(`document.querySelector('.box textarea').focus()`) }
-      const a = await cpu(), t0 = await p.run(`window.__stop = window.__frames(); window.__n = null; window.savrionDemo.stream('Code in answers', ${str(longAnswer)}, 6, 16).then((n) => { window.__n = n }); performance.now()`)
+      const a = await cpu(), t0 = await p.run(`window.__stop = window.__frames(); window.__n = null; window.jettoDemo.stream('Code in answers', ${str(longAnswer)}, 6, 16).then((n) => { window.__n = n }); performance.now()`)
       const keys = []
       if (typing) {
         // Typing at about 10 keys a second while it streams.

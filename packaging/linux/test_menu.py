@@ -21,12 +21,12 @@ def started(entry):
 @unittest.skipUnless(os.name == 'posix' and shutil.which('readlink'), 'needs a Unix shell')
 class Menu(unittest.TestCase):
     def setUp(self):
-        self.top = Path(tempfile.mkdtemp(prefix='savrion menu '))
+        self.top = Path(tempfile.mkdtemp(prefix='jetto menu '))
         self.addCleanup(shutil.rmtree, self.top)
         self.home = self.top / 'home'
         self.home.mkdir()
-        self.entry = self.home / '.local/share/applications/dev.savrion.desktop'
-        self.icon = self.home / '.local/share/icons/hicolor/256x256/apps/dev.savrion.png'
+        self.entry = self.home / '.local/share/applications/dev.jetto.desktop'
+        self.icon = self.home / '.local/share/icons/hicolor/256x256/apps/dev.jetto.png'
 
     def run_it(self, *command, **more):
         return subprocess.run(command, env={'HOME': str(self.home), 'PATH': os.environ['PATH'], **more},
@@ -36,17 +36,17 @@ class Menu(unittest.TestCase):
         place = self.top / name
         place.mkdir()
         shutil.copyfile(HERE / 'menu.sh', place / 'add-to-menu')
-        (place / 'savrion').write_text('#!/bin/sh\n')
-        (place / 'savrion').chmod(0o755)
-        (place / 'savrion.png').write_bytes(b'picture')
+        (place / 'jetto').write_text('#!/bin/sh\n')
+        (place / 'jetto').chmod(0o755)
+        (place / 'jetto.png').write_bytes(b'picture')
         return place
 
     def test_a_folder_with_any_name_starts_from_the_menu_and_leaves_it_again(self):
-        for name in ['Savrion', 'My apps', 'a "b" $HOME `id` 100% \\ done']:
+        for name in ['Jetto', 'My apps', 'a "b" $HOME `id` 100% \\ done']:
             place = self.folder(name)
             done = self.run_it('sh', str(place / 'add-to-menu'))
             self.assertEqual(done.returncode, 0, done.stderr)
-            self.assertEqual(started(self.entry.read_text()), str(place / 'savrion'))
+            self.assertEqual(started(self.entry.read_text()), str(place / 'jetto'))
             self.assertEqual(self.icon.read_bytes(), b'picture')
             if shutil.which('desktop-file-validate'):
                 self.assertEqual(self.run_it('desktop-file-validate', str(self.entry)).stdout, '')
@@ -54,20 +54,20 @@ class Menu(unittest.TestCase):
             self.assertFalse(self.entry.exists() or self.icon.exists())
 
     def test_it_writes_nothing_without_the_program_or_with_a_word_it_does_not_know(self):
-        place = self.folder('Savrion')
+        place = self.folder('Jetto')
         self.assertEqual(self.run_it('sh', str(place / 'add-to-menu'), '--help').returncode, 2)
-        (place / 'savrion').unlink()
+        (place / 'jetto').unlink()
         self.assertEqual(self.run_it('sh', str(place / 'add-to-menu')).returncode, 1)
         self.assertEqual(list(self.home.iterdir()), [])
 
     def test_the_appimage_names_itself_and_not_its_temporary_folder(self):
         inside = self.top / 'mount'
-        lib = inside / 'usr/lib/savrion'
+        lib = inside / 'usr/lib/jetto'
         lib.mkdir(parents=True)
         shutil.copyfile(HERE / 'menu.sh', lib / 'add-to-menu')
         shutil.copyfile(HERE / 'AppRun', inside / 'AppRun')
-        (inside / 'dev.savrion.png').write_bytes(b'picture')
-        image = self.top / 'Savrion linux.AppImage'
+        (inside / 'dev.jetto.png').write_bytes(b'picture')
+        image = self.top / 'Jetto linux.AppImage'
         image.write_bytes(b'image')
         image.chmod(0o755)
         run = lambda *a, **more: self.run_it('sh', str(inside / 'AppRun'), *a, APPDIR=str(inside), **more)

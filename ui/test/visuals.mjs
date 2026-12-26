@@ -62,19 +62,19 @@ await withEdge(async (p) => {
   })
   await part('what can’t be drawn says why, once, and is code', async () => {
     await p.run(() => document.querySelector('[data-chat]').scrollTo(0, 1e9)); await until(p, `document.querySelectorAll('.vz-no').length === 2`, 'both')
-    assert.deepEqual(await p.run(`[...document.querySelectorAll('.vz-no > p')].map((x) => x.innerText)`), ['This chart can’t be drawn: it doesn’t have a number for each name, so here is its code.', 'This visual can’t be shown: it needs a script, and Savrion doesn’t run scripts from answers, so here is its code.']); await shot('broken-dark')
+    assert.deepEqual(await p.run(`[...document.querySelectorAll('.vz-no > p')].map((x) => x.innerText)`), ['This chart can’t be drawn: it doesn’t have a number for each name, so here is its code.', 'This visual can’t be shown: it needs a script, and Jetto doesn’t run scripts from answers, so here is its code.']); await shot('broken-dark')
   })
   await part('one that breaks is its code, and the chat around it stays', async () => {
     // Something no test thought of: what reads a visual and what draws a chart break.
     await p.run(() => { const read = DOMParser.prototype.parseFromString, log = Math.log10; window.whole = () => { DOMParser.prototype.parseFromString = read; Math.log10 = log }; DOMParser.prototype.parseFromString = Math.log10 = () => { throw new RangeError('Broken on purpose') } })
-    await p.run((t) => savrionDemo.stream('Charts in answers', t, 1e6, 1), 'Both break:\n\n```visual\n<p>One</p>\n```\n\n```chart\n{"type":"bar","labels":["a"],"values":[1]}\n```\n\nThe end of it.')
+    await p.run((t) => jettoDemo.stream('Charts in answers', t, 1e6, 1), 'Both break:\n\n```visual\n<p>One</p>\n```\n\n```chart\n{"type":"bar","labels":["a"],"values":[1]}\n```\n\nThe end of it.')
     const last = `[...document.querySelectorAll('[data-chat] .say')].at(-1)`; await until(p, `${last}?.innerText.startsWith('Both break') && ${last}.querySelectorAll('.vz-no .codebox').length === 2`, 'both as code')
     assert.deepEqual(await p.run(`[...${last}.querySelectorAll('.vz-no > p')].map((x) => x.innerText)`), ['This visual can’t be shown: something in it went wrong, so here is its code.', 'This chart can’t be drawn: something in it went wrong, so here is its code.'])
     assert.match(await text(last), /^Both break:.*The end of it\.$/); assert.ok(await p.run(`!!document.querySelector('.box textarea')`)); await p.run('whole()')
     const all = p.errors.splice(0); assert.ok(all.every((e) => /Broken on purpose/.test(e)), all.join('\n'))
   })
   await part('very many numbers: the first part as a table, and Copy has all of them', async () => {
-    await p.run((q) => { const v = (j) => Array.from({ length: 1500 }, (_, i) => (i + j) % 10); savrionDemo.stream('Charts in answers', 'So many:\n\n```chart\n' + JSON.stringify({ type: 'line', title: 'Everything at once', labels: v(0).map((_, i) => 'r' + i), series: Array.from({ length: 45 }, (_, j) => ({ name: 's' + j, values: v(j) })) }) + '\n```\n\nThe end.', 1e6, 1) })
+    await p.run((q) => { const v = (j) => Array.from({ length: 1500 }, (_, i) => (i + j) % 10); jettoDemo.stream('Charts in answers', 'So many:\n\n```chart\n' + JSON.stringify({ type: 'line', title: 'Everything at once', labels: v(0).map((_, i) => 'r' + i), series: Array.from({ length: 45 }, (_, j) => ({ name: 's' + j, values: v(j) })) }) + '\n```\n\nThe end.', 1e6, 1) })
     const b = box('Everything at once'); await until(p, `${b}?.querySelector('.vz-t')`, 'the table'); await p.run(`${b}.scrollIntoView({ block: 'center' })`); await wait(250)
     assert.deepEqual(await p.run(`[...${b}.querySelectorAll('.vz-m')].map((x) => x.innerText)`), ['Too many series to tell apart in a chart, so here are the numbers.', 'This shows the first 200 of 1,500 rows and 20 of 45 series. Copy the numbers to get all of them.'])
     assert.equal(await p.run(`${b}.querySelectorAll('td').length`), 4000); await shot('table-large')
@@ -84,7 +84,7 @@ await withEdge(async (p) => {
   await part('while an answer is written nothing jumps', async () => {
     const chart = '```chart\n' + JSON.stringify({ type: 'bar', title: 'Live', labels: ['a', 'b', 'c'], values: [1, 2, 3] }, null, 2) + '\n```', draw = '```svg\n<svg width="400" height="200"><title>Live drawing</title><rect width="400" height="200" fill="#46a"/></svg>\n```'
     await p.run(() => { document.querySelector('[data-chat]').scrollTo(0, 1e9); window.seen = []; const go = () => { const s = [...document.querySelectorAll('[data-chat] .say')].at(-1); if (s?.innerText.startsWith('Now live')) window.seen.push({ h: s.querySelector('.md').offsetHeight, y: [...s.querySelectorAll('[data-drawn], .codebox')].map((x) => x.offsetHeight), code: !!s.querySelector('.codebox') }); window.raf = requestAnimationFrame(go) }; go() })
-    await p.run((t) => savrionDemo.stream('Charts in answers', t, 4, 12), `Now live, a chart:\n\n${chart}\n\nAnd a drawing:\n\n${draw}\n\nThat is all.`); await wait(500)
+    await p.run((t) => jettoDemo.stream('Charts in answers', t, 4, 12), `Now live, a chart:\n\n${chart}\n\nAnd a drawing:\n\n${draw}\n\nThat is all.`); await wait(500)
     const all = await p.run(() => { cancelAnimationFrame(raf); return seen })
     assert.ok(all.length > 20); assert.ok(all.every((x) => !x.code), 'its code is never seen'); assert.ok(all.every((x, i) => !i || x.h >= all[i - 1].h), `the answer only grows: ${[...new Set(all.map((x) => x.h))]}`)
     for (const k of [0, 1]) { const hs = [...new Set(all.map((x) => x.y[k]).filter(Boolean))]; assert.ok(hs.length <= 3, `the place of ${k ? 'the drawing' : 'the chart'} is known early: ${hs}`) }
@@ -98,7 +98,7 @@ await withEdge(async (p) => {
     const c = (n) => '<!doctype html>' + '<!--a-->'.repeat(n) + '<p>x</p>'
     for (const [name, kind, text, what] of [['Code', 'text', c(30_000), '.codebox'], ['Many', 'visual 200', c(30_000), '.vz-no .codebox'], ['Few', 'visual 200', c(1900), '.drawn iframe']]) {
       const answer = `${name}\n\n\`\`\`${kind}\n${text}\n\`\`\``
-      const first = await still(async () => { await p.run((t) => savrionDemo.stream('Charts in answers', t, 1e6, 1), answer); await until(p, last(name, what), name); await wait(300) })
+      const first = await still(async () => { await p.run((t) => jettoDemo.stream('Charts in answers', t, 1e6, 1), answer); await until(p, last(name, what), name); await wait(300) })
       if (name === 'Many') assert.equal(await p.run(`${last(name, '.vz-no p')}.innerText`), 'This visual can’t be shown: it’s too large, so here is its code.')
       await to(other); await until(p, `!(${last(name, what)})`, 'another chat'); await wait(300)
       all[name] = [first, await still(async () => { await to('Charts in answers'); await until(p, last(name, what), name + ' again'); await wait(300) })]

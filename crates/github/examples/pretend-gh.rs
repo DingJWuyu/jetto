@@ -1,7 +1,7 @@
 //! A pretend `gh` for tests. It never goes to the internet: it answers from `answers.json` in `PRETEND_GH_DIR` and writes
 //! down every call in `calls.jsonl` there. The engine's tests build it too, as `engine-gh`.
 //!
-//! A key is `GET repos/tide/pool/pulls/1` or `graphql SavrionPulls`. A value has `body` (or `text`), and can have
+//! A key is `GET repos/tide/pool/pulls/1` or `graphql JettoPulls`. A value has `body` (or `text`), and can have
 //! `status`, `heads`, and `then`: answers that change because of this call. `mode` is a file with `signed out`,
 //! `offline`, `limited` or `slow`. A sign-in goes on until there is a file `typed`.
 

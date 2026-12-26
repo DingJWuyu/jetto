@@ -5,7 +5,7 @@ import type { Wait } from './queue'
 export { asText, noteOf, readRun } from './rows-read'
 import type { MadeOf } from './types'
 
-/// Pictures from an agent or a tool, as whole paths among Savrion's own files. `why`: that some aren't shown.
+/// Pictures from an agent or a tool, as whole paths among Jetto's own files. `why`: that some aren't shown.
 export type Pics = { files: string[]; why: string | null }
 /// What an agent did between two texts, shown as one line each inside the folded work.
 export type Item =
@@ -32,7 +32,7 @@ export type Row =
 const since = (a: string, b: string) => Math.max(0, Date.parse(b) - Date.parse(a))
 const LIVE_OUTPUT = 12_000
 
-/// Savrion itself asked if it may get the copy ready.
+/// Jetto itself asked if it may get the copy ready.
 const askedReady = (q?: Question) => !!q && !q.parts[0]?.free && q.parts[0].answers.some((a) => a.id === 'skip') && q.parts[0].answers.some((a) => a.id === 'once')
 
 /// Turns saved events and text that is still being written into the rows of a chat.
@@ -224,7 +224,7 @@ export class Rows {
         this.close(e.at, 'done')
         if (by === 'away') {
           const what = q?.parts[0]?.title ?? '', no = given[0]?.answers[0] === 'decline', own = !given[0]?.answers.length
-          this.line(e, no ? 'no' : 'set', no ? 'You were away, so this has no answer:' : own ? 'You were away, so the agent decides:' : 'You were away, so Savrion chose the safe start for this task:', what)
+          this.line(e, no ? 'no' : 'set', no ? 'You were away, so this has no answer:' : own ? 'You were away, so the agent decides:' : 'You were away, so Jetto chose the safe start for this task:', what)
           if (no) this.behind.push({ path: '', why: what })
           const l = this.list.at(-1)!; if (l.k === 'line' && own) { l.q = e.data.question; l.chose = what; l.alone = true }
           break
@@ -258,7 +258,7 @@ export class Rows {
         if (r) this.list[was[0]] = { ...r, items: r.items.map((x) => (x === was[1] ? { ...was[1], state: e.data.ok ? 'ok' : e.data.end === 'stopped' ? 'cut' : 'fail' } : x)) }
         break
       }
-      // Savrion's own words about the task, such as what its copy can't hold. Never the agent's.
+      // Jetto's own words about the task, such as what its copy can't hold. Never the agent's.
       case 'note': this.line(e, 'note', '', e.data.text); break
       // It stands where it began, and what came of it takes its place there.
       case 'made': { let i = this.list.findLastIndex((r) => r.k === 'line' && r.made?.id === e.data.id); if (i < 0) { this.line(e, 'note', 'Made', e.data.about); i = this.list.length - 1 } this.list[i] = { ...this.list[i] as Extract<Row, { k: 'line' }>, made: e.data, at: e.at }; break }
@@ -294,8 +294,8 @@ export class Rows {
         const { files, count, why, ran } = e.data, one = count === 1 && files[0], said = `${count} ${why}`
         if (why && this.unkept === said) break
         this.unkept = said
-        const text = why ? `${ran ? 'Savrion couldn’t keep a copy of your files, so what this command changes can’t be undone.' : 'A command didn’t run, because Savrion couldn’t keep a copy of your files first.'} ${why}`
-          : `Savrion has no copy of ${one ? one.path : `${count.toLocaleString('en')} files`}, so ${ran ? `changes in ${one ? 'it' : 'them'} can’t be undone` : 'a command that could change ' + (one ? 'it' : 'them') + ' didn’t run'}`
+        const text = why ? `${ran ? 'Jetto couldn’t keep a copy of your files, so what this command changes can’t be undone.' : 'A command didn’t run, because Jetto couldn’t keep a copy of your files first.'} ${why}`
+          : `Jetto has no copy of ${one ? one.path : `${count.toLocaleString('en')} files`}, so ${ran ? `changes in ${one ? 'it' : 'them'} can’t be undone` : 'a command that could change ' + (one ? 'it' : 'them') + ' didn’t run'}`
         const left = files.length ? [...files, ...(count > files.length ? [{ path: '', why: `And ${(count - files.length).toLocaleString('en')} more` }] : [])] : undefined
         const at = this.list.findIndex((r, i) => i >= this.segAt && r.k === 'work')
         this.list.splice(at < 0 ? this.list.length : at, 0, { k: 'line', key: 'l:' + e.seq, icon: 'note', soft: '', text, at: e.at, left }); break
@@ -329,7 +329,7 @@ export class Rows {
         break
       }
       case 'turn.failed': this.close(e.at, 'failed'); this.line(e, 'fail', '', e.data.problem.text, e.data.problem.detail ?? undefined); this.turnFrom = ''; break
-      case 'unknown': this.line(e, 'what', 'Something this version of Savrion doesn’t know', '', JSON.stringify(e.data.raw, null, 2)); break
+      case 'unknown': this.line(e, 'what', 'Something this version of Jetto doesn’t know', '', JSON.stringify(e.data.raw, null, 2)); break
       // Numbers about use, the plan and the waiting merge are shown from the task itself.
       case 'usage': case 'plan.limit': case 'context.size': case 'chat.point': break
     }

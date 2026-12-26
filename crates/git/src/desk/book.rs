@@ -128,7 +128,7 @@ pub type Table = HashMap<String, Known>;
 
 pub struct Book {
     dir: PathBuf,
-    /// The line with number n is at n - 1. None: from a newer Savrion.
+    /// The line with number n is at n - 1. None: from a newer Jetto.
     pub lines: Vec<Option<Line>>,
     pub table: Table,
     /// There was no look yet.
@@ -144,7 +144,7 @@ pub fn nanos(t: SystemTime) -> u64 {
 }
 
 pub fn failed(e: impl ToString) -> Problem {
-    other("Savrion can't save in its own folder.", e)
+    other("Jetto can't save in its own folder.", e)
 }
 
 /// The number of the look it's from, and the files.
@@ -154,7 +154,7 @@ pub fn table(dir: &Path) -> Option<(usize, Table)> {
 
 fn read_table(path: &Path) -> Option<(usize, Table)> {
     let text = String::from_utf8(fs::read(path).ok()?).ok()?;
-    // The numbers of the files come after the end, in the same order. An older Savrion doesn't write or read them.
+    // The numbers of the files come after the end, in the same order. An older Jetto doesn't write or read them.
     let more = text.split_once("\0\0").map_or("", |(_, more)| more);
     // And behind those a sign for each file, when there is a program among them.
     let (ids, marks) = more.split_once('\0').unwrap_or((more, ""));
@@ -188,7 +188,7 @@ impl Book {
         let text = match fs::read(&log) {
             Ok(b) => b,
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => vec![],
-            Err(e) => return Err(other("Savrion can't read its own data of this folder.", e)),
+            Err(e) => return Err(other("Jetto can't read its own data of this folder.", e)),
         };
         let whole = text.iter().rposition(|b| *b == b'\n').map_or(0, |i| i + 1);
         if whole < text.len() {
@@ -318,7 +318,7 @@ impl Book {
 mod tests {
     use super::*;
 
-    /// The numbers of the files came later, so a table of an older Savrion has none.
+    /// The numbers of the files came later, so a table of an older Jetto has none.
     #[test]
     fn a_table_with_and_without_numbers() {
         let tmp = tempfile::tempdir().unwrap();

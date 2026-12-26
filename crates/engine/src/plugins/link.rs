@@ -17,7 +17,7 @@ fn no<T>(text: &str) -> Is<T> {
 
 const WHAT: &str =
     "Paste the address of a server, the command that starts it, or the line from its page.";
-const SECRET: &str = "There is a key or a password in this. Savrion doesn’t keep those. Put it in an environment variable of your computer, and write it here as \
+const SECRET: &str = "There is a key or a password in this. Jetto doesn’t keep those. Put it in an environment variable of your computer, and write it here as \
     -e NAME before the command.";
 
 /// The server, and what the user should know about the text.
@@ -44,7 +44,7 @@ pub fn parse(text: &str, name: Option<&str>) -> Is<(Server, Vec<String>)> {
     }
     let fine = |c: char| c.is_ascii_alphanumeric() || c == '-' || c == '_';
     if super::read::is_ours(&server.name) {
-        return no("Savrion uses this name for its own tools. Give it another one.");
+        return no("Jetto uses this name for its own tools. Give it another one.");
     }
     if server.name.is_empty() || server.name.len() > 60 || !server.name.chars().all(fine) {
         return no("A name has letters, digits, - and _, and no spaces.");
@@ -68,7 +68,7 @@ fn check(s: &Server) -> Is<()> {
                 || names_secret(rest.split_once('?').map_or("", |q| q.1))
             {
                 return no(
-                    "There is a key in this address. Savrion doesn’t keep those. Look on its page for an address without one, with a sign-in or a header.",
+                    "There is a key in this address. Jetto doesn’t keep those. Look on its page for an address without one, with a sign-in or a header.",
                 );
             }
             if scheme == "http" && !is_here(host) {
@@ -349,7 +349,7 @@ fn from_line(text: &str, notes: &mut Vec<String>) -> Is<Server> {
             "npm" | "pnpm" | "yarn" | "pip" | "brew" | "winget" | "git" | "curl" | "irm" | "iwr",
             ..,
         ] if !one.contains(&"dlx") => no(
-            "This installs something, and Savrion never does that for you. Paste the command that starts the server.",
+            "This installs something, and Jetto never does that for you. Paste the command that starts the server.",
         ),
         // Someone types what they read: `npx -y something`.
         _ => Ok(of_program(all[0].clone(), all[1..].to_vec())),
@@ -397,7 +397,7 @@ fn from_their_line(all: &[String], named: bool, notes: &mut Vec<String>) -> Is<S
             "-s" | "--scope" | "-t" | "--transport" => drop(value()?),
             f if f.starts_with('-') && own.len() <= skip => {
                 return no(
-                    "There is an option in this line that Savrion doesn’t know. Paste only the address or the command of the server.",
+                    "There is an option in this line that Jetto doesn’t know. Paste only the address or the command of the server.",
                 );
             }
             _ => own.push(w.clone()),

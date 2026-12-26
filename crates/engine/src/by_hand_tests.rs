@@ -501,7 +501,7 @@ fn a_save_that_cannot_be_done_leaves_the_old_file() {
 #[test]
 fn half_a_file_of_a_crash_goes_with_the_next_save() {
     let t = two();
-    let half = format!(".savrion-{}.part", &state_of(b"a.txt")[..12]);
+    let half = format!(".jetto-{}.part", &state_of(b"a.txt")[..12]);
     fs::write(t.top.join("src").join(&half), "hal").unwrap();
     let f = open(&t.top, "src/a.txt").unwrap();
     assert_eq!(f.text, "one\ntwo\n");

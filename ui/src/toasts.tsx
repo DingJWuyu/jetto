@@ -30,7 +30,7 @@ export function Toast() {
   const toasts = toastPlace()
   const was = useRef(new Set<string>()), [done, setDone] = useState<string[]>([]), v = view(), now = merging()
   useEffect(() => {
-    // A merge that didn't happen, for example because Savrion closed or a file changed during the check, says why.
+    // A merge that didn't happen, for example because Jetto closed or a file changed during the check, says why.
     for (const id of was.current) { const t = world.tasks.get(id); if (t && t.state !== 'merging' && t.state !== 'merged' && t.problem) say(t.problem.text, { bad: true }) }
     const ready = [...was.current].filter((id) => world.tasks.get(id)?.state === 'merged')
     // A new merge makes the news of the one you undid old.

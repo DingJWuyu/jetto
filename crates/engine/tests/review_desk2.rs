@@ -1,4 +1,4 @@
-//! An independent review, second round: what Savrion says a command deletes, against what the real Git Bash takes away.
+//! An independent review, second round: what Jetto says a command deletes, against what the real Git Bash takes away.
 //! Every film here stands for a file that nobody could bring back.
 
 #![cfg(windows)]
@@ -190,7 +190,7 @@ fn all(commands: &str) {
     assert!(wrong.is_empty(), "\n{}", wrong.join("\n"));
 }
 
-/// The command says itself what it deletes, and Savrion neither moves it away nor says no.
+/// The command says itself what it deletes, and Jetto neither moves it away nor says no.
 #[test]
 fn what_is_gone_for_good() {
     all(r##"
@@ -219,7 +219,7 @@ rm -rf link/../away/in
 "##);
 }
 
-/// The command leaves these, and Savrion takes them away from the user. Put back brings them back.
+/// The command leaves these, and Jetto takes them away from the user. Put back brings them back.
 #[test]
 fn what_is_moved_though_it_would_stay() {
     all(r##"
@@ -443,7 +443,7 @@ ROOT="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"; rm -rf "$ROOT/dist"
 cd "$(dirname "$0")" 2>/dev/null; rm -rf dist
 echo a.tmp > l.txt; xargs rm -f < l.txt
 PID=$(cat server.pid 2>/dev/null); rm -f server.pid
-LOG=/tmp/savrion-x-$$.log; echo a > "$LOG"; tail -1 "$LOG"; rm -f "$LOG"
+LOG=/tmp/jetto-x-$$.log; echo a > "$LOG"; tail -1 "$LOG"; rm -f "$LOG"
 cp list.txt list.bak && sed -i 's/a/b/' list.txt && diff list.txt list.bak; rm -f list.bak
 trap 'rm -f lock.x' EXIT; touch lock.x; echo hi
 node -v > v.txt 2>&1; cat v.txt; rm v.txt

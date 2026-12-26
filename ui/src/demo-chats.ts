@@ -33,7 +33,7 @@ export function chatsDemo(d: Made) {
       switch (r.cmd) {
         case 'old.look': {
           if (d.on('oldslow')) await d.wait(2500)
-          if (d.on('oldbad')) no('Savrion can’t open the folder of Claude Code. Another program may have it locked.')
+          if (d.on('oldbad')) no('Jetto can’t open the folder of Claude Code. Another program may have it locked.')
           const projects = found()
           return { is: 'old', old: { projects, programs: projects.length ? ['claude', 'codex'] : [], skipped: projects.length ? { empty: 12, helpers: 340, doubles: 3, broken: 1 } : { empty: 0, helpers: 0, doubles: 0, broken: 0 }, left: copying } }
         }

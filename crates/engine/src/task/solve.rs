@@ -1,5 +1,5 @@
 //! A clash of this task with the code it has to go into. On the user's click both come into the copy, the agent makes one
-//! of them, and Savrion itself looks if it's done: never the word of the agent. After that the user merges or pushes.
+//! of them, and Jetto itself looks if it's done: never the word of the agent. After that the user merges or pushes.
 
 use super::*;
 use git::{Fitted, Judged, SIDES, made_again_with};
@@ -505,7 +505,7 @@ pub fn after_restart(e: &Engine, task: &mut Task, extra: &mut Extra) -> Result<(
     Ok(())
 }
 
-/// For an agent that is in the middle of it, after Savrion started again.
+/// For an agent that is in the middle of it, after Jetto started again.
 pub fn reminder(task: &Task) -> Option<String> {
     let in_it = |s: &&Solve| matches!(s.stage, SolveStage::Working | SolveStage::Left);
     task.solve.as_ref().filter(in_it).map(|s| words(s, true))
@@ -517,11 +517,11 @@ fn words(s: &Solve, again: bool) -> String {
     let into = &s.into;
     let mut t = match again {
         false => format!(
-            "Savrion says: your work doesn't fit on the newest {into} anymore. The user asks you to put both together.\n\n\
+            "Jetto says: your work doesn't fit on the newest {into} anymore. The user asks you to put both together.\n\n\
              Your copy of the project is the newest {into} now, with your work in it. "
         ),
         true => format!(
-            "Savrion says: your copy has the newest {into} with your work in it, and you were putting both together. That \
+            "Jetto says: your copy has the newest {into} with your work in it, and you were putting both together. That \
              isn't done yet. "
         ),
     };
@@ -575,7 +575,7 @@ fn words(s: &Solve, again: bool) -> String {
     } else {
         let all: Vec<String> = s.checks.iter().map(|c| format!("`{}`", one(c))).collect();
         t += &format!(
-            "When it's solved, look at your work once more. Savrion runs these checks after you: {}.\n",
+            "When it's solved, look at your work once more. Jetto runs these checks after you: {}.\n",
             all.join(", ")
         );
     }

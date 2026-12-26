@@ -343,7 +343,7 @@ impl Auto {
                 }
                 let late = (now - planned > LATE).then(|| {
                     let why = match last {
-                        _ if planned < self.began => "Savrion or this computer was off",
+                        _ if planned < self.began => "Jetto or this computer was off",
                         Some(last) if planned > last => {
                             "This computer was asleep, or its clock changed"
                         }
@@ -402,7 +402,7 @@ impl Auto {
         let there = run.task.as_ref().and_then(|id| tasks.get(id));
         let Some(t) = there else {
             if !ours {
-                // Savrion closed while it looked, or before its task began. It begins now, with the same numbers.
+                // Jetto closed while it looked, or before its task began. It begins now, with the same numbers.
                 if let Some(r) = &mut s.all[i].a.running {
                     r.state = AutoState::Starting;
                 }
@@ -431,7 +431,7 @@ impl Auto {
                 None,
             );
         }
-        // Cut off by a restart of Savrion: it goes on by itself.
+        // Cut off by a restart of Jetto: it goes on by itself.
         let restarted = |p: &Problem| p.kind == ProblemKind::EngineRestarted;
         let cut = t.state == TaskState::Stopped || t.problem.as_ref().is_some_and(restarted);
         if !ours {
@@ -568,7 +568,7 @@ impl Auto {
             };
             (k.a.on, k.a.paused) = (
                 false,
-                Some(format!("{times}, so Savrion switched it off, as you chose")),
+                Some(format!("{times}, so Jetto switched it off, as you chose")),
             );
         }
         if k.may_post() && state == AutoState::Done && !r.comments.is_empty() {
@@ -793,8 +793,7 @@ fn comments(e: &Engine, t: &Task, events: &[Event], cause: Option<&Cause>) -> Ve
             state: CommentState::Draft,
             url: None,
             problem: held.then(|| {
-                "A secret of this project stood in it. Savrion took it out, so read it first."
-                    .into()
+                "A secret of this project stood in it. Jetto took it out, so read it first.".into()
             }),
         }
     };

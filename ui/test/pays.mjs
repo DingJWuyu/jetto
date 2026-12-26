@@ -13,7 +13,7 @@ await withEdge(async (p) => {
   }
   await p.size(1440, 900)
 
-  await start('key'); assert.match(await line(), /paid per use, so Savrion uses your plan/)
+  await start('key'); assert.match(await line(), /paid per use, so Jetto uses your plan/)
   await p.run(() => document.querySelector('.box textarea').focus()); await p.type('Fix it'); assert.equal(await p.run(() => document.querySelector('.box textarea').value), 'Fix it')
   await press('Use my plan'); await until(p, `!document.querySelector('.mode-l')?.innerText.includes('API key')`, 'it goes after the choice')
   await agents(); await until(p, `document.querySelector('.agent-more')`, 'the row'); assert.match(await text('.agent-more'), /Off: Claude uses your plan/)
@@ -23,7 +23,7 @@ await withEdge(async (p) => {
   await start('keyonly'); assert.match(await line(), /what you do here is paid per use/); await press('OK'); await until(p, `!document.querySelector('.mode-l')?.innerText.includes('API key')`, 'it goes')
   console.log('ok only a key: it says that it costs money')
 
-  await start('oldagent'); assert.match(await line(), /older than what Savrion was tried with[\s\S]*Update/); await press('OK'); assert.doesNotMatch(await line(), /older/)
+  await start('oldagent'); assert.match(await line(), /older than what Jetto was tried with[\s\S]*Update/); await press('OK'); assert.doesNotMatch(await line(), /older/)
   await agents(); await until(p, `document.querySelector('.agent-more')`, 'the row'); assert.match(await text('.agent-more'), /claude update/)
   console.log('ok an old version: how to update it, and it stays in Settings')
 

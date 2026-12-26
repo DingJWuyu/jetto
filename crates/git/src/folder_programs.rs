@@ -206,6 +206,6 @@ impl Git {
             ));
         }
         let json = serde_json::json!([p.stamp, trust]).to_string();
-        computer::save(&p.file, json.as_bytes()).map_err(|e| other("Savrion couldn't save your choice.", e))
+        computer::save(&p.file, json.as_bytes()).map_err(|e| other("Jetto couldn't save your choice.", e))
     }
 }

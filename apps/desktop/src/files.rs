@@ -27,7 +27,7 @@ pub fn picture(
         [kind, id, rest @ ..] if kind == "copies" && is_id(id) => (works_in(id)?, rest),
         _ => return None,
     };
-    // Speech that Savrion had made is only among its own files.
+    // Speech that Jetto had made is only among its own files.
     let sound =
         || (top.starts_with(data.join("files")) && is_sound(rest.last()?)).then_some("audio/mpeg");
     let kind = shown_as(rest.last()?).or_else(sound)?;
@@ -139,7 +139,7 @@ pub fn name_in(url_path: &str) -> Option<String> {
 /// Puts a picture where the user chose. Under another name first, so half a picture never takes the place of a whole one.
 pub fn put(bytes: &[u8], to: &Path) -> std::io::Result<()> {
     use std::io::Write;
-    let half = to.with_file_name(format!(".savrion-{}.part", std::process::id()));
+    let half = to.with_file_name(format!(".jetto-{}.part", std::process::id()));
     let written = File::create_new(&half)
         .and_then(|mut f| f.write_all(bytes).and_then(|()| f.sync_all()))
         .and_then(|()| std::fs::rename(&half, to));
@@ -647,7 +647,7 @@ mod tests {
                 "{name}"
             );
         }
-        // SVG shows inside Savrion. Outside it, it's only ever text: a browser would run what is in it.
+        // SVG shows inside Jetto. Outside it, it's only ever text: a browser would run what is in it.
         assert!(matches!(how("a.svg", b"<svg/>"), Opening::Notepad(_)));
         assert!(own_program(top, "a.svg").is_none());
     }
@@ -825,7 +825,7 @@ mod tests {
         assert!(picture(d.path(), "/copies/T1/out/a.png").is_none());
         assert!(picture(d.path(), "/copies/T1/near/a.png").is_none());
         // To another computer: never even asked, so nothing waits for it either. Making one needs rights that not everyone has.
-        let far = r"\\savrion.invalid\share\a.png";
+        let far = r"\\jetto.invalid\share\a.png";
         if std::os::windows::fs::symlink_file(far, top.join("far.png")).is_ok() {
             let from = std::time::Instant::now();
             assert!(picture(d.path(), "/copies/T1/far.png").is_none());

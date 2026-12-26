@@ -8,7 +8,7 @@ use serde_json::{Value, json};
 use std::collections::HashMap;
 
 /// How Claude calls the server that the tool comes from.
-pub(crate) const SERVER: &str = "savrion";
+pub(crate) const SERVER: &str = "jetto";
 pub(crate) const NAME: &str = "page";
 /// Pages can be long, and every sign costs something. The rest can be asked for.
 const PIECE: usize = 20_000;
@@ -436,7 +436,7 @@ pub(crate) fn serve(message: &Value, tools: &Value) -> Option<Value> {
         "tools/list" => json!({ "tools": tools }),
         "ping" => json!({}),
         _ => {
-            let error = json!({ "code": -32601, "message": "Savrion doesn't know this." });
+            let error = json!({ "code": -32601, "message": "Jetto doesn't know this." });
             return Some(json!({ "jsonrpc": "2.0", "id": id, "error": error }));
         }
     };

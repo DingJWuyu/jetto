@@ -83,7 +83,7 @@ pub fn link(text: &str) -> Is<Link> {
         });
     }
     if text.starts_with("http://") {
-        return no("Savrion only gets skills from an address that begins with https.");
+        return no("Jetto only gets skills from an address that begins with https.");
     }
     let Some(rest) = text.strip_prefix("https://") else {
         // `owner/repo`
@@ -167,7 +167,7 @@ pub fn link(text: &str) -> Is<Link> {
                 .iter()
                 .any(|e| host.ends_with(&format!(".{e}")));
             if !public || read::is_here(&host) {
-                return no("Savrion only gets skills from a public site.");
+                return no("Jetto only gets skills from a public site.");
             }
             Ok(Link::File {
                 url: format!("https://{host}/{}", escaped(&parts.join("/"))),
@@ -313,7 +313,7 @@ pub fn curl(asks: &[Ask]) -> Is<Vec<Got>> {
         "--max-time",
         "120",
         "--user-agent",
-        "Savrion",
+        "Jetto",
         "--parallel",
         "--parallel-max",
         "8",
@@ -335,7 +335,7 @@ pub fn curl(asks: &[Ask]) -> Is<Vec<Got>> {
         .stderr(Stdio::piped());
     let mut child = c.spawn().map_err(|e| {
         problem(
-            "Savrion gets skills with curl, and that isn’t on this computer.",
+            "Jetto gets skills with curl, and that isn’t on this computer.",
             Some(e.to_string()),
         )
     })?;
@@ -495,7 +495,7 @@ pub fn git_hub_place(
 pub fn doubt(net: Net, repo: &str, rev: &str, commit: &str) -> Option<&'static str> {
     const OTHER: &str =
         "This version isn’t in the main version of this project. Someone else may have made it.";
-    const UNSURE: &str = "GitHub didn’t say whether this version is in the main version of this project, so Savrion couldn’t check that. Someone else may have made it.";
+    const UNSURE: &str = "GitHub didn’t say whether this version is in the main version of this project, so Jetto couldn’t check that. Someone else may have made it.";
     // The second page has no files in it, and the first can have thousands.
     let url =
         format!("https://api.github.com/repos/{repo}/compare/HEAD...{commit}?per_page=1&page=2");
@@ -748,7 +748,7 @@ pub fn which(place: &Place, path: &str, named: Option<&str>) -> Is<Kind> {
         .any(|f| place.has(&join(f)).is_some());
     match dirs.len() {
         0 if plugin => no(
-            "This plugin has no skills in it. Savrion can only take over the skills of a plugin. Add the plugin in Claude Code or Codex itself.",
+            "This plugin has no skills in it. Jetto can only take over the skills of a plugin. Add the plugin in Claude Code or Codex itself.",
         ),
         0 => no(
             "There is no skill here. A skill is a folder with a SKILL.md in it. For an MCP server, paste the command or the address that its page gives.",

@@ -112,7 +112,7 @@ export default function Web({ task }: { task: Task }) {
   const dev = SIZES[p.size], fit = dev ? Math.min(1, (box[0] - 24) / dev[0], (box[1] - 24) / dev[1]) : 1
   const factor = dev ? fit * k * p.zoom : p.zoom
   useEffect(() => { p.fit = dev ? fit * k : 1; if (p.alive) void ask(task, { do: 'zoom', to: factor }) }, [factor, p.alive])
-  useEffect(() => { if (p.alive) void ask(task, { do: 'scheme', scheme: p.scheme === 'savrion' ? (isLight() ? 'light' : 'dark') : p.scheme }) }, [p.scheme, p.alive, isLight()])
+  useEffect(() => { if (p.alive) void ask(task, { do: 'scheme', scheme: p.scheme === 'jetto' ? (isLight() ? 'light' : 'dark') : p.scheme }) }, [p.scheme, p.alive, isLight()])
 
   const broken = p.error !== null, shown = p.alive && !broken, still = usePlace(task, p, frame, shown, point)
   useLayer(() => setPoint(false), point, true)
@@ -134,7 +134,7 @@ export default function Web({ task }: { task: Task }) {
   const fixes = () => { putText.f?.(`Start the website of this project, and tell me its address.${ended ? ` The last time it ended with: ${ended}` : ''}`, []) }
 
   const sized: MenuItem[] = [['full', 'As wide as the panel', 'monitor'], ['tablet', 'Tablet, 820 × 1180', 'tablet'], ['phone', 'Phone, 390 × 844', 'smartphone']].map(([s, t, icon]) => ({ t, icon: icon as 'monitor', radio: true, on: p.size === s, do: () => p.set({ size: s as Page['size'] }) }))
-  const looks: MenuItem[] = [['savrion', 'Page like Savrion'], ['light', 'Light page'], ['dark', 'Dark page']].map(([s, t]) => ({ t, icon: s === 'light' ? 'sun' : s === 'dark' ? 'moon' : 'monitor', radio: true, on: p.scheme === s, do: () => p.set({ scheme: s as Page['scheme'] }) }))
+  const looks: MenuItem[] = [['jetto', 'Page like Jetto'], ['light', 'Light page'], ['dark', 'Dark page']].map(([s, t]) => ({ t, icon: s === 'light' ? 'sun' : s === 'dark' ? 'moon' : 'monitor', radio: true, on: p.scheme === s, do: () => p.set({ scheme: s as Page['scheme'] }) }))
   const none = !p.alive
   const more: MenuItem[] = [
     { t: 'Find in the page', icon: 'search', r: 'Ctrl F', off: none, do: none ? undefined : () => void ask(task, { do: 'find' }) },

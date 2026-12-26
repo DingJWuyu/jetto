@@ -36,7 +36,7 @@ function fixture(t) {
   for (const file of ['cmaps/LICENSE', 'iccs/LICENSE', 'standard_fonts/LICENSE_FOXIT', 'standard_fonts/LICENSE_LIBERATION', 'wasm/LICENSE_QCMS', 'wasm/LICENSE_QUICKJS'])
     put('ui/node_modules/pdfjs-dist/' + file, 'fixture pdf ' + file)
   put('ui/package-lock.json', { packages })
-  const ids = ['engine', 'savrion', 'dictation']
+  const ids = ['engine', 'jetto', 'dictation']
   const calls = []
   const edge = (pkg, kind = null) => ({ pkg, dep_kinds: [{ kind }] })
   function graph(target) {

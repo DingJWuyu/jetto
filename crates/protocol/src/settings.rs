@@ -27,12 +27,12 @@ pub struct UsageRow {
     #[serde(default)] #[ts(as = "Option<f64>", optional)] pub cost: f64,
 }
 
-/// The highest a limit of a plan stood in one hour, in percent, as far as a task of Savrion heard it.
+/// The highest a limit of a plan stood in one hour, in percent, as far as a task of Jetto heard it.
 pub struct UsageLimit { pub agent: AgentKind, /** "": the usual one. */ #[serde(default)] #[ts(as = "Option<Id>", optional)] pub account: Id, pub name: String, #[ts(type = "number")] pub hour: u64, pub used: f32 }
 
 /// What runs for one task now: its agent and everything that started.
 pub struct Load {
-    /// None: Savrion itself.
+    /// None: Jetto itself.
     pub task: Option<Id>,
     /// Bytes.
     #[ts(type = "number")] pub memory: u64,
@@ -51,7 +51,7 @@ pub struct Resources {
     pub loads: Vec<Load>,
 }
 
-/// Bytes on this computer in Savrion's own folder.
+/// Bytes on this computer in Jetto's own folder.
 pub struct Storage {
     /// Where it all is.
     pub folder: String,
@@ -62,7 +62,7 @@ pub struct Storage {
     pub copies: Vec<CopySize>,
     /// What was in files of your own folders before a task changed them there, for Undo.
     #[ts(type = "number")] pub desks: u64,
-    /// What was moved away before a command deleted it. Savrion never empties this: see `held.read`. Some of it can be on
+    /// What was moved away before a command deleted it. Jetto never empties this: see `held.read`. Some of it can be on
     /// another drive than the rest.
     #[ts(type = "number")] pub held: u64,
     /// Everything else, such as settings.

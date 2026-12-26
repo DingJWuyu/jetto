@@ -50,7 +50,7 @@ async fn run(w: &mut Window, task: &Id, command: &str) {
     assert!(w.task(task).question.is_none(), "{command} asked");
 }
 
-/// The test agent runs nothing itself. What is gone afterwards, Savrion moved to its safe place. Everything else the real
+/// The test agent runs nothing itself. What is gone afterwards, Jetto moved to its safe place. Everything else the real
 /// command would have deleted for good.
 #[tokio::test]
 async fn ordinary_commands_that_delete_a_film() {
@@ -118,7 +118,7 @@ async fn ordinary_commands_that_delete_a_film() {
     assert!(gone.is_empty(), "{gone:#?}");
 }
 
-/// What Savrion moved away since event `n`, and what the agent heard instead of a yes.
+/// What Jetto moved away since event `n`, and what the agent heard instead of a yes.
 fn moved(w: &Window, n: usize) -> (Vec<String>, Vec<String>) {
     let (mut went, mut no) = (vec![], vec![]);
     for e in &w.events[n..] {

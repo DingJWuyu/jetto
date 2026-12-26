@@ -245,7 +245,7 @@ fn print_of(home: &Path) -> Print {
 
 /// Only looked at when somebody asks for it: those are files of a real person. Every test gives Codex a home of its own.
 fn users_own() -> Option<PathBuf> {
-    std::env::var_os("SAVRION_WATCH_OWN_CODEX")?;
+    std::env::var_os("JETTO_WATCH_OWN_CODEX")?;
     Some(std::env::home_dir()?.join(".codex"))
 }
 
@@ -865,7 +865,7 @@ async fn a_broken_hook_means_no() {
             "$_.ProcessId"
         };
         let kill = format!(
-            "if (-not $env:SAVRION_STEPS) {{ exit 1 }}; $mine = \"*$env:SAVRION_STEPS*\"; for ($i = 0; $i -lt 60; $i++) {{ \
+            "if (-not $env:JETTO_STEPS) {{ exit 1 }}; $mine = \"*$env:JETTO_STEPS*\"; for ($i = 0; $i -lt 60; $i++) {{ \
              $c = @(Get-CimInstance Win32_Process -Filter \"Name='curl.exe'\" | Where-Object {{ $_.CommandLine -like $mine }}); \
              if ($c.Count -ge 1) {{ $c | ForEach-Object {{ Stop-Process -Force -Id {target} }}; break }}; Start-Sleep -Milliseconds 100 }}; echo x > killed"
         );
@@ -959,7 +959,7 @@ async fn a_script_of_the_new_models_is_held_and_stopped_too() {
 }
 
 /// Codex tells the model after 10 seconds that its script still runs. Not while a question waits: then the model hears
-/// nothing until the answer. `SAVRION_WAIT=620` waits more than ten minutes for real.
+/// nothing until the answer. `JETTO_WAIT=620` waits more than ten minutes for real.
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "starts the installed Codex"]
 async fn the_model_hears_nothing_while_a_question_waits() {
@@ -978,7 +978,7 @@ async fn the_model_hears_nothing_while_a_question_waits() {
     assert_eq!(also.len(), 1, "one question for both files");
     let asked = || api.asked.lock().unwrap().len();
     let before = asked();
-    let wait = std::env::var("SAVRION_WAIT").ok();
+    let wait = std::env::var("JETTO_WAIT").ok();
     let wait = wait.and_then(|w| w.parse().ok()).unwrap_or(14);
     sleep(Duration::from_secs(wait)).await;
     assert_eq!(asked(), before, "the model heard something");
@@ -1767,7 +1767,7 @@ async fn a_message_brings_in_nothing_by_itself() {
     skill("project/.agents/skills/theirs", "theirs");
     std::fs::write(place.at("private.txt"), "PRIVATE-42").unwrap();
     std::fs::write(place.at("project/inside.txt"), "INSIDE-42").unwrap();
-    let pipe = format!("savrion-test-{}", std::process::id());
+    let pipe = format!("jetto-test-{}", std::process::id());
     let server = tokio::net::windows::named_pipe::ServerOptions::new()
         .create(format!(r"\\.\pipe\{pipe}"))
         .unwrap();
@@ -2021,7 +2021,7 @@ async fn a_chat_goes_on_in_another_folder_and_back() {
 }
 
 /// A chat that another program made: ours goes on in a chat of its own that knows all of it, and the old file stays as it is,
-/// byte for byte. `SAVRION_KEEP_CHATS`: a folder to copy the files to, to see what Codex writes.
+/// byte for byte. `JETTO_KEEP_CHATS`: a folder to copy the files to, to see what Codex writes.
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "starts the installed Codex"]
 async fn a_chat_of_another_program_goes_on_in_a_new_one() {
@@ -2044,7 +2044,7 @@ async fn a_chat_of_another_program_goes_on_in_a_new_one() {
     sleep(Duration::from_secs(2)).await;
     let files = rollouts(&place.at("home/sessions"));
     let before: Vec<_> = files.iter().map(|f| std::fs::read(f).unwrap()).collect();
-    if let Some(to) = std::env::var_os("SAVRION_KEEP_CHATS") {
+    if let Some(to) = std::env::var_os("JETTO_KEEP_CHATS") {
         for f in &files {
             std::fs::copy(f, Path::new(&to).join(f.file_name().unwrap())).unwrap();
         }

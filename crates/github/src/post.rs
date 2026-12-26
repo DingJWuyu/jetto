@@ -60,7 +60,7 @@ impl Github {
             }
             Post::Ready { number } => {
                 let node = text(&self.raw(repo, *number)?["node_id"]);
-                let query = "mutation SavrionReady($id: ID!) { markPullRequestReadyForReview(input: { pullRequestId: $id }) \
+                let query = "mutation JettoReady($id: ID!) { markPullRequestReadyForReview(input: { pullRequestId: $id }) \
                              { pullRequest { url } } }";
                 self.graph(query, json!({ "id": node }))?;
                 Value::Null

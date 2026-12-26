@@ -37,7 +37,7 @@ export function NoGit() {
     {!not && <B h={30} icon="external-link" onClick={getGit}>Get Git</B>}<B k="gho" h={30} off={busy} onClick={() => once(looks)}>{busy ? 'Looking' : 'Check again'}</B></div>
 }
 
-/// Work that Savrion waits for. It can be right in a large project, so it only says it, with a way to end it.
+/// Work that Jetto waits for. It can be right in a large project, so it only says it, with a way to end it.
 export function Waits() {
   useSignal(sWorld)
   const [off, setOff] = useState<string[]>([])
@@ -66,8 +66,8 @@ export function Trouble() {
   const { problem: p, again } = t, folder = p.detail ?? '', old = oldGit(world.git ?? p), not = untried(world.git ?? p)
   const go = () => { if (trouble.now === t) { again?.(); close() } }
   if (p.kind === 'git_missing') return <Dialog label="Git is missing" close={close} className="ask"><h2>{there ? 'Git is here' : old?.title ?? (not ? 'Git couldn’t be tried' : 'A project needs Git')}</h2>
-    <p>{there ? 'Savrion found it. You can go on now.' : old ? <>{old.how} {old.type && <Typed type={old.type} />}</> : not ? (world.git ?? p).text : `${p.text} Savrion uses it to know what changed and to undo it. It’s free. Come back after you installed it. Until then you can chat and make files without a project.`}</p>
-    {!there && old && <p>Come back after that.{old.at && ' If Savrion still finds this one, update or remove it:'}</p>}{!there && old?.at && <p><b className="path">{old.at}</b></p>}
+    <p>{there ? 'Jetto found it. You can go on now.' : old ? <>{old.how} {old.type && <Typed type={old.type} />}</> : not ? (world.git ?? p).text : `${p.text} Jetto uses it to know what changed and to undo it. It’s free. Come back after you installed it. Until then you can chat and make files without a project.`}</p>
+    {!there && old && <p>Come back after that.{old.at && ' If Jetto still finds this one, update or remove it:'}</p>}{!there && old?.at && <p><b className="path">{old.at}</b></p>}
     <div className="acts"><B h={34} k="gho" onClick={close}>Not now</B>{there ? <B data-first k="pri" h={34} onClick={go}>Go on</B> : <><B data-first={not || undefined} h={34} off={busy} onClick={() => once(looks)}>{busy ? 'Looking' : 'Check again'}</B>{!not && <B data-first k="pri" h={34} icon="external-link" onClick={getGit}>Get Git</B>}</>}</div></Dialog>
   if (p.kind === 'git_untrusted') return <Dialog label="Git doesn’t trust this folder" close={close} className="ask"><h2>Do you trust this folder?</h2>
     <p><b className="path">{t.folder || folder}</b></p><p>Another {onWindows() ? 'Windows account' : 'account on this computer'} owns it, so Git doesn’t work there. A project can start programs on your computer. Only trust it when you know where it comes from.</p>

@@ -49,11 +49,11 @@ const LATE: Duration = Duration::from_millis(800);
 /// answer lets a step go on. `-q` and `--noproxy`: the user's own settings of curl must not send this elsewhere.
 /// It says its own number: Codex ends it when it gives up the step, but curl stays.
 const HOOK: &str = if cfg!(windows) {
-    "& \"$env:SystemRoot\\System32\\curl.exe\" -q -sS -f --noproxy '*' -H 'Expect:' -H \"savrion-hook: $PID\" --data-binary '@-' $env:SAVRION_STEPS; \
-     if ($LASTEXITCODE -eq 0) { exit 0 }; Write-Error 'Savrion could not ask the user, so the answer is no.'; exit 2"
+    "& \"$env:SystemRoot\\System32\\curl.exe\" -q -sS -f --noproxy '*' -H 'Expect:' -H \"jetto-hook: $PID\" --data-binary '@-' $env:JETTO_STEPS; \
+     if ($LASTEXITCODE -eq 0) { exit 0 }; Write-Error 'Jetto could not ask the user, so the answer is no.'; exit 2"
 } else {
-    "curl -q -sS -f --noproxy '*' -H 'Expect:' -H \"savrion-hook: $$\" --data-binary @- \"$SAVRION_STEPS\" && exit 0; \
-     echo 'Savrion could not ask the user, so the answer is no.' >&2; exit 2"
+    "curl -q -sS -f --noproxy '*' -H 'Expect:' -H \"jetto-hook: $$\" --data-binary @- \"$JETTO_STEPS\" && exit 0; \
+     echo 'Jetto could not ask the user, so the answer is no.' >&2; exit 2"
 };
 
 /// In front of every allowed command. It does nothing, but with it Codex never sees a command as harmless.
@@ -259,7 +259,7 @@ impl Codex {
             c.arg("-c").arg(set);
         }
         crate::accounts::give(&mut c, &how.env);
-        c.env("SAVRION_STEPS", &door.address)
+        c.env("JETTO_STEPS", &door.address)
             // Codex reads the settings of the folder it starts in, and the agent can write in the project.
             .current_dir(&fresh.0)
             .stdin(Stdio::piped())
@@ -426,13 +426,13 @@ pub(crate) fn leads_out(root: &Path) -> Option<String> {
 /// and reads rules and settings from there. Only here both are ours.
 struct Fresh(PathBuf, Option<std::fs::File>);
 
-/// Held open while the folder is used, so that another Savrion doesn't clean it up.
+/// Held open while the folder is used, so that another Jetto doesn't clean it up.
 const IN_USE: &str = "in-use";
 
 impl Fresh {
     fn new(project: &Path, setting: Setting) -> Io<Fresh> {
         Fresh::clean_up();
-        let folder = std::env::temp_dir().join(format!("savrion-codex-{}", new_id()));
+        let folder = std::env::temp_dir().join(format!("jetto-codex-{}", new_id()));
         std::fs::create_dir_all(folder.join(".codex/rules"))?;
         let mut fresh = Fresh(folder, None);
         let mut lock = std::fs::OpenOptions::new();
@@ -440,7 +440,7 @@ impl Fresh {
         #[cfg(windows)]
         std::os::windows::fs::OpenOptionsExt::share_mode(&mut lock, 0);
         fresh.1 = Some(lock.open(fresh.0.join(IN_USE))?);
-        std::fs::write(fresh.0.join(".codex/rules/savrion.rules"), HARMLESS)?;
+        std::fs::write(fresh.0.join(".codex/rules/jetto.rules"), HARMLESS)?;
         let mut advice = ADVICE.to_string();
         // With another setting later on, a question still goes the usual way.
         if setting == Setting::OnItsOwn {
@@ -471,11 +471,7 @@ impl Fresh {
             .into_iter()
             .flatten()
             .flatten();
-        for old in all.filter(|e| {
-            e.file_name()
-                .to_string_lossy()
-                .starts_with("savrion-codex-")
-        }) {
+        for old in all.filter(|e| e.file_name().to_string_lossy().starts_with("jetto-codex-")) {
             let folder = old.path();
             // A young one may be just made, before its lock.
             let old = std::fs::symlink_metadata(&folder).is_ok_and(|m| {
@@ -583,7 +579,7 @@ fn answer_hook(mut stream: TcpStream, secret: &str, tx: &UnboundedSender<Knock>)
             .find_map(|l| l.to_lowercase().strip_prefix(name)?.trim().parse().ok())
     };
     let length: usize = number("content-length:")?;
-    let asker = number("savrion-hook:")
+    let asker = number("jetto-hook:")
         .and_then(|n| u32::try_from(n).ok())
         .and_then(Alive::of);
     while all.len() < body.checked_add(length)? {
@@ -1674,14 +1670,14 @@ impl Chat {
 
     fn unknown_version(&mut self, detail: String) {
         // With a line in config.toml that it doesn't know, Codex drops everything it was told, also what makes it ask
-        // Savrion first. Often a newer Codex wrote that line.
+        // Jetto first. Often a newer Codex wrote that line.
         let (text, detail) = match self.opening.bad_settings.take() {
             Some(why) => (
-                "Codex can't read its settings file, so Savrion didn't start it. Update Codex, or repair the line in Details.",
+                "Codex can't read its settings file, so Jetto didn't start it. Update Codex, or repair the line in Details.",
                 why,
             ),
             None => (
-                "This version of Codex doesn't work with Savrion. Update Codex.",
+                "This version of Codex doesn't work with Jetto. Update Codex.",
                 detail,
             ),
         };
@@ -2043,7 +2039,8 @@ impl Chat {
     fn escaped(&mut self, item: &str) {
         let what = self.steps.get(item).and_then(|o| o.steps.first());
         let what = what.map_or(item.to_string(), |s| s.title.clone());
-        let text = "Codex didn't wait for an answer, so Savrion ended it to be safe. Check what it changed.";
+        let text =
+            "Codex didn't wait for an answer, so Jetto ended it to be safe. Check what it changed.";
         self.over = Some(problem(ProblemKind::Other, text, Some(what)));
     }
 
@@ -2063,13 +2060,13 @@ impl Chat {
             let _ = hook.answer.send(hook_says(why));
         };
         if h["hook_event_name"] != "PreToolUse" || item.is_empty() || name.is_empty() {
-            return no("Savrion can't tell which step this is.");
+            return no("Jetto can't tell which step this is.");
         }
         if self.is_over(turn) {
             return no(STOPPED);
         }
         if self.steps.contains_key(item) {
-            return no("Savrion was already asked about this.");
+            return no("Jetto was already asked about this.");
         }
         // It could also reach the subagents of the chat that it's a copy of.
         if self.how.aside && internal(name) && name != "update_plan" {
@@ -2089,7 +2086,7 @@ impl Chat {
             _ => What::Tool(name.into(), input.clone()),
         };
         let Some(more) = other_inputs(&what, item, hook.call.as_ref()) else {
-            return no("Savrion can't tell what this does.");
+            return no("Jetto can't tell what this does.");
         };
         // Other steps have a number that begins with `call`. The model hears nothing while one of those waits.
         let script = item.starts_with("exec-");
@@ -2184,7 +2181,7 @@ impl Chat {
             }
             _ => {
                 let error =
-                    json!({ "code": -32601, "message": format!("Savrion doesn't do {method}") });
+                    json!({ "code": -32601, "message": format!("Jetto doesn't do {method}") });
                 self.write(json!({ "id": request, "error": error }));
             }
         }
@@ -2238,7 +2235,7 @@ impl Chat {
                     open.what = What::Changes(changes.clone());
                 }
             }
-            _ => return self.refuse(&item, "Savrion can't tell what this does."),
+            _ => return self.refuse(&item, "Jetto can't tell what this does."),
         }
         // Asks again if this isn't what the user saw.
         self.pass(&item);
@@ -2705,7 +2702,7 @@ fn done(ms: u64) -> Body {
 
 fn hello() -> Value {
     json!({
-        "clientInfo": { "name": "savrion", "title": "Savrion", "version": env!("CARGO_PKG_VERSION") },
+        "clientInfo": { "name": "jetto", "title": "Jetto", "version": env!("CARGO_PKG_VERSION") },
         "capabilities": { "experimentalApi": true, "requestAttestation": false },
     })
 }

@@ -1,4 +1,4 @@
-//! What copies, merges, solving, branches and Undo make, down to the byte. With `SAVRION_SAME=<file>` it's written there, so
+//! What copies, merges, solving, branches and Undo make, down to the byte. With `JETTO_SAME=<file>` it's written there, so
 //! that `packaging/linux/older-git.sh` can lay the answers of an old and a new Git side by side.
 
 mod common;
@@ -122,7 +122,7 @@ fn every_git_makes_the_same_bytes() {
     open(Open::There(&BranchRef { name: "main".into(), remote: None }));
     note(said, "back", user);
 
-    if let Some(file) = std::env::var_os("SAVRION_SAME") {
+    if let Some(file) = std::env::var_os("JETTO_SAME") {
         std::fs::write(file, said.as_bytes()).unwrap();
     }
 }

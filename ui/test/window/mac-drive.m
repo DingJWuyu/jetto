@@ -1,7 +1,7 @@
-// For the tests of the real window on a machine of GitHub (webkit.mjs). It isn't part of Savrion and no build of Savrion has it.
+// For the tests of the real window on a machine of GitHub (webkit.mjs). It isn't part of Jetto and no build of Jetto has it.
 // WKWebView can't be driven from outside, so the test starts its own unsigned copy of the program with this library in it:
 //   clang -fobjc-arc -dynamiclib -framework WebKit -framework AppKit -o drive.dylib ui/test/window/mac-drive.m
-//   DYLD_INSERT_LIBRARIES=drive.dylib SAVRION_DRIVE=<socket> savrion --fake
+//   DYLD_INSERT_LIBRARIES=drive.dylib JETTO_DRIVE=<socket> jetto --fake
 // It listens on a socket that only this user can reach. A line {"id":1,"do":"run","code":"return 1","frame":"doc:"} runs in the page,
 // or in the frame whose address has these words, {"id":2,"do":"shot","file":"a.png"} draws the page, and {"id":3,"do":"front"} gives
 // the window the focus. Each gets a line back.
@@ -19,9 +19,9 @@ static __weak WKWebView *page = nil;
 static NSMutableArray<WKFrameInfo *> *frames = nil;
 
 /// Every frame says that it's there, from a world of its own: no page can see or change that.
-@interface SavrionTestFrames : NSObject <WKScriptMessageHandler>
+@interface JettoTestFrames : NSObject <WKScriptMessageHandler>
 @end
-@implementation SavrionTestFrames
+@implementation JettoTestFrames
 - (void)userContentController:(WKUserContentController *)from didReceiveScriptMessage:(WKScriptMessage *)message {
   if (page != nil && message.webView == page && !message.frameInfo.isMainFrame) [frames addObject:message.frameInfo];
 }
@@ -153,36 +153,36 @@ static id begun(id view, SEL name, CGRect box, WKWebViewConfiguration *how) {
   static BOOL had = NO;
   if (had) return begin(view, name, box, how);
   had = YES;
-  WKContentWorld *own = [WKContentWorld worldWithName:@"savrion-test"];
-  [how.userContentController addScriptMessageHandler:[SavrionTestFrames new] contentWorld:own name:@"savrionTest"];
-  [how.userContentController addUserScript:[[WKUserScript alloc] initWithSource:@"webkit.messageHandlers.savrionTest.postMessage(1)"
+  WKContentWorld *own = [WKContentWorld worldWithName:@"jetto-test"];
+  [how.userContentController addScriptMessageHandler:[JettoTestFrames new] contentWorld:own name:@"jettoTest"];
+  [how.userContentController addUserScript:[[WKUserScript alloc] initWithSource:@"webkit.messageHandlers.jettoTest.postMessage(1)"
                                                                   injectionTime:WKUserScriptInjectionTimeAtDocumentStart
                                                                forMainFrameOnly:NO
                                                                  inContentWorld:own]];
   // On a Mac what a page keeps doesn't stand in the data folder of the app, so without this every test would see the drafts of
   // the one before.
-  const char *store = getenv("SAVRION_DRIVE_STORE");
+  const char *store = getenv("JETTO_DRIVE_STORE");
   if (store != NULL) how.websiteDataStore = [WKWebsiteDataStore dataStoreForIdentifier:[[NSUUID alloc] initWithUUIDString:@(store)]];
   // A microphone of WebKit itself, made for tests. The real one is never asked for.
   SEL pretend = NSSelectorFromString(@"_setMockCaptureDevicesEnabled:");
-  if (getenv("SAVRION_DRIVE_MICROPHONE") != NULL && [how.preferences respondsToSelector:pretend]) {
+  if (getenv("JETTO_DRIVE_MICROPHONE") != NULL && [how.preferences respondsToSelector:pretend]) {
     ((void (*)(id, SEL, BOOL))objc_msgSend)(how.preferences, pretend, YES);
   }
   WKWebView *made = begin(view, name, box, how);
   page = made;
-  NSString *place = NSProcessInfo.processInfo.environment[@"SAVRION_DRIVE_AT"];
+  NSString *place = NSProcessInfo.processInfo.environment[@"JETTO_DRIVE_AT"];
   listenAt(place);
   return made;
 }
 
 __attribute__((constructor)) static void load(void) {
   @autoreleasepool {
-    const char *place = getenv("SAVRION_DRIVE");
+    const char *place = getenv("JETTO_DRIVE");
     // What this program starts, such as the engine, has nothing to do with it.
     unsetenv("DYLD_INSERT_LIBRARIES");
-    if (place == NULL || strcmp(getprogname(), "savrion") != 0) return;
-    setenv("SAVRION_DRIVE_AT", place, 1);
-    unsetenv("SAVRION_DRIVE");
+    if (place == NULL || strcmp(getprogname(), "jetto") != 0) return;
+    setenv("JETTO_DRIVE_AT", place, 1);
+    unsetenv("JETTO_DRIVE");
     frames = [NSMutableArray array];
     Method m = class_getInstanceMethod(WKWebView.class, @selector(initWithFrame:configuration:));
     begin = (Begin)method_getImplementation(m);

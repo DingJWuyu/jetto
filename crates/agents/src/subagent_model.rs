@@ -67,8 +67,8 @@ mod tests {
             money: false,
             said: vec![],
             env: vec![
-                ("SAVRION_FAKE_SPEED".into(), "200".into()),
-                ("SAVRION_FAKE".into(), story.into()),
+                ("JETTO_FAKE_SPEED".into(), "200".into()),
+                ("JETTO_FAKE".into(), story.into()),
             ],
         }
     }

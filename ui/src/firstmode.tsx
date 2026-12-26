@@ -25,7 +25,7 @@ export function FirstMode({ value, set }: { value?: Setting; set?: (s: Setting) 
     <p ref={note} aria-live="polite">{all}</p></div>
 }
 
-/// Seen whole once: then Savrion said what Full access means, and the line for who was past the first start stays away.
+/// Seen whole once: then Jetto said what Full access means, and the line for who was past the first start stays away.
 function useSeen() {
   const note = useRef<HTMLParagraphElement>(null)
   useEffect(() => {

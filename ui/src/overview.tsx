@@ -293,7 +293,7 @@ function LimitLine({ a, l, acc }: { a: AgentKind; l: Limit; acc: Id }) {
   useSignal(sAny); useUsageNow()
   return <Strip k={':limit' + planKey(a, acc)} icon={<span><Meter p={l.used} z={16} tone={l.used >= 100 ? 'full' : 'soon'} /></span>} title={headOf(a, l, acc)} text={movingOf(a, acc) || roomOf(a, l)}><LimitActs a={a} l={l} acc={acc} /></Strip>
 }
-/// An automation that failed before it had a task, or that Savrion switched off. One with a task stands above already, with that task.
+/// An automation that failed before it had a task, or that Jetto switched off. One with a task stands above already, with that task.
 function FailedAutos() {
   useSignal(sAutos)
   return <>{[...autos.values()].filter((a) => broken(a) && (!mem.only || a.plan.project === mem.only) && (a.paused || !a.runs.at(-1)?.task)).map((a) => <Strip key={a.id} k={':auto' + a.id} icon={<span><Mark s="fail" /></span>} title={shownName(a.plan.name)} text={shownName(state(a).text.replace(/\s+/g, ' '))}><B k="gho" h={26} onClick={() => go({ at: 'auto', id: a.id })}>Look at it</B></Strip>)}</>

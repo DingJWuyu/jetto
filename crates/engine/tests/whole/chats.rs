@@ -16,8 +16,8 @@ fn old(p: &Place) -> PathBuf {
 
 fn start(p: &Place, more: &[(&str, &str)]) -> Engine {
     let mut c = p.command("50", &["--fake"]);
-    c.env("SAVRION_OLD_CLAUDE", old(p).join("claude"))
-        .env("SAVRION_OLD_CODEX", old(p).join("codex"))
+    c.env("JETTO_OLD_CLAUDE", old(p).join("claude"))
+        .env("JETTO_OLD_CODEX", old(p).join("codex"))
         .envs(more.iter().copied());
     Engine(c.spawn().unwrap())
 }
@@ -304,7 +304,7 @@ async fn an_old_chat_goes_on_here_and_the_file_stays() {
     for lost in [false, true] {
         let _ = fs::remove_dir_all(p.data());
         let more: &[_] = if lost {
-            &[("SAVRION_FAKE_LOST", "1")]
+            &[("JETTO_FAKE_LOST", "1")]
         } else {
             &[]
         };

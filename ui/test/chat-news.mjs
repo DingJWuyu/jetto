@@ -43,7 +43,7 @@ await withEdge(async (p) => {
 
   // Left in the middle of an answer: it opens where you stopped seeing it. What you saw folds into other rows, so the numbers can differ a little.
   await start(); await go('Where do we round')
-  await p.run((t) => { window.done = window.savrionDemo.settle('Where do we round', t, 5, 0) }, Array.from({ length: 50 }, (_, i) => `Line ${i + 1} of the answer.`).join('\n\n'))
+  await p.run((t) => { window.done = window.jettoDemo.settle('Where do we round', t, 5, 0) }, Array.from({ length: 50 }, (_, i) => `Line ${i + 1} of the answer.`).join('\n\n'))
   await until(p, `[...document.querySelectorAll('[data-chat] p')].some((x) => x.innerText.startsWith('Line 6 of'))`, 'some of the answer')
   // Which line was the last one is read in the moment of leaving: the answer goes on meanwhile.
   const left = await p.run(() => { const n = +/^Line (\d+)/.exec([...document.querySelectorAll('[data-chat] p')].findLast((x) => /^Line \d/.test(x.innerText)).innerText)[1]; [...document.querySelectorAll('.side .nav.task')].find((b) => b.title.startsWith('Fix broken')).click(); return n })

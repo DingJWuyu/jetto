@@ -123,7 +123,7 @@ impl Git {
             return Err(other("This isn't a commit.", b.commit));
         }
         let mirror = self.mirror(p);
-        let name = format!("refs/savrion/{}", b.name.trim_start_matches("refs/"));
+        let name = format!("refs/jetto/{}", b.name.trim_start_matches("refs/"));
         self.get(&mirror, b.net, b.url, &[format!("+{}:{name}", b.name)], hold)?;
         let ask = ["rev-parse", "--verify", "-q", &format!("{}^{{tree}}", b.commit)];
         let out = self.git.own(&mirror).env("GIT_DIR", &mirror).args(ask).run()?;
@@ -156,7 +156,7 @@ impl Git {
             return Err(not_seen(&tree, how.seen, &now.state.clean));
         }
         let mirror = self.mirror(project);
-        let here = format!("refs/savrion/github/{task}");
+        let here = format!("refs/jetto/github/{task}");
         let mut sent = self.sent(task)?.filter(|s| place(&s.url) == place(how.url) && s.branch == how.branch);
 
         // Where the branch is there, right now.
@@ -260,7 +260,7 @@ impl Git {
             }
             let own = if hold.is_none() { Some(self.hold("project", &project.id)?) } else { None };
             let Some(hold) = hold.or(own.as_ref()) else { return Ok(false) };
-            let (mirror, here) = (self.mirror(project), format!("refs/savrion/github/{task}"));
+            let (mirror, here) = (self.mirror(project), format!("refs/jetto/github/{task}"));
             self.get(&mirror, how.net, how.url, &[format!("+refs/heads/{}:{here}", how.branch)], hold)?;
             let below = ["merge-base", "--is-ancestor", &commit, &here];
             // A commit that isn't there is an error of Git, and means the same.
@@ -509,22 +509,22 @@ impl Git {
 
     pub(crate) fn sent(&self, task: &Id) -> Result<Option<Sent>, Problem> {
         match std::fs::read(self.sent_file(task)) {
-            Ok(b) => serde_json::from_slice(&b)
-                .map(Some)
-                .map_err(|e| other("Savrion's own data of this task is damaged.", e)),
+            Ok(b) => {
+                serde_json::from_slice(&b).map(Some).map_err(|e| other("Jetto's own data of this task is damaged.", e))
+            }
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
-            Err(e) => Err(other("Savrion can't read its own data of this task.", e)),
+            Err(e) => Err(other("Jetto can't read its own data of this task.", e)),
         }
     }
 
     pub(crate) fn save_sent(&self, task: &Id, sent: &Sent) -> Result<(), Problem> {
-        let json = serde_json::to_string(sent).map_err(|e| other("Savrion can't save the task.", e))?;
+        let json = serde_json::to_string(sent).map_err(|e| other("Jetto can't save the task.", e))?;
         text_file(&self.sent_file(task), &json)
     }
 }
 
 /// What Git calls the repository it goes to, in each call.
-const THERE: &str = "savrion-there";
+const THERE: &str = "jetto-there";
 
 /// Which repository an address is about: without the sign-in, how to get there, and `.git`.
 pub(crate) fn place(url: &str) -> String {
@@ -580,7 +580,7 @@ fn number(commit: &str) -> bool {
 /// The connection broke in the middle of a push.
 fn not_sure(detail: Option<String>) -> Problem {
     let text = "GitHub didn't answer, so it isn't sure if your commit arrived. Push again when GitHub can be reached: \
-                Savrion then looks first, so it's never there twice.";
+                Jetto then looks first, so it's never there twice.";
     problem(ProblemKind::Offline, text, detail)
 }
 

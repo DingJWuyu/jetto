@@ -29,7 +29,7 @@ export function WhenGitHub({ s, set, setting, maySkip }: { s: On; set: (s: On) =
     {e.is === 'check' ? <p>One run for each commit, once all its checks are done and one failed.</p> : <>
       <Row t="Who can start it"><Seg label="Who can start it" value={s.anyone ? 'all' : 'team'} of={[['team', 'People who can write'], ['all', 'Everybody']]} set={(v) => set({ ...s, anyone: v === 'all' })} /></Row>
       {s.anyone ? <p className="au-risk">{strangerWords(setting, maySkip)}</p> : <p>Only people with write rights in the repository. What a stranger does there starts nothing.</p>}</>}
-    <p>Savrion asks GitHub every 2 minutes, and every 10 on the battery, so it can notice something that much later. It starts with what happens after you switch it on.</p>
+    <p>Jetto asks GitHub every 2 minutes, and every 10 on the battery, so it can notice something that much later. It starts with what happens after you switch it on.</p>
   </>
 }
 
@@ -39,7 +39,7 @@ export function Asks({ a }: { a: Automation }) {
   if (!a.on) return null
   if (!g || (!g.looked && !g.problem)) return <p className="dim">Asks GitHub for the first time</p>
   return <>
-    {g.problem && <p className="au-gh" role="status"><Mark s="fail" /><span>{shown(g.problem.text)} Savrion tries again {m === 1 ? 'in a minute' : `in ${m} minutes`}.</span></p>}
+    {g.problem && <p className="au-gh" role="status"><Mark s="fail" /><span>{shown(g.problem.text)} Jetto tries again {m === 1 ? 'in a minute' : `in ${m} minutes`}.</span></p>}
     {!g.problem && <p className="dim">Asks GitHub every {m === 1 ? 'minute' : `${m} minutes`}{g.battery ? ', because you’re on the battery' : ''}. Last at {listed(g.looked!)}{g.repo ? `, in ${shownName(g.repo)}` : ''}</p>}
     {g.strangers > 0 && <p className="dim">{g.strangers === 1 ? 'One thing' : `${g.strangers} things`} started nothing, because {g.strangers === 1 ? 'the person who did it has' : 'the people who did it have'} no write rights</p>}
   </>

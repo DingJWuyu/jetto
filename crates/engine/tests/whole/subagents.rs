@@ -144,7 +144,7 @@ async fn several_at_once_and_two_that_go_on_after_the_answer() {
     let gate = p.data().join("wait-for-first-answer");
     let _engine = Engine(
         p.command("3", &["--fake"])
-            .env("SAVRION_FAKE_BACKGROUND_GATE", &gate)
+            .env("JETTO_FAKE_BACKGROUND_GATE", &gate)
             .spawn()
             .unwrap(),
     );

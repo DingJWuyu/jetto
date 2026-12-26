@@ -31,7 +31,7 @@ export function MadeCards({ task, chat, foot }: Props) {
   const next = rows.find((r, i) => i > to && r.k === 'me' && !!r.commit && r.commit !== foot.commit), until = next?.k === 'me' ? next.commit : null
   // A picture that stands in the answer itself has everything there already.
   const drawn = new Set(turn.flatMap((r) => (r.k === 'say' ? picturesIn(r.text, task.id) : [])).map((p) => p.path))
-  // One that the agent sent into its answer is a file of Savrion's own, so only what is in it tells that it's the same.
+  // One that the agent sent into its answer is a file of Jetto's own, so only what is in it tells that it's the same.
   const sent = turn.flatMap((r) => (r.k === 'pics' ? r.files : [])).join('\n')
   return until && foot.commit ? <Older task={task} from={foot.commit} until={until} drawn={drawn} sent={sent} /> : <Newest task={task} from={foot.commit} drawn={drawn} sent={sent} />
 }

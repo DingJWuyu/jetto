@@ -1,4 +1,4 @@
-//! Services that the user connects with a key of their own, so that every agent in Savrion can use them.
+//! Services that the user connects with a key of their own, so that every agent in Jetto can use them.
 
 use super::*;
 

@@ -11,12 +11,12 @@ pub struct Own {
     pub id: AcpId,
     pub name: String,
     pub command: String,
-    /// It once did a step without asking first, while Savrion wanted it to ask.
+    /// It once did a step without asking first, while Jetto wanted it to ask.
     pub unasked: bool,
 }
 
 static OWN: Mutex<Vec<Own>> = Mutex::new(Vec::new());
-/// Those that did a step without asking first since Savrion started.
+/// Those that did a step without asking first since Jetto started.
 static UNASKED: Mutex<Vec<AgentKind>> = Mutex::new(Vec::new());
 
 /// Told at once of an agent that did a step without asking first, so that it's kept on disk before anything else
@@ -30,7 +30,7 @@ pub fn on_unasked(hook: impl Fn(AgentKind) -> bool + Send + Sync + 'static) {
     all.push(Box::new(hook));
 }
 
-/// It did a step without asking first, while Savrion wanted a question.
+/// It did a step without asking first, while Jetto wanted a question.
 pub fn saw_unasked(kind: AgentKind) {
     let new = {
         let mut all = UNASKED.lock().unwrap_or_else(PoisonError::into_inner);
@@ -52,7 +52,7 @@ pub fn did_unasked(kind: AgentKind) -> bool {
     now.contains(&kind) || matches!(kind, AgentKind::Acp(id) if own(id).is_some_and(|o| o.unasked))
 }
 
-/// Whether Savrion can hold each step of it until the user's yes: its makers say it asks first, and it never did a step
+/// Whether Jetto can hold each step of it until the user's yes: its makers say it asks first, and it never did a step
 /// without asking.
 pub fn asks_first(kind: AgentKind) -> bool {
     match kind {
@@ -64,7 +64,7 @@ pub fn asks_first(kind: AgentKind) -> bool {
     }
 }
 
-/// The agent that Savrion knows behind one that the user added.
+/// The agent that Jetto knows behind one that the user added.
 pub(super) fn known_of(kind: AgentKind) -> Option<&'static known::Known> {
     match kind {
         AgentKind::Acp(id) => own(id).and_then(|o| known::of(&o.command)),
@@ -269,7 +269,7 @@ fn behind(cmd: &Path) -> Option<Program> {
 }
 
 /// Cursor CLI puts a `cursor-agent.cmd` in PATH that starts PowerShell with `cursor-agent.ps1`, which runs the newest
-/// `versions\<date>-<commit>\index.js` beside it with the `node.exe` there. Savrion starts that one itself, as the script
+/// `versions\<date>-<commit>\index.js` beside it with the `node.exe` there. Jetto starts that one itself, as the script
 /// would. Seen with Cursor CLI 2026.12.15.
 fn newest_version(cmd: &Path) -> Option<Program> {
     let ps1 = cmd.with_extension("ps1");

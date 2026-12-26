@@ -441,10 +441,10 @@ fn own_rules(cwd: &Path) -> Option<String> {
 /// outside a terminal counts as "sdk-cli", and then the limits of a plan go faster for the same work, as users measured
 /// (Claude Code, issue 97074). An inherited name belongs to the program that started us, so this takes its place.
 /// Nothing in the documentation promises this, so it may do nothing from any version on. This is the only place.
-const NAME: &str = "savrion";
+const NAME: &str = "jetto";
 
 fn with_env(mut c: Command, env: &[(String, String)]) -> Command {
-    // Started from inside Claude Code, for example while building Savrion: then these belong to that session.
+    // Started from inside Claude Code, for example while building Jetto: then these belong to that session.
     if std::env::var_os("CLAUDECODE").is_some() {
         for (name, _) in std::env::vars_os() {
             let text = name.to_string_lossy().to_uppercase();
@@ -890,7 +890,7 @@ mod tests {
         assert_eq!(chat_file(dir.path(), "other"), None);
     }
 
-    /// Whatever started Savrion, Claude hears our own name.
+    /// Whatever started Jetto, Claude hears our own name.
     #[test]
     fn claude_hears_our_own_name() {
         let mut before = command("x");
@@ -901,7 +901,7 @@ mod tests {
             let found = all.find(|(k, _)| k.to_string_lossy() == name);
             found.and_then(|(_, v)| Some(v?.to_string_lossy().into_owned()))
         };
-        assert_eq!(set("CLAUDE_CODE_ENTRYPOINT").as_deref(), Some("savrion"));
+        assert_eq!(set("CLAUDE_CODE_ENTRYPOINT").as_deref(), Some("jetto"));
         assert_eq!(
             set("CLAUDE_CODE_STARTUP_FAILURE_RESULTS").as_deref(),
             Some("1")

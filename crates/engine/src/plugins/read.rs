@@ -36,7 +36,7 @@ pub struct Item {
     pub about: String,
     pub from: PlugFrom,
     pub stuck: Option<&'static str>,
-    /// The agent never gets it from Savrion.
+    /// The agent never gets it from Jetto.
     pub never: bool,
     pub off: bool,
     pub runs: Option<String>,
@@ -61,7 +61,7 @@ pub struct Found {
 
 const CLAUDE_FOLDER: &str = "Claude Code keeps this for one folder only. Add it for all your projects there to use it here.";
 /// Our own tools stand under this name, so a server that somebody else made could pass for them.
-pub const OURS: &str = "It has the name that Savrion uses for its own tools, so it can’t be used.";
+pub const OURS: &str = "It has the name that Jetto uses for its own tools, so it can’t be used.";
 const WITH_PLUGIN: &str = "It comes with this plugin. Switch the plugin off to leave it out.";
 /// Claude's list also holds its whole history, and that can be many megabytes.
 const LIST: u64 = 200 << 20;
@@ -123,7 +123,7 @@ impl Found {
                 self.trouble(
                     agent,
                     file,
-                    format!("Windows doesn’t let Savrion read it: {}.", e.kind()),
+                    format!("Windows doesn’t let Jetto read it: {}.", e.kind()),
                 );
                 None
             }
@@ -573,7 +573,7 @@ pub fn poses(i: &Item) -> bool {
     i.kind == PlugKind::Server && i.from != PlugFrom::You && is_ours(&i.name)
 }
 pub fn is_ours(name: &str) -> bool {
-    name.trim().eq_ignore_ascii_case("savrion")
+    name.trim().eq_ignore_ascii_case("jetto")
 }
 
 pub fn is_here(host: &str) -> bool {

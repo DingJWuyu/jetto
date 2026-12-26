@@ -1,4 +1,4 @@
-//! What a command runs of the project itself. The user said yes to exactly that, so when it changes Savrion asks again,
+//! What a command runs of the project itself. The user said yes to exactly that, so when it changes Jetto asks again,
 //! also when the new code came with a pull request of someone else.
 
 use super::{own, plain_name, read, within};

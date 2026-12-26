@@ -33,10 +33,10 @@ await withEdge(async (p) => {
       const words = await p.run(`document.querySelector('.ov').innerText`); assert.doesNotMatch(words, /in progress/i); assert.match(words, /Stopped\s+1/); assert.match(words, /Stopped at/)
     })
     await test(`${w}: an update says that it waits for your answer`, async () => {
-      await first('?empty&newversion&busywork'); await side(); await press('.nav.upd', 'Restart to update'); await sees('An agent waits for your answer. Savrion restarts once it’s done.')
-      await p.run(() => { window.updatesTo({ doing: 'waiting', calm: { works: [document.querySelector('.nav.task').title], runs: [], waits: [], soon: false } }) }); await sees('waits for your answer. Savrion restarts by itself')
+      await first('?empty&newversion&busywork'); await side(); await press('.nav.upd', 'Restart to update'); await sees('An agent waits for your answer. Jetto restarts once it’s done.')
+      await p.run(() => { window.updatesTo({ doing: 'waiting', calm: { works: [document.querySelector('.nav.task').title], runs: [], waits: [], soon: false } }) }); await sees('waits for your answer. Jetto restarts by itself')
       // With an agent at work it says that, as before.
-      await open('?full&newversion'); await side(); await press('.nav.upd', 'Restart to update'); await sees('An agent is still working. Savrion restarts once none is.')
+      await open('?full&newversion'); await side(); await press('.nav.upd', 'Restart to update'); await sees('An agent is still working. Jetto restarts once none is.')
     })
   }
 })

@@ -12,7 +12,7 @@ const style = () => read(join(lib, 'legacy/web/pdf_viewer.css')).toString().repl
 
 /// One plain script of a module and all that it uses.
 async function script(entry: string, plugins: Plugin[] = []) {
-  const r = await build({ configFile: false, root: here, logLevel: 'error', publicDir: false, plugins, build: { write: false, target: ['chrome111', 'safari16.4'], lib: { entry, formats: ['iife'], name: 'savrionPdf', fileName: () => 'out.js' } } })
+  const r = await build({ configFile: false, root: here, logLevel: 'error', publicDir: false, plugins, build: { write: false, target: ['chrome111', 'safari16.4'], lib: { entry, formats: ['iife'], name: 'jettoPdf', fileName: () => 'out.js' } } })
   const code = (Array.isArray(r) ? r : [r]).flatMap((x) => ('output' in x ? x.output : [])).find((x) => x.type === 'chunk')
   if (code?.type !== 'chunk') throw new Error(`Not built: ${entry}`)
   // Fails here when a word of a module is left in it, instead of on the screen of someone with a PDF.

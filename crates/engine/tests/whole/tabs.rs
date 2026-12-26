@@ -58,7 +58,7 @@ async fn watch(w: &mut Window, task: &Id, path: &str) -> Result<Option<FileAt>, 
     }
 }
 
-/// The file that is open is written again by a program that Savrion doesn't know of, and its folder was never opened.
+/// The file that is open is written again by a program that Jetto doesn't know of, and its folder was never opened.
 #[tokio::test]
 async fn an_open_file_says_when_it_was_written_again() {
     let p = Place::new();
@@ -145,7 +145,7 @@ async fn the_files_tab_shows_a_folder_at_a_time_and_what_changes() {
         ["cart.js"]
     );
 
-    // A file from a program that Savrion doesn't know of, such as an editor.
+    // A file from a program that Jetto doesn't know of, such as an editor.
     fs::write(copy.join("src/new.js"), "1").unwrap();
     let there = |w: &Window| pushed(w, &task, "src").1 == ["cart.js", "new.js"];
     w.until("the new file", there).await;
@@ -355,7 +355,7 @@ mod terminals {
 
     fn start(p: &Place, shell: &str, idle: &str) -> Engine {
         let mut c = p.command("50", &["--fake", "--idle", idle]);
-        Engine(c.env("SAVRION_SHELL", shell).spawn().unwrap())
+        Engine(c.env("JETTO_SHELL", shell).spawn().unwrap())
     }
 
     async fn open(w: &mut Window, task: &Id) -> Id {

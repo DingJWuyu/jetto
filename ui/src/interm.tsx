@@ -25,7 +25,7 @@ export function InTerm({ task, term }: { task: Task; term: TermInfo }) {
     <div className="interm-f" role="status">
       {term.alive ? <Icon n="square-terminal" z={15} /> : <Mark s={term.code ? 'fail' : 'ready'} z={13} />}
       <p>{!term.alive ? <>{who} stopped{term.code ? `, with code ${term.code}` : ''}.</> : task.setting === 'on_its_own' ? <><b>{who}’s own terminal, with full access.</b> It doesn’t ask before a step. {comesBack(term.same)}</>
-        : <><b>{who}’s own terminal.</b> It asks for permission by its own rules, not by Savrion’s. {comesBack(term.same)}</>}</p>
+        : <><b>{who}’s own terminal.</b> It asks for permission by its own rules, not by Jetto’s. {comesBack(term.same)}</>}</p>
       <span><B h={30} icon="message-square" onClick={go}>Back to the chat</B></span></div>
     {ask && <Dialog label={`${who} may still be working`} className="ask" close={() => setAsk(false)}><h2>{who} may still be working</h2><p>Going back closes its terminal and stops what it does now.</p>
       <div className="acts"><B data-first h={34} onClick={() => setAsk(false)}>Stay here</B><B k="pri" h={34} onClick={() => { setAsk(false); back(term.id) }}>Go back</B></div></Dialog>}

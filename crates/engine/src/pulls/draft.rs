@@ -91,7 +91,7 @@ fn slug(title: &str) -> String {
     }
     let name = name.trim_matches('-');
     if name.is_empty() {
-        "savrion".into()
+        "jetto".into()
     } else {
         name.chars().take(80).collect()
     }
@@ -229,7 +229,7 @@ mod tests {
         for (title, name) in [
             ("Fix the login page!", "fix-the-login-page"),
             ("  ../evil ~ ", "evil"),
-            ("…", "savrion"),
+            ("…", "jetto"),
             ("Grüße an alle", "grüße-an-alle"),
         ] {
             assert_eq!(slug(title), name);

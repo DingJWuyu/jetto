@@ -19,7 +19,7 @@ function Offered({ o, q, have, wait, add }: { o: Offer; q: string; have: Have; w
   useEffect(() => { if (have !== 'yours' || !pressed.current) return; pressed.current = false; if (document.activeElement === document.body) row.current?.querySelector<HTMLElement>('.pl-yours')?.focus() }, [have])
   return <div className="pl-offer fm" role="listitem" ref={row} data-offer={o.id}>
     <PlugIcon kind={o.kind} name={o.name} z={36} plain bare />
-    <span className="pl-n"><b><span><Found t={o.name} q={q} /></span><small className={cx('fm-by', o.by)} title={runsWord[o.runs]}>{o.by !== 'community' && <Icon n="shield-check" z={12} />}{o.by === 'savrion' ? byWord.savrion : `${byWord[o.by]}, ${o.maker}`}</small></b>
+    <span className="pl-n"><b><span><Found t={o.name} q={q} /></span><small className={cx('fm-by', o.by)} title={runsWord[o.runs]}>{o.by !== 'community' && <Icon n="shield-check" z={12} />}{o.by === 'jetto' ? byWord.jetto : `${byWord[o.by]}, ${o.maker}`}</small></b>
       <small title={o.about}><Found t={o.about} q={q} /></small></span>
     <span className="fm-n" title={n?.full}>{n?.t}</span>
     {have === 'yours' ? <span className="pl-yours" tabIndex={-1}><Icon n="check" z={14} />Added</span> : <B k="gho" h={30} icon={have ? 'refresh-cw' : 'plus'} lab={wait ? `Adding ${o.name}` : `${have ? 'Update' : 'Add'} ${o.name}`} off={wait} onClick={() => { pressed.current = true; add(o) }} />}
@@ -34,7 +34,7 @@ export function FindMore({ list, q, tab, have, busy, add }: { list: Offer[]; q: 
   const chips = groups.filter(([g]) => here.some((o) => o.group === g)), at = chips.some(([g]) => g === group) ? group : 'all'
   const best = q || at !== 'all' ? [] : recommended(here), rest = sorted.filter((o) => (q || at === 'all' || o.group === at) && !best.includes(o))
   // In one group ours come first: nobody has counted them yet, so they would always be at the bottom.
-  const rows = !q && at !== 'all' ? [...rest.filter((o) => o.by === 'savrion'), ...rest.filter((o) => o.by !== 'savrion')] : rest, part = rows.slice(0, shown)
+  const rows = !q && at !== 'all' ? [...rest.filter((o) => o.by === 'jetto'), ...rest.filter((o) => o.by !== 'jetto')] : rest, part = rows.slice(0, shown)
   if (!here.length || (q && !rows.length)) return null
   const rowsOf = (of: Offer[]) => <div className="pl-offers" role="list">{of.map((o) => <Offered key={o.id} o={o} q={q} have={have(o)} wait={busy.has(o.id)} add={add} />)}</div>
   return <section className="pl-disc" aria-label="Find more">
@@ -44,6 +44,6 @@ export function FindMore({ list, q, tab, have, busy, add }: { list: Offer[]; q: 
       {chips.length > 1 && <span className="fm-g" role="radiogroup" aria-label="What it is for" onKeyDown={roam}>{[['all', 'All'] as const, ...chips].map(([g, t]) => <button key={g} type="button" role="radio" aria-checked={at === g} tabIndex={at === g ? 0 : -1} onClick={() => { setGroup(g); setShown(SHOWN) }}>{t}</button>)}</span>}</div>}
     {rowsOf(part)}
     {part.length < rows.length && <B k="gho" h={28} className="pl-more" icon="chevron-down" onClick={() => setShown(shown + STEP)}>Show more<small className="dim">{rows.length - part.length} left</small></B>}
-    <p className="fm-note">Names belong to their makers, who aren’t connected to Savrion. Point at a number to see who counted it.</p>
+    <p className="fm-note">Names belong to their makers, who aren’t connected to Jetto. Point at a number to see who counted it.</p>
   </section>
 }

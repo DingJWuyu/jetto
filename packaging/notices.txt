@@ -1,4 +1,10 @@
 ================================================================================
+Jetto is a modified version of Savrion 0.2.0, by Dan (Dandr1s) and its contributors
+https://github.com/savrion-app/savrion
+Apache License 2.0, the same as Jetto itself: see LICENSE.txt
+================================================================================
+
+================================================================================
 Git logo by Jason Long, adapted to inline SVG
 https://git-scm.com/community/logos
 Creative Commons Attribution 3.0 Unported

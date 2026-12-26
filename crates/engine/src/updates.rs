@@ -120,7 +120,7 @@ async fn update(e: &Arc<Engine>, agent: AgentKind, command: &str) -> Result<Repl
     let same = |a: &AgentInfo| a.kind == agent && (!e.fake || a.old.as_deref() == Some(command));
     if !known.iter().any(same) || (!e.fake && agents::update::command(agent) != Some(command)) {
         return Err(problem(
-            "Savrion doesn't know this command for it now. Check the agents again in Settings.",
+            "Jetto doesn't know this command for it now. Check the agents again in Settings.",
             None,
         ));
     }

@@ -9,7 +9,7 @@ const vite = await createServer({ configFile: false, server: { middlewareMode: t
 test.after(() => vite.close())
 const m = await vite.ssrLoadModule('/src/plugs.ts'), c = await vite.ssrLoadModule('/src/catalogue.ts')
 const at = '2026-12-22T12:00:00Z', ask = { is: 'sign_in', how: 'x' }, works = { is: 'works' }
-const of = (agent, o = {}) => ({ agent, from: { is: 'savrion' }, stuck: null, never: false, off: false, runs: 'https://mcp.notion.com/mcp', names: [], seen: null, ...o })
+const of = (agent, o = {}) => ({ agent, from: { is: 'jetto' }, stuck: null, never: false, off: false, runs: 'https://mcp.notion.com/mcp', names: [], seen: null, ...o })
 const item = (...l) => m.merge([{ id: 'server:notion', kind: 'server', name: 'notion', about: '', of: l, brings: [], everywhere: true, here: null, added: true }])[0]
 const seen = (state, sign) => ({ seen: { state, at, sign } })
 
@@ -28,7 +28,7 @@ test('each state of a sign-in has its own words and its own next step', () => {
   assert.equal(m.stateOf(item(of('claude', { seen: { state: ask, at } }))).t, 'Not connected')
 })
 
-test('Savrion only offers a sign-in that it can start', () => {
+test('Jetto only offers a sign-in that it can start', () => {
   for (const o of [{ from: { is: 'account' }, stuck: 'x' }, { from: { is: 'project' } }, { runs: 'npx -y x' }, { never: true }, { off: true }]) assert.equal(m.toSign(item(of('claude', { ...seen(ask), ...o }))).length, 0, JSON.stringify(o))
 })
 

@@ -136,7 +136,7 @@ function Open({ task }: { task: Task }) {
               else if (why) {
                 // After a restart nobody can tell yet whether it arrived. The card says so, and looks before a Retry.
                 const no = why as Problem, unsure = unanswered(no), now = new Date().toISOString()
-                chat.unsent({ ...shown, waits: false, when, failed: { why: no.text, tries: 1, last: now, ...(unsure && { unsure }) } }, shown); speak(unsure ? 'Not confirmed as sent. Savrion restarted' : 'Not sent. ' + no.text); return true
+                chat.unsent({ ...shown, waits: false, when, failed: { why: no.text, tries: 1, last: now, ...(unsure && { unsure }) } }, shown); speak(unsure ? 'Not confirmed as sent. Jetto restarted' : 'Not sent. ' + no.text); return true
               }
               else off()
               return !!r

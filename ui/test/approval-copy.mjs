@@ -26,7 +26,7 @@ await withEdge(async (p) => {
   }
   await p.size(1440, 900)
   await p.open('?full&autos&hub&still&ownagent&opencode&knownagent')
-  await until(p, 'window.savrionDemo && document.documentElement.dataset.parts !== undefined', 'demo')
+  await until(p, 'window.jettoDemo && document.documentElement.dataset.parts !== undefined', 'demo')
   await click('.side > .nav', 'Automations')
   await click('[data-auto=au6] .au-name')
   assert.match(await mode(), /Asks before every edit and command/)
@@ -55,7 +55,7 @@ await withEdge(async (p) => {
   assert.equal(await text('.au-w > .au-risk'), '')
   assert.match(await mode(), /Asks before every edit and command/)
   await dismiss('.modes')
-  // An agent that Savrion knows to ask first gets the same questions as OpenCode, with its own logo.
+  // An agent that Jetto knows to ask first gets the same questions as OpenCode, with its own logo.
   await model('Qwen3 Coder')
   assert.equal(await text('.au-w > .au-risk'), '')
   const asks = await mode()

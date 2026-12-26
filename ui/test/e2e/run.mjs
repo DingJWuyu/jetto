@@ -1,4 +1,4 @@
-// The end-to-end flows against the real window and engine: `node test/e2e/run.mjs <folder with savrion> [part of a name ...]`
+// The end-to-end flows against the real window and engine: `node test/e2e/run.mjs <folder with jetto> [part of a name ...]`
 // The features of the first update stand apart, because they need more programs beside it, and run on every system:
 // `node test/e2e/run.mjs <folder> --only files,visuals`. See README.md.
 import { existsSync } from 'node:fs'

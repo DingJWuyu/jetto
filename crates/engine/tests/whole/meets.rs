@@ -94,7 +94,7 @@ async fn an_agent_isnt_updated_while_it_answers_on_the_side() {
 
     // Slow from here on, so that it surely still answers.
     let mut c = p.command("0.05", &["--fake"]);
-    let _engine = Engine(c.env("SAVRION_FAKE_OLD", line).spawn().unwrap());
+    let _engine = Engine(c.env("JETTO_FAKE_OLD", line).spawn().unwrap());
     let mut w = p.window().await;
     w.ask(Call::AgentsCheck {}).await.unwrap();
     let ask = Call::AsideAsk {

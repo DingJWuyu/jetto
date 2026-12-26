@@ -18,16 +18,16 @@ export function checkout(root, version, first, releases = 'http://127.0.0.1:9/')
   mkdirSync(join(root, 'packaging'), { recursive: true })
   for (const f of ['owner.mjs', 'pick.ps1', 'NEW-KEY.cmd', 'check-release.mjs']) copyFileSync(join(from, 'packaging', f), join(root, 'packaging', f))
   put(join(root, 'packaging/mac/install.sh'), '#!/bin/sh\necho install\n')
-  put(join(root, 'packaging/release.mjs'), ours('packaging/release.mjs').replace(/const OLD = '[0-9a-f]{128}'/, () => `const OLD = '${first}'`))
+  put(join(root, 'packaging/release.mjs'), ours('packaging/release.mjs').replace(/const OLD = '(?:[0-9a-f]{128})?'/, () => `const OLD = '${first}'`))
   numbered(root, version)
-  put(join(root, 'apps/desktop/src/update/source.rs'), ours('apps/desktop/src/update/source.rs').replace(/"[0-9a-f]{128}"/, () => `"${first}"`)
-    .replace(/(const LIST: &str = )"[.\w]+"/, '$1".txt"').replace(/(const RELEASES: &str = )"[^"]+"/, `$1"${releases}"`))
+  put(join(root, 'apps/desktop/src/update/source.rs'), ours('apps/desktop/src/update/source.rs').replace(/(const KEYS: &\[&str\] = )&\[[^\]]*\];/, (_, a) => `${a}&[\n    "${first}",\n];`)
+    .replace(/(const LIST: &str = )"[.\w]+"/, '$1".txt"').replace(/(const RELEASES: &str = )"[^"]*"/, `$1"${releases}"`))
   git(root, 'init', '-q'); commit(root)
   return root
 }
 export function numbered(root, version) {
   put(join(root, 'Cargo.toml'), `[workspace.package]\nversion = "${version}"\n`)
-  put(join(root, 'Cargo.lock'), `version = 4\n\n[[package]]\nname = "engine"\nversion = "${version}"\n\n[[package]]\nname = "savrion"\nversion = "${version}"\n\n[[package]]\nname = "serde"\nversion = "1.0.1"\nsource = "registry"\n`)
+  put(join(root, 'Cargo.lock'), `version = 4\n\n[[package]]\nname = "engine"\nversion = "${version}"\n\n[[package]]\nname = "jetto"\nversion = "${version}"\n\n[[package]]\nname = "serde"\nversion = "1.0.1"\nsource = "registry"\n`)
 }
 
 /// A Windows program with only a version in it.
@@ -40,15 +40,15 @@ export function exe(version) {
 export function builds(root) {
   const head = git(root, 'rev-parse', 'HEAD'), version = /version = "(.*)"/.exec(readFileSync(join(root, 'Cargo.toml'), 'utf8'))[1], key = /"([0-9a-f]{128})"/.exec(readFileSync(join(root, 'apps/desktop/src/update/source.rs'), 'utf8'))[1]
   const program = (system) => Buffer.from(`${system} ${key} <string>${version}</string><key>LSMinimumSystemVersion</key><string>11.0.0</string>`), sums = (files, mark) => Object.entries(files).map(([n, b]) => `${hash(b)} ${mark}${n}\n`).join('')
-  const unsigned = (platform, file, b) => JSON.stringify({ what: `savrion ${platform}`, version, file, size: b.length, sha256: hash(b), news: ['Test build from GitHub Actions. Not a release.'] })
+  const unsigned = (platform, file, b) => JSON.stringify({ what: `jetto ${platform}`, version, file, size: b.length, sha256: hash(b), news: ['Test build from GitHub Actions. Not a release.'] })
   const image = Buffer.alloc(64); image.writeUInt32BE(0x7f454c46, 0); image.write('AI', 8); image[10] = 2
-  const windows = { [`Savrion-${version}-setup.exe`]: exe(version), 'programs/savrion.exe': program('windows'), 'programs/savrion-engine.exe': Buffer.from('engine'), 'programs/savrion-dictation.exe': Buffer.from('speech') }
-  const mac = { 'Savrion-macos-arm64.dmg': Buffer.from('arm64 disk'), 'Savrion-macos-arm64.tar.gz': gzipSync(program('arm64')), 'Savrion-macos-x64.dmg': Buffer.from('x64 disk'), 'Savrion-macos-x64.tar.gz': gzipSync(program('x64')) }
-  const linux = { 'Savrion-linux-x64.AppImage': image, [`savrion_${version}_amd64.deb`]: Buffer.from('!<arch>\ndebian-binary   0           0     0     100644  4         `\n2.0\n'), 'Savrion-linux-x64.tar.gz': gzipSync(program('linux')), [`savrion-${version}-1.x86_64.rpm`]: Buffer.from('an rpm') }
+  const windows = { [`Jetto-${version}-setup.exe`]: exe(version), 'programs/jetto.exe': program('windows'), 'programs/jetto-engine.exe': Buffer.from('engine'), 'programs/jetto-dictation.exe': Buffer.from('speech') }
+  const mac = { 'Jetto-macos-arm64.dmg': Buffer.from('arm64 disk'), 'Jetto-macos-arm64.tar.gz': gzipSync(program('arm64')), 'Jetto-macos-x64.dmg': Buffer.from('x64 disk'), 'Jetto-macos-x64.tar.gz': gzipSync(program('x64')) }
+  const linux = { 'Jetto-linux-x64.AppImage': image, [`jetto_${version}_amd64.deb`]: Buffer.from('!<arch>\ndebian-binary   0           0     0     100644  4         `\n2.0\n'), 'Jetto-linux-x64.tar.gz': gzipSync(program('linux')), [`jetto-${version}-1.x86_64.rpm`]: Buffer.from('an rpm') }
   return {
-    [`savrion-${version}-windows-x64-unsigned`]: { ...windows, 'SHA256SUMS.txt': sums(windows, '*'), 'build-info.txt': `commit                       ${head}\nnode                         v24\n` },
-    [`savrion-macos-${head}`]: { ...mac, 'SHA256SUMS.txt': sums(mac, ' '), ...Object.fromEntries(['arm64', 'x64'].map((a) => [`macos-${a}.unsigned.json`, unsigned(`macos-${a}`, `Savrion-macos-${a}.tar.gz`, mac[`Savrion-macos-${a}.tar.gz`])])) },
-    [`savrion-linux-x64-${head}`]: { ...linux, 'SHA256SUMS.txt': sums(linux, ' '), 'linux-x64.unsigned.json': unsigned('linux-x64', 'Savrion-linux-x64.tar.gz', linux['Savrion-linux-x64.tar.gz']) },
+    [`jetto-${version}-windows-x64-unsigned`]: { ...windows, 'SHA256SUMS.txt': sums(windows, '*'), 'build-info.txt': `commit                       ${head}\nnode                         v24\n` },
+    [`jetto-macos-${head}`]: { ...mac, 'SHA256SUMS.txt': sums(mac, ' '), ...Object.fromEntries(['arm64', 'x64'].map((a) => [`macos-${a}.unsigned.json`, unsigned(`macos-${a}`, `Jetto-macos-${a}.tar.gz`, mac[`Jetto-macos-${a}.tar.gz`])])) },
+    [`jetto-linux-x64-${head}`]: { ...linux, 'SHA256SUMS.txt': sums(linux, ' '), 'linux-x64.unsigned.json': unsigned('linux-x64', 'Jetto-linux-x64.tar.gz', linux['Jetto-linux-x64.tar.gz']) },
   }
 }
 export const write = (dir, all) => { for (const [name, b] of Object.entries(all)) if (b instanceof Buffer || typeof b === 'string') put(join(dir, name), b); else write(join(dir, name), b) }
@@ -57,7 +57,7 @@ export function releaseFolder(root, dir) {
   const all = builds(root); write(join(dir, 'builds'), all)
   const files = Object.assign({}, ...Object.values(all)), debian = Object.keys(files).find((n) => n.endsWith('.deb'))
   for (const n of Object.keys(files)) if (/setup\.exe$|\.tar\.gz$|\.AppImage$/.test(n)) put(join(dir, 'sign-in', n), files[n])
-  put(join(dir, 'sign-in/Savrion-linux-x64.deb'), files[debian]); put(join(dir, 'news.txt'), 'Faster\n')
+  put(join(dir, 'sign-in/Jetto-linux-x64.deb'), files[debian]); put(join(dir, 'news.txt'), 'Faster\n')
   return dir
 }
 
@@ -72,4 +72,4 @@ export async function serve(dir) {
   return { at: `http://127.0.0.1:${port}/`, end: () => worker.terminate() }
 }
 /// What a released version says of itself to who asks whether there is a new one.
-export const released = (dir, version) => put(join(dir, 'windows-x64.txt'), `${'0'.repeat(128)}\n${JSON.stringify({ what: 'savrion windows-x64', version })}`)
+export const released = (dir, version) => put(join(dir, 'windows-x64.txt'), `${'0'.repeat(128)}\n${JSON.stringify({ what: 'jetto windows-x64', version })}`)

@@ -39,11 +39,11 @@ await withEdge(async (p) => {
   const TITLE = 'Fix double'
   const LONG = 'The key is made once per order, so every retry sends the same one.\n\n- The first try makes the key\n- Every other try reads it\n\nThat is all it takes.'
   /// A turn with steps that ends with an answer. `apart`: the state of the task comes a moment after the end of the turn, as it can from the engine.
-  const turn = (steps, apart) => p.run(`savrionDemo.settle(${str(TITLE)}, ${str(LONG)}, ${steps}, ${apart})`)
+  const turn = (steps, apart) => p.run(`jettoDemo.settle(${str(TITLE)}, ${str(LONG)}, ${steps}, ${apart})`)
   const up = async (n) => { const [x, y] = await p.run(`(() => { const r = document.querySelector('[data-chat]').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2] })()`); await p.cdp('Input.dispatchMouseEvent', { type: 'mouseWheel', x, y, deltaX: 0, deltaY: -n }); await wait(400) }
 
   await film('a short question', async () => { await open(TITLE); await send('Why one key?'); await run() }, idle, true)
-  if (await p.run(`!!savrionDemo.settle`)) {
+  if (await p.run(`!!jettoDemo.settle`)) {
     for (const steps of [0, 1, 5]) for (const apart of [0, 30]) await film(`${steps} steps, the state ${apart} ms later`, () => open(TITLE), () => turn(steps, apart))
     await film('scrolled up a little', () => open(TITLE), async () => { const t = turn(5, 30); await until(p, `document.querySelector('.r-say:last-child .md')?.innerText.includes('The key is made')`, 'the answer'); await up(60); await t })
     await film('scrolled up', () => open(TITLE), async () => { const t = turn(5, 30); await until(p, `document.querySelector('.r-say:last-child .md')?.innerText.includes('The key is made')`, 'the answer'); await up(300); await t })

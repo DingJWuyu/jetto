@@ -1,5 +1,5 @@
 //! A pretend Claude Code or Codex in its own terminal, for tests: no model, no internet, nobody's settings. It takes the words
-//! that Savrion gives the real one, adds what you type to the file of the chat as the real one does, and answers by itself.
+//! that Jetto gives the real one, adds what you type to the file of the chat as the real one does, and answers by itself.
 //! With `resume` in front it's Codex.
 //!
 //! `edit NAME TEXT` also writes a file. `ask` waits for a yes, as the real one does before a step. `slow` begins an answer
@@ -137,9 +137,9 @@ fn time(ms: u64) -> String {
     )
 }
 
-/// As Claude Code does at the start and when another chat opens. Not with SAVRION_PRETEND_MUTE, as when the user has hooks off.
+/// As Claude Code does at the start and when another chat opens. Not with JETTO_PRETEND_MUTE, as when the user has hooks off.
 fn hooks(settings: &Value, chat: &Chat, source: &str) {
-    if std::env::var_os("SAVRION_PRETEND_MUTE").is_some() {
+    if std::env::var_os("JETTO_PRETEND_MUTE").is_some() {
         return;
     }
     let all = settings["hooks"]["SessionStart"].as_array();
@@ -248,7 +248,7 @@ fn main() {
             .to_string()
             .contains("/chats/**)")
     {
-        fail("It could change the settings of Savrion.");
+        fail("It could change the settings of Jetto.");
     }
     let name = file.file_stem().unwrap().to_string_lossy().into_owned();
     let session = if codex { args[1].clone() } else { name };

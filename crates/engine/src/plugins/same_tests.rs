@@ -91,7 +91,7 @@ fn another_claude_gets_the_same_without_a_secret() {
     assert!(
         !other.folder.join("skills/asleep").exists() && other.folder.join("skills/notes").exists()
     );
-    // Not anymore: only what Savrion made goes, and nothing of the usual account.
+    // Not anymore: only what Jetto made goes, and nothing of the usual account.
     other.same = false;
     start(&p, AgentKind::Claude, &other);
     assert!(

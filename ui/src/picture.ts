@@ -1,6 +1,6 @@
 import { keep } from './store'
 
-/// Your own pictures: the background and the logo. They are read once, made small, and kept in Savrion's own data on this
+/// Your own pictures: the background and the logo. They are read once, made small, and kept in Jetto's own data on this
 /// computer. The file itself is never needed again, and nothing is sent anywhere.
 
 export type Own = { data: string; name: string }

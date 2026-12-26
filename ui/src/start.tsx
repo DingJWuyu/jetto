@@ -24,7 +24,7 @@ import { FolderPick, WorksPick } from './where'
 import { atBranch, beginsAt, setBegins, setUsual, usually } from './works'
 import { spotCall, spots } from './spots'
 
-/// The start screen and Overview share the same draft, including its time. Undefined: no answer came, because Savrion
+/// The start screen and Overview share the same draft, including its time. Undefined: no answer came, because Jetto
 /// restarted. The task may have started all the same, so the message is kept aside as after a crash.
 export async function startMessage(said: Extract<Call, { cmd: 'task.start' }>['args'], hold?: Hold | null) {
   let lost = false
@@ -39,7 +39,7 @@ export async function startMessage(said: Extract<Call, { cmd: 'task.start' }>['a
     } catch { say('Couldn’t open the review. Your message is still here', { bad: true }) }
     return null
   })()
-  if (lost) say('Savrion restarted while it started this. Your message is kept under New task, so it isn’t sent twice')
+  if (lost) say('Jetto restarted while it started this. Your message is kept under New task, so it isn’t sent twice')
   if (r?.is === 'task') setBegins(args.project, null)
   return lost ? undefined : r
 }
@@ -81,7 +81,7 @@ const PayLine = piece(() => import('./pays').then((m) => m.PayLine))
 
 const NoGit = lazy(() => import('./computer').then((m) => ({ default: m.NoGit })))
 
-/// While Savrion is new to you: one line above the box when its agent needs you, and examples under the box.
+/// While Jetto is new to you: one line above the box when its agent needs you, and examples under the box.
 type AgentsProps = { chosen: AgentKind; account: string }
 const AgentsAtStart = piece<AgentsProps>(() => import('./firstrun').then((m) => m.AgentsAtStart))
 // Its place is kept while its file is read, so the screen doesn't move when it comes.
@@ -149,7 +149,7 @@ function StartForm({ reset }: { reset: () => void }) {
   const on = (a: AgentInfo) => !agentPrefs.off.includes(a.kind), agent = w.agents.find((a) => on(a) && a.version !== null && a.signed_in !== false) ?? w.agents.find((a) => on(a) && a.version !== null) ?? w.agents.find(on)
   const [chosen, setChoice] = useState<Choice>(() => lastChoice(agent?.kind ?? 'claude'))
   // The agents can come a moment after the window.
-  // With the fake agent there (savrion --fake) the engine's first agent counts, and a choice from a normal start doesn't, nor the other way round.
+  // With the fake agent there (jetto --fake) the engine's first agent counts, and a choice from a normal start doesn't, nor the other way round.
   // A pick made here counts, also with the test agent there.
   const [picked, setPicked] = useState<'mode' | 'agent' | null>(null)
   // What you chose in the settings of this project counts until you pick something else here.
@@ -205,7 +205,7 @@ function StartForm({ reset }: { reset: () => void }) {
   const now: Choice = missingModel || missingEffort || waiting ? choice : { agent: kind, model: m?.id ?? null, effort: choice.effort && m?.efforts.includes(choice.effort) ? choice.effort : startEffort(kind, m), setting: choice.setting }
   // Send without being signed in: the card above the box says it, not a message that lies over the choice below.
   const [pressed, setPressed] = useState(0)
-  const finding = !!w.all.length && looking(kind, w.all), looks = `Savrion still looks for ${agentName(kind)}. Your message stays here.`
+  const finding = !!w.all.length && looking(kind, w.all), looks = `Jetto still looks for ${agentName(kind)}. Your message stays here.`
   const unavailable = w.ready && pid && !p ? 'This project is unavailable. Choose a folder or No folder.'
     : finding ? pressed ? looks : null
     : !w.agents.length ? pressed ? 'No agents are ready yet. Your message stays here.' : null

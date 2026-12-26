@@ -13,7 +13,7 @@ import { cdp, sleep } from '../ui/test/window/kit.mjs'
 
 const target = resolve(process.env.CARGO_TARGET_DIR || join(import.meta.dirname, '../target'))
 const look = resolve(import.meta.dirname, '../ui/test/window/look.py')
-const files = ['savrion.exe', 'savrion-engine.exe']
+const files = ['jetto.exe', 'jetto-engine.exe']
 const first = [
   'b769d592cd953de63bdf5db6dbb9b50f7a8b5c23d184a599e7a2cd2f5f854085',
   '2be3e964349a39c4b7008c4b56d0509d58d4552d988db0817a76e2b1a7df0e00',
@@ -37,8 +37,8 @@ function pair(name, original) {
     const bytes = readFileSync(path)
     const sha = createHash('sha256').update(bytes).digest('hex')
     assert.equal(first[i] === sha, original, 'Expected the original Windows pair followed by a newer pair')
-    const markers = i ? ['engine.lock', 'SAVRION_FAKE_SPEED'] : ['SAVRION_POS', 'SAVRION_UPDATES', 'WEBVIEW2_USER_DATA_FOLDER']
-    assert(['SAVRION_DATA', ...markers].every(s => bytes.includes(s)), 'Missing test isolation support')
+    const markers = i ? ['engine.lock', 'JETTO_FAKE_SPEED'] : ['JETTO_POS', 'JETTO_UPDATES', 'WEBVIEW2_USER_DATA_FOLDER']
+    assert(['JETTO_DATA', ...markers].every(s => bytes.includes(s)), 'Missing test isolation support')
     return bytes
   })
 }
@@ -53,9 +53,9 @@ function checkVersion({ format, by }, want) {
   return by
 }
 function verify(env, data) {
-  assert(env.SAVRION_DATA === data && env.WEBVIEW2_USER_DATA_FOLDER === join(data, 'webview'))
-  assert(env.SAVRION_POS === '-30000,-30000')
-  assert(/^http:\/\/127\.0\.0\.1:\d+\/ 0{128} 3600000$/.test(env.SAVRION_UPDATES))
+  assert(env.JETTO_DATA === data && env.WEBVIEW2_USER_DATA_FOLDER === join(data, 'webview'))
+  assert(env.JETTO_POS === '-30000,-30000')
+  assert(/^http:\/\/127\.0\.0\.1:\d+\/ 0{128} 3600000$/.test(env.JETTO_UPDATES))
   assert(env.WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS === '--remote-debugging-port=0 --disable-background-networking')
   for (const key of ['USERPROFILE', 'HOME', 'APPDATA', 'LOCALAPPDATA', 'TMP', 'TEMP'])
     assert(env[key] === join(data, 'sandbox'))
@@ -65,8 +65,8 @@ function environment(data, port) {
   return {
     SystemRoot: root, WINDIR: root, PATH: join(root, 'System32'),
     USERPROFILE: home, HOME: home, APPDATA: home, LOCALAPPDATA: home, TMP: home, TEMP: home,
-    SAVRION_DATA: data, SAVRION_POS: '-30000,-30000', SAVRION_FAKE_SPEED: '50',
-    SAVRION_UPDATES: 'http://127.0.0.1:' + port + '/ ' + '0'.repeat(128) + ' 3600000',
+    JETTO_DATA: data, JETTO_POS: '-30000,-30000', JETTO_FAKE_SPEED: '50',
+    JETTO_UPDATES: 'http://127.0.0.1:' + port + '/ ' + '0'.repeat(128) + ' 3600000',
     WEBVIEW2_USER_DATA_FOLDER: join(data, 'webview'),
     WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: '--remote-debugging-port=0 --disable-background-networking',
     GIT_CONFIG_GLOBAL: join(home, 'no-git-config'), GIT_CONFIG_NOSYSTEM: '1', GIT_TERMINAL_PROMPT: '0',
@@ -235,7 +235,7 @@ async function exercise(top, probe, port, beta, candidate) {
   console.log('Unsent draft, attachment and destination survived restart and upgrade to ' + version)
 }
 function localFolder(path) {
-  const profile = resolve(process.env.LOCALAPPDATA, 'Savrion').toLowerCase()
+  const profile = resolve(process.env.LOCALAPPDATA, 'Jetto').toLowerCase()
   assert(/^[a-z]:\\/i.test(path) && path.toLowerCase() !== profile && !path.toLowerCase().startsWith(profile + '\\'))
   assert(plain(path).isDirectory())
 }
@@ -247,8 +247,8 @@ async function run([old, next]) {
   localFolder(temp)
   assert(py('-c', 'import psutil,tempfile; print(tempfile.gettempdir())').toLowerCase() === temp.toLowerCase())
   const server = createServer((_, res) => res.writeHead(404).end())
-  const top = mkdtempSync(join(temp, 'savrion-window-'))
-  const probe = mkdtempSync(join(temp, 'savrion-window-'))
+  const top = mkdtempSync(join(temp, 'jetto-window-'))
+  const probe = mkdtempSync(join(temp, 'jetto-window-'))
   try {
     await new Promise((ok, no) => server.once('error', no).listen(0, '127.0.0.1', ok))
     await exercise(top, probe, server.address().port, beta, candidate)
@@ -265,9 +265,9 @@ const args = process.argv.slice(2)
 if (args.length === 1 && args[0] === '--self-test') {
   const data = join('sample', 'data'), env = environment(data, 14000)
   verify(env, data)
-  for (const key of Object.keys(env).filter(k => /^(SAVRION_|WEBVIEW2_|USERPROFILE|APPDATA|LOCALAPPDATA|HOME)/.test(k) && k !== 'SAVRION_FAKE_SPEED'))
+  for (const key of Object.keys(env).filter(k => /^(JETTO_|WEBVIEW2_|USERPROFILE|APPDATA|LOCALAPPDATA|HOME)/.test(k) && k !== 'JETTO_FAKE_SPEED'))
     assert.throws(() => verify({ ...env, [key]: 'other' }, data))
-  for (const name of ['first-beta', 'FIRST-BETA', '..', 'a/b', 'C:\\Users\\profile', 'savrion.exe'])
+  for (const name of ['first-beta', 'FIRST-BETA', '..', 'a/b', 'C:\\Users\\profile', 'jetto.exe'])
     assert.throws(() => names(['--run', 'first-beta', name]))
   assert.throws(() => checkVersion({ format: 1, by: '0.1.0' }, 2))
   assert.throws(() => checkVersion({ format: 2, by: '0.1.0' }, 2))

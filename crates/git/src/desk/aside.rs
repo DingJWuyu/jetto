@@ -1,4 +1,4 @@
-//! Things that a task is about to delete and that Savrion has no copy of. They are moved away on the same drive, which takes no
+//! Things that a task is about to delete and that Jetto has no copy of. They are moved away on the same drive, which takes no
 //! time and no room, however large they are. An Undo moves them back.
 //!
 //! The line in the log comes before the move. Whether something is away is then only a question of where it is, so a crash at
@@ -24,7 +24,7 @@ use std::time::{Duration, Instant};
 
 const TAKEN: &str = "There is something else with this name now. The old one is in ";
 /// Beside the folder of the user, when our own data is on another drive.
-const NEAR: &str = ".savrion-aside";
+const NEAR: &str = ".jetto-aside";
 const OPEN: &str = "It's open in another program, or it can't be moved.";
 /// How long [`held_in`] looks for sizes, all together.
 const ALL: Duration = Duration::from_secs(4);
@@ -130,7 +130,7 @@ impl Git {
                     }
                     Err(e) => {
                         let _ = fs::remove_dir(home.join(&name));
-                        // The data of Savrion is on another drive than this folder.
+                        // The data of Jetto is on another drive than this folder.
                         if e.kind() != std::io::ErrorKind::CrossesDevices {
                             break;
                         }
@@ -170,7 +170,7 @@ impl Git {
     }
 
     fn write_held(&self, held: &Held) -> Result<(), Problem> {
-        let failed = |e: String| other("Savrion can't save in its own folder.", e);
+        let failed = |e: String| other("Jetto can't save in its own folder.", e);
         let file = file_of(&self.data, &held.id);
         fs::create_dir_all(file.parent().unwrap_or(&file)).map_err(|e| failed(e.to_string()))?;
         text_file(&file, &serde_json::to_string(held).map_err(|e| failed(e.to_string()))?)
@@ -317,9 +317,9 @@ fn missing(path: &Path) -> bool {
 /// Its folders go when nothing else is in them.
 fn held_done(data: &Path, id: &str, to: &Path) -> Result<(), Problem> {
     if !missing(to) {
-        return Err(other("Savrion couldn't check that everything was moved.", to.display()));
+        return Err(other("Jetto couldn't check that everything was moved.", to.display()));
     }
-    fs::remove_file(file_of(data, id)).map_err(|e| other("Savrion couldn't update the list of kept files.", e))?;
+    fs::remove_file(file_of(data, id)).map_err(|e| other("Jetto couldn't update the list of kept files.", e))?;
     for folder in to.ancestors().skip(1).take(3) {
         let _ = fs::remove_dir(folder);
     }

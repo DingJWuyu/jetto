@@ -170,7 +170,7 @@ fn word() {
             "i0 Article I|Contract",
             "i1 I.1|Part",
             "p No list",
-            "p See this page<https://savrion.example/a?b=1&c=2>.\ttab\nline",
+            "p See this page<https://jetto.example/a?b=1&c=2>.\ttab\nline",
             "p We say yes",
             "p Around it",
             "p In the box",

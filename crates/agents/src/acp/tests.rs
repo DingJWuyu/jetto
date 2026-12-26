@@ -26,7 +26,7 @@ pub(super) fn add(id: &str, args: &str) -> AgentKind {
     add_with(id, &format!("\"{}\" {args}", exe().display()))
 }
 
-/// The pretend agent under the name of one that Savrion knows, such as `qwen.exe`.
+/// The pretend agent under the name of one that Jetto knows, such as `qwen.exe`.
 fn add_as(id: &str, dir: &Path, name: &str, args: &str) -> AgentKind {
     let copy = dir.join(name);
     std::fs::copy(exe(), &copy).unwrap();
@@ -222,7 +222,7 @@ async fn it_chats_with_the_choices_of_the_user() {
     let text = said(&all);
     // Never its mode that does everything by itself, also in Full access.
     assert!(
-        text.starts_with("large default xhigh | text,text | Notes from Savrion"),
+        text.starts_with("large default xhigh | text,text | Notes from Jetto"),
         "{text}"
     );
     assert!(text.contains("gave you full access"));
@@ -275,7 +275,7 @@ async fn nothing_is_written_or_run_before_a_yes() {
     std::fs::write(dir.path().join("a.txt"), "one\n").unwrap();
     let mut c = Chat::new(add("gates", ""), how(dir.path(), Setting::AskMe)).await;
 
-    // Savrion writes it.
+    // Jetto writes it.
     c.send("write b.txt hello", When::WhenDone);
     let (ask, step, place) = c.step().await;
     assert_eq!(
@@ -774,7 +774,7 @@ async fn a_known_agent_counts_as_asking_until_it_does_a_step_unasked() {
     let acp = unasked(kind, command.clone(), true).acp.unwrap();
     assert!(acp.asks_first && asks_first(kind));
     assert_eq!(acp.preset.as_deref(), Some("qwen"));
-    // One that Savrion doesn't know may do steps unasked.
+    // One that Jetto doesn't know may do steps unasked.
     let other = add("unknown-asker", "");
     assert!(
         !asks_first(other)
@@ -793,7 +793,7 @@ async fn a_known_agent_counts_as_asking_until_it_does_a_step_unasked() {
     c.gone().await;
 
     let mut c = Chat::new(kind, how(dir.path(), Setting::AskMe)).await;
-    // What it asked for and what Savrion did for it count as asked.
+    // What it asked for and what Jetto did for it count as asked.
     c.turn("edit a.txt one\nwrite b.txt two").await;
     assert!(asks_first(kind) && !did_unasked(kind));
     let all = c.turn("sneak s.txt").await;
@@ -830,7 +830,7 @@ async fn a_command_that_only_reads_does_not_mark_an_agent_and_any_other_does() {
     }
 }
 
-/// Its "read-only" runs commands in a sandbox without asking, so Savrion doesn't take it for a mode that asks.
+/// Its "read-only" runs commands in a sandbox without asking, so Jetto doesn't take it for a mode that asks.
 #[tokio::test]
 async fn the_read_only_mode_of_codex_acp_is_not_one_that_asks() {
     let dir = tempfile::tempdir().unwrap();

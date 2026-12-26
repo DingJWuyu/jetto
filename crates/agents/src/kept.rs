@@ -8,7 +8,7 @@
 //! - The agent named a local address where nobody listens yet. Then what it left running gets [`PATIENCE`] to get there.
 //!
 //! It stays in the job of its agent and gets a job of its own inside that. So the agent can end and this goes on, but when
-//! Savrion ends or crashes, Windows ends all of it.
+//! Jetto ends or crashes, Windows ends all of it.
 
 use crate::job::Job;
 use protocol::{Body, StepKind};
@@ -128,7 +128,7 @@ impl Kept {
         }
     }
 
-    /// The last line it wrote, when Savrion started it.
+    /// The last line it wrote, when Jetto started it.
     pub fn last_line(&self) -> Option<String> {
         let said = self.said.lock().unwrap_or_else(PoisonError::into_inner);
         let text = plain(&String::from_utf8_lossy(&said));

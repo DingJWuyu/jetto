@@ -124,17 +124,17 @@ impl Place {
 
     pub fn command(&self, speed: &str, args: &[&str]) -> Command {
         // A copy of it, when others build at the same time: Windows can't replace a program that runs.
-        let engine = std::env::var("SAVRION_TEST_ENGINE");
+        let engine = std::env::var("JETTO_TEST_ENGINE");
         let mut c =
-            hidden::command(engine.unwrap_or_else(|_| env!("CARGO_BIN_EXE_savrion-engine").into()));
+            hidden::command(engine.unwrap_or_else(|_| env!("CARGO_BIN_EXE_jetto-engine").into()));
         // Not the Git settings of this account.
         c.env("GIT_CONFIG_GLOBAL", self.tmp.path().join("no-settings"))
             .env("GIT_CONFIG_NOSYSTEM", "1");
         c.args(args)
-            .env("SAVRION_DATA", self.data())
-            .env("SAVRION_FAKE_SPEED", speed)
-            .env_remove("SAVRION_FAKE")
-            .env_remove("SAVRION_FAKE_LIMITS");
+            .env("JETTO_DATA", self.data())
+            .env("JETTO_FAKE_SPEED", speed)
+            .env_remove("JETTO_FAKE")
+            .env_remove("JETTO_FAKE_LIMITS");
         c.stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::inherit());
@@ -565,7 +565,7 @@ pub fn send_call(task: &Id, text: &str, when: When) -> Call {
     }
 }
 
-/// A newer Savrion kept this data in another way. This one touches nothing and says so.
+/// A newer Jetto kept this data in another way. This one touches nothing and says so.
 #[tokio::test]
 async fn data_of_a_newer_version_is_left_alone() {
     let p = Place::new();

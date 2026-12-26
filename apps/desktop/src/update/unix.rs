@@ -14,7 +14,7 @@ pub enum Miss {
     Away,
     /// It broke off, or the answer wasn't the file.
     Broken,
-    /// It isn't what the makers of Savrion signed.
+    /// It isn't what the makers of Jetto signed.
     Wrong,
     /// What came in couldn't be kept.
     Kept(io::Error),
@@ -64,7 +64,7 @@ pub fn curl_args(address: &str) -> Option<Vec<String>> {
             "--speed-time",
             "30",
             "--user-agent",
-            "Savrion",
+            "Jetto",
             "--write-out",
             "%{stderr}%{http_code}",
             "--",

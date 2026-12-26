@@ -1,6 +1,6 @@
 # For the tests of the real window: what Windows draws of it, how much memory its browsers take, and ending what a test started.
-#   look.py shot <pid> <file.png>     look.py memory <user data folder>     look.py end <SAVRION_DATA>
-#   look.py engines <SAVRION_DATA>     look.py suspend|resume <SAVRION_DATA> <pid>
+#   look.py shot <pid> <file.png>     look.py memory <user data folder>     look.py end <JETTO_DATA>
+#   look.py engines <JETTO_DATA>     look.py suspend|resume <JETTO_DATA> <pid>
 import ctypes as c, json, sys, tempfile
 from pathlib import Path
 import psutil
@@ -44,15 +44,15 @@ def ours(data):
     base = Path(data).absolute().parent
     if base.parent != Path(tempfile.gettempdir()).absolute() or Path(data).name != 'data':
         raise ValueError('not a test folder')
-    if base.name.startswith('savrion-window-'):
+    if base.name.startswith('jetto-window-'):
         folder = base / 'bin'
-    elif base.name.startswith('savrion-update-'):
+    elif base.name.startswith('jetto-update-'):
         folder = base / 'program é & b'
     else:
         raise ValueError('unknown test folder')
     return folder
 
-def mine(data, names=('savrion.exe', 'savrion-engine.exe')):
+def mine(data, names=('jetto.exe', 'jetto-engine.exe')):
     exes = {ours(data) / n for n in names}
     for p in psutil.process_iter(['pid', 'exe']):
         try:
@@ -65,7 +65,7 @@ def end(data):
         except psutil.Error: pass
 
 def engines(data):
-    print(json.dumps([p.pid for p in mine(data, ('savrion-engine.exe',))]))
+    print(json.dumps([p.pid for p in mine(data, ('jetto-engine.exe',))]))
 
 def pause(how):
     def go(data, pid):

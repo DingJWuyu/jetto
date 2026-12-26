@@ -41,7 +41,7 @@ function AskDetails({ task, q, close }: { task: Task; q: Question; close: () => 
 const becomes = (s: Step) => {
   const all = s.diff ? changes(s.diff, s.file ?? s.title) : [], n = (sign: string) => all.filter((c) => c.sign === sign).length, added = n('+'), removed = n('-')
   if (s.diff && /^--- \/dev\/null$/m.test(s.diff)) return ['New file', count(added, 'line')]
-  return ['Changes', all.length ? [added && `adds ${count(added, 'line')}`, removed && `takes away ${count(removed, 'line')}`].filter(Boolean).join(', ') || 'only moves lines' : 'Savrion can’t show what changes in it']
+  return ['Changes', all.length ? [added && `adds ${count(added, 'line')}`, removed && `takes away ${count(removed, 'line')}`].filter(Boolean).join(', ') || 'only moves lines' : 'Jetto can’t show what changes in it']
 }
 function FilesDetails({ task, q, close }: { task: Task; q: Question; close: () => void }) {
   const all = stepsOf(q), who = agentName(task.agent), far = all.filter((s) => whereOf(s)), why = [...new Set(all.flatMap((s) => (s.why ? [s.why] : [])))]
@@ -54,7 +54,7 @@ function FilesDetails({ task, q, close }: { task: Task; q: Question; close: () =
       {why.map((w) => <p key={w} className="det-why"><i>{who} says</i>{w}</p>)}
       <h3>What it can reach</h3>{rowList([...far.map((s): Row => ['folder', whereOf(s)!, <code key="f">{shown(s.file ?? s.title)}</code>]), ...(far.length < all.length ? [['folder', 'Files', `${far.length ? 'The other files are' : 'Only these files,'} in ${landsIn(task)}`] as Row] : [])])}
       <h3>If you decline</h3><p>None of these files change. {who} hears that you said no, and can try another way or ask you something else.</p>
-      <h3>Who says this</h3><p>The files come from {who}. Where they are, Savrion checked itself.</p>
+      <h3>Who says this</h3><p>The files come from {who}. Where they are, Jetto checked itself.</p>
       <p className="det-by">Asked by {who}, {modelLabel(task.agent, task.model, task.effort)}, in {settingName[task.setting]}</p>
     </div>
   </>
@@ -77,20 +77,20 @@ function StepDetails({ task, q, close }: { task: Task; q: Question; close: () =>
       : ['component', 'Uses', shown(s.title)],
     ...s.more.map((m): Row => ['zap', 'Also', shownName(m)]),
   ]
-  const reach: Row[] = term ? [['eye', 'Sees', `${who} and its company see those lines, with what you typed there. They come in the chat too, so you can read what it got.`], ['shield-check', 'Not', 'Savrion takes out the values of the .env files of your project. It can miss other keys and passwords. It can’t type in your terminal with this.']]
+  const reach: Row[] = term ? [['eye', 'Sees', `${who} and its company see those lines, with what you typed there. They come in the chat too, so you can read what it got.`], ['shield-check', 'Not', 'Jetto takes out the values of the .env files of your project. It can miss other keys and passwords. It can’t type in your terminal with this.']]
     : s.kind === 'page' ? [['monitor', 'Where', 'Only the page in the browser tab of this task, with addresses of this computer and html files of the project.'], ['shield-check', 'Not', 'It can’t read cookies or passwords, and what a page asks you, such as the camera or a download, stays for you to answer.']]
     : s.kind === 'make' ? [['globe', 'Internet', 'Your words go to this service, and also the picture when one is changed.'], ['folder', 'Files', 'The result is saved with this chat.']]
     : file !== null && file !== undefined
     ? [['folder', 'Files', where ? <>{`Your real file, outside the project: `}<code>{shown(file)}</code>{direct(task) ? '.' : '. Not a copy.'}</> : `Only ${name}, in ${landsIn(task)}`]]
-    : (s.kind === 'edit' || s.kind === 'read') && task.spot ? [['monitor', 'Files', `On ${spotName(task.spot)}. Savrion can’t undo it there.`]]
-    : s.kind === 'edit' || s.kind === 'read' ? [['folder', 'Files', 'Savrion can’t tell where this file really is, for example a network path. So it asks.']]
+    : (s.kind === 'edit' || s.kind === 'read') && task.spot ? [['monitor', 'Files', `On ${spotName(task.spot)}. Jetto can’t undo it there.`]]
+    : s.kind === 'edit' || s.kind === 'read' ? [['folder', 'Files', 'Jetto can’t tell where this file really is, for example a network path. So it asks.']]
     : s.kind === 'web' ? [['globe', 'Internet', host ? `This address on ${host}` : 'This address']]
     : task.spot ? [['monitor', 'Runs on', spotName(task.spot)], ['folder', 'Starts in', shownName(task.spot.folder)], ['shield-check', 'Reach', 'It runs with your rights on that computer, so it can reach all your files there and the internet.']]
-    : [['folder', 'Starts in', direct(task) ? task.folder ?? 'The folder of this chat' : 'The task’s own copy of the project'], ['shield-check', 'Reach', q.parts[0]?.line?.split('\n')[0] ?? 'Savrion can’t see ahead what a command touches.']]
+    : [['folder', 'Starts in', direct(task) ? task.folder ?? 'The folder of this chat' : 'The task’s own copy of the project'], ['shield-check', 'Reach', q.parts[0]?.line?.split('\n')[0] ?? 'Jetto can’t see ahead what a command touches.']]
   if (file && s.kind !== 'page' && !where && q.parts[0]?.line && s.kind !== 'edit') reach.push(['shield-check', 'Good to know', q.parts[0].line])
   const no = { command: 'The command doesn’t run.', edit: `${name || 'The file'} stays as it is.`, web: 'The page isn’t opened.', read: `${who} doesn’t read it.`, tool: 'The tool isn’t used.', make: 'Nothing is made, and it costs nothing.', plan: 'Nothing happens.', picture: 'Nothing happens.', page: term ? `${who} doesn’t see your terminal.` : 'The page stays as it is.' }[s.kind]
   const list = rowList, mid = q.parts[0]?.answers.slice(1, -1) ?? [], said = q.parts[0]?.line?.split('\n').slice(1) ?? []
-  // Whether it can also be allowed for later, and what that covers. Savrion says this, never the agent.
+  // Whether it can also be allowed for later, and what that covers. Jetto says this, never the agent.
   const later = (mid.length > 0 || said.length > 0) && <>{said.map((l) => <p key={l}>{shown(l)}</p>)}{mid.length > 0 && rowList(mid.map((a): Row => ['shield-check', shownName(a.label), a.line]))}{mid.length > 0 && s.kind === 'command' && <p>It asks again when a file that says what it does has changed, such as package.json. You find it in Settings, Permissions, and can remove it there.</p>}</>
   return <>
     <Head t={`What ${who} wants to ${verb}`} close={close} />
@@ -100,7 +100,7 @@ function StepDetails({ task, q, close }: { task: Task; q: Question; close: () =>
       <h3>What it can reach</h3>{list(reach)}
       {later && <><h3>From now on</h3>{later}</>}
       <h3>If you decline</h3><p>{no} {who} hears that you said no, and can try another way or ask you something else.</p>
-      <h3>Who says this</h3><p>{s.kind === 'command' ? `The command is exactly what ${who} would run` : term ? `${who} asks for this. What it reads and what is taken out, Savrion does itself` : s.kind === 'page' ? `What it would do comes from ${who}` : `The ${s.kind === 'web' ? 'address' : s.kind === 'tool' ? 'tool and what goes in it come' : 'file comes'}${s.kind === 'web' ? ' comes' : ''} from ${who}`}{s.why ? ', and so does the reason' : ''}. {file !== null && s.kind !== 'page' ? 'Where the file is, Savrion checked itself.' : ''}{s.more.length ? ' “Also” is in Savrion’s own words.' : ''}</p>
+      <h3>Who says this</h3><p>{s.kind === 'command' ? `The command is exactly what ${who} would run` : term ? `${who} asks for this. What it reads and what is taken out, Jetto does itself` : s.kind === 'page' ? `What it would do comes from ${who}` : `The ${s.kind === 'web' ? 'address' : s.kind === 'tool' ? 'tool and what goes in it come' : 'file comes'}${s.kind === 'web' ? ' comes' : ''} from ${who}`}{s.why ? ', and so does the reason' : ''}. {file !== null && s.kind !== 'page' ? 'Where the file is, Jetto checked itself.' : ''}{s.more.length ? ' “Also” is in Jetto’s own words.' : ''}</p>
       <p className="det-by">Asked by {who}, {modelLabel(task.agent, task.model, task.effort)}, in {settingName[task.setting]}</p>
     </div>
   </>

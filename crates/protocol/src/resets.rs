@@ -10,7 +10,7 @@ pub struct Resets {
     pub count: u32,
     /// Those it told more about, the first to expire first. It can be fewer than `count`, or none.
     #[serde(default)] pub list: Vec<SavedReset>,
-    /// Savrion asked to use one and never heard whether that worked. Trying again asks for that same one.
+    /// Jetto asked to use one and never heard whether that worked. Trying again asks for that same one.
     #[serde(default)] pub unsure: bool,
 }
 pub struct SavedReset {

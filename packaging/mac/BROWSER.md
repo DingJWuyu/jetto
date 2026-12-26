@@ -1,6 +1,6 @@
 # Mac browser tab implementation checklist
 
-The Mac copy has no working task browser yet. Use a separate native WebKit view for each task. Keep Savrion’s Tauri interface as the only view that can call host commands. A local page can run untrusted code, load external resources and contact services on the computer. Separate storage alone cannot make it safe.
+The Mac copy has no working task browser yet. Use a separate native WebKit view for each task. Keep Jetto’s Tauri interface as the only view that can call host commands. A local page can run untrusted code, load external resources and contact services on the computer. Separate storage alone cannot make it safe.
 
 This is a plan based on source and API review. No Mac build, page, native permission prompt or live agent was run.
 
@@ -16,7 +16,7 @@ Versions come from [this copy’s Cargo.lock](../../Cargo.lock). [The desktop ma
 
 | Purpose | Existing versions | What to verify |
 | --- | --- | --- |
-| Host window | Tauri 2.13.1, tauri-runtime-wry 2.14.0, Wry 0.58.2, raw-window-handle 0.6.2 | Use Tauri’s [native window and view handles](https://docs.rs/tauri/latest/x86_64-apple-darwin/tauri/webview/struct.WebviewWindow.html#method.ns_view) for placement. Keep Wry responsible for Savrion’s interface. |
+| Host window | Tauri 2.13.1, tauri-runtime-wry 2.14.0, Wry 0.58.2, raw-window-handle 0.6.2 | Use Tauri’s [native window and view handles](https://docs.rs/tauri/latest/x86_64-apple-darwin/tauri/webview/struct.WebviewWindow.html#method.ns_view) for placement. Keep Wry responsible for Jetto’s interface. |
 | Native preview | objc2 0.6.5, objc2-web-kit, objc2-foundation and objc2-app-kit 0.3.2, block2 0.6.2 | Declare only the needed Mac bindings under the macOS target. Check [WebKit’s binding features](https://docs.rs/objc2-web-kit/0.3.2/objc2_web_kit/) for delegates, blocks, snapshots and scheme handling. |
 | Supporting code | dispatch2 0.3.1, libc 0.2.191, url 2.5.9 | Prefer the existing main-thread dispatch and `tauri::Url`. Check the resolved features and licence inventory before shipping. |
 
@@ -26,7 +26,7 @@ Versions come from [this copy’s Cargo.lock](../../Cargo.lock). [The desktop ma
 - [ ] Add a macOS backend behind `browser::run`, `home`, `out` and `last`. On the main thread attach a native child view to the correct AppKit window. Create a fresh [WKWebViewConfiguration](https://developer.apple.com/documentation/webkit/wkwebviewconfiguration) and user content controller. Do not copy the host configuration, host scripts, IPC handlers, Tauri protocols, file access, capabilities or opener plugins. Do not add a remote URL to [Tauri capabilities](https://v2.tauri.app/security/capabilities/).
 - [ ] Bind each view to the engine’s task, current folder and project. A chat without a project uses its own task ID. Derive this association from trusted connection state. A URL, page message or form field must have no say in it. Recreate the view when the binding changes. Reparent it when the same task moves between windows.
 - [ ] Select the [website data store](https://developer.apple.com/documentation/webkit/wkwebviewconfiguration/websitedatastore) **before** creating the view. Start with a separate [in-memory store](https://developer.apple.com/documentation/webkit/wkwebsitedatastore/nonpersistent%28%29) per project or standalone chat. Share only among matching tasks. This does not preserve logins after restart.
-- [ ] For persistent parity, macOS 14+ supports [stores identified by UUID](https://developer.apple.com/documentation/webkit/wkwebsitedatastore/init%28foridentifier%3A%29). Use a separate preview namespace covering the Savrion data directory and full project or standalone task identity. Preserve the identity across restarts. On older systems use clearly disclosed temporary storage or disable that feature. Clearing one project must leave other projects and host drafts untouched. Document cleanup because WebKit keeps persistent data outside Savrion’s folder.
+- [ ] For persistent parity, macOS 14+ supports [stores identified by UUID](https://developer.apple.com/documentation/webkit/wkwebsitedatastore/init%28foridentifier%3A%29). Use a separate preview namespace covering the Jetto data directory and full project or standalone task identity. Preserve the identity across restarts. On older systems use clearly disclosed temporary storage or disable that feature. Clearing one project must leave other projects and host drafts untouched. Document cleanup because WebKit keeps persistent data outside Jetto’s folder.
 
 ## 2. Separate local sites from file previews
 

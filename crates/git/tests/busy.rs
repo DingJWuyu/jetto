@@ -32,7 +32,7 @@ fn bare(w: &World) -> (String, PathBuf) {
 }
 
 fn half(into: &Path) -> PathBuf {
-    into.join(".shop.savrion-clone")
+    into.join(".shop.jetto-clone")
 }
 
 #[test]
@@ -61,6 +61,6 @@ fn a_clone_that_stays_open_is_kept_for_the_next_try() {
     // Of another address nothing is taken over.
     std::fs::rename(&from, w.dir.path().join("away.git")).unwrap();
     let folder = w.git.clone_into(&from, &into, &stop, |_, _| {}).unwrap();
-    assert!(folder.join("src/a.ts").is_file() && !folder.join(".git/savrion-done").exists());
+    assert!(folder.join("src/a.ts").is_file() && !folder.join(".git/jetto-done").exists());
     assert!(!half(&into).exists());
 }

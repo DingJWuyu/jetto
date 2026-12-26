@@ -2,7 +2,7 @@ import type { Choice } from './composer'
 import { keep } from './store'
 import type { Setting } from './types'
 
-/// What new tasks begin with, and the one time that Savrion says what that means.
+/// What new tasks begin with, and the one time that Jetto says what that means.
 
 const MODE = 'mode', WORK = 'mode-work', TOLD = 'mode-told'
 /// The last one you chose yourself. Until then it's Full access. Before this version nothing else could be chosen than Plan first

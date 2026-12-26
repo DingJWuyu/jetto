@@ -10,7 +10,7 @@ async fn fake(cwd: &Path, text: &str) -> Session {
 }
 
 async fn fake_at(cwd: &Path, text: &str, speed: &str) -> Session {
-    let env = vec![("SAVRION_FAKE_SPEED".into(), speed.into())];
+    let env = vec![("JETTO_FAKE_SPEED".into(), speed.into())];
     let how = Start {
         cwd: cwd.into(),
         setting: Setting::AskMe,
@@ -480,9 +480,9 @@ async fn a_used_up_plan_ends_each_turn_until_it_starts_again() {
             money: false,
             said: vec![],
             env: vec![
-                ("SAVRION_FAKE_SPEED".into(), "200".into()),
+                ("JETTO_FAKE_SPEED".into(), "200".into()),
                 (
-                    "SAVRION_FAKE_FULL".into(),
+                    "JETTO_FAKE_FULL".into(),
                     format!(r#"{{"until":{ends},"limits":{limits}}}"#),
                 ),
             ],

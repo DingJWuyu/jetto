@@ -15,7 +15,7 @@ export function useSetup(project: Id): ProjectSetup | undefined {
   useEffect(() => { void ask({ cmd: 'project.setup', args: { project } }).then((r) => { if (r.is === 'setup') keepSetup(project, r.setup) }, (e: Problem) => { wrong.set(project, e.text); sAll.fire() }) }, [project])
   return all.get(project)
 }
-/// What Savrion would choose: what it's sure of, and only with a program that is there.
+/// What Jetto would choose: what it's sure of, and only with a program that is there.
 export const suggested = (s: ProjectSetup): SetupList => ({ files: s.files.filter((f) => f.suggest).map((f) => f.path), steps: s.found.filter((f) => f.suggest && !f.missing).map((f) => f.command) })
 export const sameList = (a: SetupList, b: SetupList) => JSON.stringify([a.files, a.steps]) === JSON.stringify([b.files, b.steps])
 
@@ -108,7 +108,7 @@ export function SetupEditor({ project, name, done, close, intro }: { project: Id
         {f.script && <B k="gho" aria-expanded={shows} onClick={() => unfold(k)}>{shows ? 'Hide it' : 'Read it'}</B>}<B onClick={() => { if (f.script) setOpen((x) => new Set(x).add(f.command)); add(f.command) }}>Add</B>
         {shows && f.script && <Script s={f.script} />}</li> })}</ul></>}
       {!lines.length && !rest.length && <p className="own-from">Nothing in this project says how to install it. Add a command if a copy needs one.</p>}
-      {steps.length > 0 && <p className="setup-n"><Icon n="square-terminal" z={15} /><span><b>They run on this computer with your rights</b>, in each new copy. Savrion asks you again when a script they run has changed.</span></p>}
+      {steps.length > 0 && <p className="setup-n"><Icon n="square-terminal" z={15} /><span><b>They run on this computer with your rights</b>, in each new copy. Jetto asks you again when a script they run has changed.</span></p>}
     </section></div>
     <div className="acts">{close && <B data-first h={34} onClick={close}>Cancel</B>}<B k="pri" h={34} off={saving || same} onClick={() => void save()}>{saving ? 'Saving' : same ? 'Saved' : !files.length && !steps.length ? 'Save without steps' : s.saved ? 'Save and allow' : 'Allow for new copies'}</B></div>
   </div>

@@ -49,7 +49,7 @@ export function ChecksSetup({ project, close }: { project: Id; close: () => void
   }
   return <Dialog label={`Checks for ${name}`} close={close} className="own-set">
     <h2>Checks for {name}</h2>
-    <p>When you click Run checks, these commands run one after the other in the task’s copy. <b>They run the task’s changed code on this computer, with your rights.</b> Savrion keeps this list itself, not in your project, so an agent can’t change it.</p>
+    <p>When you click Run checks, these commands run one after the other in the task’s copy. <b>They run the task’s changed code on this computer, with your rights.</b> Jetto keeps this list itself, not in your project, so an agent can’t change it.</p>
     {!l ? <p className="own-wait">Reading the project…</p> : <>
       {!l.saved && <p className="own-from">{l.suggested.checks.length ? 'Suggested from your project’s files. Nothing has run yet, and nothing runs until you save and click Run checks.' : 'Nothing to suggest was found in your project’s files. Add a command.'}</p>}
       <ol className="own-lines" aria-label="Commands">{lines?.map((c, i) => <li key={c.key}>

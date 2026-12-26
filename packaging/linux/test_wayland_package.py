@@ -9,8 +9,8 @@ import smoke_wayland as workflow
 
 
 def entry(folder):
-    return ('[Desktop Entry]\nType=Application\nName=Savrion\nComment=Work with coding agents\n'
-            f'Exec="{folder.as_posix()}/savrion"\nIcon={folder.as_posix()}/savrion.png\n'
+    return ('[Desktop Entry]\nType=Application\nName=Jetto\nComment=Work with coding agents\n'
+            f'Exec="{folder.as_posix()}/jetto"\nIcon={folder.as_posix()}/jetto.png\n'
             'Terminal=false\nCategories=Development;\n').encode()
 
 
@@ -25,7 +25,7 @@ class PackagePaths(unittest.TestCase):
         self.folder.mkdir()
         for name in workflow.FILES:
             (self.folder / name).write_bytes(b'fixture')
-        self.desktop = self.folder / 'dev.savrion.desktop'
+        self.desktop = self.folder / 'dev.jetto.desktop'
         self.desktop.write_bytes(entry(self.folder))
 
     def test_existing_paths_work(self):
@@ -38,7 +38,7 @@ class PackagePaths(unittest.TestCase):
 
     def test_wrong_icon_duplicate_action_and_oversize_are_refused(self):
         original = entry(self.folder)
-        for value in (original.replace(b'/savrion.png', b'/old.png'),
+        for value in (original.replace(b'/jetto.png', b'/old.png'),
                       original + b'Exec=other\n', original + b' ' * 65536):
             self.desktop.write_bytes(value)
             with self.assertRaises(ValueError):

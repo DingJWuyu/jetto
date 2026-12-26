@@ -13,7 +13,7 @@ export function SetupDialog({ project, close }: { project: Id; close: () => void
   const name = world.projects.get(project)?.name ?? 'this project'
   return <Dialog label={`Getting copies of ${shownName(name)} ready`} close={close} className="own-set setup-d">
     <h2>Getting copies of {shownName(name)} ready</h2>
-    <SetupEditor project={project} name={name} done={close} close={close} intro={<p>A task with its own copy begins with only what is in Git. This is what else it needs, so that the agent can run and test your project. Savrion read it from your files, and nothing runs until you allow it.</p>} />
+    <SetupEditor project={project} name={name} done={close} close={close} intro={<p>A task with its own copy begins with only what is in Git. This is what else it needs, so that the agent can run and test your project. Jetto read it from your files, and nothing runs until you allow it.</p>} />
   </Dialog>
 }
 
@@ -22,7 +22,7 @@ const GUARD = 600
 export function SetupCard({ task, ask }: { task: Task; ask: SetupAsk }) {
   const p = world.projects.get(task.project), name = shownName(p?.name ?? 'this project'), s = useSetup(task.project), who = agentName(task.agent), { list, changed } = ask
   const [sent, setSent] = useState(false), lock = useRef(false), since = useRef(performance.now()), el = useRef<HTMLDivElement>(null), [pick, setPick] = useState(-1)
-  const title = ask.pull !== null ? `This code is from ${ask.pull ? `pull request #${ask.pull} of ` : ''}someone else. Get it ready to run?` : changed.length ? `What ${name} runs in a new copy has changed. Run it?` : `May Savrion get this copy of ${name} ready to run?`
+  const title = ask.pull !== null ? `This code is from ${ask.pull ? `pull request #${ask.pull} of ` : ''}someone else. Get it ready to run?` : changed.length ? `What ${name} runs in a new copy has changed. Run it?` : `May Jetto get this copy of ${name} ready to run?`
   // Only what is new has to be looked at again.
   const again = ask.pull === null && changed.length > 0
   const answers = [

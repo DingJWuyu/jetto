@@ -3,7 +3,7 @@ export const soundLabels = {
   done: 'A task finishes',
   failed: 'A task fails',
   automation: 'An automation needs attention',
-  tray: 'Savrion stays in the tray',
+  tray: 'Jetto stays in the tray',
 }
 export type SoundKey = keyof typeof soundLabels | 'enabled'
 export type SoundChoices = Record<SoundKey, boolean> & { revision: number }

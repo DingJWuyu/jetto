@@ -17,15 +17,15 @@ const start = (file, args = []) => { const p = spawn(file, args, { windowsHide: 
 const step = async (name, f) => { const t = Date.now(); await f(); console.log(`ok  ${name} (${((Date.now() - t) / 1000).toFixed(1)} s)`) }
 
 let env = process.env
-const programs = ['savrion.exe', 'savrion-engine.exe', 'savrion-dictation.exe']
+const programs = ['jetto.exe', 'jetto-engine.exe', 'jetto-dictation.exe']
 const real = process.argv.indexOf('--real')
 if (real > 0) {
-  if (!process.env.GITHUB_ACTIONS) { console.error('This installs Savrion and deletes its data. It only runs on GitHub\'s computers.'); process.exit(1) }
+  if (!process.env.GITHUB_ACTIONS) { console.error('This installs Jetto and deletes its data. It only runs on GitHub\'s computers.'); process.exit(1) }
   await realTest(resolve(process.argv[real + 1])); process.exit(0)
 }
 
 // A space, an accent and an & on purpose. Node's rmSync does nothing in such a folder and doesn't say so, hence unlinkSync.
-const top = join(mkdtempSync(join(tmpdir(), 'savrion-setup-')), 'a é & b')
+const top = join(mkdtempSync(join(tmpdir(), 'jetto-setup-')), 'a é & b')
 const dir = join(top, 'program'), data = join(top, 'data'), project = join(top, 'my project'), busy = join(top, 'busy')
 const running = []
 try {
@@ -35,14 +35,14 @@ try {
     const d = join(top, `v${version}`), source = join(d, 'stand-in.cs')
     mkdirSync(d)
     writeFileSync(source, readFileSync(join(here, 'stand-in.cs'), 'utf8').replace('0.0.0.0', version))
-    execFileSync(csc, ['/nologo', '/target:winexe', `/out:${join(d, 'savrion.exe')}`, source], { windowsHide: true })
-    for (const name of programs.slice(1)) copyFileSync(join(d, 'savrion.exe'), join(d, name))
+    execFileSync(csc, ['/nologo', '/target:winexe', `/out:${join(d, 'jetto.exe')}`, source], { windowsHide: true })
+    for (const name of programs.slice(1)) copyFileSync(join(d, 'jetto.exe'), join(d, name))
     return d
   }
   const version = /\nversion = "(\d+\.\d+\.\d+)/.exec(readFileSync(join(root, 'Cargo.toml'), 'utf8').replace(/\r/g, ''))[1]
   const now = standIn(`${version}.0`), before = standIn('0.0.1.0'), later = standIn('99.0.0.0')
   execFileSync(process.execPath, [join(here, 'build.mjs'), '--with', now, '--try', data], { windowsHide: true, stdio: ['ignore', 'ignore', 'inherit'] })
-  const setup = join(root, `target/packaging/Savrion-${version}-setup-try.exe`)
+  const setup = join(root, `target/packaging/Jetto-${version}-setup-try.exe`)
 
   const install = (...more) => start(setup, ['/S', ...more, `/D=${dir}`])
   const uninstall = (more = '') => start(join(dir, 'uninstall.exe'), ['/S', more])
@@ -51,7 +51,7 @@ try {
   const is = (from) => programs.every((f) => same(join(from, f), join(dir, f)))
   const all = ['LICENSE.txt', ...programs, 'third-party.txt', 'uninstall.exe'].sort()
   // The stand-in works until `busy` is gone.
-  const work = async (name, file = join(dir, name === 'window' ? 'savrion.exe' : 'savrion-engine.exe'), where = data) => {
+  const work = async (name, file = join(dir, name === 'window' ? 'jetto.exe' : 'jetto-engine.exe'), where = data) => {
     writeFileSync(busy, '')
     const p = start(file, [`"${where}" ${name} "${busy}"`]); running.push(p)
     await wait(700); assert.equal(p.exitCode, null, 'the stand-in should be running')
@@ -72,7 +72,7 @@ try {
     mkdirSync(`\\\\?\\${join(data, 'copies/1', ...Array(8).fill('n'.repeat(40)))}`, { recursive: true })
   }
   await step('first install before either folder exists', async () => {
-    const fresh = join(top, 'Programs', 'Savrion')
+    const fresh = join(top, 'Programs', 'Jetto')
     assert(!existsSync(data) && !existsSync(fresh))
     assert.equal(await start(setup, ['/S', `/D=${fresh}`]).end, 0)
     assert(all.every((f) => existsSync(join(fresh, f))))
@@ -80,26 +80,26 @@ try {
   writeFileSync(join(project, 'mine.txt'), 'mine'); makeData()
 
   for (const blocked of ['folder', 'marker', 'leftover', 'unpack']) await step(`an update restarts the previous tray app after blocked staging: ${blocked}`, async () => {
-    const folder = join(top, 'blocked-' + blocked), fresh = join(folder, '.savrion-new')
+    const folder = join(top, 'blocked-' + blocked), fresh = join(folder, '.jetto-new')
     const began = join(data, 'began'), held = join(top, 'held')
     mkdirSync(folder)
-    for (const f of all) copyFileSync(join(f.startsWith('savrion') ? before : join(top, 'Programs', 'Savrion'), f), join(folder, f))
+    for (const f of all) copyFileSync(join(f.startsWith('jetto') ? before : join(top, 'Programs', 'Jetto'), f), join(folder, f))
     const originals = all.map(f => readFileSync(join(folder, f)))
     let hold
     if (blocked === 'folder') writeFileSync(fresh, 'mine')
     else if (blocked !== 'unpack') {
       mkdirSync(fresh)
       const marker = join(fresh, 'installing')
-      writeFileSync(marker, 'Savrion setup')
+      writeFileSync(marker, 'Jetto setup')
       const file = blocked === 'marker' ? marker : join(fresh, 'LICENSE.txt')
       if (file !== marker) writeFileSync(file, 'leftover')
-      hold = start(join(now, 'savrion.exe'), ['--hold', `"${file}"`, `"${held}"`]); running.push(hold)
+      hold = start(join(now, 'jetto.exe'), ['--hold', `"${file}"`, `"${held}"`]); running.push(hold)
       await until(() => existsSync(held), 'staging lock')
     }
-    env = { ...process.env, SAVRION_DATA: data, SAVRION_TEST_ABORT_UNPACK: blocked === 'unpack' ? '1' : '0' }
+    env = { ...process.env, JETTO_DATA: data, JETTO_TEST_ABORT_UNPACK: blocked === 'unpack' ? '1' : '0' }
     try {
       // The updater launches setup before its own window has released window.lock.
-      const owner = blocked === 'folder' ? await work('window', join(now, 'savrion.exe')) : null
+      const owner = blocked === 'folder' ? await work('window', join(now, 'jetto.exe')) : null
       const setupProcess = start(setup, ['/S', '/UPDATE', '/R', '/TRAY', `/D=${folder}`])
       if (owner) await waits(setupProcess, owner, () => assert(!existsSync(began), 'the old window still owns the tray'))
       const code = await setupProcess.end
@@ -115,19 +115,19 @@ try {
   })
 
   await step('a blocked update cannot start an unverified app or bypass a backup', async () => {
-    env = { ...process.env, SAVRION_DATA: data }
+    env = { ...process.env, JETTO_DATA: data }
     try {
       for (const backup of [false, true]) {
         const folder = join(top, backup ? 'pending-recovery' : 'unknown-owner')
         mkdirSync(folder)
-        for (const f of all) copyFileSync(join(top, 'Programs', 'Savrion', f), join(folder, f))
-        if (backup) mkdirSync(join(folder, '.savrion-old'))
+        for (const f of all) copyFileSync(join(top, 'Programs', 'Jetto', f), join(folder, f))
+        if (backup) mkdirSync(join(folder, '.jetto-old'))
         else writeFileSync(join(folder, 'uninstall.exe'), 'unrelated')
-        writeFileSync(join(folder, '.savrion-new'), 'mine')
+        writeFileSync(join(folder, '.jetto-new'), 'mine')
         assert.equal(await start(setup, ['/S', '/UPDATE', '/R', `/D=${folder}`]).end, 6)
         await wait(700)
         assert(!existsSync(join(data, 'began')), 'unsafe restart')
-        assert.equal(readFileSync(join(folder, '.savrion-new'), 'utf8'), 'mine')
+        assert.equal(readFileSync(join(folder, '.jetto-new'), 'utf8'), 'mine')
       }
     } finally { env = process.env }
   })
@@ -145,23 +145,23 @@ try {
     }
   })
   await step('a retry after an interrupted first install leaves a new license alone', async () => {
-    const folder = join(top, 'retry conflict'), fresh = join(folder, '.savrion-new')
+    const folder = join(top, 'retry conflict'), fresh = join(folder, '.jetto-new')
     mkdirSync(fresh, { recursive: true })
-    writeFileSync(join(fresh, 'installing'), 'Savrion setup')
+    writeFileSync(join(fresh, 'installing'), 'Jetto setup')
     const file = join(folder, 'LICENSE.txt'), mine = Buffer.from('my own license\r\n')
     writeFileSync(file, mine)
     const code = await start(setup, ['/S', `/D=${folder}`]).end
     assert(readFileSync(file).equals(mine), 'a new file in the destination was replaced')
     assert.equal(code, 6)
-    assert.equal(readFileSync(join(fresh, 'installing'), 'utf8'), 'Savrion setup')
+    assert.equal(readFileSync(join(fresh, 'installing'), 'utf8'), 'Jetto setup')
   })
   await step('retry recognises files moved during a first install, but leaves changed files alone', async () => {
-    const original = join(top, 'Programs', 'Savrion')
-    const order = ['savrion-engine.exe', 'uninstall.exe', 'LICENSE.txt', 'third-party.txt', 'savrion-dictation.exe', 'savrion.exe']
+    const original = join(top, 'Programs', 'Jetto')
+    const order = ['jetto-engine.exe', 'uninstall.exe', 'LICENSE.txt', 'third-party.txt', 'jetto-dictation.exe', 'jetto.exe']
     for (let moved = 0; moved < order.length; moved++) {
-      const folder = join(top, 'cut ' + moved), fresh = join(folder, '.savrion-new')
-      mkdirSync(fresh, { recursive: true }); mkdirSync(join(folder, '.savrion-old'))
-      writeFileSync(join(fresh, 'installing'), 'Savrion setup')
+      const folder = join(top, 'cut ' + moved), fresh = join(folder, '.jetto-new')
+      mkdirSync(fresh, { recursive: true }); mkdirSync(join(folder, '.jetto-old'))
+      writeFileSync(join(fresh, 'installing'), 'Jetto setup')
       order.forEach((f, i) => copyFileSync(join(original, f), join(i < moved ? folder : fresh, f)))
       const retry = () => start(setup, ['/S', `/D=${folder}`]).end
       if (moved === 3) {
@@ -178,10 +178,10 @@ try {
     }
   })
   await step('a first install can be interrupted again during recovery', async () => {
-    const folder = join(top, 'two cuts'), fresh = join(folder, '.savrion-new'), old = join(folder, '.savrion-old')
-    const original = join(top, 'Programs', 'Savrion'), engine = 'savrion-engine.exe'
+    const folder = join(top, 'two cuts'), fresh = join(folder, '.jetto-new'), old = join(folder, '.jetto-old')
+    const original = join(top, 'Programs', 'Jetto'), engine = 'jetto-engine.exe'
     mkdirSync(fresh, { recursive: true }); mkdirSync(old)
-    writeFileSync(join(fresh, 'installing'), 'Savrion setup')
+    writeFileSync(join(fresh, 'installing'), 'Jetto setup')
     writeFileSync(join(folder, 'mine.txt'), 'keep this')
     for (const f of all) copyFileSync(join(original, f), join(f === engine ? folder : fresh, f))
     const retry = () => start(setup, ['/S', `/D=${folder}`]).end
@@ -194,18 +194,18 @@ try {
     for (const f of all) assert(same(join(original, f), join(folder, f)), f)
   })
   await step('a locked staging file during first-install recovery can be retried', async () => {
-    const folder = join(top, 'locked retry'), fresh = join(folder, '.savrion-new')
-    const original = join(top, 'Programs', 'Savrion'), held = join(top, 'held-retry')
-    mkdirSync(fresh, { recursive: true }); mkdirSync(join(folder, '.savrion-old'))
-    writeFileSync(join(fresh, 'installing'), 'Savrion setup')
-    for (const f of all) copyFileSync(join(original, f), join(f === 'savrion-engine.exe' ? folder : fresh, f))
+    const folder = join(top, 'locked retry'), fresh = join(folder, '.jetto-new')
+    const original = join(top, 'Programs', 'Jetto'), held = join(top, 'held-retry')
+    mkdirSync(fresh, { recursive: true }); mkdirSync(join(folder, '.jetto-old'))
+    writeFileSync(join(fresh, 'installing'), 'Jetto setup')
+    for (const f of all) copyFileSync(join(original, f), join(f === 'jetto-engine.exe' ? folder : fresh, f))
     const retry = () => start(setup, ['/S', `/D=${folder}`]).end
     const file = join(fresh, 'third-party.txt')
-    const lock = start(join(now, 'savrion.exe'), ['--hold', `"${file}"`, `"${held}"`]); running.push(lock)
+    const lock = start(join(now, 'jetto.exe'), ['--hold', `"${file}"`, `"${held}"`]); running.push(lock)
     await until(() => existsSync(held), 'the staged file is held')
     try {
       assert.equal(await retry(), 5)
-      assert.equal(readFileSync(join(fresh, 'installing'), 'utf8'), 'Savrion setup')
+      assert.equal(readFileSync(join(fresh, 'installing'), 'utf8'), 'Jetto setup')
     } finally { unlinkSync(held); assert.equal(await lock.end, 0) }
     assert(same(file, join(original, 'third-party.txt')))
     assert.equal(await retry(), 0)
@@ -213,19 +213,19 @@ try {
     for (const f of all) assert(same(join(original, f), join(folder, f)), f)
   })
   await step('a different setup leaves an interrupted first install intact and can update it once complete', async () => {
-    const folder = join(top, 'earlier setup'), fresh = join(folder, '.savrion-new'), old = join(folder, '.savrion-old')
-    const engine = 'savrion-engine.exe', pending = ['uninstall.exe', 'LICENSE.txt', 'third-party.txt', 'savrion-dictation.exe', 'savrion.exe']
-    const source = (f) => f.startsWith('savrion') ? join(before, f) : join(top, 'Programs', 'Savrion', f)
+    const folder = join(top, 'earlier setup'), fresh = join(folder, '.jetto-new'), old = join(folder, '.jetto-old')
+    const engine = 'jetto-engine.exe', pending = ['uninstall.exe', 'LICENSE.txt', 'third-party.txt', 'jetto-dictation.exe', 'jetto.exe']
+    const source = (f) => f.startsWith('jetto') ? join(before, f) : join(top, 'Programs', 'Jetto', f)
     mkdirSync(fresh, { recursive: true }); mkdirSync(old)
-    writeFileSync(join(fresh, 'installing'), 'Savrion setup')
+    writeFileSync(join(fresh, 'installing'), 'Jetto setup')
     copyFileSync(source(engine), join(folder, engine))
     for (const f of pending) copyFileSync(source(f), join(fresh, f))
     const update = () => start(setup, ['/S', '/UPDATE', `/D=${folder}`]).end
     assert.equal(await update(), 6)
-    assert.deepEqual(readdirSync(folder).sort(), ['.savrion-new', '.savrion-old', engine])
+    assert.deepEqual(readdirSync(folder).sort(), ['.jetto-new', '.jetto-old', engine])
     assert.deepEqual(readdirSync(old), [])
     assert.deepEqual(readdirSync(fresh).sort(), [...pending, 'installing'].sort())
-    assert.equal(readFileSync(join(fresh, 'installing'), 'utf8'), 'Savrion setup')
+    assert.equal(readFileSync(join(fresh, 'installing'), 'utf8'), 'Jetto setup')
     assert(same(source(engine), join(folder, engine)))
     for (const f of pending) assert(same(source(f), join(fresh, f)), f)
     // Finish the earlier swap using its staged files, with the window last.
@@ -233,13 +233,13 @@ try {
     unlinkSync(join(fresh, 'installing')); rmdirSync(fresh); rmdirSync(old)
     assert.equal(await update(), 0)
     assert.deepEqual(readdirSync(folder).sort(), all)
-    for (const f of all) assert(same(join(top, 'Programs', 'Savrion', f), join(folder, f)), f)
+    for (const f of all) assert(same(join(top, 'Programs', 'Jetto', f), join(folder, f)), f)
   })
   await step('an update leaves a portable pair of programs alone without restarting them', async () => {
-    const folder = join(top, 'portable'), pair = ['savrion-engine.exe', 'savrion.exe'], began = join(data, 'began')
+    const folder = join(top, 'portable'), pair = ['jetto-engine.exe', 'jetto.exe'], began = join(data, 'began')
     mkdirSync(folder)
     for (const f of pair) copyFileSync(join(before, f), join(folder, f))
-    env = { ...process.env, SAVRION_DATA: data }
+    env = { ...process.env, JETTO_DATA: data }
     try {
       assert.equal(await start(setup, ['/S', '/UPDATE', '/R', `/D=${folder}`]).end, 6)
       assert.deepEqual(readdirSync(folder).sort(), pair)
@@ -249,7 +249,7 @@ try {
     } finally { env = process.env }
   })
   await step('a first install leaves conflicting files and recovery folders alone', async () => {
-    for (const name of [...all, '.savrion-old', '.savrion-new']) {
+    for (const name of [...all, '.jetto-old', '.jetto-new']) {
       const folder = join(top, 'occupied ' + name)
       mkdirSync(folder)
       if (name.startsWith('.')) mkdirSync(join(folder, name))
@@ -261,9 +261,9 @@ try {
     }
     const other = join(top, 'other program')
     mkdirSync(other)
-    for (const name of all) copyFileSync(join(before, 'savrion.exe'), join(other, name))
+    for (const name of all) copyFileSync(join(before, 'jetto.exe'), join(other, name))
     assert.equal(await start(setup, ['/S', `/D=${other}`]).end, 6)
-    for (const name of all) assert(same(join(before, 'savrion.exe'), join(other, name)))
+    for (const name of all) assert(same(join(before, 'jetto.exe'), join(other, name)))
     assert.equal(await start(setup, ['/S', `/D=${join(data, 'chats')}`]).end, 6)
     assert.equal(readFileSync(chats, 'utf8'), '{}\n')
   })
@@ -271,7 +271,7 @@ try {
     assert.equal(await install().end, 0)
     const sentinel = join(project, 'LICENSE.txt')
     writeFileSync(sentinel, 'mine')
-    const links = ['.savrion-new', '.savrion-old'].map(name => join(dir, name))
+    const links = ['.jetto-new', '.jetto-old'].map(name => join(dir, name))
     for (const link of links) symlinkSync(project, link, 'junction')
     uninstall()
     await until(() => !existsSync(join(dir, 'uninstall.exe')), 'the program is gone')
@@ -281,10 +281,10 @@ try {
   })
   await step('a first install puts 6 files in the folder', async () => { assert.equal(await install().end, 0); assert.deepEqual(readdirSync(dir).sort(), all); assert(is(now)) })
   await step('an installed copy gives no permission to overwrite unmarked staging folders', async () => {
-    const old = join(dir, '.savrion-old'), fresh = join(dir, '.savrion-new')
+    const old = join(dir, '.jetto-old'), fresh = join(dir, '.jetto-new')
     mkdirSync(old); mkdirSync(fresh)
     writeFileSync(join(old, 'LICENSE.txt'), 'mine')
-    for (const text of [null, 'not setup', 'Savrion setup\nother']) {
+    for (const text of [null, 'not setup', 'Jetto setup\nother']) {
       if (text) writeFileSync(join(fresh, 'installing'), text)
       assert.equal(await install().end, 6)
       assert.equal(readFileSync(join(old, 'LICENSE.txt'), 'utf8'), 'mine')
@@ -297,7 +297,7 @@ try {
     put(before)
     const file = join(data, 'window.lock'), held = join(top, 'held')
     writeFileSync(file, '')
-    const hold = start(join(now, 'savrion.exe'), ['--hold', `"${file}"`, `"${held}"`]); running.push(hold)
+    const hold = start(join(now, 'jetto.exe'), ['--hold', `"${file}"`, `"${held}"`]); running.push(hold)
     await until(() => existsSync(held), 'the lock file is held')
     assert.equal(await install().end, 3); assert(is(before))
     unlinkSync(held); assert.equal(await hold.end, 0)
@@ -323,14 +323,14 @@ try {
     await waits(p, w, () => assert(is(before))); assert.equal(await p.end, 0); assert(is(now))
   })
   await step('an update of a version without the program for speech brings it', async () => {
-    put(before); unlinkSync(join(dir, 'savrion-dictation.exe'))
+    put(before); unlinkSync(join(dir, 'jetto-dictation.exe'))
     assert.equal(await install().end, 0); assert(is(now)); assert.deepEqual(readdirSync(dir).sort(), all)
     // And when it can't finish, the old version stays as it was, without it.
-    put(before); unlinkSync(join(dir, 'savrion-dictation.exe'))
-    const held = join(top, 'held'), hold = start(join(now, 'savrion.exe'), ['--hold', `"${join(dir, 'third-party.txt')}"`, `"${held}"`]); running.push(hold)
+    put(before); unlinkSync(join(dir, 'jetto-dictation.exe'))
+    const held = join(top, 'held'), hold = start(join(now, 'jetto.exe'), ['--hold', `"${join(dir, 'third-party.txt')}"`, `"${held}"`]); running.push(hold)
     await until(() => existsSync(held), 'the file is held')
     try { assert.equal(await install().end, 5) } finally { unlinkSync(held); await hold.end }
-    assert.deepEqual(readdirSync(dir).sort(), all.filter((f) => f !== 'savrion-dictation.exe'))
+    assert.deepEqual(readdirSync(dir).sort(), all.filter((f) => f !== 'jetto-dictation.exe'))
     assert.equal(await install().end, 0); assert(is(now))
   })
   await step('it gives up with code 3 and changes nothing', async () => {
@@ -341,37 +341,37 @@ try {
   await step('when one file can\'t be changed, the old version is put back', async () => {
     put(before); writeFileSync(join(dir, 'third-party.txt'), 'old')
     // Nobody else may touch the file while this runs.
-    const held = join(top, 'held'), hold = start(join(now, 'savrion.exe'), ['--hold', `"${join(dir, 'third-party.txt')}"`, `"${held}"`]); running.push(hold)
+    const held = join(top, 'held'), hold = start(join(now, 'jetto.exe'), ['--hold', `"${join(dir, 'third-party.txt')}"`, `"${held}"`]); running.push(hold)
     await until(() => existsSync(held), 'the file is held')
     assert.equal(await install().end, 5); assert(is(before)); unlinkSync(held); assert.equal(await hold.end, 0)
     assert.equal(readFileSync(join(dir, 'third-party.txt'), 'utf8'), 'old'); assert.deepEqual(readdirSync(dir).sort(), all)
   })
   await step('a setup that was cut off halfway is repaired by the next one', async () => {
-    mkdirSync(join(dir, '.savrion-new'))
-    writeFileSync(join(dir, '.savrion-new/installing'), 'Savrion setup')
-    mkdirSync(join(dir, '.savrion-old')); copyFileSync(join(before, 'savrion.exe'), join(dir, '.savrion-old/savrion.exe')); unlinkSync(join(dir, 'savrion.exe'))
+    mkdirSync(join(dir, '.jetto-new'))
+    writeFileSync(join(dir, '.jetto-new/installing'), 'Jetto setup')
+    mkdirSync(join(dir, '.jetto-old')); copyFileSync(join(before, 'jetto.exe'), join(dir, '.jetto-old/jetto.exe')); unlinkSync(join(dir, 'jetto.exe'))
     assert.equal(await install().end, 0); assert(is(now)); assert.deepEqual(readdirSync(dir).sort(), all)
   })
   await step('a failed restore keeps the backup and can be retried', async () => {
     put(before)
-    const old = join(dir, '.savrion-old'), fresh = join(dir, '.savrion-new')
+    const old = join(dir, '.jetto-old'), fresh = join(dir, '.jetto-new')
     mkdirSync(old); mkdirSync(fresh)
-    writeFileSync(join(fresh, 'installing'), 'Savrion setup')
-    copyFileSync(join(now, 'savrion.exe'), join(fresh, 'savrion.exe'))
+    writeFileSync(join(fresh, 'installing'), 'Jetto setup')
+    copyFileSync(join(now, 'jetto.exe'), join(fresh, 'jetto.exe'))
     writeFileSync(join(old, 'LICENSE.txt'), 'original')
     writeFileSync(join(dir, 'LICENSE.txt'), 'replacement')
-    const held = join(top, 'held'), hold = start(join(now, 'savrion.exe'), ['--hold', `"${join(dir, 'LICENSE.txt')}"`, `"${held}"`]); running.push(hold)
+    const held = join(top, 'held'), hold = start(join(now, 'jetto.exe'), ['--hold', `"${join(dir, 'LICENSE.txt')}"`, `"${held}"`]); running.push(hold)
     await until(() => existsSync(held), 'the replacement file is held')
-    env = { ...process.env, SAVRION_DATA: data }
+    env = { ...process.env, JETTO_DATA: data }
     try { assert.equal(await install('/UPDATE', '/R', '/TRAY').end, 5) } finally { env = process.env }
     await wait(500)
     assert(!existsSync(join(data, 'began')), 'failed recovery must not start a mixed install')
     assert.equal(readFileSync(join(old, 'LICENSE.txt'), 'utf8'), 'original')
-    assert(same(join(fresh, 'savrion.exe'), join(now, 'savrion.exe')))
+    assert(same(join(fresh, 'jetto.exe'), join(now, 'jetto.exe')))
     assert(existsSync(join(fresh, 'installing')))
     unlinkSync(held); assert.equal(await hold.end, 0)
     // Hold a later file during the next swap so we can inspect the restored version.
-    const laterFile = start(join(now, 'savrion.exe'), ['--hold', `"${join(dir, 'third-party.txt')}"`, `"${held}"`]); running.push(laterFile)
+    const laterFile = start(join(now, 'jetto.exe'), ['--hold', `"${join(dir, 'third-party.txt')}"`, `"${held}"`]); running.push(laterFile)
     await until(() => existsSync(held), 'a later file is held')
     assert.equal(await install().end, 5)
     assert.equal(readFileSync(join(dir, 'LICENSE.txt'), 'utf8'), 'original')
@@ -383,9 +383,9 @@ try {
     put(before)
     const file = join(dir, 'LICENSE.txt'), held = join(top, 'held')
     writeFileSync(file, 'original')
-    const hold = start(join(now, 'savrion.exe'), ['--hold', `"${file}"`, `"${held}"`]); running.push(hold)
+    const hold = start(join(now, 'jetto.exe'), ['--hold', `"${file}"`, `"${held}"`]); running.push(hold)
     await until(() => existsSync(held), 'the old file is held')
-    env = { ...process.env, SAVRION_TEST_COPY_BACKUP: '1' }
+    env = { ...process.env, JETTO_TEST_COPY_BACKUP: '1' }
     try {
       assert.equal(await install().end, 5); assert(is(before))
       unlinkSync(held); assert.equal(await hold.end, 0)
@@ -394,20 +394,20 @@ try {
       assert.equal(await install().end, 0); assert(is(now))
     } finally { env = process.env }
   })
-  await step('what Savrion starts by itself brings Savrion back, also when it didn\'t work', async () => {
-    env = { ...process.env, SAVRION_DATA: data }
+  await step('what Jetto starts by itself brings Jetto back, also when it didn\'t work', async () => {
+    env = { ...process.env, JETTO_DATA: data }
     const began = join(data, 'began'), came = async (how, code, want) => { assert.equal(await install('/UPDATE', '/R', ...how).end, code); await until(() => existsSync(began) && readFileSync(began, 'utf8') === want, want); unlinkSync(began) }
     put(before); await came([], 0, '--fake'); assert(is(now))
     put(before); await came(['/TRAY'], 0, '--fake --tray'); assert(is(now))
     put(later); await came(['/TRAY'], 4, '--fake --tray'); assert(is(later))
-    put(before); const held = join(top, 'held'), hold = start(join(now, 'savrion.exe'), ['--hold', `"${join(dir, 'third-party.txt')}"`, `"${held}"`]); running.push(hold)
+    put(before); const held = join(top, 'held'), hold = start(join(now, 'jetto.exe'), ['--hold', `"${join(dir, 'third-party.txt')}"`, `"${held}"`]); running.push(hold)
     await until(() => existsSync(held), 'the file is held'); await came([], 5, '--fake'); assert(is(before)); unlinkSync(held); await hold.end
     assert.deepEqual(readdirSync(dir).sort(), all); env = process.env
   })
   await step('an update that is refused opens the old version again and leaves the reason', async () => {
-    env = { ...process.env, SAVRION_DATA: data }
+    env = { ...process.env, JETTO_DATA: data }
     const began = join(data, 'began'), why = join(data, 'update/refused.txt'), held = join(top, 'held'), lock = join(data, 'window.lock')
-    const hold = async (file) => { const p = start(join(now, 'savrion.exe'), ['--hold', `"${file}"`, `"${held}"`]); running.push(p); await until(() => existsSync(held), 'the file is held'); return p }
+    const hold = async (file) => { const p = start(join(now, 'jetto.exe'), ['--hold', `"${file}"`, `"${held}"`]); running.push(p); await until(() => existsSync(held), 'the file is held'); return p }
     const back = async (reason) => {
       await until(() => existsSync(began), 'the old version is opened again: ' + reason, 5)
       assert.equal(readFileSync(began, 'utf8'), '--fake --tray'); assert.equal(readFileSync(why, 'utf8'), reason)
@@ -416,12 +416,12 @@ try {
     const update = () => install('/UPDATE', '/R', '/TRAY')
     mkdirSync(join(data, 'update'))
     try {
-      // The updater starts setup while its own window is still there. A second Savrion would only find that window, and end.
+      // The updater starts setup while its own window is still there. A second Jetto would only find that window, and end.
       put(later)
-      const owner = await work('window', join(now, 'savrion.exe')), p = update()
+      const owner = await work('window', join(now, 'jetto.exe')), p = update()
       await waits(p, owner, () => { assert(is(later)); assert(!existsSync(began), 'the old window is still there') })
       assert.equal(await p.end, 4); await back('older'); assert(is(later))
-      // Another program has the lock, so setup can't tell whether Savrion runs.
+      // Another program has the lock, so setup can't tell whether Jetto runs.
       put(before); writeFileSync(lock, '')
       let h = await hold(lock)
       assert.equal(await update().end, 3); await back('locked'); assert(is(before))
@@ -432,10 +432,10 @@ try {
       h = await hold(join(dir, 'third-party.txt'))
       assert.equal(await update().end, 5); await back('files'); assert(is(before))
       unlinkSync(held); await h.end
-      writeFileSync(join(dir, '.savrion-new'), 'mine')
+      writeFileSync(join(dir, '.jetto-new'), 'mine')
       assert.equal(await update().end, 6); await until(() => existsSync(began), 'the old version is opened again', 5)
       assert.equal(readFileSync(why, 'utf8'), 'folder'); assert(is(before))
-      unlinkSync(join(dir, '.savrion-new')); unlinkSync(began); unlinkSync(why)
+      unlinkSync(join(dir, '.jetto-new')); unlinkSync(began); unlinkSync(why)
       // Someone who starts setup without the updater gets no such file, and one that worked leaves none.
       put(later); assert.equal(await install().end, 4); assert(!existsSync(why))
       put(before); assert.equal(await update().end, 0); assert(is(now)); assert(!existsSync(why))
@@ -444,11 +444,11 @@ try {
   })
   await step('after a cut in the middle the next setup starts from whole files', async () => {
     // Two of the new files were in place already.
-    put(before); for (const d of ['.savrion-old', '.savrion-new']) mkdirSync(join(dir, d))
-    writeFileSync(join(dir, '.savrion-new/installing'), 'Savrion setup')
-    copyFileSync(join(before, 'savrion-engine.exe'), join(dir, '.savrion-old/savrion-engine.exe')); copyFileSync(join(now, 'savrion-engine.exe'), join(dir, 'savrion-engine.exe')); copyFileSync(join(now, 'savrion.exe'), join(dir, '.savrion-new/savrion.exe'))
+    put(before); for (const d of ['.jetto-old', '.jetto-new']) mkdirSync(join(dir, d))
+    writeFileSync(join(dir, '.jetto-new/installing'), 'Jetto setup')
+    copyFileSync(join(before, 'jetto-engine.exe'), join(dir, '.jetto-old/jetto-engine.exe')); copyFileSync(join(now, 'jetto-engine.exe'), join(dir, 'jetto-engine.exe')); copyFileSync(join(now, 'jetto.exe'), join(dir, '.jetto-new/jetto.exe'))
     // And now it can't be changed, so what comes back has to be the old version, both of them.
-    const held = join(top, 'held'), hold = start(join(now, 'savrion.exe'), ['--hold', `"${join(dir, 'third-party.txt')}"`, `"${held}"`]); running.push(hold)
+    const held = join(top, 'held'), hold = start(join(now, 'jetto.exe'), ['--hold', `"${join(dir, 'third-party.txt')}"`, `"${held}"`]); running.push(hold)
     await until(() => existsSync(held), 'the file is held'); assert.equal(await install().end, 5); assert(is(before)); unlinkSync(held); await hold.end
     assert.equal(await install().end, 0); assert(is(now)); assert.deepEqual(readdirSync(dir).sort(), all)
   })
@@ -458,9 +458,9 @@ try {
     const alternate = join(top, 'uninstall override')
     mkdirSync(alternate); writeFileSync(join(alternate, 'startup.txt'), 'keep')
     writeFileSync(join(dir, 'theirs.txt'), 'x'); const w = await work('engine')
-    env = { ...process.env, SAVRION_DATA: alternate, SAVRION_POS: '-6000,60' }
+    env = { ...process.env, JETTO_DATA: alternate, JETTO_POS: '-6000,60' }
     try { uninstall() } finally { env = process.env }
-    await wait(3000); assert(existsSync(join(dir, 'savrion.exe'))); assert.equal(w.exitCode, null)
+    await wait(3000); assert(existsSync(join(dir, 'jetto.exe'))); assert.equal(w.exitCode, null)
     unlinkSync(busy); assert.equal(await w.end, 0)
     await until(() => !existsSync(join(dir, 'uninstall.exe')), 'the program is gone'); await wait(1000)
     assert.deepEqual(readdirSync(dir), ['theirs.txt']); assert(existsSync(chats)); unlinkSync(join(dir, 'theirs.txt'))
@@ -504,14 +504,14 @@ try {
 }
 
 async function realTest(setup) {
-  const local = process.env.LOCALAPPDATA, dir = join(local, 'Programs/Savrion'), data = join(local, 'Savrion')
-  const link = join(process.env.APPDATA, 'Microsoft/Windows/Start Menu/Programs/Savrion.lnk')
-  const listed = () => spawnSync('reg.exe', ['query', 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Savrion'], { windowsHide: true }).status === 0
-  assert(!existsSync(data), 'Savrion was used on this computer')
+  const local = process.env.LOCALAPPDATA, dir = join(local, 'Programs/Jetto'), data = join(local, 'Jetto')
+  const link = join(process.env.APPDATA, 'Microsoft/Windows/Start Menu/Programs/Jetto.lnk')
+  const listed = () => spawnSync('reg.exe', ['query', 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Jetto'], { windowsHide: true }).status === 0
+  assert(!existsSync(data), 'Jetto was used on this computer')
   await step('install', async () => { assert.equal(await start(setup, ['/S']).end, 0); assert(existsSync(link)); assert(listed()) })
-  await step('the installed program for speech starts and answers', () => answers(join(dir, 'savrion-dictation.exe')))
+  await step('the installed program for speech starts and answers', () => answers(join(dir, 'jetto-dictation.exe')))
   await step('an update stops an engine where no agent works, at once', async () => {
-    const engine = start(join(dir, 'savrion-engine.exe'), ['--fake', '--idle', '600'])
+    const engine = start(join(dir, 'jetto-engine.exe'), ['--fake', '--idle', '600'])
     await until(() => existsSync(join(data, 'engine.address')), 'the engine is ready')
     const t = Date.now(), p = start(setup, ['/S'])
     assert.equal(await engine.end, 0); assert.equal(await p.end, 0); assert(Date.now() - t < 20000, 'it should not wait for the idle time')

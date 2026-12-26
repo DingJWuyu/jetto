@@ -43,7 +43,7 @@ impl Desk {
 
     fn start(&self, speed: &str) -> Engine {
         let mut c = self.p.command(speed, &["--fake"]);
-        Engine(c.env("SAVRION_FAKE_CLOCK", self.file()).spawn().unwrap())
+        Engine(c.env("JETTO_FAKE_CLOCK", self.file()).spawn().unwrap())
     }
 
     // The watcher uses real time (on Unix it polls). Advance the test clock only
@@ -408,8 +408,8 @@ fn wait(seconds: u32) -> String {
 async fn in_full_access_nobody_has_to_come() {
     let d = Desk::new(BEFORE);
     let mut c = d.p.command("50", &["--fake"]);
-    c.env("SAVRION_FAKE_CLOCK", d.file())
-        .env("SAVRION_FAKE_AWAY", "400");
+    c.env("JETTO_FAKE_CLOCK", d.file())
+        .env("JETTO_FAKE_AWAY", "400");
     let _engine = Engine(c.spawn().unwrap());
     let mut w = d.p.window().await;
     let project = w.add_project(&d.p.project()).await;
@@ -516,7 +516,7 @@ async fn changed_files_start_it_once_they_are_quiet() {
     assert_eq!((files, count), (vec!["docs/a.md".to_string()], 1));
     drop(engine);
 
-    // Changed while Savrion was closed.
+    // Changed while Jetto was closed.
     std::fs::write(d.p.project().join("docs/a.md"), "two, longer").unwrap();
     let _engine = d.start("50");
     let mut w = d.p.window().await;

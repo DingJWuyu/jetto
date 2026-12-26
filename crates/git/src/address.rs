@@ -60,7 +60,7 @@ impl Address {
             if let Some(key) = &s.key {
                 all.push(("credential.helper".into(), String::new()));
                 all.push((format!("credential.{host}.helper"), HELPER.into()));
-                run = run.env("SAVRION_GIT_NAME", &s.name).env("SAVRION_GIT_KEY", key);
+                run = run.env("JETTO_GIT_NAME", &s.name).env("JETTO_GIT_KEY", key);
             } else {
                 all.push((format!("credential.{host}.username"), s.name.clone()));
             }
@@ -76,7 +76,7 @@ impl Address {
 /// Git runs this in its own shell when the other side asks who it is. `printf` is a part of that shell, so this starts no
 /// program that would have the key on its command line.
 const HELPER: &str =
-    r#"!f() { test "$1" = get && printf 'username=%s\npassword=%s\n' "$SAVRION_GIT_NAME" "$SAVRION_GIT_KEY"; }; f"#;
+    r#"!f() { test "$1" = get && printf 'username=%s\npassword=%s\n' "$JETTO_GIT_NAME" "$JETTO_GIT_KEY"; }; f"#;
 
 /// The address without the sign-in, and that sign-in. A name for ssh, as in `ssh://git@`, isn't one.
 fn split(url: &str) -> (String, Option<SignIn>) {

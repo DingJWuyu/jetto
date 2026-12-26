@@ -67,7 +67,7 @@ fn word() -> std::io::Result<String> {
     let mut bytes = [0u8; 24];
     getrandom::fill(&mut bytes).map_err(|e| std::io::Error::other(e.to_string()))?;
     let hex = bytes.iter().map(|b| format!("{b:02x}"));
-    Ok(format!("savrion-{}", hex.collect::<String>()))
+    Ok(format!("jetto-{}", hex.collect::<String>()))
 }
 
 impl Gate {
@@ -148,7 +148,7 @@ async fn serve(mut stream: TcpStream, port: u16, rules: &Arc<dyn Rules>, known: 
         return no(
             &mut stream,
             "401 Unauthorized",
-            "This address is only for an agent in Savrion.",
+            "This address is only for an agent in Jetto.",
         )
         .await;
     }
@@ -156,21 +156,16 @@ async fn serve(mut stream: TcpStream, port: u16, rules: &Arc<dyn Rules>, known: 
         return no(
             &mut stream,
             "404 Not Found",
-            "Savrion only passes on what a model needs.",
+            "Jetto only passes on what a model needs.",
         )
         .await;
     }
     let Some(body) = body(&mut stream, &asked, got).await else {
-        return no(
-            &mut stream,
-            "400 Bad Request",
-            "Savrion couldn't read this.",
-        )
-        .await;
+        return no(&mut stream, "400 Bad Request", "Jetto couldn't read this.").await;
     };
     let of = rules.clone();
     let line = tokio::task::spawn_blocking(move || of.line()).await;
-    let line = match line.unwrap_or_else(|_| Err("Something in Savrion broke.".into())) {
+    let line = match line.unwrap_or_else(|_| Err("Something in Jetto broke.".into())) {
         Ok(line) => line,
         // Agents don't try this one again by themselves.
         Err(why) => return no(&mut stream, "402 Payment Required", &why).await,

@@ -9,7 +9,7 @@ pub struct Profile(Option<[u8; 16]>);
 impl Profile {
     pub fn new(data: &Path) -> io::Result<Self> {
         // Keep existing Mac users' drafts in the original default WebKit store.
-        if std::env::var_os("SAVRION_DATA").is_none_or(|v| v.is_empty()) {
+        if std::env::var_os("JETTO_DATA").is_none_or(|v| v.is_empty()) {
             return Ok(Self(None));
         }
         let version = product_version();
@@ -37,7 +37,7 @@ fn check(version: Option<&str>) -> io::Result<()> {
     }
     Err(io::Error::new(
         io::ErrorKind::Unsupported,
-        "A separate Savrion data folder needs macOS 14 or later.",
+        "A separate Jetto data folder needs macOS 14 or later.",
     ))
 }
 
@@ -62,7 +62,7 @@ pub fn product_version() -> Option<String> {
     Some(text.to_str().ok()?.to_owned())
 }
 
-// WebKit stores the data outside Savrion's own directory. Include the directory's
+// WebKit stores the data outside Jetto's own directory. Include the directory's
 // birth time so a fresh folder at a previous test path doesn't inherit old data.
 fn identifier(data: &Path) -> io::Result<[u8; 16]> {
     use std::os::unix::ffi::OsStrExt;
@@ -82,7 +82,7 @@ fn identifier(data: &Path) -> io::Result<[u8; 16]> {
     }
     // SAFETY: key has exactly len readable bytes and SHA-256 writes 32 bytes.
     if unsafe { CC_SHA256(key.as_ptr().cast(), len, digest.as_mut_ptr()) }.is_null() {
-        return Err(io::Error::other("Could not identify this Savrion profile."));
+        return Err(io::Error::other("Could not identify this Jetto profile."));
     }
     let mut id = [0u8; 16];
     id.copy_from_slice(&digest[..16]);

@@ -53,7 +53,7 @@ impl Git {
                 info.out.push(name.clone());
             }
         }
-        let json = serde_json::to_string(&info).map_err(|e| other("Savrion can't save the task.", e))?;
+        let json = serde_json::to_string(&info).map_err(|e| other("Jetto can't save the task.", e))?;
         text_file(&self.info_file(task), &json)
     }
 

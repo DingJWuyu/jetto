@@ -14,7 +14,7 @@ fn failed() -> String {
 }
 
 pub fn put(name: &str, key: &[u8]) -> Result<(), String> {
-    let (mut target, mut user) = (wide(name), wide("Savrion"));
+    let (mut target, mut user) = (wide(name), wide("Jetto"));
     let mut blob = key.to_vec();
     let c = CREDENTIALW {
         Type: CRED_TYPE_GENERIC,

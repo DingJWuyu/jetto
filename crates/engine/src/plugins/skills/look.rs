@@ -43,7 +43,7 @@ const LOOKS: [&str; 9] = [
     "NotebookRead",
 ];
 /// Claude has these itself.
-const TAKEN: [&str; 3] = ["synced", "anthropic-skills", "savrion"];
+const TAKEN: [&str; 3] = ["synced", "anthropic-skills", "jetto"];
 
 /// `folder`: how its folder is called. `Err`: why it can't be used.
 pub fn skill(folder: &str, mut files: Files) -> Result<Skill, String> {
@@ -59,7 +59,7 @@ pub fn skill(folder: &str, mut files: Files) -> Result<Skill, String> {
     let text = std::str::from_utf8(&main.1)
         .ok()
         .filter(|t| !t.contains('\0'));
-    let text = text.ok_or("Its SKILL.md isn’t plain text, so Savrion can’t tell what it does.")?;
+    let text = text.ok_or("Its SKILL.md isn’t plain text, so Jetto can’t tell what it does.")?;
     // The mark that some editors put first. A second one would be a sign that not everybody skips.
     let text = text.strip_prefix('\u{feff}').unwrap_or(text);
     let top = top(text);
@@ -70,7 +70,7 @@ pub fn skill(folder: &str, mut files: Files) -> Result<Skill, String> {
     };
     // Those run by themselves at moments that the user doesn't see, also in the agent's own program.
     if top.contains_key(ODD) {
-        return Err("The lines at its top aren’t written in the usual way, so Savrion can’t tell what it does.".into());
+        return Err("The lines at its top aren’t written in the usual way, so Jetto can’t tell what it does.".into());
     }
     if files.iter().any(|(n, _)| {
         n.split('/')
@@ -81,7 +81,7 @@ pub fn skill(folder: &str, mut files: Files) -> Result<Skill, String> {
         );
     }
     if top.keys().any(|k| k.eq_ignore_ascii_case("hooks")) {
-        return Err("It has hooks: commands that run by themselves while an agent works. Savrion doesn’t add those.".into());
+        return Err("It has hooks: commands that run by themselves while an agent works. Jetto doesn’t add those.".into());
     }
     let name = [top.get("name").map(String::as_str), Some(folder)]
         .into_iter()

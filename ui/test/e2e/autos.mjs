@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { assert, shop, sleep, str } from './lib.mjs'
 
 /// The pretend clock: a UTC time and how many minutes the local time is ahead. The engine reads it once it ends with a newline.
-/// Windows doesn't replace a file at the moment that Savrion reads it, so then it's tried again.
+/// Windows doesn't replace a file at the moment that Jetto reads it, so then it's tried again.
 const clock = (file, at) => {
   writeFileSync(file + '.new', `${at} 60\n`)
   for (let n = 0; ; n++) try { return renameSync(file + '.new', file) } catch (e) { if (n > 200 || !['EPERM', 'EACCES', 'EBUSY'].includes(e.code)) throw e; Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 25) }
@@ -38,6 +38,6 @@ export default [
     await sleep(2000); assert.equal(tasks().filter((e) => e.data.text === 'fix the total').length, 1)
   }, {
     // Monday 06:59 UTC, a minute before 8 o'clock at an hour ahead of UTC.
-    seed: ({ top }) => { clock(join(top, 'clock.txt'), '2026-12-14T06:59:00Z'); return { SAVRION_FAKE_CLOCK: join(top, 'clock.txt') } },
+    seed: ({ top }) => { clock(join(top, 'clock.txt'), '2026-12-14T06:59:00Z'); return { JETTO_FAKE_CLOCK: join(top, 'clock.txt') } },
   }],
 ]

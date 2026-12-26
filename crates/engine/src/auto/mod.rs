@@ -502,7 +502,7 @@ impl Auto {
         Ok(Reply::AutoRuns { runs, more })
     }
 
-    /// What would have started it last week. Only what Savrion really knows, never a guess.
+    /// What would have started it last week. Only what Jetto really knows, never a guess.
     pub fn week(&self, e: &Engine, project: &Id, starts: &Starts) -> Result<Reply, Problem> {
         when::check(starts)?;
         let now = self.clock.now();

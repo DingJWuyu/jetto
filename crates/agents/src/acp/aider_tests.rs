@@ -1,4 +1,4 @@
-//! Aider through Savrion's own ACP part, with the pretend Aider of `examples/pretend-aider.rs` as `aider.exe`.
+//! Aider through Jetto's own ACP part, with the pretend Aider of `examples/pretend-aider.rs` as `aider.exe`.
 
 use super::tests::{Chat, add_with, dones, how, said};
 use super::*;
@@ -22,7 +22,7 @@ fn exe() -> PathBuf {
     exe
 }
 
-/// The pretend Aider as `aider.exe`, so Savrion knows it as Aider.
+/// The pretend Aider as `aider.exe`, so Jetto knows it as Aider.
 fn aider(id: &str, bin: &Path) -> AgentKind {
     let copy = bin.join("aider.exe");
     std::fs::copy(exe(), &copy).unwrap();
@@ -75,7 +75,7 @@ async fn aider_asks_before_a_new_file_and_edits_others_unasked() {
     let kind = aider("aider-gates", bin.path());
     let mut c = Chat::new(kind, how(dir.path(), Setting::AskMe)).await;
 
-    // A file that is there: Aider just changes it, and Savrion says so.
+    // A file that is there: Aider just changes it, and Jetto says so.
     let all = c.turn("edit a.txt changed").await;
     assert_eq!(c.file("a.txt").as_deref(), Some("changed"));
     let done = dones(&all);
@@ -121,7 +121,7 @@ async fn aider_hears_no_to_any_other_question_and_can_be_stopped() {
         text.contains("Not opened.") && !text.contains("OPENED THE BROWSER"),
         "{text}"
     );
-    assert!(text.contains("Savrion answered no to Aider's question: Open documentation url"));
+    assert!(text.contains("Jetto answered no to Aider's question: Open documentation url"));
 
     // Stop ends Aider; the next message starts it again.
     c.all.clear();

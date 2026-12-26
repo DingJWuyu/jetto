@@ -33,13 +33,13 @@ function Edit({ task, it, openAt }: { task: Task; it: Editing; openAt: Opens }) 
   const all = look?.undo ? [...look.undo.back, ...look.undo.part] : [], files = it.back && all.length > 0, some = !!it.text.trim() || it.files.length > 0, after = (look?.messages ?? 1) - 1, who = agentName(look?.agent ?? task.agent)
   const end = () => { editing.done(task.id, it.message); setTimeout(() => act.focus?.()) }
   const cancel = () => { if (changed(it)) say('Your message stays as it was', { undo: () => editing.set(task.id, { ...it, seen: false }) }); end() }
-  /// If the new words can't go, they are in the box and nothing is lost. Without an answer, because Savrion restarted, they may have
+  /// If the new words can't go, they are in the box and nothing is lost. Without an answer, because Jetto restarted, they may have
   /// arrived. Then they stand in the chat as a message that isn't confirmed, whose Retry looks first, so they can't go twice.
   const says = async (t: Task, when: When, done: string) => {
     const chat = chatOf(t), text = it.text.trim(), at = new Date().toISOString(), seq = chat.state === 'ready' ? chat.events.at(-1)?.seq ?? -1 : undefined, queued = t.queue.map((q) => q.id)
     let lost: Problem | null = null
     if (await tell({ cmd: 'task.send', args: { task: t.id, text, files: it.files, when } }, undefined, (p) => { if (unanswered(p)) lost = p; else say(p.text, { bad: true }) })) speak(done)
-    else if (lost) { chat.unsent({ key: 'edit ' + at, text, files: it.files, at, waits: false, when, seq, queued, failed: { why: (lost as Problem).text, tries: 1, last: new Date().toISOString(), unsure: true } }); speak('Not confirmed as sent. Savrion restarted') }
+    else if (lost) { chat.unsent({ key: 'edit ' + at, text, files: it.files, at, waits: false, when, seq, queued, failed: { why: (lost as Problem).text, tries: 1, last: new Date().toISOString(), unsure: true } }); speak('Not confirmed as sent. Jetto restarted') }
     else giveBack(t.id, it.text, it.files)
   }
   const send = () => { if (look && some) once(async () => {

@@ -7,7 +7,7 @@ Private trial for Ubuntu 24.04 x86-64 GNU/Linux. Use the same build for X11 and 
 - [ ] Use a **build VM** with a clean copy of this revision, including hidden project files and lockfiles. Start in its root. Leave out personal files, existing build output, Windows dependencies and parent checkouts. Use a short path in a private home. The permission fixtures check every parent directory, so avoid shared paths such as /tmp.
 - [ ] Have Git 2.45+, Node 24, npm, Rust 1.97.0 with rustfmt and clippy, Python 3.10+, build-essential, pkg-config, file, CA certificates, desktop-file-utils and development packages for OpenSSL, libxdo, GTK 3, WebKitGTK 4.1, librsvg and Ayatana AppIndicator. Use trusted npm and Cargo caches for this target and revision. Provision separately with approval. Stop if anything is missing.
 - [ ] Use a separate **runtime VM** with the corresponding runtime libraries, software GL, Python 3.10+, systemd-detect-virt and normal access to /proc and /sys. Wayland needs sway and swaymsg. X11 needs Xvfb, dbus-daemon and xdotool. Each tool must be available under /usr/bin. Missing display tools leave that check unrun.
-- [ ] Use a regular test user in each guest. Prepare a fresh private directory /opt/savrion-check owned by that user. The directory, its ancestors and package contents must belong to root or the test user with no group or other write access. Keep the executable bits. Use no links, shared folders, clipboard sharing, existing desktop session, personal accounts or credentials.
+- [ ] Use a regular test user in each guest. Prepare a fresh private directory /opt/jetto-check owned by that user. The directory, its ancestors and package contents must belong to root or the test user with no group or other write access. Keep the executable bits. Use no links, shared folders, clipboard sharing, existing desktop session, personal accounts or credentials.
 - [ ] Disconnect the guest network adapters. Only loopback may remain. Start from a clean text console. If a display or session bus is present, stop and use a clean guest. Do not clear the session variables to bypass the guards. VM detection alone cannot prove isolation.
 
 ## 2. Check the source in the build VM
@@ -56,44 +56,44 @@ cmp "$check/protocol.ts" ui/src/protocol.ts
 - [ ] Use this exact new staging path. The launcher embeds absolute paths and both guards require the same destination. A moved package must be rebuilt at its intended location. If staging already exists, stop and prepare a fresh guest.
 
 ```bash
-stage=/opt/savrion-check/a
+stage=/opt/jetto-check/a
 mkdir "$stage"
 test "$(realpath "$stage")" = "$stage"
-cargo build --release --locked -j 4 -p engine -p savrion
+cargo build --release --locked -j 4 -p engine -p jetto
 node packaging/speech.mjs build    # needs CMake
 cargo metadata --offline --locked --format-version 1 --features dictation/speech \
   --filter-platform x86_64-unknown-linux-gnu > "$check/metadata.json"
-python3 -I -B -S packaging/linux/package.py target/release "$check/metadata.json" "$stage/Savrion"
-desktop-file-validate "$stage/Savrion/dev.savrion.desktop"
-for bin in savrion savrion-engine savrion-dictation; do
-  test -x "$stage/Savrion/$bin"
-  cmp "target/release/$bin" "$stage/Savrion/$bin"
+python3 -I -B -S packaging/linux/package.py target/release "$check/metadata.json" "$stage/Jetto"
+desktop-file-validate "$stage/Jetto/dev.jetto.desktop"
+for bin in jetto jetto-engine jetto-dictation; do
+  test -x "$stage/Jetto/$bin"
+  cmp "target/release/$bin" "$stage/Jetto/$bin"
 done
 cp packaging/linux/smoke_wayland.py packaging/linux/smoke_x11.py "$stage/"
-(cd "$stage" && sha256sum smoke_wayland.py smoke_x11.py Savrion/*)
+(cd "$stage" && sha256sum smoke_wayland.py smoke_x11.py Jetto/*)
 ```
 
 - [ ] Keep the ten hashes in a separate trusted build record. Inspect the generated third-party notices locally. Keep metadata, caches, logs and source paths private.
-- [ ] Transfer just the two trusted scripts and the eight package files to the runtime VM at the same absolute paths using private offline media. Preserve modes and assign the correct guest ownership. Both scripts belong immediately beside the Savrion directory. X11 imports the guard from smoke_wayland.py. Do not add a checksum file to the package.
+- [ ] Transfer just the two trusted scripts and the eight package files to the runtime VM at the same absolute paths using private offline media. Preserve modes and assign the correct guest ownership. Both scripts belong immediately beside the Jetto directory. X11 imports the guard from smoke_wayland.py. Do not add a checksum file to the package.
 
 ## 4. Verify the runtime VM before launch
 
-Start a fresh Bash session in the runtime guest. Check the directory has exactly the two scripts and Savrion, without links or stray Python files. Verify the package contents and owners before reading them.
+Start a fresh Bash session in the runtime guest. Check the directory has exactly the two scripts and Jetto, without links or stray Python files. Verify the package contents and owners before reading them.
 
 ```bash
 set -euo pipefail
 umask 077
 test "$(id -u)" -ne 0
 test "$(uname -m)" = x86_64
-cd /opt/savrion-check/a
-test "$(pwd -P)" = /opt/savrion-check/a
-ls -la . Savrion
+cd /opt/jetto-check/a
+test "$(pwd -P)" = /opt/jetto-check/a
+ls -la . Jetto
 ```
 
 - [ ] Check the ten files against the separately trusted hashes from step 3. Do not execute anything from the package or its scripts if an extra file, wrong path or mismatch appears.
 
 ```bash
-sha256sum smoke_wayland.py smoke_x11.py Savrion/*
+sha256sum smoke_wayland.py smoke_x11.py Jetto/*
 ```
 
 The scripts enforce the VM, session, network and package checks before creating a private virtual display. They set a temporary home and private data folder, enable the pretend agent and use an offscreen position that substitutes a simulated tray. Do not run the desktop binary directly.
@@ -103,13 +103,13 @@ The scripts enforce the VM, session, network and package checks before creating 
 - [ ] **Wayland** uses a private headless Sway compositor with Xwayland disabled. Expect a visible native window belonging to the original process with a connected engine for five seconds.
 
 ```bash
-python3 -I -B -S smoke_wayland.py --disposable-offline-vm /opt/savrion-check/a/Savrion
+python3 -I -B -S smoke_wayland.py --disposable-offline-vm /opt/jetto-check/a/Jetto
 ```
 
 - [ ] **X11** uses a private Xvfb server and session bus. Both quiet launches should leave the original window hidden. A normal relaunch should reveal the same process, connected for five seconds. Sway is unnecessary here.
 
 ```bash
-python3 -I -B -S smoke_x11.py --disposable-offline-vm /opt/savrion-check/a/Savrion
+python3 -I -B -S smoke_x11.py --disposable-offline-vm /opt/jetto-check/a/Jetto
 ```
 
 ## 6. Record results privately

@@ -336,7 +336,7 @@ fn pack(
             }
         } else if !left.is_empty() {
             return Err(because(
-                "Its work can't move to your folder. Savrion can't move links:",
+                "Its work can't move to your folder. Jetto can't move links:",
                 &left,
             ));
         }

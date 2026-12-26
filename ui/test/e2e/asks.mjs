@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { assert, exe, shop, sleep, str } from './lib.mjs'
 
 const card = (title) => `[...document.querySelectorAll('section.card h2')].find((h) => h.checkVisibility() && h.innerText.startsWith(${str(title)}))`
-/// The pretend agent that speaks ACP, next to savrion or in its examples folder.
+/// The pretend agent that speaks ACP, next to jetto or in its examples folder.
 const acp = () => [join(process.argv[2], 'pretend-acp' + exe), join(process.argv[2], 'examples/pretend-acp' + exe)].find(existsSync)
 
 export default [
@@ -61,7 +61,7 @@ export default [
     await t.wait(() => t.events().some((e) => e.type === 'message.agent' && /again/.test(e.data.text)), 'it answers with Full access', 30_000)
   }, {
     seed: ({ top }) => {
-      const from = acp(), to = join(top, 'acp/pretend-acp' + exe); assert.ok(from, 'pretend-acp is next to savrion (cargo build --release -p agents --example pretend-acp)')
+      const from = acp(), to = join(top, 'acp/pretend-acp' + exe); assert.ok(from, 'pretend-acp is next to jetto (cargo build --release -p agents --example pretend-acp)')
       mkdirSync(join(top, 'acp')); copyFileSync(from, to); chmodSync(to, 0o755); mkdirSync(join(top, 'acp-chats'))
       writeFileSync(join(top, 'data/agents.json'), str({ own: [{ id: 'pretend', name: 'Pretend', command: `"${to}" --stubborn --chats "${join(top, 'acp-chats')}"`, on: true }] }))
     },

@@ -115,9 +115,9 @@ await withEdge(async (p) => {
     await open('?full&still&form', 'Report the broken'); await until(p, `document.querySelector('.card .answers')`, 'the card'); await wait(700); await pick('Don’t answer'); await until(p, `!document.querySelector('.card .answers')`, 'all parts closed')
     assert.equal(((await text()).match(/Don’t answer/g) ?? []).length, 1)
     // Nothing opens before you said so, and you saw the whole address.
-    await open('?full&still&form&page', 'Report the broken'); await until(p, `document.querySelector('.card .answers')`, 'the card'); await wait(700); assert.match(await left(), /https:\/\/tracker\.example\.com\/sign-in\?from=savrion&next=%2Fprojects%2Fcoach%2Fnew/)
+    await open('?full&still&form&page', 'Report the broken'); await until(p, `document.querySelector('.card .answers')`, 'the card'); await wait(700); assert.match(await left(), /https:\/\/tracker\.example\.com\/sign-in\?from=jetto&next=%2Fprojects%2Fcoach%2Fnew/)
     assert.equal(await p.run(() => (window.opened ?? []).length), 0); await pick('Open the page'); await until(p, has('Open the page'), 'the line')
-    assert.deepEqual(await p.run(() => window.opened), ['https://tracker.example.com/sign-in?from=savrion&next=%2Fprojects%2Fcoach%2Fnew'])
+    assert.deepEqual(await p.run(() => window.opened), ['https://tracker.example.com/sign-in?from=jetto&next=%2Fprojects%2Fcoach%2Fnew'])
   })
   await test('progress and activity stay separate and the composer stays anchored after answering', async () => {
     await p.size(1030, 660)
@@ -223,7 +223,7 @@ await withEdge(async (p) => {
     await p.key('ArrowLeft'); await p.key('ArrowLeft'); await p.key('ArrowLeft'); assert.equal((await pics()).head, 'reference.png 1 of 5')
     await p.key('Escape'); await wait(100); assert.equal((await pics()).head, undefined); assert.ok(await p.run(() => document.activeElement?.classList.contains('pic-t')), 'back where you were')
     // Attached and dropped: a small picture when the window may show it, otherwise only the name.
-    await p.run(() => window.dropFiles(['C:\\Savrion\\files\\K9\\reference.png', 'C:\\Users\\sam\\Pictures\\screenshot.png'])); await wait(100)
+    await p.run(() => window.dropFiles(['C:\\Jetto\\files\\K9\\reference.png', 'C:\\Users\\sam\\Pictures\\screenshot.png'])); await wait(100)
     await until(p, `document.querySelector('.box .chip img')?.naturalWidth > 0`, 'the dropped picture'); assert.equal(await p.run(() => document.querySelectorAll('.box .chip img').length), 1)
     await press('.box .chip-m'); await until(p, `document.querySelector('.pic img')?.naturalWidth > 0`, 'it opens'); assert.equal((await pics()).head, 'reference.png'); await p.key('Escape')
   })
@@ -405,10 +405,10 @@ await withEdge(async (p) => {
     await click('.box .send[aria-label=Stop]'); await until(p, has('You stopped Claude'), 'stopped'); assert.ok(!(await text()).includes('1 of 2'), 'the question is closed')
   })
   await test('after a restart the reason is said once', async () => {
-    const line = 'The engine of Savrion restarted, so the command was interrupted.'
+    const line = 'The engine of Jetto restarted, so the command was interrupted.'
     await open('?full&still&restarted', 'Check the cart'); await until(p, has(line), 'the chat')
     assert.equal((await text()).split(line).length - 1, 1, 'said once'); assert.ok(await p.run(() => document.querySelector('.halt-r').innerText.includes('Claude stopped')), 'the stop is one row above the box')
-    await task('Never begun'); await until(p, has('Savrion was closed before this task began'), 'the problem without a turn')
+    await task('Never begun'); await until(p, has('Jetto was closed before this task began'), 'the problem without a turn')
   })
   await test('a file that Undo put back leaves the changes at once', async () => {
     await open('?full&still', 'Change the rules'); await until(p, has('Change this file?'), 'the question'); await wait(700); await p.key('1', { alt: true })

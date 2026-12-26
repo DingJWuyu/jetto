@@ -118,7 +118,7 @@ pub fn look(data: &Path, file: &str, password: Option<Password>) -> Result<FileL
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
             return no(look, "This file isn’t there anymore.");
         }
-        Err(_) => return no(look, "Windows doesn’t let Savrion open this file."),
+        Err(_) => return no(look, "Windows doesn’t let Jetto open this file."),
     }
     if let Some(line) = documents::cannot(&name) {
         return no(look, line);
@@ -129,7 +129,7 @@ pub fn look(data: &Path, file: &str, password: Option<Password>) -> Result<FileL
     }
 
     let (dir, own) = files::place_for(data, path)
-        .map_err(|e| problem("Savrion can't save a file.", Some(e.to_string())))?;
+        .map_err(|e| problem("Jetto can't save a file.", Some(e.to_string())))?;
     let order = Order {
         file: path.into(),
         into: dir.clone(),
@@ -162,7 +162,7 @@ pub fn look(data: &Path, file: &str, password: Option<Password>) -> Result<FileL
     Ok(look)
 }
 
-/// What an agent gets of a file that Savrion makes nothing of, when that is less than you would think. Claude and the agents
+/// What an agent gets of a file that Jetto makes nothing of, when that is less than you would think. Claude and the agents
 /// over ACP get text and pictures (`attached` in crates/agents/src/chat.rs), Codex gets pictures (`is_picture` in codex.rs).
 /// Of everything else each of them only gets the name and the place. None: text, or a picture they can see.
 fn reaches(path: &Path) -> Option<&'static str> {

@@ -32,7 +32,7 @@ impl Hub {
             let trace = trace();
             for old in std::fs::read_dir(std::env::temp_dir()).unwrap().flatten() {
                 let long_ago = |t: std::time::SystemTime| t.elapsed().is_ok_and(|e| e.as_secs() > 3600);
-                let ours = old.file_name().to_string_lossy().starts_with("savrion-trace-");
+                let ours = old.file_name().to_string_lossy().starts_with("jetto-trace-");
                 if ours && old.metadata().and_then(|m| m.modified()).is_ok_and(long_ago) {
                     let _ = std::fs::remove_dir_all(old.path());
                 }
@@ -49,7 +49,7 @@ impl Hub {
             let before = std::fs::read_to_string(&file).unwrap();
             std::fs::write(&file, before + &rule).unwrap();
             // SAFETY: no test started a Git yet, and the others wait for this.
-            unsafe { std::env::set_var("SAVRION_SILENT", "4000") };
+            unsafe { std::env::set_var("JETTO_SILENT", "4000") };
         });
         let w = World::new();
         let bare = w.dir.path().join("pool.git");
@@ -105,7 +105,7 @@ impl Hub {
 }
 
 fn trace() -> PathBuf {
-    std::env::temp_dir().join(format!("savrion-trace-{}", std::process::id()))
+    std::env::temp_dir().join(format!("jetto-trace-{}", std::process::id()))
 }
 
 /// It lived, and it's dead now.

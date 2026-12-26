@@ -114,5 +114,5 @@ await withWindow(web, async (w) => {
   const [gone] = await use({ do: 'read' }); console.log('read after that:', gone.text.slice(0, 120)); const [again] = await use({ do: 'open', at: at + '/second' }); assert.ok(again.ok, again.text)
   t = performance.now(); while (w.memory('browser/pages').processes && performance.now() - t < 60_000) await sleep(500); assert.equal(w.memory('browser/pages').processes ?? 0, 0); console.log('unseen, given back after', Math.round(performance.now() - t), 'ms')
   assert.deepEqual(main.errors, [])
-}, { SAVRION_BROWSER_REST: '4000', SAVRION_FAKE_SPEED: '60', SAVRION_FILES: '' })
+}, { JETTO_BROWSER_REST: '4000', JETTO_FAKE_SPEED: '60', JETTO_FILES: '' })
 console.log('all good'); process.exit(0)

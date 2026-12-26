@@ -23,7 +23,7 @@ export type Choice = { agent: AgentKind; model: string | null; effort: Effort | 
 /// How long a turn usually takes at this effort, for this user. Only when the engine has enough turns of its own.
 export const estimateOf = (a: AgentInfo | undefined, e: Effort | null) => { const m = a?.estimates?.find((x) => x.effort === e); return m ? `about ${Math.max(1, Math.round(m.ms / 60_000))} min` : null }
 /// What to do before an agent can work. The same words wherever an agent isn't ready yet.
-export const howToSetUp = (a: AgentInfo) => (a.acp?.trouble ? a.acp.trouble : a.found ? 'It’s installed. The first start can be slow, and Savrion asks again by itself.' : a.kind === 'fake' ? '' : `Install ${a.old ? 'or update ' : ''}${a.kind === 'claude' ? 'Claude Code' : agentName(a.kind)}, then check again.`)
+export const howToSetUp = (a: AgentInfo) => (a.acp?.trouble ? a.acp.trouble : a.found ? 'It’s installed. The first start can be slow, and Jetto asks again by itself.' : a.kind === 'fake' ? '' : `Install ${a.old ? 'or update ' : ''}${a.kind === 'claude' ? 'Claude Code' : agentName(a.kind)}, then check again.`)
 /// The short form of the same.
 export const notThere = (a: AgentInfo) => (a.acp && !a.acp.on ? 'Off' : a.acp?.trouble ? 'Doesn’t work yet' : a.version !== null ? 'Not signed in' : a.found ? 'Doesn’t answer yet' : a.old ? 'Needs an update' : 'Not installed')
 export const isReady = (a: AgentInfo) => a.version !== null && a.signed_in !== false
@@ -58,7 +58,7 @@ type Props = {
   unready?: boolean
   id: string; label: string; hint: string; run: boolean; /** Stop is there, also when it doesn't work, such as while a question waits. */ halts?: boolean; value: Choice; fixed: boolean; set: (c: Partial<Choice>) => void
   /// Gives true when the text was taken. Otherwise it stays in the box. `late`: it's a message of its own, never the answer to the open question.
-  /// `hold`: it waits for a time or for a limit. 'unsure': a new task got no answer, because Savrion restarted; it may have started.
+  /// `hold`: it waits for a time or for a limit. 'unsure': a new task got no answer, because Jetto restarted; it may have started.
   send: (text: string, files: string[], when: When, late: boolean, hold?: Hold | null, helper?: string, send?: string) => Promise<boolean | 'unsure'>
   accounts?: PickAccount; also?: Two
   stop?: () => void; context?: Context | null; above?: ReactNode; down?: boolean
@@ -284,7 +284,7 @@ export function giveBack(id: string, text: string, files: string[], durable = fa
 onMoment.unsent = (task, text, files) => {
   if (elsewhere(task)) return false
   const saved = giveBack(task, text, files, true, true)
-  say(saved ? 'Your message wasn’t read. It’s back in the box' : 'Your message wasn’t read. Savrion couldn’t save it in the box', { bad: true })
+  say(saved ? 'Your message wasn’t read. It’s back in the box' : 'Your message wasn’t read. Jetto couldn’t save it in the box', { bad: true })
   return saved
 }
 
@@ -464,7 +464,7 @@ export function Composer(p: Props) {
     }
     if (waits && !waits.limit && !(Date.parse(waits.until ?? '') > Date.now())) { sending.current = false; say('Choose a new time or select Don’t wait'); return }
     if (newTask && readSchedule()?.hold?.until !== waits?.until) { sending.current = false; say('The time changed in another window. Check your draft', { bad: true }); return }
-    if (!save()) { sending.current = false; say('Savrion couldn’t save this draft. Copy it somewhere safe before closing', { bad: true }); return }
+    if (!save()) { sending.current = false; say('Jetto couldn’t save this draft. Copy it somewhere safe before closing', { bad: true }); return }
     // The box is empty at once. If the engine says no, your words come back.
     put({ text: '', files: [], texts: {}, damaged: undefined }); sent(p.id); setFull(false); setOpen(null); setMenu(null); if (waits) putHold(null)
     // Overview and New task share this draft, even while the first send is pending.
@@ -479,7 +479,7 @@ export function Composer(p: Props) {
     pending.delete(p.id)
     if (request.separate) { settled(ok, heard); return }
     if (!heard) {
-      // No answer, because Savrion restarted: the task may have started. Kept aside as after a crash, so that it can't start twice.
+      // No answer, because Jetto restarted: the task may have started. Kept aside as after a crash, so that it can't start twice.
       separate(request.first, request.send, request.origin, request.at); settled(false, false)
       // Its words are in the copy now. The box keeps only what was typed since, also when it isn't on screen.
       const box = boxes.get(p.id)

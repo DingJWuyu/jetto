@@ -11,7 +11,7 @@ import type { Call, Computer, Problem, SpotKind } from './types'
 import { say } from './ui'
 import { onWindows } from './startup-label'
 
-/// Settings, Agents and models, Other computers: the other computers where a task can run. `ssh` does the sign-in, with your own settings of it. Savrion
+/// Settings, Agents and models, Other computers: the other computers where a task can run. `ssh` does the sign-in, with your own settings of it. Jetto
 /// never asks for a key or a password, and never says for you that a computer is the right one.
 
 /// Sends it and shows the new list. Gives what went wrong, in words.
@@ -48,7 +48,7 @@ function Row({ c }: { c: Computer }) {
         : c.problem ? <><p className="spot-s bad"><Mark s="warn" /><span>{c.problem}</span></p>
           {command && <p className="spot-c"><code>{command}</code><B k="gho" h={26} icon="copy" onClick={() => copy(command)}>Copy</B></p>}</>
         : c.seen && (c.seen.agents.length ? <p className="spot-s"><Mark s="ready" />{c.seen.agents.map((a) => [agentName(a.agent), a.version].filter(Boolean).join(' ')).join(', ')}<small>{clock(c.seen.at)}</small></p>
-          : <p className="spot-s"><Mark s="warn" /><span>Savrion can get there, but found no Claude Code or Codex. Install one on {c.name}, sign in to it there, and check again.</span></p>)}
+          : <p className="spot-s"><Mark s="warn" /><span>Jetto can get there, but found no Claude Code or Codex. Install one on {c.name}, sign in to it there, and check again.</span></p>)}
     </div>
   </div>
 }
@@ -93,9 +93,9 @@ export function Computers() {
       {list.linuxes.map((l) => <div key={l} className="ln"><Icon n="square-terminal" z={16} className="dim" /><span className="ln-t"><b>{l}</b></span><B k="gho" h={28} icon="plus" onClick={() => void addLinux(l)}>Add</B></div>)}</Block>}
     <Block t="Good to know">
       <ul className="spot-k">
-        <li><Icon n="lock" z={15} /><span>ssh signs in with your own keys and settings. Savrion never asks for a password and never stores a key.</span></li>
+        <li><Icon n="lock" z={15} /><span>ssh signs in with your own keys and settings. Jetto never asks for a password and never stores a key.</span></li>
         <li><Icon n="shield-check" z={15} /><span>A computer that ssh doesn’t know yet, or that has another key than before, is refused until you looked at it yourself in a terminal.</span></li>
-        <li><Icon n="undo-2" z={15} /><span>What an agent changes there stays there. Undo, Changes, checks and the terminal of Savrion only work on this computer.</span></li>
+        <li><Icon n="undo-2" z={15} /><span>What an agent changes there stays there. Undo, Changes, checks and the terminal of Jetto only work on this computer.</span></li>
         <li><Icon n="bot" z={15} /><span>The agent uses the account, skills and tools of that computer. Codex can’t ask you before a step there; Claude Code can.</span></li>
         <li><Icon n="globe" z={15} /><span>Codex can also work in its own cloud, when it’s new enough. Claude Code has a cloud too, but other apps can’t start work there.</span></li>
       </ul>

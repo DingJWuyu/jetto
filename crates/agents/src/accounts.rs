@@ -8,7 +8,7 @@ use std::process::Stdio;
 use tokio::process::Command;
 
 /// Says that the folder is an account of its own. It never reaches the agent.
-const MARK: &str = "SAVRION_ACCOUNT";
+const MARK: &str = "JETTO_ACCOUNT";
 
 /// What the program of an agent takes before the sign-in in its folder: those on this computer belong to the usual account.
 /// `CLAUDE_SECURESTORAGE_CONFIG_DIR` and `CODEX_SQLITE_HOME` put a part of the folder somewhere else again.

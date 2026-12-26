@@ -125,7 +125,7 @@ const crashes = ['a page that crashes comes back with its draft', async (t) => {
 
 // ---------- quitting
 
-const windows = (t) => { const r = spawnSync('pgrep', ['-f', `^${join(t.w.bin, 'savrion').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}( |$)`], { encoding: 'utf8' }); return (r.stdout ?? '').split('\n').filter(Boolean).map(Number) }
+const windows = (t) => { const r = spawnSync('pgrep', ['-f', `^${join(t.w.bin, 'jetto').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}( |$)`], { encoding: 'utf8' }); return (r.stdout ?? '').split('\n').filter(Boolean).map(Number) }
 /// What Quit in the Dock sends.
 const dockQuit = (t) => run('osascript', '-l', 'JavaScript', '-e', `ObjC.import('AppKit'); $.NSRunningApplication.runningApplicationWithProcessIdentifier(${t.w.pid}).terminate`)
 
@@ -135,7 +135,7 @@ const quits = ['quitting at once keeps the draft', async (t) => {
   await t.wait(() => windows(t).length === 0, 'the window ends', 40_000)
   await t.w.again(); await t.until(`(${box})?.value === 'typed right before it ended'`, 'the draft', 40_000)
 // On Linux an ordinary start: openbox has no place for icons, so the last window that closes quits.
-}, linux ? { env: { SAVRION_POS: undefined } } : {}]
+}, linux ? { env: { JETTO_POS: undefined } } : {}]
 
 const busy = ['Quit in the Dock asks when an agent works', async (t) => {
   await t.folder(shop(join(t.top, 'shop')), 'shop'); await t.say('fix the total')
@@ -147,13 +147,13 @@ const busy = ['Quit in the Dock asks when an agent works', async (t) => {
   dockQuit(t); await t.wait(() => windows(t).length === 0, 'and then it quits', 30_000)
   // The kit still asks the page for its faults.
   await t.w.again(); await t.until(`!!document.querySelector('.nav.task')`, 'the chat is still there', 40_000)
-}, { env: { SAVRION_FAKE_SPEED: '1' } }]
+}, { env: { JETTO_FAKE_SPEED: '1' } }]
 
 const refused = ['a data folder that others can write in says why', async (t) => {
-  const open = mkdtempSync(join(tmpdir(), 'savrion-open-')); run('chmod', '777', open)
+  const open = mkdtempSync(join(tmpdir(), 'jetto-open-')); run('chmod', '777', open)
   try {
-    const r = spawnSync(join(t.w.bin, 'savrion'), ['--fake'], { encoding: 'utf8', timeout: 30_000, env: { ...process.env, SAVRION_DATA: open, SAVRION_POS: '20,20' } })
-    assert.equal(r.status, 1); assert.match(r.stderr, /Savrion can't open a private data folder/)
+    const r = spawnSync(join(t.w.bin, 'jetto'), ['--fake'], { encoding: 'utf8', timeout: 30_000, env: { ...process.env, JETTO_DATA: open, JETTO_POS: '20,20' } })
+    assert.equal(r.status, 1); assert.match(r.stderr, /Jetto can't open a private data folder/)
   } finally { rmSync(open, { recursive: true, force: true }) }
 }]
 

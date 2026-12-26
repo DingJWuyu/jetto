@@ -17,7 +17,7 @@ export const brief: Record<Setting, string> = { on_its_own: 'Agents run anything
 
 const requestWords: Record<Setting, string> = {
   on_its_own: modeWords.on_its_own,
-  automatic: 'Savrion checks steps the agent asks about.',
+  automatic: 'Jetto checks steps the agent asks about.',
   ask_me: 'Review edits and commands the agent asks about.',
   plan_first: 'Request a plan before any changes.',
 }
@@ -37,7 +37,7 @@ export function ModeList({ value, agent, set, task, menu }: Omit<ModeMenuProps, 
     {menu ? <div role="menu" aria-label="Setting" className="mode-g">{choices}</div> : choices}
     {maySkip ? <p className="menu-f">This agent can change files and run commands without asking, even with Ask me or Plan first.</p>
       : value === 'automatic' ? <p className="menu-f">Automatic reads each command before it runs. That’s a good guard, but not a wall: your tests run whatever is in them.</p>
-      : value === 'on_its_own' ? <p className="menu-f">Before a command deletes something nobody could bring back, Savrion moves it to a safe place. It can’t see a script that deletes by itself, or a command that writes over a large file without a copy.</p>
+      : value === 'on_its_own' ? <p className="menu-f">Before a command deletes something nobody could bring back, Jetto moves it to a safe place. It can’t see a script that deletes by itself, or a command that writes over a large file without a copy.</p>
       : n > 0 && value === 'ask_me' && <p className="menu-f">{count(n, 'step')} you allowed before {n === 1 ? 'goes' : 'go'} without a question. They’re in Settings, Permissions.</p>}
     {(value === 'ask_me' || value === 'plan_first') && (kind ?? w.all.find((a) => agentName(a.kind) === agent)?.kind) === 'codex' && <p className="menu-f">Codex can’t ask before it searches the web, so it doesn’t search here. It can with Automatic and Full access.</p>}
   </>

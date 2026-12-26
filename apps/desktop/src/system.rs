@@ -39,7 +39,7 @@ mod here {
     }
 
     /// Never the menu of the browser on a right click: the page makes its own where one fits. In a box to type in, the page lets
-    /// the question through to here, and gets what the spelling check would put right (`savrion-spelling`).
+    /// the question through to here, and gets what the spelling check would put right (`jetto-spelling`).
     pub fn own_menu(window: &WebviewWindow) {
         let page = window.clone();
         let _ = window.with_webview(move |v| {
@@ -57,7 +57,7 @@ mod here {
                         std::thread::spawn(move || {
                             let words = wrong.map(|w| crate::spelling::better(&w));
                             let words = words.unwrap_or_default();
-                            let _ = page.emit_to(page.label(), "savrion-spelling", words);
+                            let _ = page.emit_to(page.label(), "jetto-spelling", words);
                         });
                     }
                     Ok(())
@@ -152,10 +152,10 @@ mod here {
         let page = window.clone();
         let tell = Box::new(move |state: &str| {
             let _ = page.eval(format!(
-                "dispatchEvent(new CustomEvent('savrion-snap', {{ detail: '{state}' }}))"
+                "dispatchEvent(new CustomEvent('jetto-snap', {{ detail: '{state}' }}))"
             ));
         });
-        let name: Vec<u16> = "SavrionSnapArea\0".encode_utf16().collect();
+        let name: Vec<u16> = "JettoSnapArea\0".encode_utf16().collect();
         // SAFETY: the class and the window belong to this thread, which runs the windows of Tauri.
         let area = unsafe {
             let class = WNDCLASSW {
@@ -253,7 +253,7 @@ mod here {
                 show_state("hover");
                 let top = snap().map(|s| s.top as HWND);
                 if let (true, Some(top)) = (pressed, top) {
-                    // SAFETY: the window of Savrion, which owns this one.
+                    // SAFETY: the window of Jetto, which owns this one.
                     unsafe {
                         let how = if IsZoomed(top) != 0 {
                             SW_RESTORE
@@ -278,7 +278,7 @@ mod here {
         }
     }
 
-    /// What another start of Savrion needs to find this window.
+    /// What another start of Jetto needs to find this window.
     pub fn name(window: &WebviewWindow) -> String {
         format!(
             "{} {}",
@@ -295,7 +295,7 @@ mod here {
         else {
             return false;
         };
-        // SAFETY: Windows checks the number of the window itself, and we check that it still belongs to Savrion.
+        // SAFETY: Windows checks the number of the window itself, and we check that it still belongs to Jetto.
         unsafe {
             let window = window as *mut _;
             let mut owner = 0;

@@ -1,4 +1,4 @@
-// Lists every package that Savrion uses, with its licence. Fails on a licence that doesn't fit Apache-2.0.
+// Lists every package that Jetto uses, with its licence. Fails on a licence that doesn't fit Apache-2.0.
 // node packaging/licences.mjs                  writes the list in THIRD_PARTY.md, below the line. What is above it is written by hand.
 // node packaging/licences.mjs --check          fails when the list isn't up to date
 // node packaging/licences.mjs --texts <file>   writes the full licence texts of what is in the Windows app. They go in the installer.
@@ -173,7 +173,7 @@ function allTexts() {
   }
   if (without.length) throw new Error(`Missing licence texts for the Windows app:\n${without.join('\n')}`)
   const line = '='.repeat(80)
-  return 'Savrion is made with the work of others. These are their licences. Savrion itself is in LICENSE.txt.\n\n'
+  return 'Jetto is made with the work of others. These are their licences. Jetto itself is in LICENSE.txt.\n\n'
     + readFileSync(join(import.meta.dirname, 'notices.txt'), 'utf8').replace(/\r\n/g, '\n')
     + (sources.length ? `${line}\nWhere to get the source for MPL-2.0 packages and packages with separate notices\n${line}\n\n${sources.join('\n')}\n\n` : '')
     + [...found.values()].map((f) => `${line}\n${[...f.names].join(', ')}\n${line}\n\n${f.text}\n`).join('\n')

@@ -19,7 +19,7 @@ await withEdge(async (p) => {
   /// How often the chat shows these words, sent or not.
   const shows = (t) => p.run((t) => [...document.querySelectorAll('.me .bubble')].filter((b) => b.innerText.trim() === t).length, t)
   /// Its agent has nothing to do, and nothing waits.
-  const calm = async () => { await p.run((t) => { savrionDemo.put(t, 'answered'); savrionDemo.wait(t) }, idle); await until(p, `!document.querySelector('.waits')`, 'an empty queue') }
+  const calm = async () => { await p.run((t) => { jettoDemo.put(t, 'answered'); jettoDemo.wait(t) }, idle); await until(p, `!document.querySelector('.waits')`, 'an empty queue') }
   /// These wait for the internet, in this order.
   const late = (...t) => until(p, `JSON.stringify([...document.querySelectorAll('.waits')].map((q) => [q.querySelector('.bubble').innerText.trim(), q.querySelector('.q-when').innerText.trim()])) === ${str(str(t.map((x) => [x, LATE])))}`, t.join(', ') + ' waits')
   const press = (t) => p.run((t) => { const b = [...document.querySelectorAll('.waits .b')].find((b) => b.innerText.trim() === t || b.ariaLabel === t); if (!b) throw new Error('no ' + t); b.click() }, t)
@@ -27,7 +27,7 @@ await withEdge(async (p) => {
   const test = async (name, f) => { p.errors.length = 0; await f(); assert.deepEqual(p.errors, []); console.log('ok   ' + name) }
   const DONE = process.env.TASK ?? 'Upgrade to Vite 8'
 
-  await open('full'); const idle = (await p.run(() => ['Rewrite the hosting guide', 'Fix the double booking', 'Translate'].find((t) => savrionDemo.state(t)))) ?? DONE
+  await open('full'); const idle = (await p.run(() => ['Rewrite the hosting guide', 'Fix the double booking', 'Translate'].find((t) => jettoDemo.state(t)))) ?? DONE
   await test('it waits, with the way out in sight, and goes by itself', async () => {
     await open('full', idle); await calm(); await net(false); await send(WORDS)
     await late(WORDS)

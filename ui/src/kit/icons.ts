@@ -90,6 +90,10 @@ export const icons = {
 }
 export type IconName = keyof typeof icons
 
+/// The line that is cut out of the disc in Jetto's own mark, in a drawing of 20 by 20: a J. A placeholder until there is a real one.
+/// The page (kit.tsx) and the icon in the taskbar (appicon.ts) draw it from here. The files drawn with it: docs/guide/logo.svg, and
+/// icon.png and icon.ico in apps/desktop/icons.
+export const mark = 'M9.3 5.6H13V11.4A3 3 0 0 1 7 11.4'
 // Logos of the agents, in their own colours.
 export const logos = {
   opencode: "<path d='M16.5 17.25h-9v-7.500h9z' opacity='.45'/><path d='M16.500 5.250h-9v13.500h9zM21 23.250H3V.750h18z'/>",

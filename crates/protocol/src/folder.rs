@@ -52,7 +52,7 @@ pub struct Lost {
     #[ts(type = "number")] pub bytes: u64,
 }
 
-/// Something that a command was going to delete and that Savrion moved away first. Only the user deletes it for good.
+/// Something that a command was going to delete and that Jetto moved away first. Only the user deletes it for good.
 pub struct Held {
     pub id: Id,
     /// It can be gone by now.

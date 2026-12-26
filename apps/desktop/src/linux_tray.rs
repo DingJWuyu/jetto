@@ -54,7 +54,7 @@ impl Drop for Provider {
 }
 
 /// Whether something shows our icon now, so that a window that hides can be found again. GNOME has no place for icons of its
-/// own. Asked each time, because a panel can come later than Savrion, or go away. It can take a moment, so not on the main thread.
+/// own. Asked each time, because a panel can come later than Jetto, or go away. It can take a moment, so not on the main thread.
 pub(super) fn shown() -> bool {
     let bus = connection::Builder::session()
         .ok()

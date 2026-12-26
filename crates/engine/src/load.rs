@@ -1,4 +1,4 @@
-//! What this computer gives to each task now, and how much room Savrion's own folder takes. Only reads.
+//! What this computer gives to each task now, and how much room Jetto's own folder takes. Only reads.
 
 use crate::engine::{Engine, disk};
 use crate::hub::lock;
@@ -11,11 +11,7 @@ use std::time::Duration;
 const LOOK: Duration = Duration::from_millis(500);
 
 /// The name of the program with the window.
-const WINDOW: &str = if cfg!(windows) {
-    "savrion.exe"
-} else {
-    "savrion"
-};
+const WINDOW: &str = if cfg!(windows) { "jetto.exe" } else { "jetto" };
 
 pub fn now(e: &Engine) -> Reply {
     let all = sys::programs();
@@ -614,7 +610,7 @@ mod tests {
     /// A child that takes 100 MB and keeps a processor busy is this test, started again.
     #[test]
     fn a_child_that_takes_memory_and_time_is_seen() {
-        const TAKES: &str = "SAVRION_TEST_TAKES";
+        const TAKES: &str = "JETTO_TEST_TAKES";
         const SIZE: usize = 100 << 20;
         if std::env::var_os(TAKES).is_some() {
             let held = vec![7u8; SIZE];

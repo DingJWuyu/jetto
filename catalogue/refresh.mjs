@@ -34,7 +34,7 @@ async function skillsSh() {
   return { at: today, of }
 }
 async function github(repos) {
-  const of = new Map(), token = process.env.GITHUB_TOKEN, head = { accept: 'application/vnd.github+json', 'user-agent': 'savrion-catalogue', ...(token && { authorization: `Bearer ${token}` }) }
+  const of = new Map(), token = process.env.GITHUB_TOKEN, head = { accept: 'application/vnd.github+json', 'user-agent': 'jetto-catalogue', ...(token && { authorization: `Bearer ${token}` }) }
   for (let i = 0; i < repos.length;) {
     let q = 'fork:true'
     while (i < repos.length && `${q} repo:${repos[i]}`.length < 250) q += ` repo:${repos[i++]}`
@@ -54,7 +54,7 @@ async function github(repos) {
 const RUN = /\.(ps1|sh|bash|py|js|mjs|cjs|ts|cmd|bat|exe|rb|pl|php|vbs|jar)$/i
 /// The same as in crates/engine/src/plugins/skills: what is over it can't be added.
 const MOST = { files: 400, bytes: 15 << 20, one: 5 << 20 }
-const tmp = path.join(os.tmpdir(), `savrion-catalogue-${process.pid}`)
+const tmp = path.join(os.tmpdir(), `jetto-catalogue-${process.pid}`)
 const git = (...a) => execFileSync('git', ['-c', 'core.symlinks=false', '-c', 'core.longpaths=true', '-c', 'core.autocrlf=false', '-c', 'core.hooksPath=/dev/null', ...a], { encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 1 << 28, env: { ...process.env, GIT_TERMINAL_PROMPT: '0' } })
 
 function newest(repo, all) {

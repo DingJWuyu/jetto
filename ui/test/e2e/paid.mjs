@@ -10,7 +10,7 @@ import { ready } from './review.mjs'
 import { card, chat, sees, words } from './things.mjs'
 
 /// The name under which this test's key stands in the store: it can never be a key of a user.
-const named = (data) => `Savrion test ${createHash('sha256').update(windows ? data : realpathSync(data)).digest('hex').slice(0, 12)}: OpenAI`
+const named = (data) => `Jetto test ${createHash('sha256').update(windows ? data : realpathSync(data)).digest('hex').slice(0, 12)}: OpenAI`
 /// Whether it's there, and taking it out. Never prints what is kept.
 const store = (name, what) => {
   const [program, args] = windows ? ['cmdkey', what === 'has' ? ['/list'] : [`/delete:${name}`]]
@@ -21,10 +21,10 @@ const store = (name, what) => {
 let services = null
 /// crates/connect/examples/pretend-services.rs, until this ends.
 async function pretend() {
-  const program = [join(process.argv[2], 'pretend-services' + exe), join(process.argv[2], 'examples/pretend-services' + exe)].find(existsSync); assert.ok(program, 'pretend-services is next to savrion (cargo build --release -p connect --example pretend-services)')
+  const program = [join(process.argv[2], 'pretend-services' + exe), join(process.argv[2], 'examples/pretend-services' + exe)].find(existsSync); assert.ok(program, 'pretend-services is next to jetto (cargo build --release -p connect --example pretend-services)')
   const child = spawn(program, [], { stdio: ['pipe', 'pipe', 'inherit'], windowsHide: true }), heard = [], lines = createInterface({ input: child.stdout })
   const first = await new Promise((ok, no) => { child.once('error', no); child.once('exit', () => no(new Error('the pretend services ended'))); lines.once('line', (l) => ok(JSON.parse(l))) }); lines.on('line', (l) => heard.push(JSON.parse(l)))
-  services = { ...first, pictures: () => heard.filter((h) => h.path.includes('/images/')), stop: () => child.kill() }; return { SAVRION_FAKE_SERVICES: String(first.port) }
+  services = { ...first, pictures: () => heard.filter((h) => h.path.includes('/images/')), stop: () => child.kill() }; return { JETTO_FAKE_SERVICES: String(first.port) }
 }
 const holds = (dir, word) => readdirSync(dir, { withFileTypes: true }).flatMap((e) => { const p = join(dir, e.name); if (e.isDirectory()) return e.name === 'webview' ? [] : holds(p, word); try { return readFileSync(p).includes(word) ? [p] : [] } catch { return [] } })
 const connections = async (t) => { await t.click('.side-plugins'); await t.until(`!!document.querySelector('[data-service="openai"]')`, 'the services', 20_000) }
@@ -55,7 +55,7 @@ export default [
       // The key goes from the page to the store of the system, and nowhere else.
       await connections(t); await t.click('.sv[data-service="openai"] .b', 'Add OpenAI'); await t.click('.cn-k input[type=password]'); await t.main.type(services.key); await t.key('Enter')
       await sees(t, 'Ready', '[data-service="openai"]', 30_000); assert.equal(store(name, 'has'), true, 'it stands in the store of the system')
-      assert.equal(await t.run((k) => document.documentElement.outerHTML.includes(k) || JSON.stringify({ ...localStorage, ...sessionStorage }).includes(k), services.key), false, 'the page keeps it nowhere'); assert.deepEqual(holds(t.data, services.key), [], 'nor does a file of Savrion')
+      assert.equal(await t.run((k) => document.documentElement.outerHTML.includes(k) || JSON.stringify({ ...localStorage, ...sessionStorage }).includes(k), services.key), false, 'the page keeps it nowhere'); assert.deepEqual(holds(t.data, services.key), [], 'nor does a file of Jetto')
       // Under Ask me: first the question with what it costs, and before the yes the service hears nothing.
       await t.click('.side .nav', 'New task'); await t.until(`!!${t.find('.start textarea')}`, 'the start screen'); await t.mode('Ask me'); await t.say('make: {"prompt":"a fox"}'); await t.until(card('Make this?'), 'the question', 40_000)
       await sees(t, 'costs money', 'section.card'); await sleep(1500); assert.equal(services.pictures().length, 0, 'nothing was asked before the yes')

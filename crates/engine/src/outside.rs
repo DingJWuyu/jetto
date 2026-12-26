@@ -1,4 +1,4 @@
-//! Whether an agent runs on this computer, also one that the user started without Savrion: then it isn't updated by itself.
+//! Whether an agent runs on this computer, also one that the user started without Jetto: then it isn't updated by itself.
 //! Not knowing something about a program counts as running.
 
 use protocol::AgentKind;
@@ -18,7 +18,7 @@ pub fn runs(agent: AgentKind, fake: bool) -> bool {
     };
     // A test starts a harmless program with such a name. The real ones on the computer of the test say nothing.
     let name = match fake {
-        true => format!("savrion-pretend-{word}"),
+        true => format!("jetto-pretend-{word}"),
         false => word.to_owned(),
     };
     list(&name).iter().any(|s| is(&name, s))
@@ -193,10 +193,6 @@ mod tests {
         let me = me.file_stem().unwrap().to_string_lossy().to_lowercase();
         // Linux keeps 15 letters of the name, but the whole path.
         assert!(list(&me).iter().any(|s| is(&me, s)));
-        assert!(
-            !list("savrion-nobody")
-                .iter()
-                .any(|s| is("savrion-nobody", s))
-        );
+        assert!(!list("jetto-nobody").iter().any(|s| is("jetto-nobody", s)));
     }
 }

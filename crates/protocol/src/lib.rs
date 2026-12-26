@@ -180,7 +180,7 @@ pub struct Task {
     #[serde(default)] #[ts(optional = nullable)] pub moving: Option<Moving>,
     /// Its branch and pull request on GitHub, or the issue it began from.
     #[serde(default)] #[ts(optional = nullable)] pub github: Option<TaskGitHub>,
-    /// How far its copy is: packages, `.env` and other steps. None: from before Savrion did that.
+    /// How far its copy is: packages, `.env` and other steps. None: from before Jetto did that.
     #[serde(default)] #[ts(optional = nullable)] pub setup: Option<SetupNow>,
     /// Where it works. Change it with `task.place`.
     #[serde(default)] pub works: WorksIn,
@@ -224,7 +224,7 @@ pub struct Task {
     /// of a folder without Git. Looked at like `head`. Only shown, and never saved.
     #[serde(default, skip_serializing_if = "Option::is_none")] #[ts(optional = nullable)] pub behind: Option<u32>,
     /// The window's ID of the send that started it (`send` in `task.start` and `task.schedule`). None: started without
-    /// one, such as by an automation or before Savrion kept it. It stays when the task is renamed.
+    /// one, such as by an automation or before Jetto kept it. It stays when the task is renamed.
     #[serde(default, skip_serializing_if = "Option::is_none")] #[ts(optional = nullable)] pub send: Option<String>,
     /// It runs somewhere else than on this computer. `works` is `alone` then. None: here.
     #[serde(default, skip_serializing_if = "Option::is_none")] #[ts(optional = nullable)] pub spot: Option<Spot>,
@@ -257,7 +257,7 @@ pub struct Check {
     #[serde(default)] pub by: CheckBy,
 }
 
-/// The user's own checks of a project, kept by Savrion and never in the project or the copy, so an agent can't change
+/// The user's own checks of a project, kept by Jetto and never in the project or the copy, so an agent can't change
 /// them. Each runs on its own, in this order, with `cmd /c` in the copy of the task.
 pub struct CheckList {
     pub checks: Vec<OwnCheck>,
@@ -323,7 +323,7 @@ pub struct Problem { pub kind: ProblemKind, pub text: String, /** The raw messag
 /// `chat_lost`: the agent doesn't have its own copy of the chat anymore, so it can't go on with it.
 /// The ones with `github`: GitHub's own program isn't installed; nobody is signed in there; the account may not do this;
 /// GitHub asked to wait; the project isn't on GitHub; the pull request or branch changed since the user looked.
-pub enum ProblemKind { AgentMissing, /** It's here, but this version can't work with Savrion. */ AgentOld, SignedOut, PlanLimit, Offline, AgentCrashed, EngineRestarted, MergeConflict, FolderBusy, Git, ChatLost, GithubMissing, GithubSignedOut, GithubNoRights, GithubWait, GithubNone, GithubMoved, GitMissing, GitUntrusted, FolderPrograms, GitName, FolderGone, Taken, Other }
+pub enum ProblemKind { AgentMissing, /** It's here, but this version can't work with Jetto. */ AgentOld, SignedOut, PlanLimit, Offline, AgentCrashed, EngineRestarted, MergeConflict, FolderBusy, Git, ChatLost, GithubMissing, GithubSignedOut, GithubNoRights, GithubWait, GithubNone, GithubMoved, GitMissing, GitUntrusted, FolderPrograms, GitName, FolderGone, Taken, Other }
 
 pub struct AgentInfo {
     pub kind: AgentKind,
@@ -345,9 +345,9 @@ pub struct AgentInfo {
     #[serde(default)] pub estimates: Vec<Estimate>,
     /// Claude only: there is an API key for it on this computer, which is paid per use. None: there isn't.
     #[serde(default)] #[ts(optional = nullable)] pub key: Option<AgentKey>,
-    /// This version is older than any that Savrion was tried with: the program's own command to update it. It runs
+    /// This version is older than any that Jetto was tried with: the program's own command to update it. It runs
     /// when the user clicks (`agent.update`), or by itself (`agents.new.read`). With `found` false: there is one, but so old that
-    /// Savrion can't start it.
+    /// Jetto can't start it.
     #[serde(default)] #[ts(optional = nullable)] pub old: Option<String>,
     /// Only for an agent that speaks the Agent Client Protocol: OpenCode, and what the user added.
     #[serde(default)] #[ts(optional = nullable)] pub acp: Option<AcpInfo>,
@@ -471,7 +471,7 @@ pub enum TodoState { Open, Doing, Done }
 pub enum Body {
     #[serde(rename = "turn.started")] TurnStarted {},
     #[serde(rename = "turn.done")] TurnDone { #[ts(type = "number")] ms: u64, lines: Lines },
-    /// `text` is None when the user pressed Stop. Otherwise it says in our words why Savrion ended the turn.
+    /// `text` is None when the user pressed Stop. Otherwise it says in our words why Jetto ended the turn.
     #[serde(rename = "turn.stopped")] TurnStopped { #[ts(type = "number")] ms: u64, #[serde(default)] text: Option<String> },
     #[serde(rename = "turn.failed")] TurnFailed { problem: Problem },
 
@@ -485,10 +485,10 @@ pub enum Body {
     #[serde(rename = "step.started")] StepStarted { step: Step },
     /// This step went without a question, because of something the user allowed before. Comes just before it starts.
     #[serde(rename = "step.allowed")] StepAllowed { step: Id, rule: Id, /** Only in this task. */ task: bool },
-    /// Before this command deleted them, Savrion moved away what nobody could bring back: `went`, with how large it is. With
+    /// Before this command deleted them, Jetto moved away what nobody could bring back: `went`, with how large it is. With
     /// `left` it couldn't, so the command didn't run. Comes just before the step.
     #[serde(rename = "step.rescued")] StepRescued { step: Id, went: Vec<String>, left: Vec<LeftAlone>, #[ts(type = "number")] bytes: u64 },
-    /// Before a command that can change any file, Savrion makes a copy of every file in the folder of the user. These have
+    /// Before a command that can change any file, Jetto makes a copy of every file in the folder of the user. These have
     /// none, so what is changed in them can't come back: the largest first, at most 200 of `count`. `why`: not one copy could
     /// be made, and there are no files here. `ran`: false: the command didn't run and the agent heard why. Each file is only
     /// told once in a task. Comes just before the step.
@@ -496,7 +496,7 @@ pub enum Body {
     /// `output` is the part worth showing, at most 4,000 characters. The rest is in the file `full`.
     /// `code`: the exit code of a command, when the agent's program tells it.
     #[serde(rename = "step.done")] StepDone { step: Step, ok: bool, #[ts(type = "number")] ms: u64, output: Option<String>, full: Option<String>, #[serde(default)] #[ts(optional = nullable)] code: Option<i32> },
-    /// Pictures that came from a tool or from the agent itself, or that Savrion made for it. Each of `files` is a whole path among
+    /// Pictures that came from a tool or from the agent itself, or that Jetto made for it. Each of `files` is a whole path among
     /// our own files, as in `message.user`, and goes with the task. With `step` they belong to that step and come just before
     /// it's done. Without, they stand in the answer. `why`: our words when some aren't shown.
     #[serde(rename = "pictures")] Pictures { step: Option<Id>, files: Vec<String>, why: Option<String> },
@@ -556,7 +556,7 @@ pub enum Body {
     #[serde(rename = "setting.changed")] SettingChanged { setting: Setting, model: Option<String>, effort: Option<Effort> },
     #[serde(rename = "merge.waiting")] MergeWaiting { until: Time, into: String },
     #[serde(rename = "merge.undone")] MergeUndone {},
-    /// Savrion closed during the 10 seconds or the merge itself, and nothing was merged. `text` says it in our words.
+    /// Jetto closed during the 10 seconds or the merge itself, and nothing was merged. `text` says it in our words.
     #[serde(rename = "merge.stopped")] MergeStopped { text: String },
     #[serde(rename = "merge.done")] MergeDone { commit: String, into: String, lines: Lines },
 
@@ -609,7 +609,7 @@ pub enum Call {
     #[serde(rename = "project.remove")] ProjectRemove { project: Id },
     /// Clones a repository into a new folder `<into>/<name>` and adds it. `url`: a web address, `git@host:path`,
     /// `owner/name` on GitHub, or a folder on this computer. Plain `git clone` with the user's own Git and its sign-in;
-    /// Savrion keeps no passwords. `id` is the window's own name for it (letters, digits, - and _, at most 64), for `Change::Cloning` and
+    /// Jetto keeps no passwords. `id` is the window's own name for it (letters, digits, - and _, at most 64), for `Change::Cloning` and
     /// Stop. A clone that fails or is stopped leaves nothing. The reply is `Project`.
     #[serde(rename = "project.clone")] ProjectClone { id: Id, url: String, into: String },
     #[serde(rename = "project.clone.stop")] ProjectCloneStop { id: Id },
@@ -626,9 +626,9 @@ pub enum Call {
     /// Whether a question in Full access waits for the user, however long. Otherwise the agent decides after a minute.
     #[serde(rename = "away.read")] AwayRead {},
     #[serde(rename = "away.set")] AwaySet { waits: bool },
-    /// Undo of `allow.remove`, until Savrion closes. The window only names the rule: it can't make one.
+    /// Undo of `allow.remove`, until Jetto closes. The window only names the rule: it can't make one.
     #[serde(rename = "allow.bring_back")] AllowBringBack { rule: Id },
-    /// What gets every new copy of the project ready, and what Savrion found for it. Nothing runs for that, and no value
+    /// What gets every new copy of the project ready, and what Jetto found for it. Nothing runs for that, and no value
     /// of a file goes to the window. The reply is `Setup`.
     #[serde(rename = "project.setup")] ProjectSetup { project: Id },
     /// Keeps the list the user confirmed, exactly as it was shown. New tasks use it from now on. The reply is `Setup`.
@@ -703,7 +703,7 @@ pub enum Call {
     /// What nobody could bring back if these files and folders went away now. Before something is deleted, not after. Without
     /// `paths`: of the whole folder. It first keeps what it can keep, and changes nothing in the folder. The reply is `Lost`.
     #[serde(rename = "task.lost")] TaskLost { task: Id, paths: Vec<String> },
-    /// What was moved away before a command deleted it, the newest first, also of tasks and projects that are gone. Savrion
+    /// What was moved away before a command deleted it, the newest first, also of tasks and projects that are gone. Jetto
     /// never empties this by itself. The reply is `Held`.
     #[serde(rename = "held.read")] HeldRead {},
     /// Puts it back where it was, or with another `name` in the same folder. Never over something that is there now: then
@@ -737,7 +737,7 @@ pub enum Call {
     #[serde(rename = "queue.back")] QueueBack { task: Id, queued: Id },
     /// Holds a waiting message back until `until`, or with `limit` (a `Limit::name` of the task's agent) until that limit
     /// starts again. Both None: it goes as soon as it can. Also for a message to an agent that has nothing to do. It
-    /// still goes after a restart of the engine, but not after Stop. An error when Savrion doesn't know when that limit
+    /// still goes after a restart of the engine, but not after Stop. An error when Jetto doesn't know when that limit
     /// starts again.
     #[serde(rename = "queue.hold")] QueueHold { task: Id, queued: Id, until: Option<Time>, limit: Option<String> },
     #[serde(rename = "task.stop")] TaskStop { task: Id },
@@ -749,7 +749,7 @@ pub enum Call {
     #[serde(rename = "task.move")] TaskMove { task: Id, agent: AgentKind, model: Option<String>, #[serde(default)] #[ts(optional = nullable)] until: Option<Time>, #[serde(default)] #[ts(optional = nullable)] limit: Option<String>,
         /// Also to another account of the same agent. None: what the project uses.
         #[serde(default)] #[ts(optional = nullable)] account: Option<Id>,
-        /// What the user made of the text of `task.handover`. None: as Savrion writes it.
+        /// What the user made of the text of `task.handover`. None: as Jetto writes it.
         #[serde(default)] #[ts(optional = nullable)] handover: Option<String> },
     /// What another agent would be told now, for the user to read and change first. Changes nothing. The reply is `Text`.
     #[serde(rename = "task.handover")] TaskHandover { task: Id },
@@ -768,7 +768,7 @@ pub enum Call {
     /// they are now. The reply is the new `Task`.
     #[serde(rename = "task.branch")] TaskBranch { task: Id, upto: Option<Id> },
     /// Whether this task goes on by itself when a limit that stopped it starts again. It still does after a restart of
-    /// Savrion. Stop takes it back for that time. The reply is `Task`.
+    /// Jetto. Stop takes it back for that time. The reply is `Task`.
     #[serde(rename = "task.goes_on")] TaskGoesOn { task: Id, on: bool },
     /// Takes back a move that waits. An error when none waits.
     #[serde(rename = "task.move.cancel")] TaskMoveCancel { task: Id },
@@ -946,12 +946,12 @@ pub enum Call {
     /// Keeping the computer awake while an agent works, or an automation starts soon. The reply is `Awake`.
     #[serde(rename = "awake.read")] AwakeRead {},
     #[serde(rename = "awake.set")] AwakeSet { on: bool, battery: bool },
-    /// Whether work that a restart of Savrion cut off goes on by itself. Off until the user wants it. Work that is cut off
+    /// Whether work that a restart of Jetto cut off goes on by itself. Off until the user wants it. Work that is cut off
     /// again soon after waits for the user all the same. The reply is `Again`.
     #[serde(rename = "again.read")] AgainRead {},
     #[serde(rename = "again.set")] AgainSet { on: bool },
 
-    /// What Savrion knows of a project on GitHub, after asking GitHub as `age` says. Ask only for a screen that someone
+    /// What Jetto knows of a project on GitHub, after asking GitHub as `age` says. Ask only for a screen that someone
     /// looks at. `pages`: how many times 100 issues (0 is 1). The reply is `GitHub`, also when GitHub can't be reached:
     /// then `problem` says why and the lists are the last known. `Change::GitHub` follows each time something changes.
     #[serde(rename = "github.read")] GithubRead { project: Id, what: GitHubWhat, age: GitHubAge, #[serde(default)] pages: u32 },
@@ -986,7 +986,7 @@ pub enum Call {
     /// else pushed there first; then nothing was pushed. `after`: put it behind `Theirs::head`. Nothing is ever overwritten.
     #[serde(rename = "task.push")] TaskPush { task: Id, seen: String, branch_repo: String, branch: String, message: String, leave: Vec<String>, after: Option<String> },
     /// Signs in with GitHub's own program, through the user's browser. The reply is `Done`; then `Change::GitHubSignIn`
-    /// has the code. Savrion never sees the sign-in itself.
+    /// has the code. Jetto never sees the sign-in itself.
     #[serde(rename = "github.signin")] GithubSignIn {},
     #[serde(rename = "github.signin.stop")] GithubSignInStop {},
     /// Only inside the engine: the pull request of this task was merged on GitHub.
@@ -1050,7 +1050,7 @@ pub enum Call {
     #[serde(rename = "usage.read")] UsageRead { days: u32 },
     /// What runs now and what it takes. Takes half a second. The reply is `Resources`.
     #[serde(rename = "resources.read")] ResourcesRead {},
-    /// How much Savrion keeps on this computer. Reads every folder, so it can take a while. The reply is `Storage`.
+    /// How much Jetto keeps on this computer. Reads every folder, so it can take a while. The reply is `Storage`.
     #[serde(rename = "storage.read")] StorageRead {},
 
     /// The folder of a project moved or got another name: from now on it is this one. Its tasks, chats and settings stay.
@@ -1074,7 +1074,7 @@ pub enum Call {
 
     /// Looks again which agents are installed.
     #[serde(rename = "agents.check")] AgentsCheck {},
-    /// The agents that Savrion knows by name, and which of them are on this computer. Only looks on the disk and starts
+    /// The agents that Jetto knows by name, and which of them are on this computer. Only looks on the disk and starts
     /// nothing. The reply is `Known`.
     #[serde(rename = "agents.known")] AgentsKnown {},
     /// Only on the user's click: starts the agent's own sign-in, which opens the user's browser. The reply comes when that
@@ -1097,7 +1097,7 @@ pub enum Call {
     #[serde(rename = "agents.new.set")] AgentsNewSet { on: bool },
     /// Ends that command and all it started, also halfway.
     #[serde(rename = "agent.update.stop")] AgentUpdateStop {},
-    /// Only for OpenCode and what the user added: whether it can be used. Off: Savrion starts nothing of it. The reply is
+    /// Only for OpenCode and what the user added: whether it can be used. Off: Jetto starts nothing of it. The reply is
     /// `Agents`.
     #[serde(rename = "agent.switch")] AgentSwitch { agent: AgentKind, on: bool },
     /// Only what the user typed and confirmed: another agent that speaks the Agent Client Protocol, with the command that
@@ -1106,7 +1106,7 @@ pub enum Call {
     /// Takes one out that the user added. Its tasks stay and can go on with another agent. The reply is `Agents`.
     #[serde(rename = "agent.remove")] AgentRemove { agent: AgentKind },
 
-    /// Another account of Claude Code or Codex. `folder`: one that the user has already. None: Savrion makes one. Nothing is
+    /// Another account of Claude Code or Codex. `folder`: one that the user has already. None: Jetto makes one. Nothing is
     /// copied into it. The reply is `Agents`, as for all of these. Signing in is `agent.signin`.
     #[serde(rename = "account.add")] AccountAdd { agent: AgentKind, name: String, folder: Option<String>, same: bool },
     /// Another name ("" is the usual account), or whether it gets what the usual one has.
@@ -1115,7 +1115,7 @@ pub enum Call {
     #[serde(rename = "account.remove")] AccountRemove { agent: AgentKind, account: Id },
     /// Undo of that.
     #[serde(rename = "account.back")] AccountBack { agent: AgentKind, account: Id },
-    /// Deletes the folder of one that is off the list, when Savrion made it: its sign-in, its settings and its chats there.
+    /// Deletes the folder of one that is off the list, when Jetto made it: its sign-in, its settings and its chats there.
     #[serde(rename = "account.wipe")] AccountWipe { agent: AgentKind, account: Id },
     /// What new tasks of this project use.
     #[serde(rename = "account.use")] AccountUse { project: Id, agent: AgentKind, account: Id },
@@ -1136,12 +1136,12 @@ pub enum Call {
     /// What the user has in Claude Code and Codex, from their files: nothing starts. `project`: also what is in its folder.
     /// The reply is `Plugins`, as for all of these but the plan.
     #[serde(rename = "plugins.read")] PluginsRead { project: Option<Id> },
-    /// Whether Savrion starts agents with it, everywhere or in one project. `on` null: in this project the same as
-    /// everywhere. Kept by Savrion; no file of an agent changes.
+    /// Whether Jetto starts agents with it, everywhere or in one project. `on` null: in this project the same as
+    /// everywhere. Kept by Jetto; no file of an agent changes.
     #[serde(rename = "plugins.switch")] PluginsSwitch { id: String, project: Option<Id>, on: Option<bool> },
     /// Only on the user's click: starts these servers for a moment, through their agent, to see if they work.
     #[serde(rename = "plugins.check")] PluginsCheck { ids: Vec<String>, project: Option<Id> },
-    /// Signs an agent in to an online server, in the user's own browser. The agent keeps the sign-in; Savrion never has it.
+    /// Signs an agent in to an online server, in the user's own browser. The agent keeps the sign-in; Jetto never has it.
     /// `Change::PlugSignIn` brings the page to open, and the reply is `Plugins` when it's over.
     #[serde(rename = "plugins.signin")] PluginsSignIn { id: String, agent: AgentKind, project: Option<Id> },
     /// Stops the sign-in that waits now.
@@ -1151,7 +1151,7 @@ pub enum Call {
     /// What an address, a command or a piece of settings would add. Nothing runs. The reply is `PluginPlan`.
     #[serde(rename = "plugins.look")] PluginsLook { text: String, name: Option<String> },
     /// Only after the user read the plan and said yes. `runs` is that of the plan: an error when it would be something else
-    /// now. `write`: with the agent's own command, so that it is there outside Savrion too. `project`: only on in there.
+    /// now. `write`: with the agent's own command, so that it is there outside Jetto too. `project`: only on in there.
     #[serde(rename = "plugins.add")] PluginsAdd { text: String, name: String, runs: String, agents: Vec<AgentKind>, write: bool, project: Option<Id> },
     /// Takes out what was added here, and nothing else.
     #[serde(rename = "plugins.remove")] PluginsRemove { id: String, project: Option<Id> },
@@ -1195,7 +1195,7 @@ pub enum Call {
     #[serde(rename = "engine.stop")] EngineStop {},
     /// Like engine.stop, but returns Calm without stopping if a website still runs.
     #[serde(rename = "engine.stopForUpdate")] EngineStopForUpdate {},
-    /// What would be disturbed if Savrion ended now. The reply is `Calm`.
+    /// What would be disturbed if Jetto ended now. The reply is `Calm`.
     #[serde(rename = "engine.calm")] EngineCalm {},
 }
 }

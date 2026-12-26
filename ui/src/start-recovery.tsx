@@ -131,7 +131,7 @@ export function keepDamaged({ text, files }: { text: string; files: string[] }) 
   const copy = { ...identity(), text, files, unreadable: true }
   read().push(copy)
   if (!save()) { copies = read().filter(d => d !== copy); return false }
-  say('Savrion couldn’t read an earlier scheduled draft. Its words are kept under New task', { bad: true })
+  say('Jetto couldn’t read an earlier scheduled draft. Its words are kept under New task', { bad: true })
   changed.fire()
   return true
 }

@@ -11,7 +11,7 @@ from unittest.mock import patch
 
 import smoke_wayland as app
 
-PACKAGE = '/opt/savrion-check/a/Savrion'
+PACKAGE = '/opt/jetto-check/a/Jetto'
 ARGS = ['--disposable-offline-vm', PACKAGE]
 
 
@@ -89,7 +89,7 @@ class Guard(unittest.TestCase):
         self.temp.assert_not_called()
 
     def test_each_required_executable_must_be_present(self):
-        for missing in ('savrion', 'savrion-engine', 'savrion-dictation', 'sway', 'swaymsg'):
+        for missing in ('jetto', 'jetto-engine', 'jetto-dictation', 'sway', 'swaymsg'):
             with patch.object(app, 'check_package'), patch.object(Path, 'is_file', return_value=True), \
                     patch.object(os, 'access', side_effect=lambda path, mode: path.name != missing), \
                     self.assertRaises(app.Stop):
@@ -115,5 +115,5 @@ class Guard(unittest.TestCase):
             app.main(ARGS)
         check.assert_called_once_with(Path(PACKAGE))
         start.assert_called_once_with(Path(PACKAGE), Path('/tmp/invented'))
-        self.temp.assert_called_once_with(dir='/tmp', prefix='sav-')
+        self.temp.assert_called_once_with(dir='/tmp', prefix='jet-')
         mask.assert_called_with(0o022)

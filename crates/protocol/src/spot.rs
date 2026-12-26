@@ -1,5 +1,5 @@
 //! Work that doesn't run on this computer: on another one of the user over SSH, in a Linux of WSL, or in the cloud of the
-//! agent's maker. `ssh` does the sign-in, with the user's own settings. Savrion never sees a key or a password.
+//! agent's maker. `ssh` does the sign-in, with the user's own settings. Jetto never sees a key or a password.
 
 use super::*;
 
@@ -8,7 +8,7 @@ types! {
 pub enum SpotKind { Ssh, Wsl, Cloud }
 
 /// Where a task runs that doesn't run on this computer. What it makes stays there: there is no Undo, no list of changes and
-/// no copy of its own in Savrion.
+/// no copy of its own in Jetto.
 #[derive(Eq)]
 pub struct Spot {
     /// `Computer::id`. "" for the cloud.
@@ -30,9 +30,9 @@ pub struct Computer {
     pub address: String,
     /// The folders that tasks worked in there, the last one first.
     #[serde(default)] pub folders: Vec<String>,
-    /// What was there when Savrion last got in. None: never yet.
+    /// What was there when Jetto last got in. None: never yet.
     #[serde(default)] #[ts(optional = nullable)] pub seen: Option<ComputerSeen>,
-    /// Why Savrion couldn't get there the last time.
+    /// Why Jetto couldn't get there the last time.
     #[serde(default)] #[ts(optional = nullable)] pub problem: Option<String>,
     /// Which one that was. None: another reason.
     #[serde(default)] #[ts(optional = nullable)] pub why: Option<ComputerWhy>,

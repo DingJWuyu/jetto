@@ -1,4 +1,4 @@
-//! The real [`Outside`]: notifications, the number on the taskbar and the tray. In tests (`SAVRION_POS`) none of it
+//! The real [`Outside`]: notifications, the number on the taskbar and the tray. In tests (`JETTO_POS`) none of it
 //! appears; every call is written to `outside.txt` in the data folder instead.
 
 use crate::chats::Looks;
@@ -67,7 +67,7 @@ pub struct Real {
 }
 
 impl Real {
-    /// None: there is no tray here, so closing the window ends Savrion.
+    /// None: there is no tray here, so closing the window ends Jetto.
     pub fn new(app: &AppHandle) -> Option<Real> {
         // The Linux tray backend can panic before returning a Result.
         #[cfg(target_os = "linux")]
@@ -75,9 +75,9 @@ impl Real {
         #[cfg(windows)]
         crate::toast::register(&crate::place::data());
         // Only its shape counts in the menu bar of a Mac, which gives it the colour of the others. Elsewhere it's the plain icon.
-        let tray = TrayIconBuilder::with_id("savrion")
+        let tray = TrayIconBuilder::with_id("jetto")
             .icon_templated(app.default_window_icon()?.clone())
-            .tooltip("Savrion")
+            .tooltip("Jetto")
             .menu(&menu(app, &[]).ok()?)
             .show_menu_on_left_click(false)
             .on_menu_event(|app, e| act(app, e.id().as_ref()))
@@ -141,9 +141,9 @@ impl Outside for Real {
         let tray = self.tray.lock().unwrap_or_else(PoisonError::into_inner);
         if let Some(tray) = tray.as_ref() {
             let tip = match tasks.len() {
-                0 => "Savrion".to_owned(),
-                1 => "Savrion: 1 task needs you".to_owned(),
-                n => format!("Savrion: {n} tasks need you"),
+                0 => "Jetto".to_owned(),
+                1 => "Jetto: 1 task needs you".to_owned(),
+                n => format!("Jetto: {n} tasks need you"),
             };
             let _ = tray.set_tooltip(Some(tip));
             if let Ok(m) = menu(&self.app, tasks) {
@@ -176,14 +176,14 @@ impl Outside for Real {
     }
 }
 
-/// While the user looks at Savrion there is no notification of the system. The page of the main window hears it instead
+/// While the user looks at Jetto there is no notification of the system. The page of the main window hears it instead
 /// and says it there when the task isn't on the screen (ui/src/news.ts), so it's never said twice.
 fn in_window(app: &AppHandle, task: &str, notice: &Notice, first: bool) -> bool {
     let looks = crate::chats::looks(app, task);
     if looks == Looks::AtMain
         && let Some(news) = inside(notice, first)
     {
-        let _ = app.emit_to("main", "savrion-news", news);
+        let _ = app.emit_to("main", "jetto-news", news);
     }
     looks != Looks::Away
 }
@@ -306,7 +306,7 @@ fn plainly(card: news::Card, loud: bool) {
     #[cfg(not(target_os = "macos"))]
     let mut c = {
         let mut c = crate::hidden::command("notify-send");
-        c.args(["--app-name=Savrion", "--"]);
+        c.args(["--app-name=Jetto", "--"]);
         c
     };
     c.args([title.as_str(), text.as_str()])
@@ -345,7 +345,7 @@ fn menu(app: &AppHandle, waiting: &[(Id, String)]) -> tauri::Result<Menu<tauri::
     m.append(&MenuItem::with_id(
         app,
         "open|",
-        "Open Savrion",
+        "Open Jetto",
         true,
         None::<&str>,
     )?)?;
@@ -386,7 +386,7 @@ fn menu(app: &AppHandle, waiting: &[(Id, String)]) -> tauri::Result<Menu<tauri::
     m.append(&MenuItem::with_id(
         app,
         "quit|",
-        "Quit Savrion",
+        "Quit Jetto",
         true,
         None::<&str>,
     )?)?;
@@ -418,7 +418,7 @@ pub fn act(app: &AppHandle, what: &str) {
                 _ => (!task.is_empty()).then(|| serde_json::json!({ "task": task })),
             };
             if let Some(go) = go {
-                let _ = app.emit_to(at.as_str(), "savrion-go", go);
+                let _ = app.emit_to(at.as_str(), "jetto-go", go);
             }
         }
         "allow" | "deny" => {
@@ -457,7 +457,7 @@ pub fn hide_or_quit(app: &AppHandle, hide: impl FnOnce() + Send + 'static) {
     });
 }
 
-/// Savrion started without a window, at sign-in. The panel may still be on its way. When none comes, the window shows after all.
+/// Jetto started without a window, at sign-in. The panel may still be on its way. When none comes, the window shows after all.
 #[cfg(target_os = "linux")]
 pub fn show_without_a_tray(app: &AppHandle) {
     let app = app.clone();
@@ -503,7 +503,7 @@ pub async fn wait_for_quit_decision() {
 }
 
 /// Ask every window to flush its drafts. A second check after the engine or a
-/// user prompt catches edits and attachments made while Savrion was waiting.
+/// user prompt catches edits and attachments made while Jetto was waiting.
 async fn drafts_saved(app: &AppHandle) -> bool {
     use crate::update::QuitDrafts;
     use tauri_plugin_dialog::{DialogExt, MessageDialogButtons};
@@ -524,7 +524,7 @@ async fn drafts_saved(app: &AppHandle) -> bool {
         crate::chats::all_front(app);
         app.dialog()
             .message("A message or attachment hasn’t been saved. Check your drafts and try quitting again.")
-            .title("Savrion is still open")
+            .title("Jetto is still open")
             .show(|_| QUITTING.cancel());
     } else {
         // A stopped or hung page cannot answer. Keep an explicit way out,
@@ -582,7 +582,7 @@ fn quit(app: &AppHandle) {
                 let done = app.clone();
                 app.dialog()
                     .message(text)
-                    .title("Savrion")
+                    .title("Jetto")
                     .buttons(buttons)
                     .show(move |yes| {
                         if yes {
@@ -646,7 +646,7 @@ mod notify_tests {
         assert_eq!(not_an_option(""), "");
     }
 
-    /// While Savrion is in front the page gets everything it needs to say it there.
+    /// While Jetto is in front the page gets everything it needs to say it there.
     #[test]
     fn the_page_hears_what_no_notification_says() {
         let failed = |task: &str| Notice::Failed {

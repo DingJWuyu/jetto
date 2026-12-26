@@ -1,5 +1,5 @@
 // The first start: one line for the agent of the box, the rest behind Other agents, examples under the box, a first message
-// that waits as a chat, offline, and what each agent needs. With the demo, headless: SAVRION_DEMO=<demo build> node test/firstrun.mjs
+// that waits as a chat, offline, and what each agent needs. With the demo, headless: JETTO_DEMO=<demo build> node test/firstrun.mjs
 import assert from 'node:assert/strict'
 import { late, until, wait, withEdge } from './edge.mjs'
 
@@ -267,7 +267,7 @@ await withEdge(async (p) => {
     await open('empty&signedout&restartlost'); await asks(); await send('Make a page'); await waits(); await signsIn(); await started(); await wait(700)
     assert.equal(await again(), false, 'nobody knows yet whether it started'); assert.ok(await p.run(has('Starting Claude'))); assert.equal((await bubble()).t, 'Make a page')
     // Its list comes, without the task.
-    await p.run(() => window.restart()); await until(p, has('Savrion restarted before it could start'), 'now it is known'); assert.equal(await again(), true)
+    await p.run(() => window.restart()); await until(p, has('Jetto restarted before it could start'), 'now it is known'); assert.equal(await again(), true)
     await press('.dock button', 'Send again'); await until(p, () => document.querySelector('.chat .box:not(.waits) textarea'), 'the real chat'); assert.equal((await asked('task.start')).length, 2); assert.equal((await rows()).length, 1)
     // Its list comes, with the task: that one takes the place, and nothing is sent again.
     await open('empty&signedout&restartlost'); await asks(); await send('Make a page'); await waits(); await signsIn(); await started(); await wait(300)
@@ -327,7 +327,7 @@ await withEdge(async (p) => {
     await until(p, () => document.querySelector('.side-l .nav.task'), 'back'); assert.deepEqual(await asked('task.delete'), [], 'the engine never heard of it')
   })
 
-  await test('Savrion closes while it waits: the chat is there again, and goes once the agent is ready', async () => {
+  await test('Jetto closes while it waits: the chat is there again, and goes once the agent is ready', async () => {
     await open('empty&signedout'); await send('Make a page'); await waits(); await wait(300)
     await p.open('?empty&signedout&keep', true); await waits(); assert.deepEqual(await rows(), [{ t: 'Make a page', on: true }]); assert.equal((await bubble()).t, 'Make a page')
     await asks(); await signsIn(); await started(); assert.equal((await asked('task.start'))[0].text, 'Make a page'); await wait(800); assert.equal((await rows()).length, 1)

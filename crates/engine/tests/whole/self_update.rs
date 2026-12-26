@@ -46,8 +46,8 @@ impl Test {
         std::fs::write(p.data().join("updated"), "1.0.0").unwrap();
         before(&p.data());
         let mut c = p.command("50", &["--fake"]);
-        c.env("SAVRION_FAKE_OLD", line).envs(more.iter().copied());
-        c.env("SAVRION_FAKE_NEWEST", "9.9.9");
+        c.env("JETTO_FAKE_OLD", line).envs(more.iter().copied());
+        c.env("JETTO_FAKE_NEWEST", "9.9.9");
         let _engine = Engine(c.spawn().unwrap());
         Test { p, _engine }
     }
@@ -86,14 +86,14 @@ async fn until(w: &mut Window, what: &str, is: impl Fn(&AgentNew) -> bool) -> Ag
     }
 }
 
-/// A program of the user outside Savrion, with the name that the pretend Savrion looks for.
+/// A program of the user outside Jetto, with the name that the pretend Jetto looks for.
 fn outside(p: &Place) -> Child {
     let (from, to) = match cfg!(windows) {
         true => (
             PathBuf::from(std::env::var_os("SystemRoot").unwrap()).join("System32/PING.EXE"),
-            "savrion-pretend-claude.exe",
+            "jetto-pretend-claude.exe",
         ),
-        false => ("/bin/sleep".into(), "savrion-pretend-claude"),
+        false => ("/bin/sleep".into(), "jetto-pretend-claude"),
     };
     let to = p.data().join(to);
     std::fs::create_dir_all(p.data()).unwrap();
@@ -167,13 +167,13 @@ async fn it_waits_while_a_task_works_or_asks() {
 }
 
 #[tokio::test]
-async fn an_agent_outside_savrion_is_busy_too() {
+async fn an_agent_outside_jetto_is_busy_too() {
     let p = Place::new();
     let mut other = outside(&p);
     std::fs::write(p.data().join("updated"), "1.0.0").unwrap();
     let mut c = p.command("50", &["--fake"]);
-    c.env("SAVRION_FAKE_OLD", GOOD)
-        .env("SAVRION_FAKE_NEWEST", "9.9.9");
+    c.env("JETTO_FAKE_OLD", GOOD)
+        .env("JETTO_FAKE_NEWEST", "9.9.9");
     let t = Test {
         _engine: Engine(c.spawn().unwrap()),
         p,
@@ -215,7 +215,7 @@ async fn two_updates_never_run_at_once() {
     };
     let no = w.ask(click).await.unwrap_err();
     assert!(no.text.contains("already being updated"), "{no:?}");
-    // And Savrion doesn't leave in the middle of it.
+    // And Jetto doesn't leave in the middle of it.
     let stop = w.ask(Call::EngineStop {}).await.unwrap_err();
     assert!(stop.text.contains("is being updated"), "{stop:?}");
     until(&mut w, "it is new", |a| a.updated.is_some()).await;
@@ -224,7 +224,7 @@ async fn two_updates_never_run_at_once() {
 
 #[tokio::test]
 async fn one_that_was_installed_in_an_unknown_way_is_only_reported() {
-    let t = Test::new(GOOD, &[("SAVRION_FAKE_INSTALL", "odd")]);
+    let t = Test::new(GOOD, &[("JETTO_FAKE_INSTALL", "odd")]);
     let mut w = t.p.window().await;
     let new = until(&mut w, "it says so", |a| a.trouble.is_some()).await;
     let told = new.trouble.unwrap();

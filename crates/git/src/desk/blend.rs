@@ -94,10 +94,10 @@ fn as_in_folder(git: &dyn Fn() -> Run<'static>, asks: &[(&str, String)]) -> Resu
         return Ok(vec![]);
     }
     // Git says how large an object is before its filters, not after them. So a line that is in no file ends each one.
-    let mark = format!("savrion-{}-{}", now(), std::process::id());
+    let mark = format!("jetto-{}-{}", now(), std::process::id());
     let names: String = asks.iter().map(|(id, path)| format!("{id} {path}\n")).collect();
     let out = git().args(["cat-file", &format!("--batch=%(objectname) {mark}"), "--filters"]).input(names).ok()?;
-    let odd = || other("Savrion can't read a file from Git.", "cat-file gave something else");
+    let odd = || other("Jetto can't read a file from Git.", "cat-file gave something else");
     let mut rest = &out[..];
     let mut all = vec![];
     for (n, (id, _)) in asks.iter().enumerate() {

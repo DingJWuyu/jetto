@@ -1,4 +1,4 @@
-//! Full access in a folder with files that nobody could bring back: ordinary work goes on as if Savrion wasn't there, and a
+//! Full access in a folder with files that nobody could bring back: ordinary work goes on as if Jetto wasn't there, and a
 //! delete that can't be followed gets one clear answer. With a copy of every file nothing is ever refused for that.
 
 #![allow(unused, dead_code)]

@@ -92,7 +92,7 @@ pub(super) async fn hear(terminal: &mut Option<Terminal>) -> terms::Heard {
 
 /// The pretend agent plays Claude Code and Codex in a terminal when a test brings a program for it.
 fn pretend(e: &Engine) -> Option<(PathBuf, PathBuf)> {
-    let program = std::env::var_os("SAVRION_FAKE_TERMINAL").filter(|_| e.fake)?;
+    let program = std::env::var_os("JETTO_FAKE_TERMINAL").filter(|_| e.fake)?;
     Some((program.into(), e.data.join("pretend")))
 }
 
@@ -245,7 +245,7 @@ impl Worker {
         }
         if model.is_some_and(crate::connect::through) {
             return Some(
-                "The model of this chat comes through your connection in Savrion, and that doesn't work in the terminal.",
+                "The model of this chat comes through your connection in Jetto, and that doesn't work in the terminal.",
             );
         }
         // The agent doesn't have this chat as it is here: it comes from elsewhere, went back, moved or was merged.
@@ -429,7 +429,7 @@ impl Worker {
         let mut notes = vec![];
         if failed {
             notes.push(format!(
-                "Savrion couldn't read what you said in {name}'s own terminal, so it isn't shown here. {name} still knows it."
+                "Jetto couldn't read what you said in {name}'s own terminal, so it isn't shown here. {name} still knows it."
             ));
         }
         if t.back {
@@ -495,7 +495,7 @@ impl Worker {
                 .and_then(|name| Ok((worth_showing(step.kind, &store.output(chat, &name)?), name)));
             (*text, *full) = match saved {
                 Ok((part, name)) => (part, Some(name)),
-                Err(_) => ("Savrion couldn't save this output.".into(), None),
+                Err(_) => ("Jetto couldn't save this output.".into(), None),
             };
         }
         if body == (Body::Compacted {}) {
@@ -517,7 +517,7 @@ fn find(
     let name = agents::name(agent);
     let cant = || {
         let text = format!(
-            "Savrion can't read {name}'s own copy of this chat, so what you say in the terminal couldn't come back here. Go on here."
+            "Jetto can't read {name}'s own copy of this chat, so what you say in the terminal couldn't come back here. Go on here."
         );
         problem(&text, None)
     };

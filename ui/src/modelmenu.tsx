@@ -36,7 +36,7 @@ function EffortRow({ list, value, set, agent }: { list: Effort[]; value: Effort;
   )
 }
 
-/// Where you pick an agent that doesn't have to ask: what Savrion can't keep safe then.
+/// Where you pick an agent that doesn't have to ask: what Jetto can't keep safe then.
 const late = 'It can do a step without asking first. Undo works for the files of your project, not for anything else on this computer.'
 /// How much of its plan an agent used, in a few words, or what it still needs.
 /// In the same words as the sidebar: "91%, resets 13:02", or what matters more, such as "out around 12:40".
@@ -44,8 +44,8 @@ const used = (a: Seen) => { const u = isReady(a) ? planNow(a) : null; return { u
 /// Small marks beside a name, only from what the engine says.
 /// Added agents that passed real tasks on Windows and Linux (docs/agents.md). Not on a Mac yet.
 const tried = new Set(/^Mac/i.test(navigator.platform) ? [] : ['goose', 'qwen', 'kimi', 'vibe', 'cline', 'aider'])
-const tags = (a: AgentInfo) => [a.acp?.command && !tried.has(a.acp.preset ?? '') ? <em key="x" className="pk-tag" title="Added by its ACP command. Savrion supports these as an experiment.">Experimental</em> : null,
-  a.old ? <em key="o" className="pk-tag" title={`Older than any version Savrion was tried with. Update it with: ${a.old}`}>Older version</em> : null]
+const tags = (a: AgentInfo) => [a.acp?.command && !tried.has(a.acp.preset ?? '') ? <em key="x" className="pk-tag" title="Added by its ACP command. Jetto supports these as an experiment.">Experimental</em> : null,
+  a.old ? <em key="o" className="pk-tag" title={`Older than any version Jetto was tried with. Update it with: ${a.old}`}>Older version</em> : null]
 /// The words that fit what you look for stand out.
 const lit = (t: string, f: string): ReactNode => { const i = f ? t.toLowerCase().indexOf(f) : -1; return i < 0 ? t : <>{t.slice(0, i)}<mark className="pk-m">{t.slice(i, i + f.length)}</mark>{t.slice(i + f.length)}</> }
 /// The effort a model gets when you choose it: the one you had if it has that, otherwise High, otherwise its first.
@@ -90,7 +90,7 @@ function Fix({ a }: { a: Seen }) {
   const again = () => { setBusy(true); void tell({ cmd: 'agents.check', args: {} }).finally(() => setBusy(false)) }
   const out = a.version !== null, codex = a.kind === 'codex', get = !a.found && (codex || a.kind === 'claude')
   return <div className="pk-st" role="note" title={out ? undefined : howToSetUp(a) || undefined}>
-    <span>{out ? 'Sign in to use it' : get ? `${a.old ? 'Install or update' : 'Install'} ${codex ? 'Codex CLI' : 'Claude Code'}, then come back here` : howToSetUp(a) || 'Savrion found it, but it doesn’t answer yet'}</span>
+    <span>{out ? 'Sign in to use it' : get ? `${a.old ? 'Install or update' : 'Install'} ${codex ? 'Codex CLI' : 'Claude Code'}, then come back here` : howToSetUp(a) || 'Jetto found it, but it doesn’t answer yet'}</span>
     {out ? <SignB a={a} h={26} /> : get ? codex ? <GetCodex /> : <GetClaude /> : <B k="gho" h={26} off={busy} onClick={again}>{busy ? 'Checking' : 'Check again'}</B>}
   </div>
 }

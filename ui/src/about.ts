@@ -2,7 +2,7 @@ import { systemName } from './startup-label'
 import { world } from './store'
 
 declare const __VERSION__: string
-/// This copy of Savrion.
+/// This copy of Jetto.
 export const version = __VERSION__
 
 /// What the system tells every page about itself. On Windows its numbers are steps, not the name that people know.
@@ -19,5 +19,5 @@ export async function system() {
 /// For a question or a report: this version, the system, and the version of each agent that is here. No names, folders or keys.
 export function aboutLines(os: string, agents = world.agents): string[] {
   const here = agents.filter((a) => a.version).map((a) => `${a.acp?.name ?? ({ claude: 'Claude Code', codex: 'Codex' } as Record<string, string>)[a.kind] ?? a.kind} ${a.version}`)
-  return [`Savrion ${version}`, os, ...here]
+  return [`Jetto ${version}`, os, ...here]
 }

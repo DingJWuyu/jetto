@@ -34,7 +34,7 @@ impl Git {
         let hold = self.hold("project", &project.id)?;
         let Some((tip, seen, goal)) = self.newest(project, &t, &now, &hold) else {
             if !t.copy.exists() {
-                fs::create_dir_all(&t.copy).map_err(|e| other("Savrion can't make a copy of the project.", e))?;
+                fs::create_dir_all(&t.copy).map_err(|e| other("Jetto can't make a copy of the project.", e))?;
                 self.put(&t, &now.state, &now.state.raw)?;
             }
             let copy = Copy { folder: t.copy.clone(), start: last, notes: vec![] };
@@ -43,7 +43,7 @@ impl Git {
         let files = self.tree(&t).between(&seen, &tip.tree)?.len();
         let start = State { raw: self.raw_of(&t, &now.state, &tip.tree)?, clean: tip.tree.clone() };
         let raw = if goal == tip.tree { start.raw.clone() } else { self.raw_of(&t, &now.state, &goal)? };
-        fs::create_dir_all(&t.copy).map_err(|e| other("Savrion can't make a copy of the project.", e))?;
+        fs::create_dir_all(&t.copy).map_err(|e| other("Jetto can't make a copy of the project.", e))?;
         self.put(&t, &now.state, &raw)?;
         self.new_history(project, &t, &tip, None)?;
         // The work of before is in the project now.
@@ -125,7 +125,7 @@ impl Git {
         let format = self.prepare_mirror(p)?;
         self.own_git(&fresh, &t.hold, p, p.base.as_deref().unwrap_or("main"), tip, &format)?;
         // With our list Git knows at once which files didn't change.
-        let failed = |e| other("Savrion can't make a copy of the project.", e);
+        let failed = |e| other("Jetto can't make a copy of the project.", e);
         fs::copy(t.snaps.join("raw.git").join("index"), fresh.join(".git").join("index")).map_err(failed)?;
         self.git.own(&fresh).hold(&t.hold).args(["read-tree", "-m", &tip.commit]).ok()?;
         let dot = plain_path(&t.copy)?.join(".git");
@@ -147,7 +147,7 @@ impl Git {
             return Ok(());
         }
         t.info.odd.extend(odd);
-        let json = serde_json::to_string(&t.info).map_err(|e| other("Savrion can't save the task.", e))?;
+        let json = serde_json::to_string(&t.info).map_err(|e| other("Jetto can't save the task.", e))?;
         text_file(&self.info_file(&t.id), &json)
     }
 }

@@ -17,7 +17,7 @@ pub fn command(program: impl AsRef<OsStr>) -> Command {
 }
 
 /// For a program that can open something of the user, such as the browser at a sign-in. It gets no [`Job`] and no mark:
-/// that browser may be the one the user goes on with, so it doesn't end with Savrion, nor after a crash.
+/// that browser may be the one the user goes on with, so it doesn't end with Jetto, nor after a crash.
 pub(crate) fn command_apart(program: impl AsRef<OsStr>) -> Command {
     #[allow(unused_mut)]
     let mut c = make(program.as_ref());

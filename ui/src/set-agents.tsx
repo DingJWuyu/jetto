@@ -21,9 +21,9 @@ const OPENCODE = { id: 'opencode', name: 'OpenCode', get: 'npm i -g opencode-ai@
 function Trying() {
   const [n, setN] = useState(0)
   useEffect(() => { const a = setTimeout(() => setN(1), 4000), b = setTimeout(() => setN(2), 30_000); return () => { clearTimeout(a); clearTimeout(b) } }, [])
-  return <span role="status" className="not"><Mark s="work" />{['Trying it', 'Still starting. The first time can take a minute', 'No answer yet. Savrion stops trying by itself after a few minutes'][n]}</span>
+  return <span role="status" className="not"><Mark s="work" />{['Trying it', 'Still starting. The first time can take a minute', 'No answer yet. Jetto stops trying by itself after a few minutes'][n]}</span>
 }
-/// Before Savrion said which agents it knows. The same names and commands.
+/// Before Jetto said which agents it knows. The same names and commands.
 const starting: KnownAgent[] = ([
   ['copilot', 'Copilot CLI', 'copilot --acp --stdio'],
   ['antigravity', 'Antigravity', 'agy acp'],
@@ -37,7 +37,7 @@ const asksText = (k: KnownAgent) => (k.asks === 'yes' ? 'Asks before each step' 
 
 function One({ a, check }: { a: AgentInfo; check: () => void }) {
   const [menu, setMenu] = useState(false), [wait, setWait] = useState(false), name = agentName(a.kind), { on, command, trouble } = a.acp!, own = command !== null
-  // It ran, but gave no reason that Savrion could read: often it waits for a sign-in or asks something first.
+  // It ran, but gave no reason that Jetto could read: often it waits for a sign-in or asks something first.
   const mute = !!a.acp?.command && /^It (started, but|stopped right after)/.test(trouble ?? '')
   const ok = on && !trouble && isReady(a), again = async () => { setWait(true); await tell({ cmd: 'agents.check', args: {} }); setWait(false) }
   const turn = async (to: boolean) => { setWait(true); await tell({ cmd: 'agent.switch', args: { agent: a.kind, on: to } }); setWait(false) }
@@ -53,12 +53,12 @@ function One({ a, check }: { a: AgentInfo; check: () => void }) {
       {a.found || own ? <Switch label={`Use ${name}`} on={on} set={(to) => void turn(to)} /> : <span />}</div>
     {wait ? null : on && a.signed_in === false ? <div className="agent-more"><span><SignHow a={a} /></span><B h={28} icon="refresh-cw" onClick={() => void again()}>Check again</B></div>
       : on && !ok ? <div className="agent-more way"><span>{trouble ?? howToSetUp(a)}{mute && ' Start it once in a terminal: there it says why.'}</span>{mute && <B h={28} icon="copy" title={a.acp!.command!} onClick={() => copy(a.acp!.command!)}>Copy command</B>}<B h={28} icon="refresh-cw" onClick={() => void again()}>Check again</B></div>
-      : a.old && <div className="agent-more"><span>{name} {a.version} is older than what Savrion was tried with. Its own command to update is <code>{a.old}</code>.</span><UpdateIt a={a} h={28} /></div>}
+      : a.old && <div className="agent-more"><span>{name} {a.version} is older than what Jetto was tried with. Its own command to update is <code>{a.old}</code>.</span><UpdateIt a={a} h={28} /></div>}
     {on && ok && !a.old && behind(a) && <div className="agent-more"><span>{behind(a)} {others(a.kind)}</span><UpdateIt a={a} h={28} /></div>}
   </>
 }
 
-/// One that Savrion knows and found on this computer, and that isn't in the list yet. Turn on adds it with its own command.
+/// One that Jetto knows and found on this computer, and that isn't in the list yet. Turn on adds it with its own command.
 function Found({ k }: { k: KnownAgent }) {
   const [wait, setWait] = useState(false), [bad, setBad] = useState('')
   const turn = async () => {
@@ -105,7 +105,7 @@ function Add({ known, close }: { known: KnownAgent[]; close: () => void }) {
     setWait(true); setBad('')
     try {
       const r = await ask({ cmd: 'agent.add', args: { name: name.trim(), command: command.trim() } }), a = r.is === 'agents' ? r.agents.find((x) => x.acp?.name.toLowerCase() === name.trim().replace(/\s+/g, ' ').toLowerCase()) : undefined
-      if (!a) say(`Savrion couldn’t confirm that ${name.trim()} was added. Check the list.`, { bad: true })
+      if (!a) say(`Jetto couldn’t confirm that ${name.trim()} was added. Check the list.`, { bad: true })
       else if (!a.acp?.on || a.acp.trouble || !isReady(a)) say(`${name.trim()} is in the list, but it doesn’t work yet`)
       else say(`Added ${name.trim()}`)
       close()
@@ -117,7 +117,7 @@ function Add({ known, close }: { known: KnownAgent[]; close: () => void }) {
   <form className="agent-add" aria-label="Add an agent" onSubmit={(e) => e.preventDefault()} onKeyDown={(e) => { if (e.key === 'Escape' && !wait) { e.stopPropagation(); close() } }}>
     <div role="group" aria-label="Known agents" className="agent-presets">{!list.length && <small>None has that name. Fill in its command below.</small>}{list.map((k) =>
       <B key={k.id} off={wait} after={k.found ? <small>found</small> : undefined} aria-pressed={name === k.name && command === k.command} onClick={() => { setName(k.name); setCommand(k.command); setBad('') }}><BrandLogo id={k.id} z={14} />{k.name}{legacy.has(k.id) && ' (legacy)'}</B>)}</div>
-    {picked?.link && <div className="agent-get"><span>{picked.get ? <>{picked.found ? 'It’s on this computer.' : <>Get it with <code>{picked.get}</code>.</>} </> : picked.found ? 'It’s on this computer. ' : ''}{picked.sign_in}{picked.asks === 'no' && ' It acts without asking, so Savrion can’t hold most of its edits.'}</span>
+    {picked?.link && <div className="agent-get"><span>{picked.get ? <>{picked.found ? 'It’s on this computer.' : <>Get it with <code>{picked.get}</code>.</>} </> : picked.found ? 'It’s on this computer. ' : ''}{picked.sign_in}{picked.asks === 'no' && ' It acts without asking, so Jetto can’t hold most of its edits.'}</span>
       <B h={28} k="gho" icon="external-link" onClick={() => shell()?.openUrl(picked.link)}>Its instructions</B></div>}
     <label><span>Name</span><input ref={first} type="text" value={name} maxLength={60} autoComplete="off" spellCheck={false} placeholder="Gemini" onChange={(e) => setName(e.target.value)} /></label>
     <label><span>Command</span><input type="text" className="mono" value={command} autoComplete="off" spellCheck={false} aria-invalid={!!bad} placeholder="gemini --acp" onChange={(e) => { setCommand(e.target.value); setBad('') }} /></label>

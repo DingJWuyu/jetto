@@ -1,9 +1,9 @@
 // Can the programs start on the oldest macOS that they are made for? Only on a Mac with Xcode, and nothing is started:
-//   node packaging/mac/oldest.mjs <Savrion.app> [<folder for what it found>]
+//   node packaging/mac/oldest.mjs <Jetto.app> [<folder for what it found>]
 // macOS ends a program at once when a library or a name that it always needs isn't there. So each program must be made for the
 // macOS that was promised, and everything that it takes from the system must be in that one. The headers of Apple say since when
 // something is there, and clang reads them: a small file that uses every name is compiled for the oldest macOS, never linked or run.
-// A name that no header has must be in BEFORE. What is asked for while Savrion runs, such as an Objective-C class, isn't seen here.
+// A name that no header has must be in BEFORE. What is asked for while Jetto runs, such as an Objective-C class, isn't seen here.
 import { spawnSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -95,14 +95,14 @@ function since(names, arch, oldest, folder) {
 
 if (import.meta.main) {
   const [app, out] = process.argv.slice(2)
-  if (!app || process.platform !== 'darwin') { console.error('On a Mac: node packaging/mac/oldest.mjs <Savrion.app> [<folder for what it found>]'); process.exit(1) }
+  if (!app || process.platform !== 'darwin') { console.error('On a Mac: node packaging/mac/oldest.mjs <Jetto.app> [<folder for what it found>]'); process.exit(1) }
   const said = spawnSync('/usr/libexec/PlistBuddy', ['-c', 'Print :LSMinimumSystemVersion', join(resolve(app), 'Contents/Info.plist')], { encoding: 'utf8' }).stdout.trim()
-  const folder = mkdtempSync(join(tmpdir(), 'savrion-oldest-')), wrong = []
+  const folder = mkdtempSync(join(tmpdir(), 'jetto-oldest-')), wrong = []
   if (out) mkdirSync(out, { recursive: true })
   try {
     headers(folder)
-    for (const program of ['savrion', 'savrion-engine', 'savrion-dictation']) {
-      const speech = program === 'savrion-dictation', oldest = speech ? OLDEST_MAC : said
+    for (const program of ['jetto', 'jetto-engine', 'jetto-dictation']) {
+      const speech = program === 'jetto-dictation', oldest = speech ? OLDEST_MAC : said
       for (const { arch, minimum, libraries, names } of takes(readFileSync(join(resolve(app), 'Contents/MacOS', program)))) {
         const no = line => wrong.push(`${program} (${arch}): ${line}`), full = v => [...v.split('.'), '0', '0'].slice(0, 3).join('.')
         if (minimum !== full(oldest)) no(`made for macOS ${minimum}, and not for ${oldest}`)

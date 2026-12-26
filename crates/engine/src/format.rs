@@ -1,9 +1,9 @@
-//! Which version of Savrion kept this data last, and whether this one understands it. `apps/desktop` uses this file too.
+//! Which version of Jetto kept this data last, and whether this one understands it. `apps/desktop` uses this file too.
 //!
-//! **Raise `FORMAT`** when an older Savrion would lose or break something in the files that a newer one wrote: another meaning,
-//! or a new field in a file that is written as a whole. A new kind of line in a chat needs nothing: an older Savrion leaves it
+//! **Raise `FORMAT`** when an older Jetto would lose or break something in the files that a newer one wrote: another meaning,
+//! or a new field in a file that is written as a whole. A new kind of line in a chat needs nothing: an older Jetto leaves it
 //! alone. Old chat files are never rewritten. What has to change for a new number is done in `Engine::open`, before `keep`.
-//! Before that, `backup.rs` copies the data next to it, because an older Savrion can't open it afterwards.
+//! Before that, `backup.rs` copies the data next to it, because an older Jetto can't open it afterwards.
 
 use serde_json::Value;
 use std::path::{Path, PathBuf};
@@ -23,10 +23,10 @@ const COPY: &str = "format-copy.json";
 const BEFORE_COPY: u64 = 2;
 
 /// What the window shows when the marker is damaged and the data doesn't say for sure which format it has.
-pub const DAMAGED: &str = "Savrion can't open your chats. The file format.json in its data folder is damaged, and \
-    Savrion can't tell for sure which version saved the chats last. Nothing was changed.\n\nTo fix it, put back \
-    format.json from a backup of the data folder. If no newer Savrion used these chats, you can also delete format.json \
-    and format-copy.json: Savrion then backs up the chats before it opens them.";
+pub const DAMAGED: &str = "Jetto can't open your chats. The file format.json in its data folder is damaged, and \
+    Jetto can't tell for sure which version saved the chats last. Nothing was changed.\n\nTo fix it, put back \
+    format.json from a backup of the data folder. If no newer Jetto used these chats, you can also delete format.json \
+    and format-copy.json: Jetto then backs up the chats before it opens them.";
 
 /// Whether something in the data folder needs the marker: without it, there is nothing to keep yet.
 fn has_data(data: &Path) -> bool {
@@ -150,7 +150,7 @@ fn checked(data: &Path, mine: u64, version: &str) -> Result<Option<Value>, Strin
         },
         Err(Err(e)) => {
             return Err(format!(
-                "Savrion couldn't read the version of your saved chats. {e}"
+                "Jetto couldn't read the version of your saved chats. {e}"
             ));
         }
         Err(Ok(())) if !has_data(data) => return Ok(None),
@@ -173,7 +173,7 @@ fn checked(data: &Path, mine: u64, version: &str) -> Result<Option<Value>, Strin
 fn too_new(kept: &Value, version: &str) -> String {
     let by = kept["by"].as_str().unwrap_or("a newer version");
     format!(
-        "Your chats were last used by Savrion {by}, and this is the older version {version}. It doesn't understand everything \
+        "Your chats were last used by Jetto {by}, and this is the older version {version}. It doesn't understand everything \
          that the newer one keeps, so it doesn't open them. Nothing was changed.\n\nInstall the newer version again and all \
          your chats are there."
     )

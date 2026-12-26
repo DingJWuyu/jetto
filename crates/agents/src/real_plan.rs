@@ -1,5 +1,5 @@
 //! Plan first: the user sees the whole plan before the question about it, whatever Claude Code does with a plan. The words of the
-//! model are ours here. So this proves what Claude Code and Savrion do with a plan, not that a real model follows our note.
+//! model are ours here. So this proves what Claude Code and Jetto do with a plan, not that a real model follows our note.
 
 use super::*;
 
@@ -181,7 +181,7 @@ async fn known_after_a_restart() {
 
 /// Claude tries the input, is refused, writes its file, and the user wants the plan changed. Then `rest` happens, and the user
 /// has to see `want` and start with it. After that Claude must have heard that same plan, and its file must say the same.
-/// `restart`: Savrion is new in between, so it knows nothing of the first plan.
+/// `restart`: Jetto is new in between, so it knows nothing of the first plan.
 /// False: Claude Code refused it itself, so the user wasn't asked.
 async fn after_an_old_file(rest: Vec<Says>, want: &str, restart: bool) -> bool {
     let place = Place::new();
@@ -281,11 +281,11 @@ async fn old_file_that_is_never_written_again() {
 
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "starts the installed Claude Code"]
-async fn old_file_and_savrion_is_new() {
+async fn old_file_and_jetto_is_new() {
     assert!(after_an_old_file(vec![plan(NEW), plan(NEW)], NEW, true).await);
 }
 
-/// The model gives the new one in the input, as an older Savrion asked for. Claude Code puts its old file over it.
+/// The model gives the new one in the input, as an older Jetto asked for. Claude Code puts its old file over it.
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "starts the installed Claude Code"]
 async fn old_file_and_the_new_plan_is_in_the_input() {

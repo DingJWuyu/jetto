@@ -100,7 +100,7 @@ impl Before {
         let Some(left) = left.flatten() else { return unknown(why) };
         let Some(file) = left.first() else { return why };
         let text = format!(
-            "{} Git left a lock in this folder, and another Git may still be busy there, so Savrion doesn't touch it. Wait \
+            "{} Git left a lock in this folder, and another Git may still be busy there, so Jetto doesn't touch it. Wait \
              until that is done. If Git still says then that the folder is busy, delete this file: {}",
             why.text,
             file.display()

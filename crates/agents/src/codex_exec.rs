@@ -1,4 +1,4 @@
-//! Codex where Savrion can't stand beside it: on another computer of the user, and in the cloud of OpenAI. Its other
+//! Codex where Jetto can't stand beside it: on another computer of the user, and in the cloud of OpenAI. Its other
 //! drivers ask us before each step through a door on this computer, and nothing there can reach that. This one uses
 //! `codex exec --json`, which Codex documents for programs: one process for each message, and a line for all it does.
 //! It never asks anything, so "Ask me" isn't possible, and a step is only told when it already runs.
@@ -37,7 +37,7 @@ pub(crate) fn start(how: Start, spot: Spot) -> Result<Session, Problem> {
     if how.resume.as_deref().is_some_and(|id| !is_chat(id)) {
         return Err(problem(
             ProblemKind::ChatLost,
-            "Savrion can't find this chat of Codex anymore.",
+            "Jetto can't find this chat of Codex anymore.",
             None,
         ));
     }
@@ -276,7 +276,7 @@ impl Driver {
         }
         let note = match &self.spot {
             Spot::Cloud { .. } => {
-                "Savrion doesn't follow it anymore. Codex has no way to stop its cloud from here, so it may go on there. You \
+                "Jetto doesn't follow it anymore. Codex has no way to stop its cloud from here, so it may go on there. You \
                  can stop it on chatgpt.com/codex."
                     .to_string()
             }
@@ -486,7 +486,7 @@ impl Said {
                 self.problem = None;
                 let number = |key: &str| v["usage"][key].as_u64().unwrap_or(0);
                 let mut all = self.shut();
-                // `input` of Savrion is without what was cached.
+                // `input` of Jetto is without what was cached.
                 let cached = number("cached_input_tokens");
                 all.push(Body::Usage {
                     input: number("input_tokens").saturating_sub(cached),
@@ -748,14 +748,14 @@ fn cloud_words(said: &str) -> Problem {
     }
     if has(&["waiting for approval or user input"]) {
         return other(
-            "Codex asks you something in the cloud, and Savrion can't show that question. Answer it on chatgpt.com/codex, and \
+            "Codex asks you something in the cloud, and Jetto can't show that question. Answer it on chatgpt.com/codex, and \
              then go on here.",
             detail,
         );
     }
     if has(&["before retrying submission"]) {
         return other(
-            "Savrion doesn't know if your message arrived in the cloud. Look on chatgpt.com/codex before you send it again.",
+            "Jetto doesn't know if your message arrived in the cloud. Look on chatgpt.com/codex before you send it again.",
             detail,
         );
     }
@@ -778,7 +778,7 @@ fn cloud_words(said: &str) -> Problem {
     )
 }
 
-/// Whether this version of Codex has the cloud in the way that Savrion uses it.
+/// Whether this version of Codex has the cloud in the way that Jetto uses it.
 pub fn has_cloud(version: &str) -> bool {
     let mut parts = version.split(['.', '-']).map(|p| p.parse::<u32>().ok());
     let (Some(Some(major)), Some(Some(minor))) = (parts.next(), parts.next()) else {

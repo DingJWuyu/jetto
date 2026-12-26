@@ -39,25 +39,26 @@ export async function check(stage, folder, { signed = join(folder, 'signed'), of
   // ---------- the checkout. Without these nothing below says anything.
   if (!version) return ['Cargo.toml has no version of three numbers.']
   const first = !!OLD && NEW === OLD && LIST === '.txt' && FIRST_KEY_IN.includes(version)
-  if (!NEW || !RELEASES || (!first && (NEW === OLD || LIST === '.txt'))) return ['source.rs still trusts the first key. Run `node packaging/release.mjs trust <public half>`, commit it, and build again.']
+  if (!NEW || !RELEASES) return ['source.rs has no update key or no address for its releases yet. “Before the first release” in docs/RELEASE.md says how to set them.']
+  if (!first && OLD && (NEW === OLD || LIST === '.txt')) return ['source.rs still trusts the first key. Run `node packaging/release.mjs trust <public half>`, commit it, and build again.']
   const git = (...args) => execFileSync('git', ['-C', root, ...args], { encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] }).trim()
   let commit
   try { commit = git('rev-parse', 'HEAD'); if (git('status', '--porcelain')) no('This checkout has changes that aren’t in its commit.') } catch { return ['This isn’t a checkout of Git, so nothing says which commit was built.'] }
-  // The packages of Savrion itself have no source.
+  // The packages of Jetto itself have no source.
   for (const p of text('Cargo.lock').split('\n\n')) {
     const [name, has] = ['name', 'version'].map((k) => new RegExp(`^${k} = "(.*)"$`, 'm').exec(p)?.[1])
     if (p.startsWith('[[package]]') && !/^source = /m.test(p) && has !== version) no(`Cargo.lock has version ${has} of ${name}, and Cargo.toml says ${version}.`)
   }
 
   // ---------- the files and lists of a release
-  const setup = `Savrion-${version}-setup.exe`, debian = `savrion_${version}_amd64.deb`, archive = { 'macos-arm64': 'Savrion-macos-arm64.tar.gz', 'macos-x64': 'Savrion-macos-x64.tar.gz', 'linux-x64': 'Savrion-linux-x64.tar.gz' }
-  const kinds = { 'windows-x64': setup, ...archive, 'linux-x64-appimage': 'Savrion-linux-x64.AppImage', 'linux-x64-deb': 'Savrion-linux-x64.deb' }, files = Object.values(kinds)
+  const setup = `Jetto-${version}-setup.exe`, debian = `jetto_${version}_amd64.deb`, archive = { 'macos-arm64': 'Jetto-macos-arm64.tar.gz', 'macos-x64': 'Jetto-macos-x64.tar.gz', 'linux-x64': 'Jetto-linux-x64.tar.gz' }
+  const kinds = { 'windows-x64': setup, ...archive, 'linux-x64-appimage': 'Jetto-linux-x64.AppImage', 'linux-x64-deb': 'Jetto-linux-x64.deb' }, files = Object.values(kinds)
   const keys = first ? [['.txt', OLD, 'first']] : [...OLD ? [['.txt', OLD, 'old']] : [], [LIST, NEW, 'new']]
   const lists = Object.entries(kinds).flatMap(([platform, file]) => keys.map(([end, key, age]) => ({ name: platform + end, platform, file, key, age })))
-  if (first && noOldMac) no(`Savrion ${version} has the first key, so its own Macs read macos-arm64.txt and macos-x64.txt too. Leave out --no-old-mac-lists.`)
+  if (first && noOldMac) no(`Jetto ${version} has the first key, so its own Macs read macos-arm64.txt and macos-x64.txt too. Leave out --no-old-mac-lists.`)
   const goes = lists.filter((l) => !(noOldMac && l.age === 'old' && l.platform.startsWith('macos-')))
-  const windows = `builds/savrion-${version}-windows-x64-unsigned`, mac = `builds/savrion-macos-${commit}`, linux = `builds/savrion-linux-x64-${commit}`
-  const dmgs = ['Savrion-macos-arm64.dmg', 'Savrion-macos-x64.dmg'], rpm = `savrion-${version}-1.x86_64.rpm`, programs = ['savrion', 'savrion-engine', 'savrion-dictation'].map((p) => `programs/${p}.exe`)
+  const windows = `builds/jetto-${version}-windows-x64-unsigned`, mac = `builds/jetto-macos-${commit}`, linux = `builds/jetto-linux-x64-${commit}`
+  const dmgs = ['Jetto-macos-arm64.dmg', 'Jetto-macos-x64.dmg'], rpm = `jetto-${version}-1.x86_64.rpm`, programs = ['jetto', 'jetto-engine', 'jetto-dictation'].map((p) => `programs/${p}.exe`)
   const at = (f) => f.startsWith('signed/') ? join(signed, f.slice(7)) : join(folder, f), read = (f) => existsSync(at(f)) ? readFileSync(at(f)) : null
   const sums = new Map(), sum = (f) => { if (!sums.has(f)) { const b = read(f); sums.set(f, b && hash(b)) } return sums.get(f) }
   /// Exactly these files are in a folder: none missing, and none twice under another name or of another version.
@@ -65,7 +66,7 @@ export async function check(stage, folder, { signed = join(folder, 'signed'), of
     if (!existsSync(at(`${dir}/`))) return no(`The folder ${dir} is missing.`)
     const there = readdirSync(at(`${dir}/`), { recursive: true }).map((n) => n.replaceAll('\\', '/')).filter((n) => statSync(at(`${dir}/${n}`)).isFile())
     for (const n of names) if (!there.includes(n)) no(`${dir} has no ${n}.`)
-    for (const n of there) if (!names.includes(n)) no(`${dir} has ${n}, which isn’t a part of Savrion ${version} there.`)
+    for (const n of there) if (!names.includes(n)) no(`${dir} has ${n}, which isn’t a part of Jetto ${version} there.`)
   }
   const same = (a, b) => { if (sum(a) && sum(b) && sum(a) !== sum(b)) no(`${a} isn’t the same file as ${b}.`) }
   /// SHA256SUMS.txt has each of these files once, with the right sum.
@@ -76,7 +77,7 @@ export async function check(stage, folder, { signed = join(folder, 'signed'), of
       if (found.length !== 1) no(`${dir}/SHA256SUMS.txt has ${n} ${found.length} times, and not once.`)
       else if (sum(`${dir}/${n}`) && found[0][1] !== sum(`${dir}/${n}`)) no(`${dir}/SHA256SUMS.txt has another sum for ${n}.`)
     }
-    for (const l of said) if (!names.includes(l[2])) no(`${dir}/SHA256SUMS.txt has ${l[2]}, which isn’t a part of Savrion ${version} there.`)
+    for (const l of said) if (!names.includes(l[2])) no(`${dir}/SHA256SUMS.txt has ${l[2]}, which isn’t a part of Jetto ${version} there.`)
   }
   /// The key is in every program that takes updates, so a build from before `trust` or of another key shows itself.
   const keyIn = (name, bytes) => {
@@ -86,7 +87,7 @@ export async function check(stage, folder, { signed = join(folder, 'signed'), of
   // ---------- the three builds
   const three = [windows, mac, linux].map((b) => b.slice(7)), had = existsSync(at('builds')) ? readdirSync(at('builds')) : []
   for (const b of three) if (!had.includes(b)) no(`builds has no ${b}.`)
-  for (const b of had) if (!three.includes(b)) no(`builds has ${b}, which isn’t a build of Savrion ${version} at commit ${commit}.`)
+  for (const b of had) if (!three.includes(b)) no(`builds has ${b}, which isn’t a build of Jetto ${version} at commit ${commit}.`)
   if (had.includes(three[0])) {
     only(windows, [setup, ...programs, 'build-info.txt', 'SHA256SUMS.txt']); listed(windows, [setup, ...programs])
     const info = read(`${windows}/build-info.txt`), exe = read(`${windows}/${setup}`), program = read(`${windows}/${programs[0]}`)
@@ -106,7 +107,7 @@ export async function check(stage, folder, { signed = join(folder, 'signed'), of
     const needs = dir === mac && /<key>LSMinimumSystemVersion<\/key>\s*<string>(\d+)\.(\d+)[.\d]*<\/string>/.exec(inside)
     if (dir === mac && until >= 2 && goes.some((l) => l.age !== 'new' && l.platform === platform) && (!needs || +needs[1] > 11 || (+needs[1] === 11 && +needs[2] > 0))) no(`${file} needs macOS ${needs ? `${needs[1]}.${needs[2]}` : '(it doesn’t say)'}, and ${platform}.txt gives it to copies that don’t look at that. It has to start on macOS 11${first ? '' : ', or use --no-old-mac-lists without macos-arm64.txt and macos-x64.txt'}.`)
     let j = {}; try { j = JSON.parse(said ?? '{}') } catch { /* said below */ }
-    if (said && (j.what !== `savrion ${platform}` || j.version !== version || j.size !== bytes.length || j.sha256 !== hash(bytes))) no(`${dir}/${platform}.unsigned.json isn’t about ${file} of ${version}.`)
+    if (said && (j.what !== `jetto ${platform}` || j.version !== version || j.size !== bytes.length || j.sha256 !== hash(bytes))) no(`${dir}/${platform}.unsigned.json isn’t about ${file} of ${version}.`)
   }
 
   // ---------- what is signed
@@ -116,7 +117,7 @@ export async function check(stage, folder, { signed = join(folder, 'signed'), of
   const news = (read('news.txt')?.toString() ?? '').split(/\r?\n/).map((l) => l.replace(/^[-*]\s+/, '').trim()).filter(Boolean)
   if (!news.length || news.length > 12 || news.some((l) => l.length > 200)) no('news.txt needs 1 to 12 lines of at most 200 letters.')
   if (!offline && stage !== 'signed' && stage !== 'published') {
-    // What an installed Savrion compares with.
+    // What an installed Jetto compares with.
     try { const out = JSON.parse((await get(`${RELEASES}windows-x64.txt`)).subarray(129)).version; if (!newer(version, out)) no(`Version ${version} isn’t newer than ${out}, which is out now.`) } catch (e) { no(`It isn’t known which version is out now: ${e.message}.`) }
   }
 
@@ -129,7 +130,7 @@ export async function check(stage, folder, { signed = join(folder, 'signed'), of
       if (!list || !bytes) continue
       const good = list[128] === 10 && verify('sha256', rest, { key: opened(l.key), dsaEncoding: 'ieee-p1363' }, Buffer.from(list.toString('ascii', 0, 128), 'hex'))
       if (!good) { no(`signed/${l.name} isn’t signed with the ${l.age} key.`); continue }
-      if (rest.toString() !== JSON.stringify({ what: `savrion ${l.platform}`, version, file: l.file, size: bytes.length, sha256: hash(bytes), news })) no(`signed/${l.name} isn’t about ${l.file} of ${version} with this news.`)
+      if (rest.toString() !== JSON.stringify({ what: `jetto ${l.platform}`, version, file: l.file, size: bytes.length, sha256: hash(bytes), news })) no(`signed/${l.name} isn’t about ${l.file} of ${version} with this news.`)
     }
   }
 
@@ -152,7 +153,7 @@ export async function check(stage, folder, { signed = join(folder, 'signed'), of
     try {
       const now = JSON.parse(await get(github ? `https://api.github.com/repos/${github[1]}/releases/latest` : `${RELEASES}release.json`)), there = now.assets.map((a) => a.name)
       if (now.tag_name !== `v${version}`) no(`Latest is ${now.tag_name}, and not v${version}.`)
-      for (const n of there) if (!all.includes(n)) no(`The release has ${n}, which isn’t a part of Savrion ${version}.`)
+      for (const n of there) if (!all.includes(n)) no(`The release has ${n}, which isn’t a part of Jetto ${version}.`)
     } catch (e) { no(`The release can’t be read: ${e.message}.`) }
     for (const n of all) try { if (hash(await get(RELEASES + n)) !== sum(`upload/${n}`)) no(`Who downloads ${n} gets another file than the one in upload.`) } catch (e) { no(`${n} can’t be downloaded: ${e.message}.`) }
   }

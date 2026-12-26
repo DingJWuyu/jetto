@@ -435,7 +435,7 @@ mod tests {
     fn a_shell_on_a_pseudo_console_shows_no_window_and_ends_whole() {
         let before = windows_seen();
         let dir = tempfile::tempdir().unwrap();
-        let env = [("SAVRION_TEST_WORD".to_string(), "pty-ok".to_string())];
+        let env = [("JETTO_TEST_WORD".to_string(), "pty-ok".to_string())];
         let (pty, mut out, mut input) = open(dir.path(), &env, (80, 24), "cmd").unwrap();
         assert_eq!(pty.shell, "Command Prompt");
         let seen = Arc::new(Mutex::new(String::new()));
@@ -452,7 +452,7 @@ mod tests {
                     .push_str(&String::from_utf8_lossy(&b[..n]));
             }
         });
-        input.write_all(b"echo %SAVRION_TEST_WORD% & cd\r").unwrap();
+        input.write_all(b"echo %JETTO_TEST_WORD% & cd\r").unwrap();
         assert!(until(&seen, "pty-ok"), "{}", seen.lock().unwrap());
         let folder = dir
             .path()

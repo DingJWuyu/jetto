@@ -1,4 +1,4 @@
-//! Fuzz-style tests of the change of the data format from 1 (Savrion 0.1.0) to 2, with the backup before it.
+//! Fuzz-style tests of the change of the data format from 1 (Jetto 0.1.0) to 2, with the backup before it.
 //!
 //! Each case makes a data folder of the first beta with the store itself, plus the other files the engine keeps, damages
 //! it in a few random ways, and runs what `main.rs` runs at a start: the version check, the backup, `Engine::open` and
@@ -9,7 +9,7 @@
 //! - renaming the backup back, as the guide says, gives the original bytes, and 0.1.0 opens them;
 //! - a crash at any step that writes (`crash::step`), and a start after it, gives the same.
 //!
-//! The same seeds every run. `SAVRION_FUZZ_SEED` and `SAVRION_FUZZ_CASES` choose others, for a longer run by hand.
+//! The same seeds every run. `JETTO_FUZZ_SEED` and `JETTO_FUZZ_CASES` choose others, for a longer run by hand.
 
 use super::*;
 use crate::format::{self, FORMAT};
@@ -167,10 +167,10 @@ fn side_bytes(r: &mut Rng) -> Vec<u8> {
     }
 }
 
-/// A data folder `Savrion` of the first beta in a new temporary folder.
+/// A data folder `Jetto` of the first beta in a new temporary folder.
 fn first_beta(r: &mut Rng, damage: bool) -> (tempfile::TempDir, PathBuf, Vec<String>) {
     let dir = tempfile::tempdir().unwrap();
-    let data = dir.path().join("Savrion");
+    let data = dir.path().join("Jetto");
     let mut did = vec![];
     {
         let s = Store::open(&data).unwrap();
@@ -293,13 +293,13 @@ fn damage_one(r: &mut Rng, data: &Path) -> String {
         7 => {
             // Someone else's folder with the name of a backup, and one of a crash of another data folder.
             let parent = data.parent().unwrap();
-            fs::create_dir_all(parent.join("Savrion-backup-2026-12-01-000000")).unwrap();
+            fs::create_dir_all(parent.join("Jetto-backup-2026-12-01-000000")).unwrap();
             fs::write(
-                parent.join("Savrion-backup-2026-12-01-000000/mine.txt"),
+                parent.join("Jetto-backup-2026-12-01-000000/mine.txt"),
                 "theirs",
             )
             .unwrap();
-            fs::create_dir_all(parent.join("Savrion-backup-2026-12-01-000001.partial")).unwrap();
+            fs::create_dir_all(parent.join("Jetto-backup-2026-12-01-000001.partial")).unwrap();
             "folders named as backups".into()
         }
         8 if r.chance(50) => {
@@ -379,7 +379,7 @@ fn made(data: &Path) -> (Vec<PathBuf>, Vec<PathBuf>) {
     let id = fs::read_to_string(data.join(ID)).unwrap_or_default();
     backups(
         data.parent().unwrap(),
-        "Savrion-backup-",
+        "Jetto-backup-",
         id.trim(),
         &me().unwrap(),
     )
@@ -499,7 +499,7 @@ fn seen(data: &Path) -> Seen {
 /// What the store reads of a copy, so that the folder itself stays as it is.
 fn seen_in_copy(data: &Path) -> Seen {
     let dir = tempfile::tempdir().unwrap();
-    let copy = dir.path().join("Savrion");
+    let copy = dir.path().join("Jetto");
     copy_tree(data, &copy);
     seen(&copy)
 }
@@ -554,7 +554,7 @@ fn finished(data: &Path, original: &BTreeMap<String, Vec<u8>>, before: &Seen, ab
 /// The guide: rename the data folder, give the backup its name, move the big folders back.
 fn restore(data: &Path, backup: &Path, original: &BTreeMap<String, Vec<u8>>, about: &str) {
     let parent = data.parent().unwrap();
-    let newer = parent.join("Savrion-0.1.1");
+    let newer = parent.join("Jetto-0.1.1");
     let _ = fs::remove_dir_all(&newer);
     // A virus scanner can hold a file that was just written for a moment.
     computer::rename(data, &newer).unwrap_or_else(|e| panic!("{about}: {e}"));
@@ -595,20 +595,20 @@ fn restore(data: &Path, backup: &Path, original: &BTreeMap<String, Vec<u8>>, abo
 fn seeds(cases: u64) -> (u64, u64) {
     let get = |name: &str| std::env::var(name).ok().and_then(|v| v.parse().ok());
     (
-        get("SAVRION_FUZZ_SEED").unwrap_or(0xF0_2026),
-        get("SAVRION_FUZZ_CASES").unwrap_or(cases),
+        get("JETTO_FUZZ_SEED").unwrap_or(0xF0_2026),
+        get("JETTO_FUZZ_CASES").unwrap_or(cases),
     )
 }
 
 fn each_case(cases: u64, check: impl Fn(&mut Rng, u64)) {
     let (seed, cases) = seeds(cases);
-    let only: Option<u64> = std::env::var("SAVRION_FUZZ_ONLY")
+    let only: Option<u64> = std::env::var("JETTO_FUZZ_ONLY")
         .ok()
         .and_then(|v| v.parse().ok());
     for case in (0..cases).filter(|c| only.is_none_or(|o| o == *c)) {
         let mut r = Rng(seed.wrapping_add(case.wrapping_mul(0x1000_0001)));
         if let Err(e) = catch_unwind(AssertUnwindSafe(|| check(&mut r, case))) {
-            eprintln!("Failed: SAVRION_FUZZ_SEED={seed} SAVRION_FUZZ_ONLY={case}");
+            eprintln!("Failed: JETTO_FUZZ_SEED={seed} JETTO_FUZZ_ONLY={case}");
             std::panic::resume_unwind(e);
         }
     }
@@ -741,8 +741,8 @@ fn a_crash_at_any_step_of_the_change_leaves_old_or_new_data_and_a_way_back() {
         // How many steps a start without a crash has.
         let all = {
             let spare = dir.path().join("count");
-            copy_tree(&data, &spare.join("Savrion"));
-            let (crashed, done) = start_or_crash(&spare.join("Savrion"), AT, 0);
+            copy_tree(&data, &spare.join("Jetto"));
+            let (crashed, done) = start_or_crash(&spare.join("Jetto"), AT, 0);
             assert!(crashed.is_none() && done.is_ok(), "case {case}: {done:?}");
             crash::steps()
         };
@@ -750,7 +750,7 @@ fn a_crash_at_any_step_of_the_change_leaves_old_or_new_data_and_a_way_back() {
         let source = data;
         for at in 1..=all {
             let dir = tempfile::tempdir().unwrap();
-            let data = dir.path().join("Savrion");
+            let data = dir.path().join("Jetto");
             copy_tree(&source, &data);
             let (crashed, done) = start_or_crash(&data, AT, at);
             let crashed =

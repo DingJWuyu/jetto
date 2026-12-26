@@ -1140,7 +1140,7 @@ impl Chat {
             let what = open
                 .and_then(|o| o.step)
                 .map_or(tool.to_string(), |s| s.title);
-            let text = "Claude Code did a step without asking. Savrion ended it to be safe. Check what it changed.";
+            let text = "Claude Code did a step without asking. Jetto ended it to be safe. Check what it changed.";
             self.over = Some(Some(problem(ProblemKind::Other, text, Some(what))));
             return;
         }
@@ -1270,7 +1270,7 @@ impl Chat {
             }
             if !ok {
                 let text =
-                    "This version of Claude Code doesn't work with Savrion. Update Claude Code.";
+                    "This version of Claude Code doesn't work with Jetto. Update Claude Code.";
                 self.over = Some(Some(problem(
                     ProblemKind::AgentOld,
                     text,
@@ -1314,7 +1314,7 @@ impl Chat {
                 self.nothing_left();
                 self.next();
             }
-        } else if !ok && id.starts_with("savrion") && !self.halted {
+        } else if !ok && id.starts_with("jetto") && !self.halted {
             self.body(None, Body::Unknown { raw: r.clone() });
         }
     }
@@ -1394,16 +1394,16 @@ impl Chat {
                 return self.reply(request, json!({ "behavior": "cancelled" }));
             }
             "hook_callback" => {
-                return self.refuse(request, true, "Savrion doesn't know this question.");
+                return self.refuse(request, true, "Jetto doesn't know this question.");
             }
             other => {
-                let error = format!("Savrion doesn't do {other}");
+                let error = format!("Jetto doesn't do {other}");
                 let response = json!({ "subtype": "error", "request_id": request, "error": error });
                 return self.write(json!({ "type": "control_response", "response": response }));
             }
         };
         if tool.is_empty() || name.is_empty() {
-            return self.refuse(request, hook, "Savrion can't tell which step this is.");
+            return self.refuse(request, hook, "Jetto can't tell which step this is.");
         }
         if self.halted || self.stop.is_some() {
             return self.refuse(request, hook, "The user pressed Stop.");
@@ -1994,7 +1994,7 @@ impl Chat {
 
     fn request(&mut self, request: Value) -> String {
         self.requests += 1;
-        let id = format!("savrion{}", self.requests);
+        let id = format!("jetto{}", self.requests);
         self.write(json!({ "type": "control_request", "request_id": id, "request": request }));
         id
     }
@@ -2176,7 +2176,7 @@ const PLAN_FIRST: &str = "The user chose Plan first: only read files and website
 
 fn hook_says(decision: &str, why: &str) -> Value {
     let why = if why.is_empty() {
-        "Savrion asks the user"
+        "Jetto asks the user"
     } else {
         why
     };

@@ -29,7 +29,7 @@ impl World {
     fn new() -> Self {
         let (place, services) = (Place::new(), Services::start());
         let mut command = place.command("1000", &["--fake"]);
-        command.env("SAVRION_FAKE_SERVICES", services.port.to_string());
+        command.env("JETTO_FAKE_SERVICES", services.port.to_string());
         Self {
             _engine: Engine(command.spawn().unwrap()),
             place,
@@ -42,7 +42,7 @@ impl World {
         use sha2::{Digest, Sha256};
         let mark = Sha256::digest(self.place.data().to_string_lossy().as_bytes());
         let mark: String = mark[..6].iter().map(|b| format!("{b:02x}")).collect();
-        format!("Savrion test {mark}")
+        format!("Jetto test {mark}")
     }
 
     /// Whether the store of the system has the key. On a Mac only the engine that put it there may read it: for this program
@@ -53,7 +53,7 @@ impl World {
             if cfg!(target_os = "macos") {
                 let name = format!("{group}: {}", service.name());
                 let mut c = hidden::command("/usr/bin/security");
-                let out = c.args(["find-generic-password", "-a", "Savrion", "-s", &name]);
+                let out = c.args(["find-generic-password", "-a", "Jetto", "-s", &name]);
                 let out = out.output().map_err(|e| e.to_string())?;
                 return match out.status.code() {
                     Some(0) => Ok(true),
@@ -316,7 +316,7 @@ async fn added_once_every_agent_makes_pictures_and_speech() {
     assert_eq!(one(&page, ConnectService::ElevenLabs).spent, 16.0);
     assert_eq!(one(&page, ConnectService::OpenRouter).spent, 0.04);
 
-    // The key is in no file of Savrion, and in nothing that was said.
+    // The key is in no file of Jetto, and in nothing that was said.
     let mut found = vec![];
     files_with(&world.place.data(), KEY.as_bytes(), &mut found);
     files_with(&world.place.project(), KEY.as_bytes(), &mut found);
@@ -532,7 +532,7 @@ async fn a_picture_on_its_way_shows_drafts_stops_alone_and_comes_again() {
 }
 
 /// The agent is done, but the picture isn't: Quit and an update say so. Otherwise the engine would wait for it at its end, and
-/// nobody could open Savrion until then.
+/// nobody could open Jetto until then.
 #[tokio::test]
 async fn quit_says_that_a_picture_is_still_being_made() {
     let world = World::new();
@@ -569,7 +569,7 @@ async fn quit_says_that_a_picture_is_still_being_made() {
     };
     let title = w.task(&task).title.clone();
     assert_eq!(calm(&mut w).await, [title]);
-    // Stopped by the user, nothing holds Savrion anymore.
+    // Stopped by the user, nothing holds Jetto anymore.
     making(&mut w, Call::ConnectStop { id }).await;
     w.until("it stopped", |w| newest(w).1.is_some()).await;
     assert_eq!(calm(&mut w).await, Vec::<String>::new());

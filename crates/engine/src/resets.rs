@@ -54,7 +54,7 @@ struct One {
     tried: HashMap<Id, u32>,
     /// Who was signed in when Codex last told it.
     who: Option<Who>,
-    /// This Codex refused to use one as something it doesn't know, so they don't show until Savrion starts again.
+    /// This Codex refused to use one as something it doesn't know, so they don't show until Jetto starts again.
     cannot: bool,
 }
 
@@ -86,7 +86,7 @@ impl Saved {
             open: Mutex::new(open.unwrap_or_default()),
             file,
             all: Mutex::default(),
-            pretend: std::env::var_os("SAVRION_FAKE_CODEX")
+            pretend: std::env::var_os("JETTO_FAKE_CODEX")
                 .filter(|_| fake)
                 .map(Into::into),
         }
@@ -180,7 +180,7 @@ impl Saved {
 
     async fn talk(&self, e: &Engine, of: &Of) -> Result<(PlanTalk, Plan), Problem> {
         if of.0 != AgentKind::Codex {
-            let text = "Only Codex tells Savrion about saved resets.";
+            let text = "Only Codex tells Jetto about saved resets.";
             return Err(problem(text, None));
         }
         let env = e.accounts.find(of.0, &of.1)?;
@@ -271,7 +271,7 @@ impl Saved {
         }
         let again = open.is_some();
         if self.unread {
-            let text = "Savrion can’t read its notes about an earlier reset, so it uses none, to be sure that it never takes two. You can still use it in Codex itself, with /usage.";
+            let text = "Jetto can’t read its notes about an earlier reset, so it uses none, to be sure that it never takes two. You can still use it in Codex itself, with /usage.";
             return Err(problem(text, None));
         }
         // The one that expires first. Two windows that look get the same key, so together they use one at most.
@@ -384,7 +384,7 @@ impl Saved {
             }
         }
 
-        // Savrion doesn't end between the question and its answer, also when the last window closes now.
+        // Jetto doesn't end between the question and its answer, also when the last window closes now.
         let _busy = crate::engine::job();
         self.keep(&open)?;
         match talk.consume(&key, open.credit.as_deref()).await {
@@ -427,7 +427,7 @@ impl Saved {
                 self.show(e, &of, &before);
                 Err(match old {
                     true => problem(
-                        "This version of Codex can’t use a saved reset. Nothing was used. Update Codex, then start Savrion again.",
+                        "This version of Codex can’t use a saved reset. Nothing was used. Update Codex, then start Jetto again.",
                         Some(words),
                     ),
                     false => problem("Codex refused, so nothing was used.", Some(words)),

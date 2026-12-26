@@ -4,7 +4,7 @@
       <assemblyIdentity type="win32" name="Microsoft.Windows.Common-Controls" version="6.0.0.0" processorArchitecture="*" publicKeyToken="6595b64144ccf1df" language="*" />
     </dependentAssembly>
   </dependency>
-  <!-- Windows 10 and 11. Without this Windows treats Savrion as a program for Vista, and the see-through area above the
+  <!-- Windows 10 and 11. Without this Windows treats Jetto as a program for Vista, and the see-through area above the
        maximise button, for the snap layouts, can't be made. -->
   <compatibility xmlns="urn:schemas-microsoft-com:compatibility.v1">
     <application>

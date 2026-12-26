@@ -46,10 +46,10 @@ test('mode uses a distinct Command chord, never Option typing or physical Contro
 })
 
 test('startup wording makes no platform or tray promise for unsupported systems', () => {
-  for (const platform of ['MacIntel', 'Linux x86_64', '']) assert.equal(startupLabel(platform), 'Start Savrion when you sign in')
-  assert.equal(startupLabel('Win32'), 'Start Savrion with Windows')
+  for (const platform of ['MacIntel', 'Linux x86_64', '']) assert.equal(startupLabel(platform), 'Start Jetto when you sign in')
+  assert.equal(startupLabel('Win32'), 'Start Jetto with Windows')
   for (const name of ['startup.tsx','set-general.tsx','settings.tsx']) {
-    assert.doesNotMatch(source(name),/Start Savrion with Windows/)
+    assert.doesNotMatch(source(name),/Start Jetto with Windows/)
     assert.match(source(name),/startupLabel\(\)/)
   }
   assert.match(source('set-general.tsx'),/on === null \|\| on === undefined \? null/)

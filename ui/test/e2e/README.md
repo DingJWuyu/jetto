@@ -1,18 +1,18 @@
 # End-to-end flows
 
-These drive the real window (`savrion.exe`) and the real engine (`savrion-engine.exe`), with the pretend agents and no AI usage. Every flow gets a fresh temporary `SAVRION_DATA` and its own copy of the programs. The window stays off screen (`SAVRION_POS=-6000,60`). Native dialogs are written to `outside.txt` and never shown. The tests talk to the page over the WebView2 debugging port (`ui/test/window/kit.mjs`).
+These drive the real window (`jetto.exe`) and the real engine (`jetto-engine.exe`), with the pretend agents and no AI usage. Every flow gets a fresh temporary `JETTO_DATA` and its own copy of the programs. The window stays off screen (`JETTO_POS=-6000,60`). Native dialogs are written to `outside.txt` and never shown. The tests talk to the page over the WebView2 debugging port (`ui/test/window/kit.mjs`).
 
 ## Run
 
 ```
 npm --prefix ui run build
-cargo build --release -p engine -p savrion
+cargo build --release -p engine -p jetto
 cargo build --release -p agents --example pretend-acp
 node ui/test/e2e/run.mjs target/release                 # all flows
 node ui/test/e2e/run.mjs target/release merge stop      # flows whose name contains one of these words
 ```
 
-`pretend-acp.exe` is looked for next to `savrion.exe` and in its `examples` folder. You need Python with `psutil` and `Pillow` (`ui/test/window/look.py`) and Git.
+`pretend-acp.exe` is looked for next to `jetto.exe` and in its `examples` folder. You need Python with `psutil` and `Pillow` (`ui/test/window/look.py`) and Git.
 
 Every flow has its own time limit (`limit`, else 5 minutes). A failed one leaves `ui/test/e2e/out/<flow>.png` and `<flow>.txt`, and the logs of the window and the engine (`<flow>.window.txt`, `.engine.log`, `.outside.txt`). The picture is the off-screen window, taken with `PrintWindow`; the text is what the page said. Set `E2E_OUT` to put them elsewhere.
 
@@ -27,11 +27,11 @@ Every flow has its own time limit (`limit`, else 5 minutes). A failed one leaves
 | `stays.mjs` | the box, its buttons and the sidebar stay | From Enter on a first message to the first word, without a folder and in a project, every frame has the message box, its buttons, the sidebar and the buttons of the window. Away for more than 100 ms is red, with a picture of that moment. |
 | `asks.mjs` | approval under Ask me | The command is allowed once and runs. Later changes are declined, and the file stays as it was. |
 | | ACP agent that refuses an asking mode | `pretend-acp --stubborn` refuses every mode switch. Under Ask me the task fails with that reason, the message stays queued and nothing runs; under Full access it answers. |
-| `recovery.mjs` | recovery after the engine is killed | Killed while the agent works: a new engine notes the stop and the card offers Continue. Killed while a message is on its way (the engine is suspended first): the card says it couldn't send because Savrion restarted, and Retry sends it exactly once. |
+| `recovery.mjs` | recovery after the engine is killed | Killed while the agent works: a new engine notes the stop and the card offers Continue. Killed while a message is on its way (the engine is suspended first): the card says it couldn't send because Jetto restarted, and Retry sends it exactly once. |
 | | data of 0.1.0 is backed up | A real chat, then `format.json` is set back to `{"format":1,"by":"0.1.0"}` while the window is held. The restarted engine makes `data-backup-…` with `backup.json`, raises the format to 2, and the chat is still there. |
 | `review.mjs` | review: comment, then Send back | A task in its own copy. A comment on a changed line reaches the agent with the line and its code, and the agent acts on it. |
 | | merge, then undo | Undo during the 10 seconds before a merge leaves the repository alone. Merge now commits the change. |
-| `autos.mjs` | automation fires | An automation made in the window, with the engine's pretend clock (`SAVRION_FAKE_CLOCK`) moved past 08:00. It starts one task, which finishes, and the run is kept. |
+| `autos.mjs` | automation fires | An automation made in the window, with the engine's pretend clock (`JETTO_FAKE_CLOCK`) moved past 08:00. It starts one task, which finishes, and the run is kept. |
 
 ### On Mac and Linux too
 
@@ -62,20 +62,20 @@ These run with `--only`. On Mac and Linux they refuse to run anywhere else, beca
 | | quitting at once keeps the draft | Mac: what Quit in the Dock sends. Linux: an ordinary start, where closing the last window without a tray quits. |
 | | Quit in the Dock asks when an agent works | Mac only. The window stays, and quits when the agent is done. |
 | | a data folder that others can write in says why | |
-| `mac-linux-engine.mjs` | programs of the user's own shell are found | Mac and Linux. Savrion starts with the short PATH of the Dock, and a home folder whose shell settings add a folder. The agent's command stands only there. |
+| `mac-linux-engine.mjs` | programs of the user's own shell are found | Mac and Linux. Jetto starts with the short PATH of the Dock, and a home folder whose shell settings add a folder. The agent's command stands only there. |
 | | a shell that never ends doesn't hold up the window | The same with settings that hang. |
 | | awake while an agent works | A Mac: `pmset` lists it during the turn and not after. Linux: a pretend `systemd-inhibit` writes it down. |
-| `update.mjs` | an update keeps chats, settings and drafts | The programs of 0.1.1 make them, and those of this version find them. `SAVRION_OLD` names the folder with the old ones. |
+| `update.mjs` | an update keeps chats, settings and drafts | The programs of 0.1.1 make them, and those of this version find them. `JETTO_OLD` names the folder with the old ones. |
 
 | `mac-linux-page.mjs` | the page in WebKit | Mac and Linux only. The box grows with ten lines and becomes small again; buttons can't be selected and an answer can; no text says Ctrl on a Mac or Explorer anywhere; a right click in a chat opens our menu, once. |
 | | the menu of a text box | A right click in the box opens no menu of the page. On Linux WebKit's own one is on the picture of the screen. |
 
-They need `pretend-services` and `pretend-dictation` next to `savrion`. How the page is driven: WebView2's debugging port on Windows, `WebKitWebDriver` on Linux, and on a Mac a small library that is loaded into our own copy of the program (`ui/test/window/mac-drive.m`), because WKWebView has nothing for it. Both give the window the focus first. When a Mac doesn't, the test tells the page that it has it and says so. On a Mac clicks and keys are events in the page and not those of the system, and what a page keeps stands in a store of its own for each flow. `things.test.mjs` tries the drivers and the tools without a window.
+They need `pretend-services` and `pretend-dictation` next to `jetto`. How the page is driven: WebView2's debugging port on Windows, `WebKitWebDriver` on Linux, and on a Mac a small library that is loaded into our own copy of the program (`ui/test/window/mac-drive.m`), because WKWebView has nothing for it. Both give the window the focus first. When a Mac doesn't, the test tells the page that it has it and says so. On a Mac clicks and keys are events in the page and not those of the system, and what a page keeps stands in a store of its own for each flow. `things.test.mjs` tries the drivers and the tools without a window.
 
-Not covered: one message to two agents at once. Savrion has no such feature on 21 December 2026 (`task.start` takes one agent), so "two agents at once" runs two tasks side by side instead.
+Not covered: one message to two agents at once. Jetto has no such feature on 21 December 2026 (`task.start` takes one agent), so "two agents at once" runs two tasks side by side instead.
 
 ## Rules for new flows
 
-- Use only what the test started: processes by their id (`w.engines()`, `w.pid`), never by name. Leave the user's Savrion, `%LOCALAPPDATA%\Savrion`, `~/.claude` and `~/.codex` alone.
+- Use only what the test started: processes by their id (`w.engines()`, `w.pid`), never by name. Leave the user's Jetto, `%LOCALAPPDATA%\Jetto`, `~/.claude` and `~/.codex` alone.
 - Nothing may appear on the screen. Folder pickers are native dialogs, so flows add projects with the engine's `project.add` command (`t.folder`).
 - Wait for something (`t.until` on the page, `t.wait` on the disk) rather than for a time. A card ignores clicks for 600 ms after it appears.

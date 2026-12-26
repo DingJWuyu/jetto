@@ -322,12 +322,12 @@ pub(super) fn crashed(detail: String) -> Problem {
     } else if has("unknown configuration field") || has("Unknown feature flag") {
         (
             ProblemKind::Other,
-            "This version of Codex doesn't work with Savrion yet. Look for a new version of Savrion.",
+            "This version of Codex doesn't work with Jetto yet. Look for a new version of Jetto.",
         )
     } else if has("unexpected argument") || has("unrecognized subcommand") {
         (
             ProblemKind::AgentOld,
-            "This version of Codex is too old for Savrion. Update Codex.",
+            "This version of Codex is too old for Jetto. Update Codex.",
         )
     } else if has("failed to initialize sqlite") {
         (

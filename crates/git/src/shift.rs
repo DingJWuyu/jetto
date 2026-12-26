@@ -62,7 +62,7 @@ impl Git {
     /// changes nothing.
     pub fn give(&self, task: &Id, files: Vec<Put>, look: bool) -> Result<Vec<LeftAlone>, Problem> {
         let t = self.task(task)?;
-        let failed = |e: io::Error| other("Savrion can't write in the copy of this task.", e);
+        let failed = |e: io::Error| other("Jetto can't write in the copy of this task.", e);
         let (mut goals, mut left) = (vec![], vec![]);
         for f in files {
             let mut no = |why: &str| left.push(LeftAlone { path: f.path.clone(), why: why.into() });
@@ -140,7 +140,7 @@ impl Git {
         }
         let names = ["mix.on", "mix.base", "mix.to"].map(|n| dir.join(n));
         for (path, b) in names.iter().zip([on, base, to]) {
-            fs::write(path, b).map_err(|e| other("Savrion can't save in its own folder.", e))?;
+            fs::write(path, b).map_err(|e| other("Jetto can't save in its own folder.", e))?;
         }
         let out = self.git.own(dir).args(["merge-file", "-p", "-q"]).args(&names).run()?;
         names.iter().for_each(|n| drop(fs::remove_file(n)));

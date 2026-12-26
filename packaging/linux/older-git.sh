@@ -1,5 +1,5 @@
 #!/bin/bash
-# Tests Savrion with the Git that a Linux distribution ships, in a container of it. Only on a machine of GitHub.
+# Tests Jetto with the Git that a Linux distribution ships, in a container of it. Only on a machine of GitHub.
 #   bash packaging/linux/older-git.sh [ubuntu:24.04]
 # Containers of one image: "own" has the distribution's Git with its updates, "new" the newest Git (the PPA of Git), "first"
 # the Git from before the security update of May 2024, and "half" the official 2.45.0, which came just before that update.
@@ -11,7 +11,7 @@ cd "$(dirname "$0")/../.."
 image=${1:-ubuntu:24.04}
 case "$image" in
   ubuntu:24.04) first=1:2.43.0-1ubuntu7 ;;
-  *) echo "Savrion doesn't work with the Git of $image yet." >&2; exit 1 ;;
+  *) echo "Jetto doesn't work with the Git of $image yet." >&2; exit 1 ;;
 esac
 top=$PWD; out=$top/out/older-git; mkdir -p "$out"
 work=$(mktemp -d "$RUNNER_TEMP/older-git.XXXXXXXX")
@@ -58,7 +58,7 @@ inside() {
     --volume "$node:$node:ro" --workdir "$top" --env HOME=/home/tester --env "CARGO_HOME=$cargo" \
     --env "RUSTUP_HOME=$rustup" --env "CARGO_TARGET_DIR=$top/target/older-git" --env CARGO_INCREMENTAL=0 --env LANG=C.UTF-8 \
     --env "PATH=$cargo/bin:$node/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" \
-    --env "SAVRION_SAME=$out/same-$which.txt" \
+    --env "JETTO_SAME=$out/same-$which.txt" \
     "older-git-$which" bash -c "$*" > "$out/$log.log" 2>&1
 }
 crates='-p git -p agents -p engine'
@@ -81,7 +81,7 @@ part own stays 'the Git of the distribution stays offline when asked' \
   'cargo test --locked -p git --lib run::tests && cargo test --locked -p git --test offline'
 for which in first half; do
   part "$which" "refused-$which" "the Git without the whole update ($which) is refused, and says why" \
-    'SAVRION_TEST_OLD_GIT=1 cargo test --locked -p git --lib run::tests'
+    'JETTO_TEST_OLD_GIT=1 cargo test --locked -p git --lib run::tests'
 done
 part own between 'copying between two folders reads only the folder that was asked for (own)' 'cargo test --locked -p git --test between'
 part new between-new 'copying between two folders reads only the folder that was asked for (new)' 'cargo test --locked -p git --test between'
@@ -137,7 +137,7 @@ git checkout -- "$run"
 
 without "$run" 's/\["pack-objects", "--stdout", "-q"\]/["cat-file", "--batch-check"]/; s/^        0 => None,$/        0 => Some(true),/'
 red half easy 'the question through a command that goes around the first form' \
-  'SAVRION_TEST_OLD_GIT=1 cargo test --locked -p git --lib run::tests' run::tests::git_itself_is_asked_if_it_stays_offline
+  'JETTO_TEST_OLD_GIT=1 cargo test --locked -p git --lib run::tests' run::tests::git_itself_is_asked_if_it_stays_offline
 git checkout -- "$run"
 
 between='cargo test --locked --no-fail-fast -p git --test between'

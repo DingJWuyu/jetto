@@ -1,5 +1,5 @@
 // Pictures of the Plugins screen in every state, dark and light, at 1366 by 820 and 900 wide. Headless, from the demo.
-// SAVRION_DEMO=<demo build> node test/plugins-looks.mjs <folder>
+// JETTO_DEMO=<demo build> node test/plugins-looks.mjs <folder>
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { until, wait, withEdge } from './edge.mjs'

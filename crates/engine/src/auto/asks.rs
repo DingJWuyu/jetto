@@ -342,7 +342,7 @@ impl Auto {
         if causes.iter().any(|c| c.chain >= CIRCLE) {
             k.starts_here(self.clock.now());
             let text = "Run after run came from something that was made in your name while an automation worked. That looks \
-                        like a circle, so Savrion switched it off";
+                        like a circle, so Jetto switched it off";
             (k.a.on, k.a.paused) = (false, Some(text.into()));
         } else {
             k.queue.extend(causes);

@@ -171,7 +171,7 @@ impl Pulls {
     pub fn open(data: &Path, fake: bool) -> Pulls {
         let dir = data.join("github");
         // With --fake the user's real `gh` is never started, also not when the pretend one is missing.
-        let gh = match (fake, std::env::var_os("SAVRION_GH")) {
+        let gh = match (fake, std::env::var_os("JETTO_GH")) {
             (false, _) => Gh::new(data),
             (true, exe) => Gh::only(exe.map(PathBuf::from), data),
         };

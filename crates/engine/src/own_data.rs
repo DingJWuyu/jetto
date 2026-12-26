@@ -1,4 +1,4 @@
-//! Agents don't change what Savrion keeps for itself: its settings, the lists of what may run without a question, and the
+//! Agents don't change what Jetto keeps for itself: its settings, the lists of what may run without a question, and the
 //! chats. No setting allows it, also not Full access: with one line in a file there an agent could give itself permission.
 //!
 //! This is not a wall. An edit is judged by where the file really is, however its path is written, and one that can't be
@@ -9,10 +9,10 @@
 use protocol::{AgentKind, Spot, SpotKind, Step, StepKind};
 use std::path::{Path, PathBuf};
 
-pub const WHY: &str = "This is where Savrion keeps its own settings and chats. Agents can't change anything there, whatever the \
-    user chose. If it's really needed, tell the user which setting to change in Savrion.";
+pub const WHY: &str = "This is where Jetto keeps its own settings and chats. Agents can't change anything there, whatever the \
+    user chose. If it's really needed, tell the user which setting to change in Jetto.";
 
-const UNSURE: &str = "Savrion can't work out where this file really is, so it could be one of Savrion's own. Give the ordinary path of the \
+const UNSURE: &str = "Jetto can't work out where this file really is, so it could be one of Jetto's own. Give the ordinary path of the \
     file, such as C:\\Users\\you\\project\\file.txt.";
 
 /// These are for agents: the copies of tasks, folders of chats without a project, files that the user gave, and what an
@@ -460,7 +460,7 @@ fn says_it(data: &Path, text: &str) -> bool {
 }
 
 fn says(whole: &str, text: &str) -> bool {
-    // Such as `$env:LOCALAPPDATA\Savrion` and `~/AppData/Local/Savrion`: the last two names, and what stands for the first.
+    // Such as `$env:LOCALAPPDATA\Jetto` and `~/AppData/Local/Jetto`: the last two names, and what stands for the first.
     let mut last = whole.rsplit('/');
     let (name, above) = (last.next().unwrap_or_default(), last.next());
     let mut ways = vec![whole.to_string()];
@@ -487,7 +487,7 @@ fn says(whole: &str, text: &str) -> bool {
             let rest = &text[i + way.len()..];
             match rest.strip_prefix('/') {
                 Some(rest) => ours(rest),
-                // `Savrion2` is another folder.
+                // `Jetto2` is another folder.
                 None => !rest.starts_with(|c: char| c.is_alphanumeric() || "-_.".contains(c)),
             }
         })
@@ -513,7 +513,7 @@ mod tests {
     #[test]
     fn an_edit_of_our_own_files_is_refused_and_work_goes_on() {
         let tmp = tempfile::tempdir().unwrap();
-        let data = tmp.path().join("Local").join("Savrion");
+        let data = tmp.path().join("Local").join("Jetto");
         let copy = data.join("copies").join("t");
         std::fs::create_dir_all(&copy).unwrap();
         std::fs::write(data.join("allowed.json"), "[]").unwrap();
@@ -543,7 +543,7 @@ mod tests {
             at("chats made/x/index.html"),
             at("accounts/a/memory/note.md"),
             tmp.path()
-                .join("Local/Savrion2/a.json")
+                .join("Local/Jetto2/a.json")
                 .to_string_lossy()
                 .into_owned(),
         ] {
@@ -555,7 +555,7 @@ mod tests {
     #[test]
     fn another_way_to_write_the_path_doesnt_hide_our_files() {
         let tmp = tempfile::tempdir().unwrap();
-        let data = tmp.path().join("Local").join("Savrion");
+        let data = tmp.path().join("Local").join("Jetto");
         let copy = data.join("copies").join("t");
         std::fs::create_dir_all(&copy).unwrap();
         std::fs::write(data.join("again.json"), "{}").unwrap();
@@ -626,7 +626,7 @@ mod tests {
         let data = tmp
             .path()
             .join("A long name for a folder")
-            .join("Savrion's own");
+            .join("Jetto's own");
         std::fs::create_dir_all(&data).unwrap();
         let wide: Vec<u16> = data.as_os_str().encode_wide().chain([0]).collect();
         let mut short = vec![0u16; 1024];
@@ -645,7 +645,7 @@ mod tests {
     #[test]
     fn a_share_of_another_computer_is_left_alone_and_one_nobody_knows_is_refused() {
         let tmp = tempfile::tempdir().unwrap();
-        let data = tmp.path().join("Savrion");
+        let data = tmp.path().join("Jetto");
         let copy = PathBuf::from(r"\\odd\work\project");
         let ours = |copy: &Path, file: &str| {
             is_ours(&data, copy, file, &|pc| match pc {
@@ -671,7 +671,7 @@ mod tests {
     #[test]
     fn a_link_to_a_file_that_isnt_there_yet_is_refused() {
         let tmp = tempfile::tempdir().unwrap();
-        let data = tmp.path().join("Savrion");
+        let data = tmp.path().join("Jetto");
         let copy = data.join("copies").join("t");
         std::fs::create_dir_all(&copy).unwrap();
         let (to, link) = (data.join("later.json"), copy.join("notes.json"));
@@ -698,7 +698,7 @@ mod tests {
     #[test]
     fn a_command_that_names_our_folder_is_refused_unless_it_only_reads() {
         let tmp = tempfile::tempdir().unwrap();
-        let data = tmp.path().join("Local").join("Savrion");
+        let data = tmp.path().join("Local").join("Jetto");
         let copy = data.join("copies").join("t");
         let run = |line: &str| {
             let step = step(StepKind::Command, line);
@@ -715,13 +715,13 @@ mod tests {
         assert!(!run("npm test"));
         #[cfg(windows)]
         for line in [
-            r"Set-Content $env:LOCALAPPDATA\Savrion\again.json '{}'",
-            r"echo {} > %LOCALAPPDATA%\Savrion\allowed.json",
-            "echo {} > ~/AppData/Local/Savrion/allowed.json",
-            r"Set-Content \\localhost\C$\Users\sam\AppData\Local\Savrion\again.json '{}'",
+            r"Set-Content $env:LOCALAPPDATA\Jetto\again.json '{}'",
+            r"echo {} > %LOCALAPPDATA%\Jetto\allowed.json",
+            "echo {} > ~/AppData/Local/Jetto/allowed.json",
+            r"Set-Content \\localhost\C$\Users\sam\AppData\Local\Jetto\again.json '{}'",
             r#"echo {} > "%LOCALAPPDATA%"\Sav""rion\allowed.json"#,
             r"echo {} > %LOCALAPPDATA%\Sav^rion\allowed.json",
-            r#"python -c "open('C:\\Users\\sam\\AppData\\Local\\Savrion\\allowed.json','w')""#,
+            r#"python -c "open('C:\\Users\\sam\\AppData\\Local\\Jetto\\allowed.json','w')""#,
         ] {
             assert!(run(line), "{line}");
         }
@@ -743,7 +743,7 @@ mod tests {
     #[test]
     fn a_command_that_climbs_out_of_its_copy_to_our_files_is_refused() {
         let tmp = tempfile::tempdir().unwrap();
-        let data = tmp.path().join("Savrion");
+        let data = tmp.path().join("Jetto");
         let copy = data.join("copies").join("t");
         std::fs::create_dir_all(copy.join("chats")).unwrap();
         std::fs::create_dir_all(data.join("chats")).unwrap();
@@ -760,7 +760,7 @@ mod tests {
             "cd src && cp mine.json ../../../allowed.json",
             "cd ../.. && echo '[]' > allowed.json",
             "rm $PWD/../../index.db",
-            "rm ../../../Savrion/index.db",
+            "rm ../../../Jetto/index.db",
         ] {
             assert!(run(line), "{line}");
         }
@@ -785,7 +785,7 @@ mod tests {
     fn a_command_can_name_the_folder_behind_a_link() {
         let tmp = tempfile::tempdir().unwrap();
         let top = std::fs::canonicalize(tmp.path()).unwrap();
-        let (real, link) = (top.join("kept"), top.join("Savrion"));
+        let (real, link) = (top.join("kept"), top.join("Jetto"));
         std::fs::create_dir(&real).unwrap();
         std::os::unix::fs::symlink(&real, &link).unwrap();
         for folder in [&real, &link] {
@@ -802,7 +802,7 @@ mod tests {
         std::fs::remove_dir(&real).unwrap();
         let above = top.file_name().unwrap().to_string_lossy();
         let line = |name: &str| format!("echo x > /elsewhere/{above}/{name}/allowed.json");
-        assert!(names_it(&link, &line("Savrion")));
+        assert!(names_it(&link, &line("Jetto")));
         assert!(!names_it(&link, &line("other")));
     }
 
@@ -810,7 +810,7 @@ mod tests {
     #[test]
     fn a_linux_on_this_computer_reaches_our_files_no_other_way() {
         let tmp = tempfile::tempdir().unwrap();
-        let data = tmp.path().join("Savrion");
+        let data = tmp.path().join("Jetto");
         std::fs::create_dir_all(&data).unwrap();
         let whole = std::fs::canonicalize(&data).unwrap();
         let whole = plain(whole.to_string_lossy().trim_start_matches(r"\\?\"));
@@ -831,7 +831,7 @@ mod tests {
         assert_eq!(why(wsl, "/home/me/a", StepKind::Edit, &file), Some(WHY));
         let near = format!("/mnt/{drive}/{}", rest.rsplit_once('/').unwrap().0);
         let edit = |file| why(wsl, &near, StepKind::Edit, file);
-        assert_eq!(edit("Savrion/allowed.json"), Some(WHY));
+        assert_eq!(edit("Jetto/allowed.json"), Some(WHY));
         assert_eq!(edit("src/a.rs"), None);
         let line = format!("echo x > {file}");
         assert_eq!(why(wsl, "/home/me/a", StepKind::Command, &line), Some(WHY));

@@ -26,7 +26,7 @@ export function found(changed: string[], text: string, first: string[], limit: n
 }
 export const skillsOf = (project: string): SkillList[] => [
   { project, agent: 'claude', skills: [{ name: 'release-notes', about: 'Writes what changed since the last version, in words a customer understands.' }, { name: 'db-migrate', about: 'Makes a migration for the database and tries it on a copy first.' }, { name: 'say "hi"', about: '' },
-    // Claude's own commands, as it lists them: Savrion's own items stand for some of them.
+    // Claude's own commands, as it lists them: Jetto's own items stand for some of them.
     { name: '/init', about: 'Write a CLAUDE.md file with what to know about this project' }, { name: '/goal', about: 'Set a goal Claude checks before stopping' }, { name: '/compact', about: 'Clear the chat but keep a summary' }, { name: '/security-review', about: 'Look for security problems in the changes' }] },
   { project, agent: 'codex', skills: [{ name: 'release-notes', about: 'Writes what changed since the last version.' }] },
 ]

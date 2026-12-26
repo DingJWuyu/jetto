@@ -85,11 +85,8 @@ pub fn question(id: Id, step: Step, place: Place, asked: Time) -> Question {
             "Change a file outside the task's copy?",
             "This changes your own file at once.",
         ),
-        (Edit, Place::Unknown) => (
-            "Change this file?",
-            "Savrion can't tell where this file is.",
-        ),
-        (Read, Place::Unknown) => ("Read this?", "Savrion can't tell where this is."),
+        (Edit, Place::Unknown) => ("Change this file?", "Jetto can't tell where this file is."),
+        (Read, Place::Unknown) => ("Read this?", "Jetto can't tell where this is."),
         (Read, _) => (
             "Read something outside the task's copy?",
             "The agent and its company then see what is in it.",
@@ -98,11 +95,11 @@ pub fn question(id: Id, step: Step, place: Place, asked: Time) -> Question {
             "Open this website?",
             "The address can carry text from your project to that site.",
         ),
-        (Tool, _) => ("Use this tool?", "Savrion can't see what it does."),
+        (Tool, _) => ("Use this tool?", "Jetto can't see what it does."),
         (Picture, _) => ("Make a picture?", "This uses your plan."),
         (Page, Place::Outside) => (
             "Read what is in your terminal?",
-            "The agent and its company then see the last lines of the terminals you opened in this chat. Savrion takes out the \
+            "The agent and its company then see the last lines of the terminals you opened in this chat. Jetto takes out the \
              values of your .env files, and can miss other keys.",
         ),
         (Make, _) => (
@@ -113,7 +110,7 @@ pub fn question(id: Id, step: Step, place: Place, asked: Time) -> Question {
             "Use the page in the browser tab?",
             "Only pages of this computer. The agent and its company then see what is on it.",
         ),
-        (Plan, _) => ("Take this step?", "Savrion can't see what it does."),
+        (Plan, _) => ("Take this step?", "Jetto can't see what it does."),
     };
     let answer = |id: &str, label: &str| Answer {
         id: id.into(),
@@ -474,7 +471,7 @@ mod tests {
         use tokio::net::windows::named_pipe::ServerOptions;
         let tmp = tempfile::tempdir().unwrap();
         let top = tmp.path();
-        let name = format!("savrion-rules-{}", std::process::id());
+        let name = format!("jetto-rules-{}", std::process::id());
         let server = ServerOptions::new()
             .reject_remote_clients(false)
             .create(format!(r"\\.\pipe\{name}"))

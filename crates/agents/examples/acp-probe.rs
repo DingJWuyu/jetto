@@ -1,6 +1,6 @@
-//! Tries real agents the way Savrion does, without signing in: `cargo run -p agents --example acp-probe -- <agent>...`
+//! Tries real agents the way Jetto does, without signing in: `cargo run -p agents --example acp-probe -- <agent>...`
 //!
-//! An agent is the id of one that Savrion knows (`gemini`, `copilot`, ...), `opencode`, `claude` or `codex` (their own
+//! An agent is the id of one that Jetto knows (`gemini`, `copilot`, ...), `opencode`, `claude` or `codex` (their own
 //! connection), or `name=command` for any other ACP command. For each it finds the program as the app does, starts it
 //! with the exact command, says hello, lists modes and models when they come without signing in, asks for a new chat
 //! and keeps the exact answer when that needs a sign-in, and ends it. One line of JSON for each agent. Exits with 1
@@ -55,7 +55,7 @@ async fn one(name: &str) -> Value {
     } else if let Some(k) = known::ALL.iter().find(|k| k.id == name) {
         (own(k.id, &k.command()), Some(k.command()))
     } else {
-        return json!({ "agent": name, "ok": false, "notes": "Savrion doesn't know this agent." });
+        return json!({ "agent": name, "ok": false, "notes": "Jetto doesn't know this agent." });
     };
     let label = name.split_once('=').map_or(name, |(id, _)| id);
     let mut line = json!({ "agent": label, "command": command });
@@ -71,10 +71,10 @@ async fn one(name: &str) -> Value {
         None => Value::Null,
     };
 
-    // (b) to (f), with Savrion's own check, as the window does it the first time.
+    // (b) to (f), with Jetto's own check, as the window does it the first time.
     let info = check_acp(unasked(kind, command.clone(), true), true).await;
     line["detected"] = json!(info.found);
-    line["savrion"] = summary(&info);
+    line["jetto"] = summary(&info);
 
     // The same start again, to keep each answer word for word.
     match probe_acp(kind).await {
@@ -86,7 +86,7 @@ async fn one(name: &str) -> Value {
             }
         }
     }
-    // Savrion itself judges whether the answer to a new chat means "sign in first".
+    // Jetto itself judges whether the answer to a new chat means "sign in first".
     if info.signed_in == Some(false) {
         line["session"]["signIn"] = json!(true);
     }
@@ -113,7 +113,7 @@ fn own(id: &str, command: &str) -> AgentKind {
 async fn native(name: &str, kind: AgentKind) -> Value {
     let info = check_one(kind, &[]).await;
     let ok = info.found && info.version.is_some();
-    json!({ "agent": name, "detected": info.found, "savrion": summary(&info), "ok": ok })
+    json!({ "agent": name, "detected": info.found, "jetto": summary(&info), "ok": ok })
 }
 
 fn summary(info: &AgentInfo) -> Value {

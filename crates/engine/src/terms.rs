@@ -126,10 +126,10 @@ impl Terms {
             // Otherwise cmd looks for a program in the copy first, where an agent could have put one.
             ("NoDefaultCurrentDirectoryInExePath", "1"),
             ("COLORTERM", "truecolor"),
-            ("TERM_PROGRAM", "Savrion"),
+            ("TERM_PROGRAM", "Jetto"),
         ];
         env.extend(own.map(|(k, v)| (k.into(), v.into())));
-        let wanted = match std::env::var("SAVRION_SHELL") {
+        let wanted = match std::env::var("JETTO_SHELL") {
             // Its commands work there as they do in a check.
             _ if runs && cfg!(windows) => "cmd".into(),
             Ok(wanted) => wanted,
@@ -142,7 +142,7 @@ impl Terms {
                 task::hide_env(&hider, project, &chat)?;
             }
             pty::open(&copy, &env, (cols, rows), &wanted).map_err(|e| {
-                let text = agents::or_too_long("Savrion can't start a terminal.", &copy);
+                let text = agents::or_too_long("Jetto can't start a terminal.", &copy);
                 problem(&text, Some(e.to_string()))
             })
         })
@@ -166,7 +166,7 @@ impl Terms {
         (cols, rows): (u16, u16),
         tells: UnboundedSender<Heard>,
     ) -> Result<TermInfo, Problem> {
-        let own = [("COLORTERM", "truecolor"), ("TERM_PROGRAM", "Savrion")];
+        let own = [("COLORTERM", "truecolor"), ("TERM_PROGRAM", "Jetto")];
         what.env.extend(own.map(|(k, v)| (k.into(), v.into())));
         let size = (cols.clamp(1, pty::MOST), rows.clamp(1, pty::MOST));
         let opened = blocking(move || {

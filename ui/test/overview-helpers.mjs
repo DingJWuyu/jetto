@@ -1,4 +1,4 @@
-// Standalone. Set SAVRION_DEMO to an existing private demo build.
+// Standalone. Set JETTO_DEMO to an existing private demo build.
 // Check the browser's accessibility tree, including descriptions referenced
 // from elsewhere in the row. The visible title must remain the button name.
 import assert from 'node:assert/strict'

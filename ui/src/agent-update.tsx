@@ -9,7 +9,7 @@ import { agentName, ask, Signal, useSignal } from './store'
 import type { AgentInfo, AgentKind, Problem } from './types'
 import { say } from './ui'
 
-/// A program of an agent that is too old: the command that updates it, which Savrion can run for you. Only after you read it
+/// A program of an agent that is too old: the command that updates it, which Jetto can run for you. Only after you read it
 /// and clicked. It goes on when you close the window with it, and then a message says how it went.
 
 type Went = { why: string; said: string }
@@ -25,7 +25,7 @@ const NEWEST: Partial<Record<AgentKind, { version: number[]; model: string; is: 
   claude: { version: [2, 1, 354], model: 'Opus 5.6', is: /\bOpus (\d+(?:\.\d+)?)/i, than: 5.6 },
   codex: { version: [0, 177, 3], model: 'GPT-6.3 Astra', is: /\bGPT-(\d+(?:\.\d+)?)/i, than: 6.3 },
 }
-/// Null: it has the newest that Savrion knows of, or it is newer, so then the choice is its own.
+/// Null: it has the newest that Jetto knows of, or it is newer, so then the choice is its own.
 export function behind(a: Pick<AgentInfo, 'kind' | 'version' | 'models' | 'old'>): string | null {
   const n = NEWEST[a.kind], v = a.version?.split(/[-+]/)[0].split('.').map(Number)
   // One through OpenRouter says nothing about the program.
@@ -34,7 +34,7 @@ export function behind(a: Pick<AgentInfo, 'kind' | 'version' | 'models' | 'old'>
   const at = n.version.findIndex((x, i) => x !== v[i])
   if (at < 0 || v[at] > n.version[at]) return null
   if (own.some((m) => Number(n.is.exec(m.name)?.[1] ?? 0) >= n.than)) return null
-  return `Savrion uses the ${name(a.kind)} of your terminal. That one is ${a.version}, from before ${n.model}.`
+  return `Jetto uses the ${name(a.kind)} of your terminal. That one is ${a.version}, from before ${n.model}.`
 }
 let shut: (() => void) | null = null
 /// The same question from a menu, which stays open under it. One at a time.
@@ -97,7 +97,7 @@ function Question({ a, then, close }: { a: AgentInfo; then?: () => void; close: 
         <div className="acts"><B k="pri" onClick={close}>Close</B><B k="gho" icon="stop" title={`Stopping halfway can leave ${who} broken until you install it again`} onClick={() => void ask({ cmd: 'agent.update.stop', args: {} }).catch(() => {})}>Stop it</B></div></>
       : is ? <><p>{shown(is.why)}</p>{is.said && <pre className="up-s" tabIndex={0} aria-label="What the command said"><Linked text={shown(is.said)} /></pre>}
         <div className="acts"><B k="pri" onClick={() => void update(a, then)}>Try again</B><B icon="copy" onClick={() => copy(line(a)!)}>Copy the command</B><B k="gho" onClick={close}>Close</B></div></>
-      : <><p>Savrion runs this command for you, as if you typed it in a terminal:</p><pre><code>{line(a)}</code></pre>
+      : <><p>Jetto runs this command for you, as if you typed it in a terminal:</p><pre><code>{line(a)}</code></pre>
         <p>It gets the new version from the internet, and {who} changes everywhere on this computer. New messages to {who} wait until it’s done. This doesn’t use your plan.</p>
         <div className="acts"><B k="pri" onClick={() => void update(a, then)}>Update {who}</B><B icon="copy" onClick={() => copy(line(a)!)}>Copy the command</B><B k="gho" onClick={close}>Cancel</B></div></>}
   </Dialog>

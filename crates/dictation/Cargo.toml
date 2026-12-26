@@ -6,7 +6,7 @@ license.workspace = true
 
 # Only with `--features speech`: a program without it would show the microphone and then hear nothing.
 [[bin]]
-name = "savrion-dictation"
+name = "jetto-dictation"
 path = "src/main.rs"
 required-features = ["speech"]
 

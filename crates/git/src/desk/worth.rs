@@ -250,11 +250,11 @@ impl Git {
             let is = (m.modified().map_or(0, nanos), m.len());
             let why = match table.get(path) {
                 Some(Known { has: Has::Not(why), .. }) => why.words(),
-                Some(k) if (k.time, k.size) != is => "It changed just now, and Savrion hasn't kept that yet.",
+                Some(k) if (k.time, k.size) != is => "It changed just now, and Jetto hasn't kept that yet.",
                 Some(_) => continue,
                 None if online(m) => Why::Online.words(),
                 None if m.len() > BIG => Why::Big.words(),
-                None => "Savrion has no copy of it.",
+                None => "Jetto has no copy of it.",
             };
             gone.push((path.clone(), m.len(), why));
         }

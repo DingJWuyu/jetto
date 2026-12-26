@@ -11,12 +11,12 @@ import { delimiter, join } from 'node:path'
 import { builds, checkout, commit, git, numbered, released, serve, write } from './made-up-release.mjs'
 
 async function day(V, both) {
-const top = mkdtempSync(join(tmpdir(), 'savrion-day-')), at = (...p) => join(top, ...p), site = at('site'), began = Date.now(), WORD = 'a test password only'
+const top = mkdtempSync(join(tmpdir(), 'jetto-day-')), at = (...p) => join(top, ...p), site = at('site'), began = Date.now(), WORD = 'a test password only'
 for (const d of ['site', 'bin', 'github', 'old stick', 'new stick']) mkdirSync(at(d))
 const server = await serve(site), BEFORE = both ? '0.2.0' : '0.1.2'
 const say = (who, what) => console.log(`${((Date.now() - began) / 1000).toFixed(0).padStart(4)} s  ${who.padEnd(12)} ${what}`)
 /// Programs of this checkout, as the owner starts them with a double-click.
-const run = (root, script, args, pick = '') => { const r = spawnSync(process.execPath, [join(root, 'packaging', script), ...args], { encoding: 'utf8', windowsHide: true, input: '', env: { ...process.env, SAVRION_KEY_PASSWORD: WORD, SAVRION_PICK: pick } }); return { good: r.status === 0, said: r.stdout + r.stderr } }
+const run = (root, script, args, pick = '') => { const r = spawnSync(process.execPath, [join(root, 'packaging', script), ...args], { encoding: 'utf8', windowsHide: true, input: '', env: { ...process.env, JETTO_KEY_PASSWORD: WORD, JETTO_PICK: pick } }); return { good: r.status === 0, said: r.stdout + r.stderr } }
 const good = (r) => { assert.ok(r.good, r.said); return r.said }
 
 // ---------- GitHub: only what these commands ask of it. A draft is a folder, and publishing puts it in the site.
@@ -25,7 +25,7 @@ import { cpSync, mkdirSync, readdirSync, readFileSync, writeFileSync, copyFileSy
 import { basename, join } from 'node:path'
 const top = ${JSON.stringify(top)}, a = process.argv.slice(2), of = (n) => { const i = a.indexOf(n); if (i < 0) throw Error('no ' + n); return a[i + 1] }, said = (n) => join(top, 'github', n)
 appendFileSync(said('asked.txt'), a.join(' ') + '\\n')
-if (a.includes('--repo') && of('--repo') !== 'savrion-app/savrion') throw Error('another repository')
+if (a.includes('--repo') && of('--repo') !== 'OWNER/jetto') throw Error('another repository')
 const what = a[0] + ' ' + a[1]
 if (what === 'workflow run') { if (!['release.yml', 'mac-build.yml', 'linux-build.yml'].includes(a[2]) || of('--ref') !== 'main') throw Error(what) }
 else if (what === 'run download') { const from = join(said('runs'), a[2], of('--name')); if (!existsSync(from)) throw Error('no artifact ' + from); cpSync(from, of('--dir'), { recursive: true }) }
@@ -56,9 +56,9 @@ function step(name, where, fill = '') {
 
 try {
   mkdirSync(at('home')); writeFileSync(at('gitconfig'), '[user]\nname = Test\nemail = test@example.invalid\n[core]\nautocrlf = false\n')
-  const made = (dir, tool) => { good(run(tool, 'owner.mjs', ['new-key'], at(dir))); return readFileSync(at(dir, 'savrion-new-update-key-public.txt'), 'utf8').trim() }
+  const made = (dir, tool) => { good(run(tool, 'owner.mjs', ['new-key'], at(dir))); return readFileSync(at(dir, 'jetto-new-update-key-public.txt'), 'utf8').trim() }
   const first = made('old stick', checkout(at('before'), BEFORE, 'ab'.repeat(64)))
-  const root = checkout(at('savrion'), BEFORE, first, server.at); released(site, BEFORE)
+  const root = checkout(at('jetto'), BEFORE, first, server.at); released(site, BEFORE)
   assert.equal(good(run(root, 'release.mjs', ['which'])), `${BEFORE} key\n`)
 
   let fresh; if (both) {
@@ -71,17 +71,17 @@ try {
   const head = git(root, 'rev-parse', 'HEAD'), three = Object.entries(builds(root)); for (const [i, [name, files]] of three.entries()) write(at('github/runs', String(i + 1), name), files)
   assert.ok(three.every(([name]) => name.includes(V) || name.includes(head)))
   step('5', root, 'WINDOWS_RUN=1; MAC_RUN=2; LINUX_RUN=3'); say('coordinator', 'downloaded them')
-  const folder = at('home', `savrion-${V}`), count = (d) => readdirSync(join(folder, d)).length
+  const folder = at('home', `jetto-${V}`), count = (d) => readdirSync(join(folder, d)).length
   writeFileSync(join(folder, 'news.txt'), 'Files beside the chat.\nBranches.\n')
-  assert.ok(step('6', root).includes(`SIGN.cmd signs Savrion ${V} with the ${both ? 'OLD key and the NEW key' : 'key'}.`)); assert.equal(count('sign-in'), 6); say('coordinator', 'made it ready to sign: 6 files')
+  assert.ok(step('6', root).includes(`SIGN.cmd signs Jetto ${V} with the ${both ? 'OLD key and the NEW key' : 'key'}.`)); assert.equal(count('sign-in'), 6); say('coordinator', 'made it ready to sign: 6 files')
 
   // As SIGN.cmd does it. The double-click itself is in test-owner.mjs.
-  const cmd = readFileSync(join(folder, 'SIGN.cmd'), 'utf8'); assert.ok(cmd.includes(`savrion-${V}-code`) && cmd.includes(' sign "%~dp0."'))
-  const signed = good(run(at('home', `savrion-${V}-code`), 'owner.mjs', ['sign', folder], [at('old stick'), ...both ? [at('new stick')] : []].map((d) => join(d, 'savrion-new-update-key.pem')).join('|')))
-  assert.ok(signed.includes(`\nSIGNED. Savrion ${V} is signed for 6 of 6 systems, with ${both ? 'both keys' : 'your key'}.`)); assert.equal(count('signed'), both ? 18 : 12); say('owner', `signed it with ${both ? 'both keys: 18' : 'the first key: 12'} files`)
+  const cmd = readFileSync(join(folder, 'SIGN.cmd'), 'utf8'); assert.ok(cmd.includes(`jetto-${V}-code`) && cmd.includes(' sign "%~dp0."'))
+  const signed = good(run(at('home', `jetto-${V}-code`), 'owner.mjs', ['sign', folder], [at('old stick'), ...both ? [at('new stick')] : []].map((d) => join(d, 'jetto-new-update-key.pem')).join('|')))
+  assert.ok(signed.includes(`\nSIGNED. Jetto ${V} is signed for 6 of 6 systems, with ${both ? 'both keys' : 'your key'}.`)); assert.equal(count('signed'), both ? 18 : 12); say('owner', `signed it with ${both ? 'both keys: 18' : 'the first key: 12'} files`)
 
   const gathered = step('8', root); assert.match(gathered, both ? /READY: upload is right\.\n\s*24\n/ : /READY: upload is right\.\n\s*18\n/); say('coordinator', `gathered ${both ? 24 : 18} files`)
-  writeFileSync(join(folder, 'release-notes.md'), `# Savrion ${V}\n\nCommit: ${head}\n`)
+  writeFileSync(join(folder, 'release-notes.md'), `# Jetto ${V}\n\nCommit: ${head}\n`)
   assert.match(step('9', root), /READY: draft is right\./); assert.ok(readFileSync(join(site, 'windows-x64.txt'), 'utf8').includes(BEFORE), 'nobody sees a draft'); say('coordinator', 'made a draft, and it came back whole')
   assert.match(step('10', root), /READY: published is right\./); say('coordinator', 'published it, and everybody gets the right files')
 

@@ -1,9 +1,9 @@
-//! A macOS that is older than Savrion is made for. The programs themselves start from macOS 11 on, so that such a Mac gets a
-//! message, and the user chooses: open Savrion anyway, or leave everything as it is. It comes before anything reads or writes data.
+//! A macOS that is older than Jetto is made for. The programs themselves start from macOS 11 on, so that such a Mac gets a
+//! message, and the user chooses: open Jetto anyway, or leave everything as it is. It comes before anything reads or writes data.
 
 /// The first macOS whose WebKit shows the whole page: `build.target` in ui/vite.config.ts. Also in packaging/mac/install.sh.
 const NEEDS: &str = "13.3";
-/// In the data folder: the version of Savrion that was opened anyway.
+/// In the data folder: the version of Jetto that was opened anyway.
 const FILE: &str = "older-mac.txt";
 const MINE: &str = env!("CARGO_PKG_VERSION");
 
@@ -26,15 +26,15 @@ fn asks(has: &str, opened: Option<&str>) -> bool {
 
 fn words(has: &str) -> (String, String) {
     (
-        format!("Savrion needs macOS {NEEDS} or newer."),
+        format!("Jetto needs macOS {NEEDS} or newer."),
         format!("This Mac has {has}. It may not work well here."),
     )
 }
 
-/// `SAVRION_MACOS` is another version of macOS. Only in a test, so with its own data and its window out of sight.
+/// `JETTO_MACOS` is another version of macOS. Only in a test, so with its own data and its window out of sight.
 fn pretended(set: impl Fn(&str) -> Option<String>) -> Option<String> {
-    (set("SAVRION_DATA").is_some() && set("SAVRION_POS").is_some()).then_some(())?;
-    set("SAVRION_MACOS")
+    (set("JETTO_DATA").is_some() && set("JETTO_POS").is_some()).then_some(())?;
+    set("JETTO_MACOS")
 }
 
 #[cfg(target_os = "macos")]
@@ -62,9 +62,9 @@ mod here {
 
     /// Only the name. `place::checked_data` makes the folder, and that has to wait for the answer.
     fn file() -> Option<PathBuf> {
-        let data = set("SAVRION_DATA")
+        let data = set("JETTO_DATA")
             .map(PathBuf::from)
-            .or_else(|| Some(PathBuf::from(set("HOME")?).join(".savrion")))?;
+            .or_else(|| Some(PathBuf::from(set("HOME")?).join(".jetto")))?;
         Some(data.join(FILE))
     }
 
@@ -141,7 +141,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn an_older_macos_asks_once_for_each_version_of_savrion() {
+    fn an_older_macos_asks_once_for_each_version_of_jetto() {
         for has in ["11.0", "12.7", "12.7.6", "13", "13.2.1"] {
             assert!(asks(has, None), "{has}");
             assert!(asks(has, Some("0.0.1")), "{has}");
@@ -153,7 +153,7 @@ mod tests {
             assert!(!asks(has, None), "{has}");
         }
         let (header, message) = words("12.7");
-        assert_eq!(header, "Savrion needs macOS 13.3 or newer.");
+        assert_eq!(header, "Jetto needs macOS 13.3 or newer.");
         assert_eq!(message, "This Mac has 12.7. It may not work well here.");
         assert!(FILE.ends_with(".txt"));
     }
@@ -163,10 +163,10 @@ mod tests {
         let with = |names: &'static [&str]| {
             pretended(move |name| names.contains(&name).then(|| "12.7".to_owned()))
         };
-        assert_eq!(with(&["SAVRION_MACOS"]), None);
-        assert_eq!(with(&["SAVRION_MACOS", "SAVRION_DATA"]), None);
-        assert_eq!(with(&["SAVRION_MACOS", "SAVRION_POS"]), None);
-        let all = ["SAVRION_MACOS", "SAVRION_DATA", "SAVRION_POS"];
+        assert_eq!(with(&["JETTO_MACOS"]), None);
+        assert_eq!(with(&["JETTO_MACOS", "JETTO_DATA"]), None);
+        assert_eq!(with(&["JETTO_MACOS", "JETTO_POS"]), None);
+        let all = ["JETTO_MACOS", "JETTO_DATA", "JETTO_POS"];
         assert_eq!(
             pretended(|name| all.contains(&name).then(|| "12.7".to_owned())).as_deref(),
             Some("12.7")

@@ -1,4 +1,4 @@
-//! Tasks that work in the user's own folder, with nothing in between. Here Savrion knows what was in every file, and which
+//! Tasks that work in the user's own folder, with nothing in between. Here Jetto knows what was in every file, and which
 //! task changed what. In the folder of the engine:
 //!
 //! - `desks/<key>/store.git`: the bytes of files. Never the user's own Git. `worth.rs` says what is kept.
@@ -6,7 +6,7 @@
 //! - `desks/<key>/log`: one line for each thing that happened. A line is there or it isn't, also after a crash.
 //! - `desks/<key>/steps`: when each task did something that can change files.
 //! - `tasks/<task>.desk`: the folder a task works in.
-//! - `aside/<task>`, or `.savrion-aside` on another drive: what a task was about to delete and nobody had a copy of.
+//! - `aside/<task>`, or `.jetto-aside` on another drive: what a task was about to delete and nobody had a copy of.
 //!
 //! The only writing in the user's folder is an Undo, in `undo.rs` and `aside.rs`. The user's list of staged files is only touched by
 //! `commit.rs`, when they ask for a commit. Their stash, branches and history never are.
@@ -63,7 +63,7 @@ pub struct Did {
     pub also: Vec<AlsoChanged>,
 }
 
-/// One folder, while nobody else in Savrion can work on it.
+/// One folder, while nobody else in Jetto can work on it.
 struct Room<'a> {
     git: &'a Git,
     top: PathBuf,
@@ -96,10 +96,10 @@ impl Git {
         file_name(task)?;
         let top = plain_path(&desk.top)?;
         if self.data.starts_with(&top) {
-            let text = "Savrion keeps its own files somewhere in this folder. Choose a smaller folder.";
+            let text = "Jetto keeps its own files somewhere in this folder. Choose a smaller folder.";
             return Err(other(text, self.data.display()));
         }
-        let json = serde_json::to_string(desk).map_err(|e| other("Savrion can't save the task.", e))?;
+        let json = serde_json::to_string(desk).map_err(|e| other("Jetto can't save the task.", e))?;
         text_file(&self.desk_file(task), &json)
     }
 
@@ -240,7 +240,7 @@ impl Git {
         Ok(())
     }
 
-    /// A task gets a folder of its own again, and that is another one than before. What Savrion knows of the old one says
+    /// A task gets a folder of its own again, and that is another one than before. What Jetto knows of the old one says
     /// nothing about the new one. What was moved away stays: see [`Git::held`].
     pub fn desk_anew(&self, task: &Id) -> Result<(), Problem> {
         file_name(task)?;
@@ -442,7 +442,7 @@ impl Room<'_> {
         did.no_undo.retain(|l| !many.iter().any(|m| *m.0 == l.path));
         for (path, count) in folders.into_values() {
             let why = format!(
-                "{count} files changed in here. The project leaves them out (.gitignore), and Savrion had no earlier versions yet."
+                "{count} files changed in here. The project leaves them out (.gitignore), and Jetto had no earlier versions yet."
             );
             did.no_undo.push(LeftAlone { path: path.clone(), why });
             let none = FileChange {
@@ -519,16 +519,16 @@ impl Why {
     pub fn words(self) -> &'static str {
         match self {
             Why::Ignored | Why::Env => {
-                "The project leaves this file out (.gitignore), and Savrion had no earlier version yet."
+                "The project leaves this file out (.gitignore), and Jetto had no earlier version yet."
             }
-            Why::Online => "It was only online, and Savrion didn't download it.",
-            Why::Locked => "Another program had it open, so Savrion couldn't read the earlier version.",
-            Why::Big => "It's larger than 100 MB, so Savrion keeps no copy of it.",
-            Why::Later => "Savrion keeps no more than a small part of the disk, so it has no copy of this file.",
-            Why::Name => "Git can't have a file with this name, so Savrion has no copy of it.",
-            Why::Keys => "It can hold keys or passwords, so Savrion keeps no copy of it.",
+            Why::Online => "It was only online, and Jetto didn't download it.",
+            Why::Locked => "Another program had it open, so Jetto couldn't read the earlier version.",
+            Why::Big => "It's larger than 100 MB, so Jetto keeps no copy of it.",
+            Why::Later => "Jetto keeps no more than a small part of the disk, so it has no copy of this file.",
+            Why::Name => "Git can't have a file with this name, so Jetto has no copy of it.",
+            Why::Keys => "It can hold keys or passwords, so Jetto keeps no copy of it.",
             Why::Full => "There was too little room on the disk to keep a copy of it.",
-            Why::Lost => "Savrion doesn't have the exact earlier version, for example because Git LFS keeps it.",
+            Why::Lost => "Jetto doesn't have the exact earlier version, for example because Git LFS keeps it.",
         }
     }
 }
