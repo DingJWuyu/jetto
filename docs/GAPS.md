@@ -1,6 +1,6 @@
 # Known limitations and test coverage
 
-Jetto started from Savrion 0.2.0 on 26 December 2026. What stands here with an earlier date was measured or tested there.
+Jetto started from Savrion 0.2.0 on 26 December 2026. What stands here with an earlier date was measured or tested there. Under the new name only what [the last section](#since-the-new-name) lists has been tried.
 
 The Windows version is a beta. Automated tests use temporary projects and simulated services. Checks with a command-line agent and a simulated model verify the integration, but cannot predict what a live model will do.
 
@@ -651,3 +651,14 @@ Measure the first start without a chat index separately from later starts. The 5
 - The start shows the number of the last event of each task as the index or the list has it, and the engine checks the chat files in the background, newest task first. Until then a task can show that number a few events behind: only after the index was thrown away or the engine stopped just after saving an event. Opening the task, or anything that starts its agent, checks it first.
 - After a start without an index, that background check opens every chat file once, at low priority. On a slow disk this can take a minute with 5,000 chats, and Search learns the same chats at the same time.
 - The first list the window gets is still about 7 MB for 5,000 tasks, and the window reads all of it.
+
+## Since the new name
+
+Tried on 26 December 2026, on one computer with CachyOS (Rust 1.101, Node 22.23, Git 2.98, WebKitGTK 2.54.6):
+
+- All Rust tests, the tests of the interface, the linter and the format check pass. The tests of `crates/proxy` need a system with a route to the internet, because an address that can't be checked counts as nearby. They pass in a network namespace with a made-up route.
+- The packaging tests that run on Linux pass, except `packaging/test-window-migration.mjs --self-test`, which needs the `LOCALAPPDATA` of Windows.
+- The release build starts, sends a message to the pretend agent, shows its answer and opens Settings. GTK drew into `broadwayd` instead of a screen, so the tray, notifications, the window's own buttons and drawing with a graphics card are untested.
+- 152 of the 154 click tests pass in Chrome 159. `first-crash` and `edit-kept` fail, also in Savrion: this Chrome says nothing when a test makes a page crash. A test that reads the words of Windows asks for them (`windows` in `ui/test/edge.mjs`), so those words of Linux are untested.
+
+Not tried under the new name: Windows and macOS, every installer and package (`setup.exe`, `.deb`, `.rpm`, AppImage, `.dmg`), a real agent with a real account, moving the data of an installed Savrion (nothing does that: Jetto starts with its own empty folder), and updating itself, which is off.
