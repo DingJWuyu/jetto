@@ -8,14 +8,12 @@ use std::path::{Path, PathBuf};
 
 fn pretend() -> PathBuf {
     let me = std::env::current_exe().unwrap();
-    let target = me.parent().unwrap().parent().unwrap();
-    let exe = format!("pretend-codex{}", std::env::consts::EXE_SUFFIX);
-    let exe = target.join("examples").join(exe);
-    assert!(
-        exe.is_file(),
-        "first: cargo build -p agents --example pretend-codex"
-    );
-    exe
+    // A newer Cargo puts a test a few folders deeper, and the examples where they were.
+    let exe = format!("examples/pretend-codex{}", std::env::consts::EXE_SUFFIX);
+    me.ancestors()
+        .map(|d| d.join(&exe))
+        .find(|f| f.is_file())
+        .expect("first: cargo build -p agents --example pretend-codex")
 }
 
 /// What the pretend accounts have, outside the engine's own folder.

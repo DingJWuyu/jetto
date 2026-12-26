@@ -14,12 +14,12 @@ pub struct Hub {
 
 pub fn gh() -> PathBuf {
     let me = std::env::current_exe().unwrap();
-    me.parent()
-        .unwrap()
-        .parent()
-        .unwrap()
-        .join("examples")
-        .join(format!("engine-gh{}", std::env::consts::EXE_SUFFIX))
+    // A newer Cargo puts a test a few folders deeper, and the examples where they were.
+    let exe = format!("examples/engine-gh{}", std::env::consts::EXE_SUFFIX);
+    me.ancestors()
+        .map(|d| d.join(&exe))
+        .find(|f| f.is_file())
+        .expect("first: cargo build -p engine --example engine-gh")
 }
 
 impl Hub {

@@ -14,17 +14,13 @@ async fn agents(w: &mut Window, call: Call) -> Vec<AgentInfo> {
 
 fn pretend() -> String {
     let me = std::env::current_exe().unwrap();
+    // A newer Cargo puts a test a few folders deeper, and the examples where they were.
+    let exe = format!("examples/pretend-acp{}", std::env::consts::EXE_SUFFIX);
     let exe = me
-        .parent()
-        .unwrap()
-        .parent()
-        .unwrap()
-        .join("examples")
-        .join(format!("pretend-acp{}", std::env::consts::EXE_SUFFIX));
-    assert!(
-        exe.is_file(),
-        "first: cargo build -p agents --example pretend-acp"
-    );
+        .ancestors()
+        .map(|d| d.join(&exe))
+        .find(|f| f.is_file())
+        .expect("first: cargo build -p agents --example pretend-acp");
     format!("\"{}\"", exe.display())
 }
 

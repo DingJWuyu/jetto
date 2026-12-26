@@ -9,19 +9,12 @@ use tokio::time::sleep;
 
 fn pretend() -> PathBuf {
     let me = std::env::current_exe().unwrap();
-    let exe = format!("pretend-terminal{}", std::env::consts::EXE_SUFFIX);
-    let exe = me
-        .parent()
-        .unwrap()
-        .parent()
-        .unwrap()
-        .join("examples")
-        .join(exe);
-    assert!(
-        exe.is_file(),
-        "first: cargo build -p agents --example pretend-terminal"
-    );
-    exe
+    // A newer Cargo puts a test a few folders deeper, and the examples where they were.
+    let exe = format!("examples/pretend-terminal{}", std::env::consts::EXE_SUFFIX);
+    me.ancestors()
+        .map(|d| d.join(&exe))
+        .find(|f| f.is_file())
+        .expect("first: cargo build -p agents --example pretend-terminal")
 }
 
 fn start_with(p: &Place, more: &[(&str, &str)]) -> Engine {

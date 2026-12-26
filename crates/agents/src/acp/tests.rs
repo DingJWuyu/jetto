@@ -5,13 +5,12 @@ use std::path::Path;
 
 pub(super) fn exe() -> PathBuf {
     let me = std::env::current_exe().unwrap();
+    // A newer Cargo puts a test a few folders deeper, and the examples where they were.
     let exe = me
-        .parent()
-        .unwrap()
-        .parent()
-        .unwrap()
-        .join("examples")
-        .join("pretend-acp.exe");
+        .ancestors()
+        .map(|d| d.join("examples/pretend-acp.exe"))
+        .find(|f| f.is_file())
+        .expect("first: cargo build -p agents --example pretend-acp");
     let changed = |p: &Path| std::fs::metadata(p).and_then(|m| m.modified()).ok();
     let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/pretend-acp.rs");
     assert!(

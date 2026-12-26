@@ -14,13 +14,13 @@ struct Pretend {
 
 fn exe() -> PathBuf {
     let me = std::env::current_exe().unwrap();
+    // A newer Cargo puts a test a few folders deeper, and the examples where they were.
+    let exe = format!("examples/pretend-gh{}", std::env::consts::EXE_SUFFIX);
     let exe = me
-        .parent()
-        .unwrap()
-        .parent()
-        .unwrap()
-        .join("examples")
-        .join(format!("pretend-gh{}", std::env::consts::EXE_SUFFIX));
+        .ancestors()
+        .map(|d| d.join(&exe))
+        .find(|f| f.is_file())
+        .expect("first: cargo build -p github --example pretend-gh");
     // `cargo test --test talks` leaves an old one there.
     let changed = |p: &std::path::Path| std::fs::metadata(p).and_then(|m| m.modified()).ok();
     let source = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/pretend-gh.rs");

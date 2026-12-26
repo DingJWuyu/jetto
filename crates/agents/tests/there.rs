@@ -10,15 +10,12 @@ use tokio::time::timeout;
 
 fn pretend() -> PathBuf {
     let me = std::env::current_exe().unwrap();
-    let target = me.parent().unwrap().parent().unwrap();
-    let exe = target
-        .join("examples")
-        .join(format!("pretend-ssh{}", std::env::consts::EXE_SUFFIX));
-    assert!(
-        exe.is_file(),
-        "first: cargo build -p agents --example pretend-ssh"
-    );
-    exe
+    // A newer Cargo puts a test a few folders deeper, and the examples where they were.
+    let exe = format!("examples/pretend-ssh{}", std::env::consts::EXE_SUFFIX);
+    me.ancestors()
+        .map(|d| d.join(&exe))
+        .find(|f| f.is_file())
+        .expect("first: cargo build -p agents --example pretend-ssh")
 }
 
 fn way(host: &str) -> Way {
