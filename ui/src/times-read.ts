@@ -18,6 +18,8 @@ export const longestClock = () => [[0, 12].map((h) => timeOf(new Date(2000, 0, 1
 /// The same time in a box you can change: always as 9:05 PM or 21:05, so that it can be read back whatever your language is.
 export const timeInBox = (minutes: number) => make(hourOptions(), hoursNow() === '12' ? 'en-US' : 'en-GB').format(new Date(2000, 0, 1, 0, minutes)).replace(/\s/g, ' ')
 /// The words a language has for the parts of a day, with the hours each stands for, and what else it writes around a time.
+/// What people type for the two halves of a day, where newer language data (CLDR 48) writes AM and PM instead.
+const halves: Record<string, [string, string]> = { ko: ['오전', '오후'] }
 const words = new Map<string, { day: [string, number[]][]; rest: string[] }>()
 function wordsOf(l: string) {
   const day = new Map<string, number[]>(), rest = new Set<string>()
@@ -25,6 +27,7 @@ function wordsOf(l: string) {
     const v = plain(p.value).trim()
     if (p.type === 'dayPeriod') day.set(v, [...day.get(v) ?? [], h]); else if (p.type === 'literal' && /\p{L}/u.test(v)) rest.add(v)
   }
+  halves[l.split('-')[0]!]?.forEach((w, i) => { if (!day.has(w)) day.set(w, Array.from({ length: 12 }, (_, h) => h + 12 * i)) })
   return { day: [...day].sort(([a], [b]) => b.length - a.length), rest: [...rest] }
 }
 /// Digits of every script as ours, without the marks that only set the direction.
