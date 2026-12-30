@@ -18,8 +18,9 @@ export async function crash(t, n) {
   else await loaded(t, n + 1)
 }
 
-// Every layout of the interface asks for this, so nothing of it can be drawn anymore.
-const broken = `Object.defineProperty(window, 'innerWidth', { configurable: true, get() { throw new Error('Test') } }); dispatchEvent(new Event('resize'))`
+// Every layout of the interface asks for the width while it is drawn. The listener asks for it too, before it has the interface
+// drawn again, and that comes after this script. So the width breaks in between.
+const broken = `dispatchEvent(new Event('resize')); void Object.defineProperty(window, 'innerWidth', { configurable: true, get() { throw new Error('Test') } })`
 
 export default [
   ['The page comes back with its draft and says so once', async t => {
