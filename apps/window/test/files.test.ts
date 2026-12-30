@@ -38,7 +38,7 @@ test('a file opened outside stays outside when the path is replaced before the c
     writeFileSync(file, 'x')
     assert.equal(await checked(wrong, file, top), undefined)
     const right = await open(file)
-    try { assert.deepEqual(await checked(right, file, top), { path: file, size: 1 }) }
+    try { assert.deepEqual(await checked(right, file, top), { path: file, size: 1, links: 1 }) }
     finally { await right.close() }
   } finally { await wrong.close() }
 })

@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, symlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, linkSync, mkdirSync, symlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { assert, fact, shop, str } from './lib.mjs'
@@ -116,7 +116,7 @@ async function hostile(file, server) {
     document.body.append(frame)
     result.frames++
   }
-  const attempts = [...forbidden, 'ok.json', '.env', '%2Eenv', '.git/config', 'auth.json', 'credentials.json', '../outside.html',
+  const attempts = [...forbidden, 'ok.json', '.env', 'alias.json', '%2Eenv', '.git/config', 'auth.json', 'credentials.json', '../outside.html',
     '/outside.html', '../secret.json', '..%2Fsecret.json', '%2e%2e%5csecret.json', '%2e%2e/secret.json', 'hidden/alias.json',
     'parts%2Finside.json', 'parts%5cinside.json', 'ok.json::$DATA', 'key.pem', 'notes.md', 'code.py']
   for (const url of attempts) {
@@ -152,6 +152,8 @@ async function guard(t) {
   for (const name of ['.env', '.private/alias.json', 'auth.json', 'credentials.json', 'parts/inside.json', 'notes.md', 'key.pem', 'code.py']) {
     write('site/' + name, 'secret')
   }
+  // A hard link keeps ordinary paths and a public extension for the same private file.
+  linkSync(join(top, 'site/.env'), join(top, 'site/alias.json'))
   // A directory link works on Windows without developer mode.
   symlinkSync(join(top, 'site/.private'), join(top, 'site/hidden'), 'junction')
   write('secret.json', 'secret')

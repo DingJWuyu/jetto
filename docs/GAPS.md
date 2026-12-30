@@ -691,6 +691,8 @@ The file tests use real system dialogs for cancellation. The test build supplies
 
 The Electron preview flows cover PDF replacement, web pages with each permission, a looping script, WAV, H.264, a Word document, a spreadsheet, a picture and visuals in answers. Playback checks the time and a decoded frame. Sound from physical speakers and the other media formats remain untested. The hostile frame test covers the previews.
 
+A project page cannot load an asset with several hard links. A public name alone cannot establish that the other names are safe. This can affect files shared by a package manager. Opening a file by hand keeps the usual checks.
+
 Two tabs of one project at the same site share Chromium's zoom. Each applies its own choice again after navigation. Electron has no text box for a page's `prompt()`. The tab tests record the request to open developer tools and the choice to leave a page with unsaved changes. They leave the native windows closed. Permissions, downloads, pointing and crash recovery in the tab follow in M10b. Agent control follows in M11.
 
 Recovery of detached chats, notifications, speech, packages and updates have later milestones. The [ledger](ledger.tsv) lists them. The Linux trial used X11 and software rendering with a new folder. In a 30-second sample with a focused message box, the window, engine and helpers used 0.83% of a core with Electron and 0.93% with Tauri. Both exceed the 0.5% goal there. M16 still needs the same tests with 5 and 5,000 tasks, on all three systems.

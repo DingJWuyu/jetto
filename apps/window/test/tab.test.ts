@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, truncateSync, writeFileSync } from 'node:fs'
+import { linkSync, mkdirSync, mkdtempSync, realpathSync, rmSync, truncateSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { test, type TestContext } from 'node:test'
@@ -99,6 +99,15 @@ function fixture(t: TestContext) {
   const get = (path: string, range: string | null = null, base = '') => site(top, base, path, range, false)
   return { top, put, get }
 }
+
+test('a public name for a private file cannot expose it to a page', async t => {
+  const { top, put, get } = fixture(t)
+  linkSync(put('.env', 'hidden value'), join(top, 'public.json'))
+  assert.equal((await get('/public.json')).status, 404)
+  assert.equal((await get('/public.json', 'bytes=0-2')).status, 404)
+  assert.equal(await known(top, 'public.json'), undefined)
+  assert.equal(await lineOf(top, 'public.json', 'hidden value', ''), undefined)
+})
 
 test('a very large file only comes in parts', async t => {
   const { put, get } = fixture(t), whole = 64 << 20
