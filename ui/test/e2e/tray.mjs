@@ -51,9 +51,6 @@ const chooser = async registered => {
 async function dialog(t) {
   await t.wait(() => {
     if (windows) return win32(t, 'dialog')
-    // Layer 8 is a dialog of its own. A sheet takes the focus from the page instead.
-    if (mac) return apple(`const all = ObjC.deepUnwrap($.CFBridgingRelease($.CGWindowListCopyWindowInfo(1, 0)))
-      all.some(one => one.kCGWindowOwnerPID === ${t.w.pid} && one.kCGWindowLayer === 8)`) === 'true'
     const id = desktop('xprop', '-root', '_NET_ACTIVE_WINDOW').match(/0x[1-9a-f][a-f0-9]*/i)?.[0]
     if (!id) return false
     const props = desktop('xprop', '-id', id, '_NET_WM_PID', '_NET_WM_WINDOW_TYPE')
@@ -88,13 +85,16 @@ async function leave(t) {
   if (process.platform === 'linux') return
   // The page is ready before its window is on the screen, and only a window that is there can be closed.
   await seen(t, 'Window shown.', 2)
-  // Without a window on the screen a Mac shows a dialog that holds the whole program.
   await t.main.send('Debugger.enable')
   await hide(t)
   await t.main.send('Debugger.pause')
   t.w.control('quit')
-  await dialog(t)
-  await ends('with the question alone on the screen')
+  // A Mac brings the window back, because a question without one would hold the whole program.
+  if (mac) {
+    await seen(t, 'Window back.')
+    await sleep(1000)
+  } else await dialog(t)
+  await ends('after the window was hidden')
   await t.w.again()
   await start(t)
 }

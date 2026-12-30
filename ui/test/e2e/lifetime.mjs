@@ -20,7 +20,7 @@ const restored = t => t.until(`${t.find('textarea')}?.value === ${str(draft)}`, 
 const gate = t => join(t.data, 'wait-for-desk')
 const questions = t => t.w.outside().split('\n').filter(s => s.startsWith('Question ')).map(s => JSON.parse(s.slice(9)))
 const asks = { env: { JETTO_TEST_ASK: '1', JETTO_FAKE_COMMAND_GATE: '1' } }
-const cancel = async t => { t.w.control('no'); await hear(t, 'Quit cancelled.') }
+const cancel = async (t, n) => { t.w.control('no'); await hear(t, 'Quit cancelled.', n) }
 
 // Linux announces a shutdown on the system bus. These flows have a bus of their own, so the computer stays on.
 const buses = new Map()
@@ -327,15 +327,33 @@ export default [
     await t.until('!!document.querySelector(".nav.task")', 'the task with its website')
   }, asks]] : []),
 
+  ...(windows ? [] : [['A signal while Jetto starts ends it without a question', async t => {
+    const times = []
+    for (const [n, later] of [0, 20, 30, 40, 45, 50, 55, 60, 80, 120, 250].entries()) {
+      const { ms, log } = await t.w.cutShort(join(t.top, 'short-' + n), later)
+      // A lost signal lets it run on until `cutShort` gives up after ten seconds. A busy Mac once needed 3.6 for a proper end.
+      assert.ok(!log.includes('Question '), `${later} ms after its engine began it asked: ` + log)
+      times.push(ms)
+    }
+    fact('A starting Jetto ended ' + times.join(', ') + ' ms after its signal.')
+    // The page can still say something while its window goes. That error once opened a message which held a Jetto without a window.
+    const { code, log } = await t.w.cutShort(join(t.top, 'short-error'), 250, { JETTO_TEST_ERROR: 'end' })
+    assert.equal(code, 0, 'an error during the end leaves the end alone: ' + log)
+  }]]),
+
   ...(mac ? [['A Mac sign-out asks only about work, accepts cancellation and ends even without an answer', async t => {
     await work(t)
     await t.say(draft, { send: false })
     const question = 'the end of the session waits for active work'
+    // The session can end while Quit still waits for an answer. Then its own question follows.
+    t.w.control('quit')
+    await hear(t, 'quit blocked by active work')
     t.w.control('shutdown')
+    await cancel(t)
     await hear(t, question)
     t.w.control('quit')
-    await cancel(t)
-    assert.deepEqual(questions(t), [['Jetto', 'Stop them', 'Stay signed in']])
+    await cancel(t, 2)
+    assert.deepEqual(questions(t), [['Jetto', 'Quit the window', 'Cancel'], ['Jetto', 'Stop them', 'Stay signed in']])
     assert.ok(engineLives(t.data))
     const start = performance.now()
     t.w.control('shutdown')
@@ -344,7 +362,7 @@ export default [
     await waitForExit(t, 28_000)
     const elapsed = performance.now() - start
     assert.ok(elapsed >= 24_950 && elapsed < 27_000, 'the 25 second deadline includes the time to check drafts')
-    assert.equal(questions(t).length, 2)
+    assert.equal(questions(t).length, 3)
     await finish(t)
     await t.w.again()
     await t.click('.nav.task')
