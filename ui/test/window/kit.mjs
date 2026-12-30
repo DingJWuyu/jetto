@@ -39,7 +39,7 @@ export async function cdp(port, ok = () => true) {
     ws.onopen = () => { clearTimeout(timer); resolve() }
     ws.onerror = ws.onclose = () => { clearTimeout(timer); reject(new Error('WebView connection closed')) }
   })
-  let n = 0, apart = false
+  let n = 0, apart = false, held
   // `apart`: the frames that have a program of their own answer in a session of their own. `worlds`: where the scripts of each frame run.
   const wait = new Map(), errors = [], sessions = new Map(), worlds = new Map()
   ws.onclose = ws.onerror = () => {
@@ -49,6 +49,7 @@ export async function cdp(port, ok = () => true) {
   ws.onmessage = (m) => {
     const d = JSON.parse(m.data), at = d.sessionId ?? '', p = d.params
     if (d.id) { wait.get(d.id)?.(d); wait.delete(d.id) }
+    else if (d.method === 'Debugger.paused') held?.()
     else if (d.method === 'Runtime.exceptionThrown') { if (!at) errors.push(p.exceptionDetails.exception?.description ?? p.exceptionDetails.text) }
     else if (electron && !at && d.method === 'Runtime.consoleAPICalled' && p.type === 'error') errors.push(p.args.map(a => a.description ?? a.value).join(' '))
     else if (d.method === 'Runtime.executionContextCreated') { const { id, auxData } = p.context; if (auxData?.isDefault) worlds.set(`${at} ${id}`, { at, id, frame: auxData.frameId }) }
@@ -65,6 +66,14 @@ export async function cdp(port, ok = () => true) {
     ws.send(JSON.stringify({ id, method, params, sessionId }))
   })
   await send('Runtime.enable')
+  /// The page hangs from here until `release`. `Debugger.pause` alone waits for the next script, and at times lets one through.
+  const hold = async () => {
+    await send('Debugger.enable')
+    const stands = new Promise(r => { held = r })
+    send('Runtime.evaluate', { expression: 'debugger' }).catch(() => {})
+    await stands
+  }
+  const release = () => send('Debugger.resume')
   const said = async (where, f, args) => {
     const r = await send('Runtime.evaluate', { expression: typeof f === 'string' ? f : `(${f})(${args.map((a) => JSON.stringify(a)).join(',')})`, awaitPromise: true, returnByValue: true, userGesture: true, ...(where && { contextId: where.id }) }, where?.at || undefined)
     if (r.result?.exceptionDetails) throw new Error(r.result.exceptionDetails.exception?.description ?? JSON.stringify(r.result.exceptionDetails.exception?.value ?? r.result.exceptionDetails.text))
@@ -102,7 +111,7 @@ export async function cdp(port, ok = () => true) {
       await send('Input.dispatchMouseEvent', { type: t, x, y, button: t === 'mouseMoved' ? 'none' : button, buttons: t === 'mousePressed' ? (button === 'left' ? 1 : 2) : 0, clickCount: 1 })
     }
   }
-  return { send, run, frame, until, errors, wrong: async () => errors, mouse, right: (x, y) => mouse(x, y, 'click', 'right'), key, type: (text) => send('Input.insertText', { text }), shot, close: () => ws.close() }
+  return { send, hold, release, run, frame, until, errors, wrong: async () => errors, mouse, right: (x, y) => mouse(x, y, 'click', 'right'), key, type: (text) => send('Input.insertText', { text }), shot, close: () => ws.close() }
 }
 
 /// `web`: answers of our own small server, by path. `seed({ data, top, bin })` runs before the window starts, can put files

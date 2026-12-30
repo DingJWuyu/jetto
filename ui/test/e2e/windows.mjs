@@ -205,14 +205,13 @@ export default [
   ['A missing save asks after fifteen seconds and its late answer cannot close the chat', async t => {
     const id = await start(t, 'Still here.'), a = await detach(t, id)
     await a.say('Half a sentence', { send: false })
-    await a.main.send('Debugger.enable')
-    await a.main.send('Debugger.pause')
+    await a.main.hold()
     try {
       const began = performance.now()
       await windows(t, { do: 'leave', task: id, then: 'open' })
       await t.wait(() => t.w.outside().includes('Question ["Close this chat window?","Close anyway","Keep open"]'), 'the choice after a missing save', 40_000)
       assert.ok(performance.now() - began >= 14900, 'Jetto allowed fifteen seconds to save')
-    } finally { await a.main.send('Debugger.resume') }
+    } finally { await a.main.release() }
     await a.until(box + ' === "Half a sentence"', 'the draft after Keep open')
     // The first request reaches the page as soon as it can run again.
     await a.run('new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => r(true))))')
@@ -454,4 +453,5 @@ export default [
       ['No reload here', 'say: Apples.', 'say: Pears.'])
     assert.deepEqual(await a.main.wrong(), [])
   }],
+
 ]
