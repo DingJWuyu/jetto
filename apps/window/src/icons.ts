@@ -40,10 +40,14 @@ export function icons(win: BrowserWindow, data: string) {
     win.once('closed', () => nativeTheme.off('updated', changed))
   }
   return (pixels: unknown) => {
-    if (!(pixels instanceof Uint8Array) || pixels.length !== bytes) throw unavailable
-    if (both?.equals(pixels)) return
-    both = Buffer.from(pixels)
-    show()
-    replace(file, both)
+    if (!(pixels instanceof Uint8Array) || pixels.length !== bytes || !(pixels.buffer instanceof ArrayBuffer)) throw unavailable
+    if (!both?.equals(pixels)) {
+      // IPC already made a private copy for the window.
+      both = Buffer.from(pixels.buffer, pixels.byteOffset, pixels.byteLength)
+      show()
+      replace(file, both)
+    }
+    // Only Windows switches between these pictures when the system colours change.
+    if (!windows) both = undefined
   }
 }
