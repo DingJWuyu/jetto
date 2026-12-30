@@ -95,7 +95,7 @@ function show(data: string, link: Link, theme: ReturnType<typeof appearance>, pa
   // A quick close can beat Chromium's first write of local storage, even on a normal exit.
   win.on('close', () => ses.flushStorageData())
   bridge(win, data, link, {
-    ...controls(win, theme.remember), clock_hours: () => clock(systemPreferences), app_icon: icons(win, data, pale),
+    ...controls(win, theme.remember, () => screen.getCursorScreenPoint()), clock_hours: () => clock(systemPreferences), app_icon: icons(win, data, pale),
   })
   const firstPaint = once(win, 'ready-to-show').then(() => trace('First paint.'))
   win.webContents.ipc.on('screen', async (event, composer: unknown, corner: unknown) => {
@@ -161,7 +161,9 @@ function begin() {
   if (drive) app.commandLine.appendSwitch('remote-debugging-port', '0')
   log = join(data, 'webview', 'window.log')
   const theme = appearance(here)
-  if (process.platform === 'linux' && process.env.DISPLAY && !process.env.WAYLAND_DISPLAY) {
+  // The user can choose X11 in a Wayland session too.
+  const system = app.commandLine.getSwitchValue('ozone-platform')
+  if (process.platform === 'linux' && process.env.DISPLAY && (system === 'x11' || (system !== 'wayland' && !process.env.WAYLAND_DISPLAY))) {
     const restore = theme.gtk()
     if (restore) app.once('ready', restore)
   }
