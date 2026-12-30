@@ -7,7 +7,7 @@ import { makePdf } from '../see-files.mjs'
 import { withWindow } from '../window/kit.mjs'
 import { drop } from './attachments.mjs'
 import { crash } from './crash.mjs'
-import { assert, helpers, str } from './lib.mjs'
+import { assert, helpers, sleep, str } from './lib.mjs'
 import { chat, drawn, makePng, open, sees } from './things.mjs'
 
 const ownKey = t => t.key('n', { ctrl: true, shift: true })
@@ -124,6 +124,38 @@ export default [
     await sees(t, 'Still working.', '[data-chat] .md p')
     assert.equal(t.events().filter(e => e.type === 'message.user').length, 1)
   }, { env: { JETTO_FAKE_COMMAND_GATE: '1' } }],
+
+  // Chromium keeps what a page writes to itself for about a second. A window that closed has promised more than that.
+  ['A closed chat keeps its draft, or its empty box after a message, when Jetto is killed right after', async t => {
+    const id = await start(t, 'Apple.')
+    const words = () => t.run(id => JSON.parse(localStorage.getItem('draft:' + id)), id)
+    const leave = async (by, chat, text) => {
+      await by(chat).catch(closing)
+      await closed(t, chat, id)
+      assert.equal(await words(), text)
+      await sleep(300)
+      await t.w.again()
+      await t.click(row(id))
+      await t.until(`${box} === ${str(text ?? '')}`, 'the box as the chat left it')
+      assert.equal(await words(), text)
+    }
+    let text = ''
+    for (const by of [close, ownKey]) {
+      const a = await detach(t, id)
+      text += 'Not sent. '
+      await a.say('Not sent. ', { send: false })
+      await leave(by, a, text)
+    }
+    for (const by of [close, ownKey]) {
+      const a = await detach(t, id), sent = t.events().filter(e => e.type === 'message.user').length
+      await a.say(by === close ? 'Now.' : 'say: A pear.', { send: false })
+      await sleep(2000) // The words are on the disk. The empty box has to replace them there.
+      await a.key('Enter')
+      await t.wait(() => t.events().filter(e => e.type === 'message.user').length === sent + 1, 'the message')
+      await a.until(box + ' === ""', 'the empty box')
+      await leave(by, a, null)
+    }
+  }],
 
   ['A chat can come back while its window is still opening', async t => {
     const id = await start(t, 'Apple.')
