@@ -31,16 +31,22 @@ async function stop(child) {
   await once(child, 'exit')
 }
 
-async function dbus(t) {
-  await seen(t, 'Window shown.')
-  await t.w.again({ end: true, args: ['--tray'] })
-  await seen(t, 'Quiet start.')
+export async function withPanel(t, use) {
   const host = spawn('/usr/bin/python3', ['-I', panel], { stdio: ['ignore', 'pipe', 'inherit'] })
   let lines = ''
   host.stdout.on('data', b => { lines += b })
   try {
     await t.wait(() => lines.startsWith('ready\n'), 'our panel on the session bus')
-    const address = JSON.parse(await t.wait(() => lines.split('\n')[1], 'an icon registered with the panel'))
+    await use(async () => JSON.parse(await t.wait(() => lines.split('\n')[1], 'an icon registered with the panel')))
+  } finally { await stop(host) }
+}
+
+async function dbus(t) {
+  await seen(t, 'Window shown.')
+  await t.w.again({ end: true, args: ['--tray'] })
+  await seen(t, 'Quiet start.')
+  await withPanel(t, async registered => {
+    const address = await registered()
     const choose = action => assert.deepEqual(JSON.parse(desktop('/usr/bin/python3', '-I', panel, ...address, action)), labels)
     await seen(t, 'Window shown.')
     choose('Open Jetto')
@@ -78,7 +84,7 @@ async function dbus(t) {
     await restored(t)
     await seen(t, 'Tray on panel.', 2)
     await seen(t, 'Window shown.', 3)
-  } finally { await stop(host) }
+  })
   // The panel went away after we started. Close must ask again whether the icon is reachable.
   await close(t)
   await closed(t)
