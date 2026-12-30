@@ -125,6 +125,15 @@ try {
     assert.deepEqual(contents(fresh), all)
     if (electron) assert.deepEqual(readFileSync(join(fresh, 'jetto-files.txt'), 'utf8').trimEnd().split(/\r?\n/), ['Jetto files 1', ...order])
   })
+  await step('a failed unpack removes the partial installation and keeps a pre-existing empty folder', async () => {
+    const folder = join(top, 'out of space')
+    const attempt = () => start(setup, ['/S', '/D=' + folder], { ...process.env, JETTO_TEST_ABORT_UNPACK: '1' }).end
+    assert.equal(await attempt(), 5)
+    assert(!existsSync(folder))
+    mkdirSync(folder)
+    assert.equal(await attempt(), 5)
+    assert.deepEqual(contents(folder), [])
+  })
   writeFileSync(join(project, 'mine.txt'), 'mine'); makeData()
 
   if (electron) {
@@ -234,6 +243,7 @@ try {
       await until(() => existsSync(began) && readFileSync(began, 'utf8') === '--fake --tray', 'old tray app restarted', 5)
       unlinkSync(began)
       assert.deepEqual(all.map(f => readFileSync(join(folder, f))), originals)
+      if (blocked === 'unpack') assert.deepEqual(contents(folder), all)
       if (blocked === 'folder') assert.equal(readFileSync(fresh, 'utf8'), 'mine')
     } finally {
       env = process.env

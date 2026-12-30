@@ -82,6 +82,7 @@ Var HeldBox
 Var Left        ; what couldn't be deleted
 Var Failed
 Var Staging ; 1 only while unpacking over a verified install, before any swap
+Var Unpacking ; "new" if setup made the program folder, "existing" if it was already there
 Var StageCheck ; checking staging paths, or blocked and checking only the original files
 Var Retry       ; the staging folders belong to setup, independently of the destination files
 Var Accepted    ; one + or - for each file, in order, as approved by the last CheckDestination
@@ -893,6 +894,7 @@ Function Unpack
   !else
     File "${FILES}\jetto.exe"
   !endif
+  !insertmacro UnpackFiles
   !ifdef TRY
     ReadEnvStr $0 "JETTO_TEST_ABORT_UNPACK"
     ${If} $0 == "1"
@@ -900,7 +902,6 @@ Function Unpack
     ${EndIf}
     ClearErrors
   !endif
-  !insertmacro UnpackFiles
   WriteUninstaller "$OUTDIR\uninstall.exe"
 FunctionEnd
 
@@ -1257,6 +1258,15 @@ Function CheckRestored
 FunctionEnd
 
 Function StagingFailed
+  ${If} $Unpacking != ""
+    ; Leave both the staging folder and its parent so Windows can remove them.
+    SetOutPath "$TEMP"
+    Call CleanAll
+    ${If} $Unpacking == "new"
+      RMDir "$INSTDIR"
+    ${EndIf}
+    StrCpy $Unpacking ""
+  ${EndIf}
   Call Release
   !insertmacro Tell "files"
   ${If} $Staging = 1
@@ -1267,7 +1277,7 @@ Function StagingFailed
 FunctionEnd
 
 Function .onInstFailed
-  ${If} $Staging = 1
+  ${If} $Unpacking != ""
     Call StagingFailed
   ${EndIf}
 FunctionEnd
@@ -1317,6 +1327,9 @@ Section
   ${EndIf}
 
   ; First everything next to the old programs, then change them in one go. If that fails, the old version is put back.
+  StrCpy $Unpacking "existing"
+  IfFileExists "$INSTDIR\*.*" +2
+  StrCpy $Unpacking "new"
   ClearErrors
   SetOutPath "${NEW}"
   !insertmacro Failure
@@ -1336,6 +1349,7 @@ Section
   !insertmacro Failure
   Call CheckStaging
   SetOutPath "$INSTDIR"
+  StrCpy $Unpacking ""
   CreateDirectory "${OLD}"
   !insertmacro Failure
   !insertmacro Folders PrepareFolder
