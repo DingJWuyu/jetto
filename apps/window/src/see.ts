@@ -5,7 +5,7 @@ import { readFile } from 'node:fs/promises'
 import { extname, join } from 'node:path'
 import { at } from '../../../ui/src/bridge.ts'
 import { Refusal, unavailable } from './contract.ts'
-import { first, opened } from './files.ts'
+import { opened, whole } from './files.ts'
 import type { Folders } from './folders.ts'
 import { pageBytes, rules } from './html.ts'
 import { answer, play, plays, site } from './site.ts'
@@ -54,11 +54,11 @@ export function previews(folders: Folders, root: string, allowScripts: boolean) 
     const saved = await opened(top, names)
     if (!saved) throw gone()
     try {
-      if (!saved.size) throw new Refusal('This file is empty.')
-      if (saved.size > largest) throw new Refusal('This file is too large to show here.')
-      const bytes = await first(saved.handle, saved.size).catch(() => { throw new Refusal("Jetto can't read this file.") })
+      const bytes = saved.size <= largest && await whole(saved.handle, largest).catch(() => { throw new Refusal("Jetto can't read this file.") })
+      if (!bytes) throw new Refusal('This file is too large to show here.')
+      if (!bytes.length) throw new Refusal('This file is empty.')
       if (document && !bytes.subarray(0, 1024).includes('%PDF-')) throw new Refusal("This isn't a PDF, whatever its name says.")
-      return bytes.length === saved.size ? bytes.buffer : bytes.buffer.slice(0, bytes.length)
+      return bytes.length === bytes.buffer.byteLength ? bytes.buffer : bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length)
     } finally { await saved.handle.close() }
   }
 

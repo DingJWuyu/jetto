@@ -1,11 +1,12 @@
 // A web page gets only the files below its own folder, and only the kinds a page needs.
 // The preview and the browser tab use the same rules for a task's files.
-import { stat, type FileHandle } from 'node:fs/promises'
+import type { FileHandle } from 'node:fs/promises'
 import { extname, isAbsolute, relative, sep } from 'node:path'
-import { find, first, opened, ordinary } from './files.ts'
+import { stat } from './disk.ts'
+import { find, first, opened, ordinary, whole } from './files.ts'
 import { startsProgram } from './opening.ts'
 
-const piece = 4 << 20, whole = 64 << 20
+const piece = 4 << 20, largest = 64 << 20
 const media = {
   '.mp4': 'video/mp4', '.webm': 'video/webm', '.mp3': 'audio/mpeg', '.wav': 'audio/wav',
   '.ogg': 'audio/ogg', '.m4a': 'audio/mp4', '.flac': 'audio/flac',
@@ -43,16 +44,18 @@ async function read(file: FileHandle, size: number, type: string, range: string 
   let part = range === null ? undefined : wanted(range, size)
   if (player && range !== null && !part) return
   // A large film can start without a Range. Other large files must be asked for in parts.
-  if (!part && size > whole && player) part = { from: 0, end: piece }
+  if (!part && size > largest && player) part = { from: 0, end: piece }
   let result
   if (part) {
     const bytes = await first(file, part.end - part.from, part.from)
     if (!bytes.length) return
     result = answer(type, bytes, 206)
     result.headers.set('Content-Range', 'bytes ' + part.from + '-' + (part.from + bytes.length - 1) + '/' + size)
-  } else if (size > whole) {
-    result = answer('text/plain; charset=utf-8', Buffer.from('This file is too large to give as a whole.'), 413)
-  } else result = answer(type, await first(file, size))
+  } else {
+    const bytes = size <= largest && await whole(file, largest)
+    result = bytes ? answer(type, bytes) :
+      answer('text/plain; charset=utf-8', Buffer.from('This file is too large to give as a whole.'), 413)
+  }
   result.headers.set('Accept-Ranges', 'bytes')
   return result
 }
