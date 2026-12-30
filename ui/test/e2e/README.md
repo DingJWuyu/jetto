@@ -1,8 +1,27 @@
 # End-to-end flows
 
+## Electron on Windows, macOS and Linux
+
+[Build the window](../../../apps/window/README.md), then run the test pack from the repository root.
+
+```
+npm --prefix apps/window run pack -- --test
+node ui/test/e2e/run.mjs target/window-test --electron --only open
+```
+
+The driver in `ui/test/window/electron.mjs` starts the unpacked program with `--fake` in a fresh data folder. It uses the debugging port of that folder's Chromium profile. The same DevTools commands reach the page and its frames, send input, take pictures and read errors on all three systems. The driver keeps the process ids of this test. A second window can run alongside it with its own data folder and port. On a local Linux desktop use a private display such as Xvfb. The hosted Ubuntu runner sets up Chromium's sandbox before starting Xvfb.
+
+`open.mjs` checks the first screen and a visible reply, reuse of a running engine, two independent drafts and profiles, startup errors and the boundary between the page and its frames. It also asks a real engine to stop after the window connects and before it shows, then checks the answer from the next engine. A blocked profile and an engine that refuses the data must each give a reason and exit.
+
+Use `--only` with comma-separated file names and optional words from the flow names. Every named file and every word must match. `E2E_KEEP=1` saves a picture, page text and a window log for each successful flow too. The log records startup steps and process ids. With `JETTO_POS` it also records the message that would go to a system dialog. `E2E_OUT` chooses the output folder. The Window workflow keeps these files as artifacts.
+
+The driver gives the flow a page as soon as the interface mounts. Wait for the screen the flow needs. `w.again()` kills just the window and opens it again. `w.again({ close: true })` closes it normally first. `w.swap(folder)` opens another test build on the same data after the engine stops. `w.pause(pid, how)` accepts only this test's window or engine and needs Python with psutil on Windows. The Window workflow puts the three pretend programs in `target/window-test/examples`.
+
+## Tauri
+
 These drive the real window (`jetto.exe`) and the real engine (`jetto-engine.exe`), with the pretend agents and no AI usage. Every flow gets a fresh temporary `JETTO_DATA` and its own copy of the programs. The window stays off screen (`JETTO_POS=-6000,60`). Native dialogs are written to `outside.txt` and never shown. The tests talk to the page over the WebView2 debugging port (`ui/test/window/kit.mjs`).
 
-## Run
+### Run
 
 ```
 npm --prefix ui run build

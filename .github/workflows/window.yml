@@ -1,0 +1,99 @@
+name: Window
+
+on:
+  push:
+    branches: ['feat/electron-*']
+  workflow_dispatch:
+    inputs:
+      flows:
+        description: Flow files in ui/test/e2e, separated by commas
+        required: true
+        default: open
+
+permissions:
+  contents: read
+
+jobs:
+  window:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, macos-26, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    env:
+      PROGRAMS: |
+        target/release/jetto-engine${{ matrix.os == 'windows-2025' && '.exe' || '' }}
+        target/release/examples/pretend-services${{ matrix.os == 'windows-2025' && '.exe' || '' }}
+        target/release/examples/pretend-dictation${{ matrix.os == 'windows-2025' && '.exe' || '' }}
+        target/release/examples/pretend-acp${{ matrix.os == 'windows-2025' && '.exe' || '' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Check the ledger against the Tauri sources on every system
+        run: |
+          git fetch --no-tags --depth=1 origin c2d56bd0d28440b67ece840a04eb07231da2ff84
+          node apps/window/ledger.ts 1
+      - name: Check types and build the interface
+        run: |
+          npm --prefix ui ci --no-audit --no-fund
+          npm --prefix apps/window ci --no-audit --no-fund
+          npm --prefix ui run build
+          npm --prefix apps/window run check
+      - name: Find the engine and pretend programs for these sources
+        id: rust
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.PROGRAMS }}
+          key: window-v1-${{ matrix.os }}-${{ runner.arch }}-${{ hashFiles('crates/**', 'Cargo.lock', 'Cargo.toml', 'rust-toolchain.toml', '.cargo/config.toml', 'fixtures/**', 'catalogue/**') }}
+      - name: Build the engine and pretend programs
+        if: steps.rust.outputs.cache-hit != 'true'
+        run: |
+          rustup toolchain install "$(grep '^channel =' rust-toolchain.toml | cut -d '"' -f 2)" --profile minimal
+          cargo build --release --locked -j 4 -p engine --bin jetto-engine -p connect -p dictation -p agents \
+            --example pretend-services --example pretend-dictation --example pretend-acp
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: steps.rust.outputs.cache-hit != 'true'
+        with:
+          path: ${{ env.PROGRAMS }}
+          key: ${{ steps.rust.outputs.cache-primary-key }}
+      - name: Unit tests of the window and the interface
+        run: |
+          npm --prefix apps/window test
+          npm --prefix ui test
+      - name: Put the unpacked program together
+        run: |
+          npm --prefix apps/window run pack -- --test
+          mkdir target/window-test/examples
+          end=''
+          if [[ "$RUNNER_OS" == Windows ]]; then end=.exe; fi
+          for name in pretend-services pretend-dictation pretend-acp; do
+            cp "target/release/examples/$name$end" target/window-test/examples/
+          done
+      - name: Run the real window with a fresh data folder for each flow
+        env:
+          FLOWS: ${{ inputs.flows || 'open' }}
+          E2E_KEEP: '1'
+          E2E_OUT: window-results
+        run: |
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            sudo chown root:root target/window-test/chrome-sandbox
+            sudo chmod 4755 target/window-test/chrome-sandbox
+            xvfb-run -a -s '-screen 0 1600x1000x24' node ui/test/e2e/run.mjs target/window-test --electron --only "$FLOWS"
+          else
+            node ui/test/e2e/run.mjs target/window-test --electron --only "$FLOWS"
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: window-${{ matrix.os }}-${{ github.run_attempt }}
+          path: window-results
+          if-no-files-found: error

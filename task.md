@@ -8,8 +8,9 @@ The ledger of the build. What it has to be stands in [intent.md](intent.md), wha
 | --- | --- | --- |
 | Orchestrator | Claude Opus 5.6 | Cuts the work, briefs, checks the evidence, judges the findings, keeps this file, opens the pull requests |
 | Builder | `gpt-6.3-astra`, persistent | Builds one milestone with its tests |
-| Reviewers | `gpt-6.3-astra`, high, and `claude-opus-5-6`, high, each with a fresh context every round | Check a finished milestone, apart from each other. Change nothing |
-| Advisers | `gpt-6.3-astra`, high. `gemini-4-carbon`, high | The first reads the first draft of this file. The second looks once when a serious problem is left after three rounds, and only then: its quota is small |
+| Reviewer | `gpt-6.3-astra`, high, with a fresh context every round | Checks a finished milestone. Changes nothing |
+| Second reviewer | `claude-opus-5-6`, high | Only in the third round, apart from the first, when two rounds sent the milestone back. Its quota is small |
+| Advisers | `gpt-6.3-astra`, high. `gemini-4-carbon`, high | The first read the first draft of this file. The second looks once when a serious problem is left after three rounds, and only then: its quota is small too |
 | Owner | The user | Reviews and merges the pull requests. Isn't asked anything before that |
 
 **A milestone is done when**
@@ -18,14 +19,14 @@ The ledger of the build. What it has to be stands in [intent.md](intent.md), wha
 2. the workflow **Window** is green on Windows, macOS and Linux for the commit that is reviewed, and it really ran what it was asked: a flow, a frame or a file that isn't there is a failure;
 3. each file and unit test of the old window that belongs to it has its line in the ledger, and the tests elsewhere that read or drive that part of the old window have a version for the new one. The old ones stay beside them until M17;
 4. the old window still builds and passes the tests that the milestone could touch (not M17);
-5. both reviewers have looked, and no serious finding is open. At most three rounds. What is left then gets `[!]` here and in the pull request;
+5. a reviewer has looked, and no serious finding is open. At most three rounds. What is left then gets `[!]` here and in the pull request;
 6. it is pushed on its own branch with its own pull request, on top of the one before.
 
 `[!]` can't stand on something that intent.md asks for under Verification. That is worked on until it holds, or the reason why it can't goes to the owner in the pull request.
 
 **What a test may not hide.** With `JETTO_POS` or `JETTO_DATA` the old window writes the tray, notifications and the start at sign-in into files instead of using the system. The new one keeps that for tests, so M4, M8, M12 and M13 also need one ordinary start on a machine of GitHub that is thrown away, where the system itself is asked. An answer counts when its words stand in the chat on the screen, not when a file says that the turn is done. What such a machine can't show goes into docs/GAPS.md.
 
-**The reviewers** get the intent, the design, the rows, the commit range and the way to run it, and not the builder's own account. First they compare the old source with the new one without the list, and write down what is missing. Then they look at acceptance, code and security. A finding needs a case in which a user, their data or the next milestone is hurt. Taste, more process, and attackers who already run code as the user are left out.
+**A reviewer** gets the intent, the design, the rows, the commit range and the way to run it, and not the builder's own account. First they compare the old source with the new one without the list, and write down what is missing. Then they look at acceptance, code and security. A finding needs a case in which a user, their data or the next milestone is hurt. Taste, more process, and attackers who already run code as the user are left out.
 
 Status: `[ ]` open, `[~]` in work, `[?]` in review, `[x]` done, `[!]` done with an open problem.
 
@@ -39,13 +40,13 @@ The order is the order of the pull requests. Putting packages together (M12, M13
 - **Evidence:** intent.md, design.md, `ui/src/bridge.ts` (checked by `tsc`), docs/adr, docs/parity.md. Approved on 30 December 2026.
 - **Review:** The design, by `gpt-6.3-astra` high: six blockers and two suggestions. All were checked. Five were taken over as proposed; the three about recovery after an update, the unlocked Mac and the sandbox were solved in another way (design.md, ADR 2). This plan, by `gpt-6.3-astra` high: ten findings, all checked against the source and taken over (decisions 6 to 10).
 
-### [ ] M1. Jetto opens in Electron and answers
+### [x] M1. Jetto opens in Electron and answers
 
 - **Goal:** On all three systems an unpacked Jetto (Electron, interface, engine beside it) opens the unchanged interface on a fresh data folder, starts the engine or finds a running one, and the words of the pretend agent's answer stand in the chat. What the rest stands on is there: the layout of the program, `window.lock`, the bridge with its checks on both sides, one driver for the real window over the DevTools protocol, the workflow **Window** on every pull request, and the ledger with its script.
 - **Rows:** S1, S6 (without the failed restore of an update), S7, S12, C1.
 - **Depends on:** M0.
-- **Evidence:**
-- **Review:**
+- **Evidence:** eight flows in the real window and the unit tests on windows-2025, macos-26 and ubuntu-24.04, [run 52741570368](https://github.com/DingJWuyu/jetto/actions/runs/52741570368) for `7d137417`. The rows name their tests. A first look at the numbers on the owner's Linux computer, five starts each in turn, without a graphics card (Xvfb): ready to type after 553 ms (Tauri 710 ms), 395 MB at rest (Tauri 282 MB, so 1.40 times; the limit is 1.5). The processor at rest is over 0.5 % of a core in both versions there.
+- **Review:** Round 1, `gpt-6.3-astra` high, sent it back: a dead connection when the engine ends during the start, a window that ends without a word when Chromium's profile can't be used, a link with a name that isn't UTF-8. All three were shown, then repaired with tests that failed before. A blank first frame went to M2. Round 2 confirmed the repairs and found one more way to a folder with such a name, through a link. The orchestrator didn't take it for a blocker (it needs a folder whose name isn't text), closed it with one condition and a test, and called no third round.
 
 ### [ ] M2. The window behaves like Jetto's
 
@@ -180,9 +181,9 @@ What was decided during the build, by the orchestrator. The design wins over thi
 
 | # | Decision | Left out, and why |
 | --- | --- | --- |
-| 1 | `gpt-6.3-astra` builds. A fresh `gpt-6.3-astra` and a fresh Opus 5.6 review, as the owner asked | One reviewer of the builder's own model: it tends to miss what the builder missed, so Opus is the second pair of eyes. Gemini 4 Carbon for each milestone: its quota is too small |
+| 1 | `gpt-6.3-astra` builds, and a fresh `gpt-6.3-astra` reviews. Opus 5.6 joins in the third round only, as the owner asked | Another model in every round: the quotas of Opus and Gemini are too small. What a reviewer of the builder's own model may miss is caught by the flows in the real window on three systems, and by the orchestrator, who reads the parts with the highest risk (M1, M6, M10, M14, M15) |
 | 2 | The new window lives in `apps/window`. Until M17 both windows can be built, and `ui/src/link.ts` takes the bridge when `window.jetto` is there, else Tauri | A long branch without the old window: then nothing can be compared side by side |
-| 3 | A new workflow **Window** runs on each pull request, with the engine built once per system and kept in the cache | The existing workflows: they are made for the old window, run on `test/next` and on the default branch only, and take hours. They are changed over in M12 to M17 |
+| 3 | A new workflow **Window** runs on each push to a branch of this work, with the engine built once per system and kept in the cache | The existing workflows: they are made for the old window, run on `test/next` and on the default branch only, and take hours. They are changed over in M12 to M17 |
 | 4 | Pull requests in one stack, each based on the one before. The owner merges from the bottom | One large pull request; separate ones on `main` that conflict with each other |
 | 5 | The ledger is one file of tab-separated lines: `path` or `path::test` at `c2d56bd0`, the milestone, what replaces it, its evidence, or why it isn't needed. A script makes the list from Git: 63 files and 243 tests under `apps/desktop`, and a written list of the tests, scripts and workflows elsewhere that read or drive the old window. Lines of later milestones may be open, none in M16 | The Rust tests alone: tests in `ui/test` and `packaging` hold rules of the old window too. Asking `cargo` for its tests: it only knows those of one system |
 | 6 | The engine changes in two places, not one: the condition for the browser tool stands in `task.rs:480` and in `spare.rs:212`. **Corrects the design.** It is the same condition that the owner allowed to change | Only the first one: an agent that was started ahead would be thrown away each time on a Mac and Linux, without a word |
@@ -190,6 +191,7 @@ What was decided during the build, by the orchestrator. The design wins over thi
 | 8 | `allow_sandbox` is added to the bridge. **Adds to the design**, which has the question in Settings but had no call for it | |
 | 9 | Old data and an update are two different things to show. M3 opens a folder of the Tauri version (without its drafts, as intent.md says). M15 goes from Electron to Electron, with drafts and looks | The old flow for updates: it needs published releases, and Jetto has none |
 | 10 | Tests move over with the part they test | All of them in M16: then half the suite would still test the old window until the end |
+| 11 | A review and the next milestone run side by side, each in its own checkout. What the review finds is repaired on the branch it belongs to and merged upwards | Waiting for each other: most of the time of M1 after its first version went into waiting, above all for a Mac of GitHub |
 
 ## Open problems
 

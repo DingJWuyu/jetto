@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { appendFileSync, copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { join } from 'node:path'
-import { exe, hosted, screen, sleep, windows, withWindow } from '../window/kit.mjs'
+import { electron, exe, hosted, screen, sleep, windows, withWindow } from '../window/kit.mjs'
 
 export { assert, exe, hosted, sleep, windows }
 export const root = join(import.meta.dirname, '../../..')
@@ -49,7 +49,7 @@ export async function flow(name, body, { env = {}, seed, web, limit = 300, progr
         const missed = [], tries = async (f) => { try { await f() } catch (e) { missed.push(e.message.split('\n')[0]) } }
         await tries(() => w.shot(out('.png')))
         await tries(async () => writeFileSync(out('.txt'), `${await t.main.run('document.body.innerText')}\n\nErrors in the page:\n${(await t.main.wrong()).join('\n') || 'none'}`))
-        await tries(() => w.screen(out('.screen.png')))
+        if (w.screen && !electron) await tries(() => w.screen(out('.screen.png')))
         return missed
       }
       try {
@@ -64,9 +64,15 @@ export async function flow(name, body, { env = {}, seed, web, limit = 300, progr
         throw e
       } finally { clearTimeout(clock) }
       // A moment later, so the picture shows the page at rest and not a screen on its way out. What still shows an old one then is stuck.
+      if (electron && process.env.E2E_KEEP === '1') {
+        const missed = await look()
+        assert.deepEqual(missed, [], 'every requested file was saved')
+        for (const [suffix, from] of Object.entries(w.logs)) copyFileSync(from, out('.' + suffix))
+        return
+      }
       if (process.env.E2E_KEEP === '1') await sleep(1500)
       if (process.env.E2E_KEEP === '1') for (const m of await look()) console.log(`     Not kept: ${m}`)
-    }, { JETTO_FAKE_SPEED: '20', ...env }, seed, { programs, lost: (logs) => { keep(logs); if (!windows) try { mkdirSync(OUT, { recursive: true }); screen(out('.screen.png')) } catch { /* then only the words */ } } })
+    }, { JETTO_FAKE_SPEED: '20', ...env }, seed, { programs, lost: (logs) => { keep(logs); if (!windows && !electron) try { mkdirSync(OUT, { recursive: true }); screen(out('.screen.png')) } catch { /* then only the words */ } } })
     const took = ((Date.now() - started) / 1000).toFixed(1)
     console.log(`ok   ${name} (${took} s)`); told(name, true, took)
     return true
@@ -112,7 +118,8 @@ export function helpers(w) {
       await w.main.type(text); if (send) await t.key('Enter')
     },
     /// A command straight to the engine, over the same bridge that the page uses (for what only a native dialog does).
-    engine: (cmd, args) => w.main.run(`window.__TAURI_INTERNALS__.invoke('send', { m: JSON.stringify({ id: ${900_000 + Math.floor(Math.random() * 90_000)}, cmd: ${str(cmd)}, args: ${str(args)} }) })`),
+    engine: (cmd, args) => w.main.run((m) => window.jetto ? window.jetto.send(m) : window.__TAURI_INTERNALS__.invoke('send', { m }),
+      str({ id: 900_000 + Math.floor(Math.random() * 90_000), cmd, args })),
     /// Adds the folder as a project (the folder picker is a native dialog) and chooses it on the start screen.
     folder: async (dir, name) => {
       await t.engine('project.add', { folder: dir })

@@ -9,17 +9,17 @@ Systems: W Windows, M Mac, L Linux. Evidence says the kind that is needed; the r
 
 | | What the user has | Systems | From | Evidence needed | Shown by |
 | --- | --- | --- | --- | --- | --- |
-| S1 | Jetto opens ready to type; the window is on screen only when its page is drawn | WML | main.rs | real window | |
+| S1 | Jetto opens ready to type; the window is on screen only when its page is drawn | WML | main.rs | real window | WML, Window, `open.mjs` checks paint before show, focus and the visible reply. See `Ready to type.png`. |
 | S2 | It comes back at its last place and size; a screen that is gone, a title bar out of reach or a smaller resolution gives a place that can be reached | WML (Wayland: size only) | screen.rs, main.rs | unit, real window | |
 | S3 | A second start brings the window to the front, also out of the tray; a second quiet start does nothing | WML | main.rs, linux_reopen.rs, mac_reopen.rs | real window | |
 | S4 | A second start while an update is being put in waits for it, two minutes at most | WML | main.rs | flow | |
 | S5 | Start at sign-in, quietly in the tray: off until chosen, follows a moved copy or AppImage, leaves entries of others alone, is gone after uninstall | WML | startup.rs, linux_startup.rs, mac_startup.rs, set-start.tsx | unit, real system | |
-| S6 | When Jetto can't start, the user reads why in a dialog of the system: data folder not private, not writable, a failed restore | WML | main.rs `no_start`, linux_desktop.rs | flow | |
-| S7 | The data folder is checked before anything is read or written: owner, rights, links, and on a Mac and Linux every known name in it | ML | main.rs, crates/engine/src/place.rs | unit | |
+| S6 | When Jetto can't start, the user reads why in a dialog of the system: data folder not private, not writable, a failed restore | WML | main.rs `no_start`, linux_desktop.rs | flow | WML, Window, `open.mjs` checks the startup message and exit code with `JETTO_POS`, including an unusable profile and a quiet second start. ML cover shared and read-only folders and a blocked Chromium lock, W an occupied and a read-only window lock. L also showed the native dialog on Xvfb. Failed restore belongs to M15. |
+| S7 | The data folder is checked before anything is read or written: owner, rights, links, and on a Mac and Linux every known name in it | ML | main.rs, crates/engine/src/place.rs | unit | ML, Window, `apps/window/test/data.test.ts` checks ownership, modes, links, known entries, old defaults and the socket. It also checks non-UTF-8 link names on volumes that allow them. WML, `open.mjs` checks that an engine refusing the folder stops after one attempt. |
 | S8 | Close hides to the tray or the Dock, says so once, and agents go on; on a Linux without a place for icons closing the last window quits | WML | main.rs, shell.rs, linux_tray.rs | real window | |
 | S9 | Quit asks when agents work or websites run, once at a time, from the tray, the menu, the Dock and Cmd Q | WML | shell.rs, quitting.rs, mac_menu.rs, mac_quit.rs | real window | |
 | S10 | Signing out, restarting or shutting down saves drafts and never holds the computer up | WML | mac_quit.rs, main.rs | flow, Mac runner | |
-| S12 | Two data folders (`JETTO_DATA`) are two separate Jettos: windows, drafts, profiles | WML | mac_profile.rs, main.rs | real window |  |
+| S12 | Two data folders (`JETTO_DATA`) are two separate Jettos: windows, drafts, profiles | WML | mac_profile.rs, main.rs | real window | WML, Window, `open.mjs` shows both drafts in separate windows, checks both stores and reopens a profile. |
 | S11 | Under Wayland nothing depends on knowing or choosing the place of a window | L | main.rs `WAYLAND`, linux_desktop.rs | real window | |
 
 ## The window itself
@@ -60,7 +60,7 @@ Systems: W Windows, M Mac, L Linux. Evidence says the kind that is needed; the r
 
 | | What the user has | Systems | From | Evidence needed | Shown by |
 | --- | --- | --- | --- | --- | --- |
-| C1 | The page is connected with the engine; it starts one when there is none, once, and never two at a time | WML | link.rs | unit, flow | |
+| C1 | The page is connected with the engine; it starts one when there is none, once, and never two at a time | WML | link.rs | unit, flow | WML, Window, `engine.test.ts` checks hello, framing, early messages, unsent requests and private replies. `open.mjs` checks one start, reuse and a normal engine stop during startup. Each ends with a visible answer. |
 | C2 | An engine that ends answers every open request with `engine_restarted`; nothing is sent again by itself; the chat offers Continue | WML | link.rs | flow | |
 | C3 | Backup before a change of format: the page shows how far it is; a failed one stops with its reason and Open data folder | WML | link.rs, crates/engine/src/format.rs | unit, flow | |
 | C4 | An engine of an older version ends only by its own yes, and is used until then | WML | old_engine.rs | unit | |

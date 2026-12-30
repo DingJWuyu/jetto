@@ -1,0 +1,121 @@
+import { app, BrowserWindow, dialog, Menu, protocol, screen, session } from 'electron'
+import { once } from 'node:events'
+import { closeSync, writeSync } from 'node:fs'
+import { join } from 'node:path'
+import { at } from '../../../ui/src/bridge.ts'
+import { bridge, ours } from './bridge.ts'
+import { dataFolder, noAccess, profile, StartupError } from './data.ts'
+import { Link } from './link.ts'
+import { WindowInUse, windowLock } from './locks.ts'
+import { logError } from './log.ts'
+import { serve } from './page.ts'
+import { drive, trace } from './test.ts'
+
+const position = /^(-?\d+),(-?\d+)$/.exec(process.env.JETTO_POS ?? '')
+
+// Only a test archive can ask Chromium for a debugging port, even if someone supplies the switches at launch.
+for (const name of ['remote-debugging-port', 'remote-debugging-pipe', 'remote-debugging-address']) app.commandLine.removeSwitch(name)
+app.enableSandbox()
+protocol.registerSchemesAsPrivileged([{ scheme: 'jetto', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } }])
+
+function report(text: string) {
+  // An unsafe folder cannot even be used for outside.txt.
+  if (position) {
+    trace(text)
+    try { writeSync(2, text + '\n') } catch { /* There is no terminal. */ }
+  } else dialog.showErrorBox('Jetto', text)
+}
+
+let shown = false, ending = false, log: string | undefined
+function failed(text: string) {
+  if (ending) return
+  ending = true
+  // Only a Linux dialog needs the event loop. An invalid folder must not initialise a default Chromium profile.
+  const stop = () => { report(text); app.exit(1) }
+  if (process.platform === 'linux' && !position && !app.isReady()) void app.whenReady().then(stop)
+  else stop()
+}
+
+function unexpected() {
+  if (!shown) return failed("The window can't open. Close Jetto and try again.")
+  if (log) logError(log)
+}
+
+function show(data: string, link: Link) {
+  Menu.setApplicationMenu(null)
+  const ses = session.defaultSession
+  ses.setPermissionRequestHandler((_, _permission, answer) => answer(false))
+  ses.setPermissionCheckHandler(() => false)
+  ses.setSpellCheckerEnabled(false)
+  ses.on('will-download', event => event.preventDefault())
+  ses.webRequest.onBeforeRequest({ urls: ['http://*/*', 'https://*/*', 'ws://*/*', 'wss://*/*'] }, (_, done) => done({ cancel: true }))
+  const root = join(app.getAppPath(), 'ui')
+  ses.protocol.handle('jetto', request => serve(root, request))
+  const { width, height } = screen.getPrimaryDisplay().workAreaSize
+  const win = new BrowserWindow({
+    title: 'Jetto', width: Math.min(width, 1360), height: Math.min(height, 860), minWidth: 480, minHeight: 400,
+    show: false, backgroundColor: '#131416', titleBarStyle: 'hidden',
+    ...(process.platform === 'darwin' ? { trafficLightPosition: { x: 14, y: 13 } } : { frame: false }),
+    ...(position && { x: Number(position[1]), y: Number(position[2]), skipTaskbar: true }),
+    webPreferences: {
+      preload: join(app.getAppPath(), 'preload.js'), sandbox: true, contextIsolation: true,
+      nodeIntegration: false, spellcheck: false, devTools: drive,
+    },
+  })
+  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+  win.webContents.on('will-navigate', event => event.preventDefault())
+  win.webContents.on('will-attach-webview', event => event.preventDefault())
+  bridge(win, data, link)
+  const firstPaint = once(win, 'ready-to-show').then(() => trace('First paint.'))
+  win.webContents.ipc.on('screen', async event => {
+    if (shown || !ours(win.webContents, event)) return
+    await firstPaint
+    // Ask the compositor for a frame after the first screen has arrived. Animation frames can take
+    // a second each in a hidden window. One pixel is enough and nothing from the picture is kept.
+    await win.webContents.capturePage({ x: 0, y: 0, width: 1, height: 1 })
+    if (shown || ending || win.isDestroyed()) return
+    trace('Page painted.')
+    if (position) win.showInactive()
+    else win.show()
+    shown = true
+  })
+  win.webContents.on('preload-error', () => failed("Jetto can't open its page."))
+  win.webContents.on('render-process-gone', () => { if (!shown) failed("Jetto can't open its page.") })
+  if (drive) win.once('show', () => trace('Window shown.'))
+  app.on('second-instance', (_, args) => {
+    if (!shown || position || args.includes('--tray')) return
+    win.show()
+    win.focus()
+  })
+  void win.loadURL(at.page).catch(() => failed("Jetto can't open its page."))
+}
+
+function begin() {
+  const data = dataFolder(process.env), here = profile(data)
+  app.setPath('userData', here)
+  app.setPath('sessionData', here)
+  app.setAppUserModelId('dev.jetto.desktop')
+  // Chromium also says no when it cannot create its own lock. A running Jetto holds both.
+  const primary = app.requestSingleInstanceLock()
+  let lock: number
+  try { lock = windowLock(data) }
+  catch (e) {
+    if (!primary && e instanceof WindowInUse) return app.quit()
+    throw e
+  }
+  if (!primary) {
+    closeSync(lock)
+    throw new StartupError("Jetto can't open its window profile. Check that its lock file can be created.")
+  }
+  if (drive) app.commandLine.appendSwitch('remote-debugging-port', '0')
+  log = join(data, 'webview', 'window.log')
+  const link = new Link(data, report, text => shown ? report(text) : failed(text))
+  app.once('will-quit', () => { link.close(); closeSync(lock) })
+  app.on('window-all-closed', () => app.quit())
+  void app.whenReady().then(() => { if (!ending) show(data, link) }).catch(unexpected)
+}
+
+process.on('uncaughtException', unexpected)
+process.on('unhandledRejection', unexpected)
+try { begin() }
+catch (e) { failed(e instanceof StartupError ? e.message : noAccess) }

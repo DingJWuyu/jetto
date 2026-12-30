@@ -1,0 +1,18 @@
+{
+  "name": "jetto-window",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "tsc --noEmit",
+    "test": "node --test test/*.test.ts",
+    "pack": "node build.ts",
+    "build": "npm run check && npm --prefix ../../ui run build && cargo build --release --locked -j 4 -p engine && npm run pack"
+  },
+  "devDependencies": {
+    "@electron/asar": "4.3.4",
+    "@electron/fuses": "2.1.3",
+    "electron": "45.8.2",
+    "esbuild": "0.28.2",
+    "typescript": "7.0.2"
+  }
+}

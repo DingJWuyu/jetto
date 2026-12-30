@@ -1,4 +1,5 @@
 import type { BackingUp } from './backing-up'
+import type { Bridge, Calls } from './bridge'
 import { address, home } from './pics'
 import type { News } from './news'
 import type { Push, Request } from './protocol'
@@ -18,7 +19,7 @@ export type Then = 'nothing' | 'open' | 'beside'
 export type WinDo = { do: 'list' } | { do: 'open'; task: string; mouse?: boolean } | { do: 'go'; task: string | null; go: object } | { do: 'leave'; task?: string; then: Then } | { do: 'blocked'; attempt: number } | { do: 'done'; attempt: number; draft: Record<string, string> } | { do: 'top' | 'narrow'; on: boolean } | { do: 'title'; text: string }
 export type WinSaid = { is: 'list'; all: Win[] } | { is: 'left'; task: string; draft: Record<string, string> | null; then: Then } | { is: 'close'; attempt: number } | { is: 'news'; news: News } | { is: 'go'; go: { task?: string; auto?: string; new?: boolean; search?: boolean; view?: View } }
 
-/// Everything the interface needs from outside. The app has one through Tauri, `npm run dev` has one that plays a recording.
+/// Everything the interface needs from outside. The two windows and the recording in `npm run dev` each supply one.
 export interface Link {
   /// Starts listening. The first message is a snapshot.
   attach(on: (p: Push) => void): void
@@ -158,9 +159,38 @@ async function tauri(): Promise<Link> {
   }
 }
 
+function electron(b: Bridge): Link {
+  void b.call('data_folder').then(home)
+  const unavailable = () => say('This is not available in this version of Jetto', { bad: true })
+  const action = (what: Calls['window']['args']) => void b.call('window', what).catch(unavailable)
+  return {
+    attach(on) {
+      b.on('engine', text => on(JSON.parse(text)))
+      void b.call('attach').catch(() => say('Couldn’t connect to the engine', { bad: true }))
+    },
+    send: request => b.send(JSON.stringify(request)),
+    pickFolder: () => b.call('pick_folder').catch(() => { unavailable(); return null }),
+    pickFiles: () => b.call('pick_files').catch(() => { unavailable(); return [] }),
+    saveAs: name => b.call('save_as', { name }).catch(() => { unavailable(); return null }),
+    openUrl: (url, error) => b.call('open_url', { url }).then(() => true, () => { if (error !== 'inline') unavailable(); return false }),
+    showFolder: at => b.call('show_in_folder', at),
+    openEditor: at => b.call('open_in_editor', { ...at, with: keep.get<string | null>('editor', null) }),
+    picture: () => null,
+    window: {
+      minimise: () => action({ do: 'minimise' }), maximise: () => action({ do: 'maximise' }), close: () => action({ do: 'close' }),
+      fullScreen: () => action({ do: 'full_screen' }), zoom: to => action({ do: 'zoom', to }), drag: unavailable,
+      onFullScreen: f => b.on('full_screen', f),
+    },
+    onDrop(f) { b.on('dropped', ({ files, folder }) => f(files, false, folder ?? undefined)) },
+    clockHours: () => b.call('clock_hours'), cameBack: () => b.call('came_back'),
+    startup: () => b.call('startup'), setStartup: on => b.call('set_startup', { on }),
+    onBackup(f) { b.on('backing-up', f) },
+  }
+}
+
 export const connect = (): Promise<Link> =>
   // The recording is left out of the real app by the build, so it can never show up there.
-  import.meta.env.MODE === 'demo' ? import('./demo').then((m) => m.demo()) : tauri()
+  import.meta.env.MODE === 'demo' ? import('./demo').then((m) => m.demo()) : window.jetto ? Promise.resolve(electron(window.jetto)) : tauri()
 
 export function watchWindows(l: Link, load: () => Promise<{ hear: (event: WinSaid) => void }>) {
   // Register before asking. A later broadcast wins even while the screen is loading.
