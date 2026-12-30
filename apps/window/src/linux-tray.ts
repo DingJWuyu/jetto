@@ -91,3 +91,14 @@ export async function shown() {
   if (await panel()) return 'panel'
   if (await oldTray()) return 'x11'
 }
+
+// The Ubuntu dock and KDE listen for this signal. Send in order even if the session bus is slow.
+export function launcher() {
+  let next = Promise.resolve('')
+  return (n: number) => {
+    next = next.then(() => answer('gdbus', ['emit', '--session', '--object-path', '/dev/jetto/desktop',
+      '--signal', 'com.canonical.Unity.LauncherEntry.Update', 'application://dev.jetto.desktop',
+      "{'count': <int64 " + n + ">, 'count-visible': <" + (n > 0) + ">}"]))
+    return next
+  }
+}

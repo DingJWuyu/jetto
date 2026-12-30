@@ -140,7 +140,8 @@ function show(data: string, link: Link, theme: ReturnType<typeof appearance>, lo
       if (!args || typeof args !== 'object' || !('on' in args) || typeof args.on !== 'boolean') throw new Error()
       return login.set(args.on)
     },
-    ...controls(win, remember, () => screen.getCursorScreenPoint(), atStart.size), clock_hours: () => clock(systemPreferences), app_icon: icons(win, data, pale),
+    ...controls(win, remember, () => screen.getCursorScreenPoint(), atStart.size),
+    clock_hours: () => clock(systemPreferences), app_icon: icons(win, data, pale, life.colour),
   })
   const firstPaint = once(win, 'ready-to-show').then(() => trace('First paint.'))
   win.webContents.ipc.on('screen', async (event, composer: unknown, corner: unknown) => {

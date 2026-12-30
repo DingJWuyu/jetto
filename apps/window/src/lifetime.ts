@@ -9,6 +9,7 @@ import { outside } from './outside.ts'
 import { type Question, quit } from './quitting.ts'
 import { commands, drive, trace } from './test.ts'
 import { tray } from './tray.ts'
+import { waiting } from './waiting.ts'
 
 const mac = process.platform === 'darwin', linux = process.platform === 'linux'
 
@@ -17,7 +18,8 @@ export function lifetime(win: BrowserWindow, data: string, link: Link, offscreen
   const session = win.webContents.session
   const drafts = new Drafts(() => win.isDestroyed() ? [] : [win.webContents])
   const { note, firstClose } = outside(data, offscreen)
-  const icon = tray(front, () => app.quit(), offscreen)
+  const icon = tray(win, front, () => app.quit(), offscreen)
+  link.observe = waiting(tasks => offscreen ? note('waiting ' + tasks.length) : icon.waiting(tasks))
   let painted = false, ending = false, change = 0
   let save: (() => void) | undefined, go: Events['jetto-go'] | undefined
   let answer: ((yes: boolean) => void) | undefined, deadline: NodeJS.Timeout | undefined
@@ -166,6 +168,7 @@ export function lifetime(win: BrowserWindow, data: string, link: Link, offscreen
   void begin()
   return {
     front,
+    colour: offscreen || mac ? undefined : icon.colour,
     ready() {
       painted = true
       if (visible) present()

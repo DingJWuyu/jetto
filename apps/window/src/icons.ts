@@ -1,10 +1,10 @@
-import { app, type BrowserWindow, nativeImage } from 'electron'
+import { app, type BrowserWindow, nativeImage, type NativeImage, screen } from 'electron'
 import { join } from 'node:path'
 import { unavailable } from './contract.ts'
-import { bitmap, bytes, ico, picture, saved } from './icon.ts'
+import { bitmap, bytes, fit, ico, picture, saved } from './icon.ts'
 import { registry } from './process.ts'
 import { read, replace } from './save.ts'
-import { dockPicture, drive, trace } from './test.ts'
+import { drive, keepPicture, trace } from './test.ts'
 
 const mac = process.platform === 'darwin', windows = process.platform === 'win32'
 const personal = 'Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize'
@@ -14,9 +14,21 @@ export async function lightTaskbar() {
   return windows && Number(await registry(personal, 'SystemUsesLightTheme')) > 0
 }
 
-export function icons(win: BrowserWindow, data: string, pale: boolean) {
+export function icons(win: BrowserWindow, data: string, pale: boolean, tray?: (icon: NativeImage) => void) {
   const file = join(data, 'appicon.bin'), cache = join(app.getPath('userData'), 'Jetto.ico')
   let both = saved(file)
+
+  function colour() {
+    if (!tray) return
+    const source = both ?? saved(file)
+    if (!source) return
+    const size = fit(Math.round(16 * screen.getPrimaryDisplay().scaleFactor))
+    const { pixels, width, height } = bitmap(picture(source, pale, size), size, 0)
+    tray(nativeImage.createFromBitmap(pixels, { width, height }))
+  }
+  if (tray) screen.on('display-metrics-changed', (_, _display, metrics) => {
+    if (metrics.includes('scaleFactor') || metrics.includes('bounds')) colour()
+  })
 
   function show() {
     if (!both) return
@@ -30,9 +42,10 @@ export function icons(win: BrowserWindow, data: string, pale: boolean) {
       const icon = nativeImage.createFromBitmap(pixels, { width, height })
       if (mac) {
         app.dock!.setIcon(icon)
-        if (drive) dockPicture(icon)
+        if (drive) keepPicture('dock', icon)
       } else win.setIcon(icon)
     }
+    colour()
     if (drive) trace('Icon for ' + (pale ? 'light' : 'dark') + ' taskbar.')
   }
 

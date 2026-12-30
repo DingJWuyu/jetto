@@ -5,6 +5,10 @@ export const sizes = [16, 20, 24, 32, 48, 64, 256]
 const set = sizes.reduce((n, size) => n + 4 * size * size, 0)
 export const bytes = 2 * set
 
+export function fit(want: number) {
+  return sizes.find(side => side >= want) ?? 256
+}
+
 export function saved(file: string) {
   const both = read(file, bytes)
   if (both?.length === bytes) return both

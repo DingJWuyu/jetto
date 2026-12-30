@@ -21,3 +21,14 @@ test('only New Task and Settings navigate. Both menus send Quit to the same deci
   assert.equal(menu.filter(item => item.click).length, 3)
   assert.ok(!menu.some(item => item.role === 'quit'))
 })
+
+test('Needs you lists every waiting task by name and opens the chosen one by id', () => {
+  const calls: unknown[] = []
+  const menu = trayMenu(where => calls.push(where), () => {}, [{ id: 'a', title: 'A & B' }, { id: 'b', title: 'A & B' }])
+  const name = process.platform === 'darwin' ? 'A & B' : 'A && B'
+  assert.deepEqual(menu.map(item => item.label || item.type),
+    ['Open Jetto', 'New task', 'separator', 'Needs you', name, name, 'separator', 'Quit Jetto'])
+  assert.equal(menu[3].enabled, false)
+  for (const i of [5, 4]) (menu[i].click as () => void)()
+  assert.deepEqual(calls, [{ task: 'b' }, { task: 'a' }])
+})
