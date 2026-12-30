@@ -152,6 +152,31 @@ export async function recovery({ top, setup, smaller, previous, contents, start,
     })
   }
 
+  await step('the complete record precedes backups, survives the swap and is required for undo', async () => {
+    const folder = join(top, 'record'), fresh = join(folder, '.jetto-new'), file = join(fresh, '.record')
+    const list = join(folder, 'jetto-files.txt')
+    assert.equal(await install(smaller, folder), 0)
+    writeFileSync(join(folder, 'retired'), 'old')
+    writeFileSync(list, readFileSync(list, 'utf8') + 'retired\r\n')
+    assert.equal(await install(setup, folder, 'record'), 88)
+    assert(!existsSync(join(folder, '.jetto-old')))
+    assert.deepEqual(contents(fresh), ['.record', 'installing'])
+    const record = readFileSync(file, 'utf8')
+    const names = order.map(name => (name === 'locales\\de.pak' ? '-' : '+') + name)
+    assert.deepEqual(record.trimEnd().split(/\r?\n/), ['Jetto setup 1', ...names, '!retired'])
+    assert.equal(await install(setup, folder, 'jetto-files.txt'), 88)
+    assert.equal(readFileSync(file, 'utf8'), record)
+    unlinkSync(file)
+    assert.equal(await install(smaller, folder), 6)
+    writeFileSync(file, 'some other list\r\n-retired\r\n')
+    assert.equal(await install(smaller, folder), 6)
+    assert(existsSync(join(folder, 'retired')))
+    assert(existsSync(join(folder, 'locales/de.pak')))
+    writeFileSync(file, record)
+    assert.equal(await install(smaller, folder), 0)
+    verify(folder, less, 'after restoring the record')
+  })
+
   const phases = ['writing', 'record', 'backup:uninstall.exe', 'undo:jetto-engine.exe', 'undo:LICENSE',
     'clean:old', 'clean:record', 'clean:marker']
   for (const open of [false, true]) {

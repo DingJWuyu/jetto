@@ -522,6 +522,9 @@ FunctionEnd
     System::Call 'kernel32::GetFileAttributesW(w "$Manifest") i .r0 ?e'
     Pop $1
     ${If} $0 = -1
+      ${If} $Manifest == "${RECORD}"
+        IfFileExists "${BACKED}" bad
+      ${EndIf}
       StrCmp $1 2 done
       StrCmp $1 3 done bad
     ${EndIf}
@@ -541,6 +544,7 @@ FunctionEnd
     bad:
       StrCpy $List ""
       StrCpy $Conflict 1
+      StrCpy $Failed 1
     done:
   FunctionEnd
 
@@ -647,9 +651,7 @@ Function CheckName
         Goto conflict
       ${EndIf}
       Call CheckMoved
-      ${If} ${Errors}
-        Goto conflict
-      ${EndIf}
+      IfErrors conflict
     !ifdef ELECTRON
     ${ElseIf} $FromTauri = 0
       Call Listed
@@ -750,25 +752,18 @@ Function CheckDestination
   !endif
   ${If} $Retry = 1
     ; Check ownership before inspecting any files under either directory.
-      System::Call 'kernel32::GetFileAttributesW(w "${NEW}\installing") i .r0'
-      IntOp $0 $0 & 0x410
-      ${If} $0 <> 0
-        Goto conflict
-      ${EndIf}
-      ClearErrors
-      FileOpen $0 "${NEW}\installing" r
-      ${If} ${Errors}
-        Goto conflict
-      ${EndIf}
-      FileSeek $0 0 END $2
-      FileSeek $0 0 SET
-      FileRead $0 $1
-      FileClose $0
-      ${If} $2 <> 11
-        Goto conflict
-      ${EndIf}
-      StrCmpS $1 "Jetto setup" +2
-      Goto conflict
+    System::Call 'kernel32::GetFileAttributesW(w "${NEW}\installing") i .r0'
+    IntOp $0 $0 & 0x410
+    StrCmp $0 0 0 conflict
+    ClearErrors
+    FileOpen $0 "${NEW}\installing" r
+    IfErrors conflict
+    FileSeek $0 0 END $2
+    FileSeek $0 0 SET
+    FileRead $0 $1
+    FileClose $0
+    StrCmp $2 11 0 conflict
+    StrCmpS $1 "Jetto setup" 0 conflict
   ${EndIf}
   StrCpy $StageCheck ""
   identify:
@@ -776,10 +771,10 @@ Function CheckDestination
   !ifdef ELECTRON
     StrCpy $Conflict 0
     ${If} $Retry = 1
+      ; Check the inventories for conflicts too. Only the record directs recovery.
       !insertmacro Visit "${RECORD}" CheckPath
       !insertmacro Visit "$INSTDIR\${INVENTORY}" CheckPath
       ${If} ${FileExists} "${BACKED}"
-        IfFileExists "${RECORD}" 0 conflict
         !insertmacro Visit "${NEW}\${INVENTORY}" CheckPath
         !insertmacro Visit "${OLD}\${INVENTORY}" CheckPath
       ${EndIf}
@@ -1025,7 +1020,6 @@ FunctionEnd
     FileClose $Record
     StrCmp $0 0 bad
     StrCmp $Failed 1 bad
-    StrCmp $Conflict 1 bad
     !insertmacro Move "${NEW}\.writing" "${RECORD}" 8
     !insertmacro Cut "record"
     Return
@@ -1152,6 +1146,7 @@ FunctionEnd
     ${Else}
       StrCpy $Base "$INSTDIR"
       !insertmacro Visit "${RECORD}" Retire
+      Call CheckStaging
     ${EndIf}
     done:
   FunctionEnd
@@ -1186,6 +1181,7 @@ FunctionEnd
 Function CleanStage
   !ifdef ELECTRON
     !insertmacro Visit "${RECORD}" RemoveFile
+    StrCmp $Conflict 1 done
   !else
     !insertmacro Each CleanStaged
   !endif
