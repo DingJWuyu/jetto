@@ -87,11 +87,11 @@ export async function opened(top: string, parts: string[]) {
 }
 
 // The file can grow after stat. Never read past the size we accepted.
-export async function first(file: FileHandle, size: number) {
+export async function first(file: FileHandle, size: number, from = 0) {
   const bytes = Buffer.alloc(size)
   let used = 0
   while (used < size) {
-    const { bytesRead } = await file.read(bytes, used, size - used, used)
+    const { bytesRead } = await file.read(bytes, used, size - used, from + used)
     if (!bytesRead) break
     used += bytesRead
   }
