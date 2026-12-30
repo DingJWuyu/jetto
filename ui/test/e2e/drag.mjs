@@ -144,6 +144,8 @@ export default [
     await click(t, ...await name(t))
     assert.ok(await t.run('document.activeElement.matches(".box textarea")'), 'the message box keeps the focus')
     for (const way of [1, -1, 1, -1, 1, -1]) {
+      // The window goes along with the pointer, so two quick presses on the name are a double click, which edits it.
+      await sleep(600)
       const [left, top] = await area(t), [x, y] = await name(t), to = [x + 90 * way, y + 40 * way]
       await hand(t, ['move', x, y], ['down', x, y], ['drag', ...to], ['up', ...to])
       await t.wait(async () => {
