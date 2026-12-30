@@ -517,6 +517,15 @@ FunctionEnd
   !define UNDONE "${NEW}\.undone"
   !define WINDOW "${NEW}\.window"
 
+  !macro RemoveWindowAt point
+    !ifdef TRY
+      ReadEnvStr $0 "JETTO_TEST_REMOVE_WINDOW"
+      StrCmp $0 "${point}" 0 +2
+      Delete "${WINDOW}"
+      ClearErrors
+    !endif
+  !macroend
+
   ; Missing is normal for Tauri. Reject foreign headings and links before changing anything.
   Function OpenList
     StrCpy $List ""
@@ -891,6 +900,7 @@ Function Unpack
     File "/oname=.window" "${FILES}\jetto.exe"
     FileOpen $0 "$OUTDIR\jetto.exe" w
     FileClose $0
+    !insertmacro RemoveWindowAt unpack
   !else
     File "${FILES}\jetto.exe"
   !endif
@@ -1072,6 +1082,7 @@ Function Swap
     StrCpy $R1 "${NEW}\$R0"
     !ifdef ELECTRON
       ${If} $R0 == "jetto.exe"
+        !insertmacro RemoveWindowAt swap
         StrCpy $R1 "${WINDOW}"
       ${ElseIf} $9 = 0
         ${If} $R0 == "uninstall.exe"
@@ -1347,6 +1358,11 @@ Section
   !endif
   Call Unpack
   !insertmacro Failure
+  !ifdef ELECTRON
+    ; Don't begin a swap without its last file.
+    IfFileExists "${WINDOW}" +2
+    StrCpy $Failed 1
+  !endif
   Call CheckStaging
   SetOutPath "$INSTDIR"
   StrCpy $Unpacking ""
@@ -1372,6 +1388,13 @@ Section
   ${If} $Failed = 0
     !insertmacro Each Swap
     !ifdef ELECTRON
+      ; A scanner may have removed the window. Keep the failed swap pending even if undo is interrupted.
+      ${If} $Failed = 1
+      ${AndIfNot} ${FileExists} "${WINDOW}"
+        !insertmacro Mark "${WINDOW}"
+        IfFileExists "${WINDOW}" +2
+        Call CheckRestored
+      ${EndIf}
       Push $Failed
       StrCpy $Failed 0
       Call Recover

@@ -136,6 +136,23 @@ export async function recovery({ top, setup, smaller, previous, contents, start,
     verify(folder, committed ? full : six, what + ', after mend', true)
   }
 
+  await step('losing the staged window keeps the old files, even if rollback is interrupted', async () => {
+    const folder = join(top, 'missing window')
+    assert.equal(await install(setup, folder), 0)
+    writeFileSync(join(folder, 'resources/app.asar'), 'previous archive')
+    const bytes = () => order.map(name => readFileSync(join(folder, name)))
+    const before = bytes()
+    for (const [when, cut] of [['unpack', ''], ['swap', ''], ['swap', 'undo:jetto-engine.exe']]) {
+      const env = { ...process.env, JETTO_TEST_REMOVE_WINDOW: when, JETTO_TEST_CUT_AFTER: cut }
+      assert.equal(await start(smaller, ['/S', '/D=' + folder], env).end, cut ? 88 : 5)
+      if (cut) assert.equal(await install(setup, folder, 'record'), 88)
+      else assert.deepEqual(contents(folder), contents(full))
+      assert.deepEqual(bytes(), before)
+    }
+    assert.equal(await install(smaller, folder), 0)
+    verify(folder, less, 'after replacing the missing window')
+  })
+
   let n = 0
   for (const [initial, retry] of [[smaller, smaller], [previous, setup], [previous, smaller]]) {
     const label = (initial === smaller ? 'a smaller Electron install' : 'Tauri followed by mend') +
