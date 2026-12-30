@@ -12,6 +12,7 @@ import { Pending } from '../src/quitting.ts'
 import type { Source } from '../src/source.ts'
 import { checked, clear, dailyWait, day, hour, type Kept, load } from '../src/update-state.ts'
 import { Updater } from '../src/updates.ts'
+import { clocks } from './clocks.ts'
 
 const empty = (): Kept => ({ off: false, looked: null, seen: null, tried: null, done: null })
 const place: Source = { at: 'https://versions.invalid/', platform: 'windows-x64', every: 60_000, keys: [] }
@@ -28,18 +29,6 @@ function data(t: TestContext) {
   const copy: Copy = { kind: 'windows', target: root }
   t.after(() => rmSync(root, { recursive: true, force: true }))
   return { root, folder, copy }
-}
-
-// A date correction and a sleeping computer change the date without ticking the running clock.
-function clocks(t: TestContext) {
-  let elapsed = 0, date = 100 * day
-  t.mock.timers.enable({ apis: ['setTimeout'] })
-  t.mock.method(performance, 'now', () => elapsed)
-  t.mock.method(Date, 'now', () => date + elapsed)
-  return {
-    moveDate(ms: number) { date += ms },
-    advance(ms: number) { elapsed += ms; t.mock.timers.tick(ms); return turn() },
-  }
 }
 
 test('a missing version list never says the copy is current', () => {

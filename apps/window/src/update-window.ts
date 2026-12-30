@@ -33,7 +33,7 @@ export function updatesFor(page: WebContents, data: string, link: Link, drafts: 
   }
   return new Updater(data, app.getVersion(), copy, source(copy.kind), {
     power: powerMonitor,
-    quitting: link.quitting, drafts: () => drafts.ask(), end,
+    quitting: link.quitting, drafts: async () => page.isDestroyed() ? undefined : drafts.ask(), end,
     stop: cmd => link.stopEngine(cmd),
     get: requests(options => net.request({ ...options, session: network() }), drive),
     async calm() {

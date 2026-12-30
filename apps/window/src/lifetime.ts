@@ -27,6 +27,10 @@ export function lifetime(win: BrowserWindow, data: string, link: Link, chats: Re
   let save: (() => void) | undefined, go: Events['jetto-go'] | undefined
   let answer: ((yes: boolean) => void) | undefined, deadline: NodeJS.Timeout | undefined
 
+  function away() {
+    if (!ending) updates.away(painted && !win.isDestroyed() && !win.isVisible() && !chats.any())
+  }
+
   function front(where?: Events['jetto-go']) {
     if (ending || win.isDestroyed()) return
     change++
@@ -123,11 +127,17 @@ export function lifetime(win: BrowserWindow, data: string, link: Link, chats: Re
     // Quit can still wait for an answer. The end of the session asks something else, after it.
     if (signingOut && link.quitting.taken) await link.quitting.wait()
     const cancel = link.quitting.claim()
-    if (!cancel || ending) return
+    if (!cancel || ending) {
+      if (drive && !ending) trace('Quit already pending.')
+      return
+    }
     try {
       const result = await quit({ check: () => drafts.check(), stop: () => link.stopEngine(), ask }, signingOut)
       if (result !== 'cancel') {
-        if (drive && result === 'stopped') trace('Engine confirmed stop.')
+        if (result === 'stopped' && !ending && !deadline && !page.isDestroyed()) {
+          trace('Engine confirmed stop.')
+          updates.atQuit()
+        }
         end()
       }
     } finally {
@@ -152,6 +162,8 @@ export function lifetime(win: BrowserWindow, data: string, link: Link, chats: Re
     } else end()
   }
 
+  win.on('show', away)
+  win.on('hide', away)
   win.on('close', event => {
     event.preventDefault()
     if (ending) return
@@ -197,6 +209,7 @@ export function lifetime(win: BrowserWindow, data: string, link: Link, chats: Re
     const any = chats.any()
     if (any === separate) return
     separate = any
+    away()
     const actions = any ? { front: chats.allFront, back: chats.allBack } : undefined
     icon.windows(actions)
     Menu.setApplicationMenu(mac ? Menu.buildFromTemplate(macMenu(front, () => app.quit(), actions)) : null)
@@ -225,6 +238,7 @@ export function lifetime(win: BrowserWindow, data: string, link: Link, chats: Re
       painted = true
       if (visible) present()
       else trace('Quiet start.')
+      away()
     },
     updates(from: WebContents, what: unknown) {
       if (what && typeof what === 'object' && 'do' in what && what.do === 'typed') {

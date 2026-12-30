@@ -4,7 +4,6 @@ import { join } from 'node:path'
 import type { Push, Request } from '../../../ui/src/protocol.ts'
 import { localSocket } from './data.ts'
 import { frame, messages } from './frames.ts'
-import type { Stop } from './restart.ts'
 
 // The engine writes the tag and id first. A long reply need not be read twice.
 export function replyId(text: string) {
@@ -13,6 +12,7 @@ export function replyId(text: string) {
 }
 
 export type Pipe = { socket: Socket; incoming: AsyncGenerator<string> }
+export type Stop = 'engine.stop' | 'engine.stopForUpdate'
 export const slow = "Jetto's engine doesn't answer."
 
 // A private pipe has no page reading its snapshot and replies. Only this request can finish the wait.

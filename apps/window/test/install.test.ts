@@ -7,8 +7,9 @@ import { setImmediate as turn } from 'node:timers/promises'
 import type { Calm, Outcome } from '../../../ui/src/protocol.ts'
 import type { Saved } from '../src/drafts.ts'
 import { Pending } from '../src/quitting.ts'
-import { load } from '../src/update-state.ts'
+import { day, load } from '../src/update-state.ts'
 import { Updater } from '../src/updates.ts'
+import { clocks } from './clocks.ts'
 import { signer } from './signer.ts'
 
 const owner = signer()
@@ -23,12 +24,14 @@ const saved = { any: false, now: false, saving: false }
 const click = { do: 'install', anyway: false }, cancel = { do: 'cancel' }, state = { do: 'state' }
 
 // Start at the saved offer and record what the window, engine and helper hear, in order.
-async function offer(t: TestContext) {
+async function offer(t: TestContext, options: { admin?: boolean; tried?: number } = {}) {
   const root = mkdtempSync(join(tmpdir(), 'jetto-restart-')), folder = join(root, 'update')
   const file = join(folder, release.file)
   mkdirSync(folder)
   writeFileSync(file, 'abc')
   writeFileSync(join(folder, 'ready.txt'), owner.list(release))
+  const tried = options.tried === undefined ? null : { at: options.tried, new: release }
+  writeFileSync(join(folder, 'state.json'), JSON.stringify({ looked: Date.now(), tried }))
   const found = Promise.withResolvers<void>(), quitting = new Pending(), calls: string[] = []
   const answers = {
     calm: async (): Promise<Calm | undefined> => calm,
@@ -36,7 +39,9 @@ async function offer(t: TestContext) {
     stop: async (): Promise<Outcome | undefined> => ({ ok: { is: 'done' } }),
     refused: async () => false, starts: true,
   }
-  const u = new Updater(root, '1.0.0', { kind: 'folder', target: root }, source, {
+  const copy = options.admin ? { kind: 'deb', target: root, tools: { pkexec: '/bin/pkexec', apt: '/bin/apt-get' } } as const
+    : { kind: 'folder', target: root } as const
+  const u = new Updater(root, '1.0.0', copy, source, {
     quitting, get: async () => assert.fail('the signed download is here'), tell: s => { if (s.ready) found.resolve() },
     calm() { calls.push('calm'); return answers.calm() },
     drafts() { assert.ok(quitting.taken); calls.push('drafts'); return answers.drafts() },
@@ -117,6 +122,31 @@ test('an early refusal keeps the time, but a late draft calls off the helper and
   }
 })
 
+test('Cancel at the last draft prevents the end. Ending the session during the stop also calls off the helper', async t => {
+  for (const session of [false, true]) {
+    const { u, answers, calls, quitting, tried } = await offer(t)
+    const stopped = Promise.withResolvers<Outcome>(), last = Promise.withResolvers<Saved>()
+    answers.stop = () => stopped.promise
+    const clickDone = u.answer(click)
+    await turn()
+    assert.deepEqual(calls.slice(-2), ['open', 'engine.stopForUpdate'])
+    if (session) u.close()
+    answers.drafts = () => last.promise
+    stopped.resolve({ ok: { is: 'done' } })
+    if (!session) {
+      await turn()
+      assert.deepEqual(calls.slice(-2), ['refused?', 'drafts'])
+      await u.answer(cancel)
+    }
+    last.resolve(saved)
+    await clickDone
+    assert.equal(calls.at(-1), 'called off')
+    assert.equal(calls.filter(call => call === 'called off').length, 1)
+    assert.equal(tried(), null)
+    assert.equal(quitting.taken, session)
+  }
+})
+
 test('the same clock checks a wait every three seconds. Cancel invalidates its late answer and a fresh click can wait again', async t => {
   t.mock.timers.enable({ apis: ['setTimeout'] })
   const { u, answers, calls, quitting } = await offer(t)
@@ -151,4 +181,87 @@ test('the same clock checks a wait every three seconds. Cancel invalidates its l
   await turn()
   assert.deepEqual(calls, ['calm', 'drafts', 'open', 'engine.stopForUpdate', 'refused?', 'drafts', 'end'])
   assert.ok(quitting.taken)
+})
+
+test('the tray needs ten uninterrupted ticks, no work or reminders, and no saved draft', async t => {
+  const { advance } = clocks(t)
+  const { u, calls, answers, quitting } = await offer(t)
+  const tick = source.every
+  u.away(true)
+  await advance(10 * tick - 1)
+  u.away(false)
+  await advance(2 * tick)
+  u.away(true)
+  await advance(10 * tick - 1)
+  assert.equal(calls.length, 0)
+  for (const busy of [work, website, { ...calm, waits: ['Apples'] }, { ...calm, soon: true }, undefined]) {
+    answers.calm = async () => busy
+    await advance(busy === work ? 1 : tick)
+    assert.deepEqual(calls.splice(0), ['calm'])
+  }
+  answers.calm = async () => calm
+  answers.drafts = async () => ({ ...saved, any: true })
+  await advance(tick)
+  assert.deepEqual(calls.splice(0), ['calm', 'drafts'])
+  assert.equal(quitting.taken, false)
+  answers.drafts = async () => saved
+  await advance(tick)
+  assert.deepEqual(calls, ['calm', 'drafts', 'tray', 'engine.stopForUpdate', 'refused?', 'drafts', 'end'])
+  assert.ok(quitting.taken)
+})
+
+test('coming back, switching off or a new draft calls off a quiet restart, even after the stop', async t => {
+  const { advance } = clocks(t)
+  for (const when of ['first', 'last', 'off', 'draft', 'busy']) {
+    const { u, calls, answers, quitting, tried } = await offer(t)
+    u.away(true)
+    let first = true
+    answers.drafts = async () => {
+      if (when === (first ? 'first' : 'last')) u.away(false)
+      if (!first && when === 'off') await u.answer({ do: 'on', on: false })
+      const any = !first && when === 'draft'
+      first = false
+      return { ...saved, any }
+    }
+    if (when === 'busy') answers.stop = async () => undefined
+    await advance(10 * source.every)
+    if (when === 'first') assert.deepEqual(calls, ['calm', 'drafts'])
+    else assert.equal(calls.at(-1), 'called off')
+    assert.equal(tried(), null)
+    assert.equal(quitting.taken, false)
+    assert.equal((await u.answer(state)).doing, null)
+    u.close()
+  }
+})
+
+test('Quit rechecks the switch and the day of a failed try. A .deb needs a click even after the day', async t => {
+  const { advance } = clocks(t)
+  for (const why of ['admin', 'off', 'recent', 'future', 'old', 'ready']) {
+    const now = Date.now()
+    const tried = why === 'recent' ? now - day + 1 : why === 'future' ? now + 1 : why === 'old' ? now - day : undefined
+    const { u, calls, quitting } = await offer(t, { admin: why === 'admin', tried })
+    const release = quitting.claim()!
+    if (why === 'off') await u.answer({ do: 'on', on: false })
+    u.atQuit()
+    assert.deepEqual(calls, why === 'old' || why === 'ready' ? ['quit'] : [], why)
+    if (why === 'admin' || why === 'off') {
+      release()
+      u.away(true)
+      await advance(11 * source.every)
+      assert.equal(calls.length, 0)
+      await u.answer(click)
+      assert.ok(calls.includes('open'))
+    }
+    u.close()
+  }
+})
+
+test('a refused helper also defers a quiet retry until a day has passed', async t => {
+  const { advance } = clocks(t)
+  const { u, calls } = await offer(t, { tried: Date.now() - day + 12 * source.every })
+  u.away(true)
+  await advance(12 * source.every - 1)
+  assert.equal(calls.length, 0)
+  await advance(1)
+  assert.ok(calls.includes('tray'))
 })

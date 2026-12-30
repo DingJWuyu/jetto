@@ -9,11 +9,12 @@ import { download, folderAt, type free, newest, onDisk, type Ready, shortOnSpace
 import type { Saved } from './drafts.ts'
 import { type Get, Miss } from './fetch.ts'
 import { begin, type Helper, type How } from './install.ts'
+import type { Stop } from './pipe.ts'
 import type { Pending } from './quitting.ts'
-import { canExit, lastDraft, prepare, quitting, refusedStop, type Restart, type Stop, stopCall } from './restart.ts'
+import { canExit, idle, lastDraft, prepare, quitting, refusedStop, type Restart, stopCall } from './restart.ts'
 import { replace } from './save.ts'
 import type { Source } from './source.ts'
-import { checked, clear, dailyWait, hour, type Kept, load, refused, type Result } from './update-state.ts'
+import { checked, clear, dailyWait, day, hour, type Kept, load, refused, type Result } from './update-state.ts'
 import { newer } from './version.ts'
 
 type Window = {
@@ -45,6 +46,7 @@ export class Updater {
   private ready?: Ready
   private round = 0
   private checking?: Promise<void>
+  private quietAt?: number
   private helper?: Helper
   private ended = false
 
@@ -107,7 +109,10 @@ export class Updater {
       }
       this.save()
     }
-    if (found) this.put(found)
+    if (found) {
+      this.put(found)
+      this.schedule()
+    }
     tidy(this.folder, this.ready?.release.file)
     this.say({ done: this.kept.done })
   }
@@ -115,6 +120,18 @@ export class Updater {
   // Only the day since the last check follows the date. Moving the clock leaves short waits alone.
   private wait() {
     return Math.max(this.notBefore - performance.now(), dailyWait(Date.now(), this.kept.looked))
+  }
+
+  // The windows tell us when the last one goes away. One wake after ten ticks is enough.
+  away(hidden: boolean) {
+    if (!this.source || this.state.admin || this.state.manual || hidden === (this.quietAt !== undefined)) return
+    this.quietAt = hidden ? performance.now() + 10 * this.source.every : undefined
+    this.schedule()
+  }
+
+  private quietWait() {
+    if (this.quietAt === undefined || !this.ready || !this.state.on) return Infinity
+    return Math.max(this.quietAt - performance.now(), dailyWait(Date.now(), this.kept.tried?.at ?? null))
   }
 
   private schedule() {
@@ -126,13 +143,17 @@ export class Updater {
     } else {
       if (!this.state.on || this.state.doing) return
       // Node turns an overflowing delay into one millisecond.
-      this.clock = setTimeout(() => void this.whenCalm(), Math.min(0x7fffffff, Math.ceil(this.wait())))
+      const rest = Math.min(this.wait(), this.quietWait())
+      this.clock = setTimeout(() => void this.whenCalm(), Math.min(0x7fffffff, Math.ceil(rest)))
     }
     this.clock.unref()
   }
 
   private async whenCalm() {
-    if (this.wait() > 0) return this.schedule()
+    if (this.wait() > 0) {
+      if (this.quietWait() <= 0) return this.attempt({ how: 'quiet' })
+      return this.schedule()
+    }
     this.retryAt = undefined
     this.asking = true
     const calm = await this.window.calm().catch(() => undefined)
@@ -206,6 +227,7 @@ export class Updater {
     clearTimeout(this.clock)
     this.checking = this.restart(request).finally(() => {
       this.checking = undefined
+      if (request.how === 'quiet' && this.source && this.quietWait() <= 0) this.quietAt = performance.now() + this.source.every
       this.schedule()
     })
     return this.checking
@@ -213,9 +235,11 @@ export class Updater {
 
   // A claim also keeps every connection from starting the old engine between the stop and the end of the window.
   private async restart(request: Restart) {
-    const cancelled = () => this.ended || (request.how !== 'quiet' && this.round !== request.round)
+    const quietAt = this.quietAt
+    const cancelled = () => this.ended || (request.how === 'quiet' ? !this.state.on || this.quietAt !== quietAt : this.round !== request.round)
     const calm = await this.window.calm().catch(() => undefined)
     if (cancelled() || (request.how === 'delayed' && (!calm || calm.works.length))) return
+    if (request.how === 'quiet' && (!calm || !idle(calm))) return
     const release = this.window.quitting.claim()
     if (!release) {
       const why = quitting(request)
@@ -223,7 +247,7 @@ export class Updater {
       return
     }
     try {
-      const drafts = await this.window.drafts()
+      const drafts = await this.window.drafts().catch(() => undefined)
       if (cancelled()) return
       const change = prepare(request, this.state, this.round, calm, drafts)
       if (!change) return
@@ -235,16 +259,19 @@ export class Updater {
         this.say({ doing: null, kind: 'start', problem: "The new version couldn't be started" })
         return
       }
-      const blocked = refusedStop(request, await this.window.stop(stopCall(request)))
+      const blocked = refusedStop(request, await this.window.stop(stopCall(request)).catch(() => undefined))
       if (this.ended) return
-      if (!blocked && await helper.refused()) {
+      const gaveUp = !blocked && await helper.refused()
+      if (this.ended) return
+      if (gaveUp) {
         this.helper = undefined
         // Keep the time of this try. Jetto must not try again by itself today.
         this.say({ doing: null, ...refused(this.folder, this.kept.tried!.new.version, this.state.version) })
         return
       }
+      const last = !blocked && !cancelled() ? await this.window.drafts().catch(() => undefined) : undefined
       if (this.ended) return
-      if (!blocked && !cancelled() && canExit(request, await this.window.drafts()) && !cancelled()) {
+      if (canExit(request, last) && !cancelled()) {
         this.helper = undefined
         this.ended = true
         this.window.end()
@@ -261,8 +288,16 @@ export class Updater {
     const helper = this.helper
     if (!helper) return
     this.helper = undefined
-    await helper.callOff()
+    const stopped = helper.callOff()
     this.forgetTry()
+    await stopped
+  }
+
+  // Quit already holds the claim and has a confirmed stop and two complete saves. The next start belongs to the user.
+  atQuit() {
+    if (this.ended || !this.ready || this.active || !this.state.on || this.state.admin || this.state.manual) return
+    if (this.kept.tried && Date.now() - this.kept.tried.at < day) return
+    if (!this.setup('quit')) this.forgetTry()
   }
 
   close() {

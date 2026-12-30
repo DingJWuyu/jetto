@@ -9,9 +9,8 @@ import { findEngine, type launch } from './engine.ts'
 import { Folders } from './folders.ts'
 import { frame } from './frames.ts'
 import { engineLives } from './locks.ts'
-import { ask, open, type Pipe, replyId } from './pipe.ts'
+import { ask, open, type Pipe, replyId, type Stop } from './pipe.ts'
 import { Pending } from './quitting.ts'
-import type { Stop } from './restart.ts'
 import { drive, trace } from './test.ts'
 
 function answerPage(pipe: Pipe, json: string) {

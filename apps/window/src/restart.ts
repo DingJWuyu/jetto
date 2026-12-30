@@ -2,10 +2,10 @@
 import type { Calm, Outcome } from '../../../ui/src/protocol.ts'
 import type { Updates } from '../../../ui/src/updates.ts'
 import type { Saved } from './drafts.ts'
+import type { Stop } from './pipe.ts'
 import { clear, type Problem } from './update-state.ts'
 
 export type Restart = { how: 'click'; anyway: boolean; round: number } | { how: 'delayed'; round: number } | { how: 'quiet' }
-export type Stop = 'engine.stop' | 'engine.stopForUpdate'
 
 export function stopCall(request: Restart): Stop {
   return request.how === 'click' && request.anyway ? 'engine.stop' : 'engine.stopForUpdate'
