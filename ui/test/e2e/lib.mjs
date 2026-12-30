@@ -58,6 +58,7 @@ export async function flow(name, body, { env = {}, seed, web, limit = 300, progr
           new Promise((_, no) => { clock = setTimeout(() => no(new Error(`It took longer than its ${limit} seconds`)), limit * 1000) }),
         ])
       } catch (e) {
+        if (/^No answer to /.test(e.message)) w.waits?.(out('.waits.txt'))
         const missed = await look()
         e.message += `\n  picture of the window: ${out('.png')}${missed.length ? `\n  (missing: ${missed.join('; ')})` : ''}`
         keep(w.logs)
