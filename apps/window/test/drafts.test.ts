@@ -36,12 +36,25 @@ test('quit needs a fresh answer from every page, even after the main window has 
   assert.deepEqual(await merged, { any: true, now: true, saving: true })
 })
 
-test('a changed set of pages, a superseded check and a timeout are unknown. No windows can leave', async () => {
+test('a check that begins later leaves the one before it alone, and each needs its own answer', async () => {
+  const { web } = page(), drafts = new Drafts(() => [web])
+  let ended = false
+  const signal = drafts.ask(1000).then(saved => { ended = true; return saved })
+  const quit = drafts.check()
+  drafts.reply(web, typed(2, true))
+  assert.equal(await quit, 'saving')
+  assert.equal(ended, false)
+  drafts.reply(web, typed(1))
+  assert.deepEqual(await signal, { any: true, now: true, saving: false })
+})
+
+test('a changed set of pages and a timeout are unknown. No windows can leave', async () => {
   const a = page(), b = page()
   const pages = [a.web], drafts = new Drafts(() => pages)
   const first = drafts.check()
   const next = drafts.check()
-  assert.equal(await first, 'unknown')
+  drafts.reply(a.web, typed(1))
+  assert.equal(await first, 'saved')
   pages[0] = b.web
   drafts.reply(a.web, typed(2))
   assert.equal(await next, 'unknown')
