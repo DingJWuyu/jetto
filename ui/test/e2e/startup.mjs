@@ -174,6 +174,7 @@ with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r'Software\\Microsoft\\Windows\\Cu
   assert.equal(line(), `"${join(next, 'jetto.exe')}" --tray`, 'the entry follows the moved copy')
   assert.equal(t.w.tryStart(t.data, ['--uninstall']), 0)
   assert.ok(!present(t))
+  assert.ok(!readdirSync(t.data).some(name => name.endsWith('.reg')), 'the Run export is gone')
 }
 
 const login = { env: { JETTO_TEST_LOGIN: '1', JETTO_POS: undefined } }

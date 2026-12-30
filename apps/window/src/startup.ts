@@ -51,7 +51,7 @@ export function choice(entry: Entry | undefined, exe: string) {
 export function startup(data: string, env = process.env, exe = process.execPath) {
   const image = process.platform === 'linux' ? appImage(exe, env) : undefined
   if (env.JETTO_DATA !== undefined || env.JETTO_POS !== undefined) return choice(inFile(data), image ?? exe)
-  if (process.platform === 'win32') return runKey(exe)
+  if (process.platform === 'win32') return runKey(exe, data)
   if (process.platform === 'darwin') {
     const home = env.HOME
     return choice(home && isAbsolute(home) && stays(exe) ? launchAgent(home) : undefined, exe)
