@@ -669,6 +669,10 @@ The Windows Server 2025 runner has development tools. A clean Windows 10 install
 
 The notification CLSID needs M8b and the dictionaries need M9. The next setup handles an interruption. Starting that setup automatically and updating from a released copy belong to M15.
 
+### The Electron downloads for Mac, 30 December 2026
+
+A Mac older than 13.3 still has to show the system message. The tests read the minimum in the installed app and check our three programs. They rely on Electron for the rest of its framework. The hosted Macs have developer tools. A Mac that has never seen Jetto, Gatekeeper after a browser download, and a real sign-out and sign-in still need trials. The downloads have ad hoc signatures and no notarization.
+
 ### The unpacked Electron window, 30 December 2026
 
 The Window workflow uses a fresh folder and the pretend agent on Windows, macOS and Linux. The test archive alone opens a DevTools port. The tests check the startup error and exit status through `JETTO_POS`. On Xvfb the ordinary Linux program kept its debugging port closed and showed native dialogs for a read-only folder, a blocked profile, a link with a non-UTF-8 name and an engine that refused the data. The file system on the Mac runner refused to create a link with a non-UTF-8 name, so only Linux ran that test. The native dialogs on Windows and macOS, Windows account permissions beyond a blocked or read-only lock file, and recovery after a failed update remain untested.
@@ -685,7 +689,7 @@ Windows returned HTMAXBUTTON across the height of the maximise button. The Windo
 
 The Linux tray tests use a private StatusNotifierWatcher and stalonetray on X11. If neither appears in the first half minute, Jetto looks again on Close. A real GNOME extension, Plasma and a native Wayland panel remain untested. Windows can put the tray icon in the overflow area. The test asks the shell for its rectangle, then sends the click to the registered owner. The first close writes the marker and the line for tests. The desktop alert belongs to M8 and the commands for separate chat windows to M7.
 
-The sign-in tests read the actual entry with a system tool and start its command by hand with the pretend agent. A fresh home on Mac and Linux keeps the runner's normal files out of the test. An actual sign-out and sign-in, Windows policies, approval of background items in System Settings on a Mac and the installed copies in M12 and M13 still need checks. The Linux AppImage tests use a file and mount path in a private folder.
+The sign-in tests read the actual entry with a system tool and start its command by hand with the pretend agent. A fresh home on Mac and Linux keeps the runner's normal files out of the test. An actual sign-out and sign-in, Windows policies, approval of background items in System Settings on a Mac and the installed Linux copy in M13 still need checks. The Linux AppImage tests use a file and mount path in a private folder.
 
 The tray tests keep the images sent to the shell and the text given to the tooltip. They use real menus. On Windows the overlay and the tray icon in Explorer, and on a Mac the Dock badge and a tooltip on hover, still need a check on the desktop. The Linux panel receives the icon and the Unity launcher count on a private bus. How long a real dock keeps a count from a short-lived `gdbus` process remains untested.
 
