@@ -1,4 +1,4 @@
-import { app, type BrowserWindow, nativeImage, nativeTheme } from 'electron'
+import { app, type BrowserWindow, nativeImage } from 'electron'
 import { join } from 'node:path'
 import { unavailable } from './contract.ts'
 import { bitmap, bytes, ico, picture, saved } from './icon.ts'
@@ -9,9 +9,14 @@ import { dockPicture, drive, trace } from './test.ts'
 const mac = process.platform === 'darwin', windows = process.platform === 'win32'
 const personal = 'Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize'
 
-export function icons(win: BrowserWindow, data: string) {
+// The system and apps can have different colours. On Windows Server even a fresh nativeTheme could report the app's.
+export async function lightTaskbar() {
+  return windows && Number(await registry(personal, 'SystemUsesLightTheme')) > 0
+}
+
+export function icons(win: BrowserWindow, data: string, pale: boolean) {
   const file = join(data, 'appicon.bin'), cache = join(app.getPath('userData'), 'Jetto.ico')
-  let both = saved(file), pale = windows && !nativeTheme.shouldUseDarkColorsForSystemIntegratedUI
+  let both = saved(file)
 
   function show() {
     if (!both) return
@@ -34,11 +39,10 @@ export function icons(win: BrowserWindow, data: string) {
   if (mac && !both) app.dock!.setIcon(join(app.getAppPath(), 'icon.png'))
   show()
   if (windows) {
-    // Windows can change the taskbar without changing the application theme. Chromium then keeps its old answer.
     let change = 0
     win.hookWindowMessage(0x001a, async () => { // WM_SETTINGCHANGE
       const at = ++change
-      const light = Number(await registry(personal, 'SystemUsesLightTheme')) > 0
+      const light = await lightTaskbar()
       if (win.isDestroyed() || change !== at || pale === light) return
       pale = light
       show()

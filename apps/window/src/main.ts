@@ -8,7 +8,7 @@ import { bridge, ours } from './bridge.ts'
 import { clock } from './clock.ts'
 import { controls } from './controls.ts'
 import { dataFolder, noAccess, profile, StartupError } from './data.ts'
-import { icons } from './icons.ts'
+import { icons, lightTaskbar } from './icons.ts'
 import { Link } from './link.ts'
 import { WindowInUse, windowLock } from './locks.ts'
 import { logError } from './log.ts'
@@ -46,7 +46,7 @@ function unexpected() {
   if (log) logError(log)
 }
 
-function show(data: string, link: Link, theme: ReturnType<typeof appearance>) {
+function show(data: string, link: Link, theme: ReturnType<typeof appearance>, pale: boolean) {
   if (drive && (process.env.JETTO_TEST_THEME === 'dark' || process.env.JETTO_TEST_THEME === 'light')) nativeTheme.themeSource = process.env.JETTO_TEST_THEME
   // On a Mac even a plain text box gets its editing shortcuts from the application menu.
   Menu.setApplicationMenu(process.platform === 'darwin' ? Menu.buildFromTemplate([
@@ -93,7 +93,7 @@ function show(data: string, link: Link, theme: ReturnType<typeof appearance>) {
   win.webContents.on('will-navigate', event => event.preventDefault())
   win.webContents.on('will-attach-webview', event => event.preventDefault())
   bridge(win, data, link, {
-    ...controls(win, theme.remember), clock_hours: () => clock(systemPreferences), app_icon: icons(win, data),
+    ...controls(win, theme.remember), clock_hours: () => clock(systemPreferences), app_icon: icons(win, data, pale),
   })
   const firstPaint = once(win, 'ready-to-show').then(() => trace('First paint.'))
   win.webContents.ipc.on('screen', async (event, composer: unknown, corner: unknown) => {
@@ -166,7 +166,10 @@ function begin() {
   const link = new Link(data, report, text => shown ? report(text) : failed(text))
   app.once('will-quit', () => { link.close(); closeSync(lock) })
   app.on('window-all-closed', () => app.quit())
-  void app.whenReady().then(() => { if (!ending) show(data, link, theme) }).catch(unexpected)
+  // Windows needs its taskbar colour for the saved icon. Ask while Electron is starting.
+  void Promise.all([app.whenReady(), lightTaskbar()]).then(([, pale]) => {
+    if (!ending) show(data, link, theme, pale)
+  }).catch(unexpected)
 }
 
 process.on('uncaughtException', unexpected)
