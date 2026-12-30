@@ -4,6 +4,7 @@ import { createServer } from 'node:net'
 import { join } from 'node:path'
 import { mac, win32 } from '../window/desktop.mjs'
 import { engineLives } from '../../../apps/window/src/locks.ts'
+import { crash } from './crash.mjs'
 import { assert, fact, shop, str, windows } from './lib.mjs'
 
 const draft = 'Three pears, 三个苹果 and a plum.'
@@ -140,6 +141,27 @@ export default [
     await t.click('.nav.task')
     await answer(t)
     await restored(t)
+    assert.deepEqual(t.w.started(), [engine])
+  }, asks],
+
+  ['Quit finds a working engine while the page reconnects after a crash', async t => {
+    await work(t)
+    const [engine] = t.w.engines()
+    t.w.pause(engine)
+    try {
+      await crash(t, 1)
+      assert.equal(line(t, 'Engine connected.'), 1)
+      t.w.control('quit')
+      await t.wait(() => t.w.exitCode !== null || line(t, 'Quit found a running engine.'), 'Quit reached the disconnected engine')
+      assert.equal(t.w.exitCode, null, 'the window waits for the engine')
+    } finally { t.w.pause(engine, 'resume') }
+    await hear(t, 'quit blocked by active work')
+    assert.deepEqual(questions(t), [['Jetto', 'Quit the window', 'Cancel']])
+    await cancel(t)
+    await hear(t, 'Engine connected.', 2)
+    await finish(t)
+    await t.click('.nav.task')
+    await answer(t)
     assert.deepEqual(t.w.started(), [engine])
   }, asks],
 
