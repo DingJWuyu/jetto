@@ -118,13 +118,13 @@ function fixture(t: TestContext) {
   return { top, put, get }
 }
 
-test('a public name for a private file cannot expose it to a page', async t => {
+test('a page gets a library that an installer such as Bun hard-linked from its cache', async t => {
   const { top, put, get } = fixture(t)
-  linkSync(put('.env', 'hidden value'), join(top, 'public.json'))
-  assert.equal((await get('/public.json')).status, 404)
-  assert.equal((await get('/public.json', 'bytes=0-2')).status, 404)
-  assert.equal(await known(top, 'public.json'), undefined)
-  assert.equal(await lineOf(top, 'public.json', 'hidden value', ''), undefined)
+  mkdirSync(join(top, 'node_modules'))
+  linkSync(put('store.js', 'export const pear = 1'), join(top, 'node_modules/pear.js'))
+  const { status, bytes } = await get('/node_modules/pear.js')
+  assert.equal(status, 200)
+  assert.equal(String(bytes), 'export const pear = 1')
 })
 
 test('a very large file only comes in parts', async t => {

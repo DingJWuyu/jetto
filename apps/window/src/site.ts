@@ -60,8 +60,6 @@ async function read(top: string, names: string[], range: string | null, folder?:
   let streaming = false
   try {
     const player = folder === undefined
-    // One hard link can name .env and another a public script. A page must not get either.
-    if (!player && saved.links !== 1) return
     const type = player ? plays(path) : partOfPage(top, folder, path)
     if (!type) return
     if (player) {
@@ -133,7 +131,7 @@ export async function known(top: string, named: string, decoded = false) {
   if (!file) return
   await file.handle.close()
   const parts = relative(root, file.path).split(sep)
-  if (file.links === 1 && parts.every(publicName)) return parts.join('/')
+  if (parts.every(publicName)) return parts.join('/')
 }
 
 // The tag or its words identify a line only if they occur once.
@@ -143,7 +141,7 @@ export async function lineOf(top: string, path: string, tag: string, words: stri
   const file = await opened(top, names)
   if (!file) return
   try {
-    if (file.links !== 1 || file.size > piece) return
+    if (file.size > piece) return
     const text = (await whole(file.handle, piece))?.toString()
     if (!text) return
     for (const [part, least] of [[tag.trim(), 5], [words.trim(), 4]] as const) {

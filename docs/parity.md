@@ -112,7 +112,7 @@ Systems: W Windows, M Mac, L Linux. Evidence says the kind that is needed; the r
 
 | | What the user has | Systems | From | Evidence needed | Shown by |
 | --- | --- | --- | --- | --- | --- |
-| X1 | No page but ours can give a command, read a file outside its own folder, or reach Node: browser tab, frame of a PDF or web page, visual | WML | see.rs, see/page.js, see/policy.txt, build.rs | hostile flow | WML, Window, `frames.mjs` checks visuals, PDFs and a hostile web page with scripts and with or without internet. `see.test.ts` checks paths and visits. WML, `tab-guard.mjs` checks the bridge, Node, private files including a hard link to `.env`, frames, 200 windows, 200 downloads and a response within 50 ms. |
+| X1 | No page but ours can give a command, read a file outside its own folder, or reach Node: browser tab, frame of a PDF or web page, visual | WML | see.rs, see/page.js, see/policy.txt, build.rs | hostile flow | WML, Window, `frames.mjs` checks visuals, PDFs and a hostile web page with scripts and with or without internet. `see.test.ts` checks paths and visits. WML, `tab-guard.mjs` checks the bridge, Node, private files, frames, 200 windows, 200 downloads and a response within 50 ms. |
 | X2 | A detached chat has no right that the main window lacks, and can't do what only the main window may | WML | capabilities/ | flow | WML, Window, `contract.ts` checks the table against every call. `chats.test.ts` checks both roles. `windows.mjs` tries every main-only call from a chat after changing its address, and tries to close another chat. The update controls follow in M14 and M15. |
 
 ## Updates and packages

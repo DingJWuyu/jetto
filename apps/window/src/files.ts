@@ -71,7 +71,7 @@ export async function checked(handle: FileHandle, file: string, top: string) {
   const real = await realpath(file)
   if (!inside(await realpath(top), real)) return
   const there = await stat(real, { bigint: true })
-  if (there.dev === opened.dev && there.ino === opened.ino) return { path: plain(real), size: Number(opened.size), links: Number(opened.nlink) }
+  if (there.dev === opened.dev && there.ino === opened.ino) return { path: plain(real), size: Number(opened.size) }
 }
 
 // The caller closes the handle. O_NONBLOCK keeps a pipe in a task from stopping the reader.
