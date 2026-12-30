@@ -93,11 +93,12 @@ rpm_payload=
 if $electron; then
   archive=Jetto-linux-x64.tar.xz
   compress=(xz -9e -T1)
-  squash=(-Xcompression-level 22 -b 1M)
+  # With 1 MiB blocks the mounted window took over a second to accept its first letter.
+  squash=(-Xcompression-level 22 -b 256K)
   rpm_payload='%global _binary_payload w9.xzdio'
   if $fast; then
     compress=(xz -1 -T1)
-    squash=(-Xcompression-level 1 -b 1M)
+    squash=(-Xcompression-level 1 -b 256K)
     deb_options=(-Zxz -z1)
     rpm_payload='%global _binary_payload w1.xzdio'
   fi
