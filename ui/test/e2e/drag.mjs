@@ -164,11 +164,17 @@ export default [
       // The window goes along with the pointer, so two quick presses on the name are a double click, which edits it.
       await sleep(600)
       const [left, top] = await area(t), [x, y] = await name(t), to = [x + 90 * way, y + 40 * way]
-      await hand(t, ['move', x, y], ['down', x, y], ['drag', ...to], ['up', ...to])
-      await t.wait(async () => {
-        const [a, b] = await area(t)
-        return Math.abs(a - left - 90 * way) <= 3 && Math.abs(b - top - 40 * way) <= 3
-      }, 'the window went the whole way')
+      // Even a quick hand passes a few places. Once in some hundred drags a Mac missed the one that this test had.
+      const passed = mac ? [1 / 3, 2 / 3].map(part => ['drag', x + 90 * way * part, y + 40 * way * part]) : []
+      await hand(t, ['move', x, y], ['down', x, y], ...passed, ['drag', ...to], ['up', ...to])
+      let went
+      try {
+        await t.wait(async () => {
+          const [a, b] = await area(t)
+          went = [a - left, b - top]
+          return Math.abs(went[0] - 90 * way) <= 3 && Math.abs(went[1] - 40 * way) <= 3
+        }, 'the window went the whole way')
+      } catch (e) { throw new Error(`Asked to go ${90 * way},${40 * way} the window went ${went}.`, { cause: e }) }
     }
     await t.w.again({ close: true })
     const { width, height } = JSON.parse(readFileSync(join(t.data, 'window.json'), 'utf8'))
