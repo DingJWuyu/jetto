@@ -1,5 +1,6 @@
 // The data of a chart in an answer: what is drawn, what falls back to code, and the numbers on the axis. Without a browser.
 import assert from 'node:assert/strict'
+import { checkTime } from './timing.mjs'
 import { test } from 'node:test'
 import { createServer } from 'vite'
 
@@ -43,7 +44,7 @@ test('a very large table shows its first part and says so, and Copy has everythi
   assert.equal(c.fits(big(2000, 1)).left, 'This shows the first 500 of 2,000 rows. Copy the numbers to get all of them.'); assert.equal(c.fits(big(5, 30)).left, 'This shows the first 20 of 30 series. Copy the numbers to get all of them.')
   // A year of days, and what people make by hand, is whole.
   for (const [r, k] of [[366, 3], [12, 20], [500, 8]]) { const x = big(r, k); assert.equal(c.fits(x).c, x); assert.equal(c.fits(x).left, '') }
-  const t = performance.now(), copied = c.asMarkdown(all).split('\n'); assert.equal(copied.length, 2002); assert.ok(copied.at(-1).startsWith('| r1999 | 9 | 0 |') && copied.at(-1).endsWith('| 8 |')); const ms = performance.now() - t; assert.ok(ms < 1500, `Copy is there at once: ${Math.round(ms)} ms`)
+  const t = performance.now(), copied = c.asMarkdown(all).split('\n'); assert.equal(copied.length, 2002); assert.ok(copied.at(-1).startsWith('| r1999 | 9 | 0 |') && copied.at(-1).endsWith('| 8 |')); const ms = performance.now() - t; checkTime(ms < 1500, `Copy is there at once: ${Math.round(ms)} ms`)
   // The shares stay those of the whole.
   const parts = read({ type: 'share', labels: Array(1000).fill('a'), values: Array(1000).fill(1) }); assert.equal(c.rows(c.fits(parts).c, false, parts)[1].at(-1), '<1%')
 })

@@ -1,5 +1,6 @@
 // Addresses in text that isn't Markdown (src/linked.tsx): which are one, where they end, and that no text makes it slow.
 import assert from 'node:assert/strict'
+import { checkTime } from './timing.mjs'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { after, test } from 'node:test'
@@ -48,7 +49,7 @@ test('a million signs of anything stay fast', () => {
     if (best > 150) slow.push(`${name}: ${best.toFixed(0)} ms`)
     assert.ok(addresses(t).length <= 1001, `${name}: not more pieces than a screen can take`)
   }
-  assert.deepEqual(slow, [])
+  checkTime(slow.length === 0, slow.join(', '))
 })
 test('the blue of an address can be read on every ground, with every theme, and your own colour never changes it', () => {
   const css = readFileSync(join(import.meta.dirname, '../src/tokens.css'), 'utf8'), theme = readFileSync(join(import.meta.dirname, '../src/theme.ts'), 'utf8')

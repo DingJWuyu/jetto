@@ -75,6 +75,10 @@ jobs:
       - name: Unit tests of the window and the interface
         run: |
           npm --prefix apps/window test
+          if [[ "$SYSTEM" == macos-15-intel ]]; then
+            export JETTO_REPORT_SLOW_TESTS=1
+            echo 'The Intel Mac checks every interface result and reports slow tests. The other machines enforce the time limits.' | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
           npm --prefix ui test
       - name: Put the unpacked program together
         run: |

@@ -1,5 +1,6 @@
 // The tools of the flows and the driver of WebKit, against made-up other ends. No window: `node --test ui/test/e2e/things.test.mjs`
 import assert from 'node:assert/strict'
+import { checkTime } from '../timing.mjs'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { createServer as http } from 'node:http'
 import { connect, createServer } from 'node:net'
@@ -93,5 +94,5 @@ test('Mac: questions and answers over a socket, also in pieces', async () => {
   await assert.rejects(p.run(() => { throw new Error('went wrong') }), /went wrong/); await assert.rejects(p.frame('/pdf/', '1'), /no frame/)
   await p.type('Hello'); assert.equal(main.window.typed, 'Hello'); await p.shot('/tmp/a.png'); assert.deepEqual({ ...asked.at(-1), id: 0 }, { id: 0, do: 'shot', file: '/tmp/a.png' })
   // A window that is gone says so at once, and not after the 30 seconds of a slow answer.
-  const gone = new Promise((r) => socket.once('close', r)); p.close(); await gone; server.close(); const from = Date.now(); await assert.rejects(p.run('1'), /the window closed/); assert.ok(Date.now() - from < 2000)
+  const gone = new Promise((r) => socket.once('close', r)); p.close(); await gone; server.close(); const from = Date.now(); await assert.rejects(p.run('1'), /the window closed/); checkTime(Date.now() - from < 2000, 'A call after closing took at least two seconds.')
 })

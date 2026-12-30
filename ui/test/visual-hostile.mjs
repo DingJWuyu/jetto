@@ -1,6 +1,7 @@
 // What a stranger can write in a chart or a visual to hold the app up: every pattern of these files gets the text that is worst for it.
 // Nothing here may take 50 ms, because it is read each time its chat opens and with every word that arrives. Without a browser.
 import assert from 'node:assert/strict'
+import { checkTime } from './timing.mjs'
 import { test } from 'node:test'
 import { createServer } from 'vite'
 
@@ -8,7 +9,7 @@ const vite = await createServer({ configFile: false, server: { middlewareMode: t
 test.after(() => vite.close())
 const k = await vite.ssrLoadModule('/src/drawnkind.ts'), c = await vite.ssrLoadModule('/src/chartdata.ts'), v = await vite.ssrLoadModule('/src/visual.ts')
 const MOST = 50, N = 200_000
-const quick = (what, f) => { let best = Infinity; for (let i = 0; i < 3 && best >= MOST; i++) { const t = performance.now(); f(); best = Math.min(best, performance.now() - t) } assert.ok(best < MOST, `${what}: ${best.toFixed(0)} ms`) }
+const quick = (what, f) => { let best = Infinity; for (let i = 0; i < 3 && best >= MOST; i++) { const t = performance.now(); f(); best = Math.min(best, performance.now() - t) } checkTime(best < MOST, `${what}: ${best.toFixed(0)} ms`) }
 
 const s = ' '.repeat(N), many = (t) => t.repeat(Math.ceil(N / t.length))
 const texts = {
