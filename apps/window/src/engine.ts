@@ -3,7 +3,7 @@ import { connect, type Socket } from 'node:net'
 import { dirname, join } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
 import type { Push, Request } from '../../../ui/src/protocol.ts'
-import { localSocket } from './data.ts'
+import { localSocket, StartupError } from './data.ts'
 import { frame, messages } from './frames.ts'
 import { engineLives } from './locks.ts'
 import { start } from './process.ts'
@@ -55,6 +55,7 @@ export function launch(data: string) {
 export async function findEngine(data: string, signal: AbortSignal, problem: (text: string) => void, begin = launch) {
   const since = performance.now()
   let told = false, last = -Infinity, child: ReturnType<typeof launch> | undefined
+  let failure: string | undefined
   const tell = (text: string) => {
     if (!told && !signal.aborted) problem(text)
     told = true
@@ -71,11 +72,16 @@ export async function findEngine(data: string, signal: AbortSignal, problem: (te
     }
     if (signal.aborted) return
     if (found !== null) tell(found)
+    else if (failure) throw new StartupError(failure)
     else if (!child && performance.now() - last > 3000 && !engineLives(data)) {
       last = performance.now()
       child = begin(data)
-      child.once('error', () => tell("Jetto's engine can't be started."))
-      child.once('close', () => { child = undefined })
+      child.once('error', () => { failure = "Jetto's engine can't be started. Check that it is installed beside Jetto." })
+      child.once('close', code => {
+        child = undefined
+        // The engine exits successfully when another copy was faster. A failed start can mean it refused the data.
+        if (code !== 0) failure ??= "Jetto's engine couldn't start. Check the data folder and its engine.log file."
+      })
     }
     if (performance.now() - since > 20_000) tell(slow)
     if (!signal.aborted) await wait(told ? 500 : 5)

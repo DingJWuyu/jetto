@@ -109,10 +109,10 @@ function begin() {
   }
   if (drive) app.commandLine.appendSwitch('remote-debugging-port', '0')
   log = join(data, 'webview', 'window.log')
-  const link = new Link(data, report)
+  const link = new Link(data, report, text => shown ? report(text) : failed(text))
   app.once('will-quit', () => { link.close(); closeSync(lock) })
   app.on('window-all-closed', () => app.quit())
-  void app.whenReady().then(() => show(data, link)).catch(unexpected)
+  void app.whenReady().then(() => { if (!ending) show(data, link) }).catch(unexpected)
 }
 
 process.on('uncaughtException', unexpected)

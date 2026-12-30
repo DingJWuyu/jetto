@@ -10,7 +10,7 @@ const privateFolder = "Jetto can't open a private data folder. "
 function denied(): never { throw new StartupError(privateFolder + 'Choose a private Jetto folder without shared files or links.') }
 
 const uid = () => process.geteuid!()
-const entry = (path: string) => lstatSync(path, { throwIfNoEntry: false })
+const entry = (path: string | Buffer) => lstatSync(path, { throwIfNoEntry: false })
 function create(path: string) {
   try { mkdirSync(path, { mode: 0o700 }) }
   catch (e) { if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e }
@@ -53,10 +53,13 @@ function kind(name: string, info: Stats) {
 
 function checkEntries(data: string, migrate: boolean) {
   const names = new Set<string>()
-  for (const name of readdirSync(data)) {
-    const info = entry(join(data, name))
+  const prefix = Buffer.from(data + '/')
+  for (const bytes of readdirSync(data, { encoding: 'buffer' })) {
+    // Decoding first can turn a non-UTF-8 name into the name of a different file.
+    const info = entry(Buffer.concat([prefix, bytes]))
     // The engine may have just renamed a temporary file.
     if (!info && !migrate) continue
+    const name = bytes.toString()
     if (!info || info.uid !== uid() || !kind(name, info) || (migrate && (info.mode & 0o022))) denied()
     names.add(name)
   }
@@ -82,7 +85,8 @@ function privateData(given: string | undefined, home: string | undefined) {
   }
   checkParents(parent, !!given)
   create(data)
-  if (!readdirSync(parent).includes(basename(data))) denied()
+  const leaf = Buffer.from(basename(data))
+  if (!readdirSync(parent, { encoding: 'buffer' }).some(name => name.equals(leaf))) denied()
   const fd = openSync(data, constants.O_RDONLY | constants.O_DIRECTORY | constants.O_NOFOLLOW)
   try {
     const info = fstatSync(fd)

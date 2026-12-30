@@ -1,6 +1,7 @@
 // One reader for each page. Keep the original JSON unchanged on the way to the page.
 import type { Push, Request } from '../../../ui/src/protocol.ts'
 import { fromPage, ours, pageAck, unavailable } from './contract.ts'
+import { StartupError } from './data.ts'
 import { findEngine, type Pipe } from './engine.ts'
 import { frame } from './frames.ts'
 
@@ -28,10 +29,10 @@ export class Link {
   private current?: Pipe
   private readonly unsent: string[] = []
 
-  constructor(data: string, problem: (text: string) => void) {
+  constructor(data: string, problem: (text: string) => void, failed = problem) {
     this.problem = problem
-    this.connect = signal => findEngine(data, signal, problem).catch(() => {
-      if (!signal.aborted) problem("Jetto can't connect to its engine.")
+    this.connect = signal => findEngine(data, signal, problem).catch(e => {
+      if (!signal.aborted) failed(e instanceof StartupError ? e.message : "Jetto can't connect to its engine.")
       return undefined
     })
     // Start beside the page. The iterator is paused just after hello, even if the snapshot came in the same read.

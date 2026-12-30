@@ -195,6 +195,19 @@ export default [
     assert.equal(t.w.started().length, 1)
   }],
 
+  ['Electron reports an engine that refuses the data folder', async t => {
+    await ready(t)
+    const folder = join(t.top, 'newer')
+    mkdirSync(folder, { mode: 0o700 })
+    const marker = join(folder, 'format.json'), future = JSON.stringify({ format: 999, by: '99.0.0' })
+    writeFileSync(marker, future)
+    const before = t.w.outside().length
+    assert.equal(t.w.tryStart(folder), 1)
+    assert.match(t.w.outside().slice(before), /Jetto's engine couldn't start/)
+    assert.equal(t.w.started().length, 2, 'one failed start, without a loop')
+    assert.equal(readFileSync(marker, 'utf8'), future)
+  }],
+
   ['Electron gives the bridge only to its own page', async t => {
     await ready(t)
     assert.deepEqual(await t.run('Object.keys(window.jetto).sort()'), ['call', 'can', 'drop', 'on', 'send'])

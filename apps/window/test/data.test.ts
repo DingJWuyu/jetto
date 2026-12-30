@@ -150,6 +150,23 @@ test('all known names have the right kind and exact spelling, even in a private 
   assert.equal(readFileSync(outside, 'utf8'), 'kept')
 })
 
+test('a link with a non-UTF-8 name cannot hide behind a regular file', { skip: !unix }, t => {
+  const data = check(join(temp(t), 'data'))
+  const link = Buffer.concat([Buffer.from(join(data, 'name-')), Buffer.from([0xff])])
+  try { symlinkSync('missing', link) }
+  catch (e) {
+    // Some Mac volumes require well-formed UTF-8 for every name.
+    if (process.platform === 'darwin' && ['EINVAL', 'EILSEQ'].includes((e as NodeJS.ErrnoException).code ?? '')) {
+      return t.skip('This volume rejects non-UTF-8 names.')
+    }
+    throw e
+  }
+  assert.throws(() => check(data), /private data folder/)
+  writeFileSync(link.toString(), 'keep')
+  assert.throws(() => check(data), /private data folder/)
+  assert.equal(readFileSync(link.toString(), 'utf8'), 'keep')
+})
+
 test('a copied address cannot lead back to the original socket', { skip: !unix }, async t => {
   const top = temp(t), data = check(join(top, 'a')), other = check(join(top, 'b'))
   const name = join(data, 'engine.sock'), server = createServer()
