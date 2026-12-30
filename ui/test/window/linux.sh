@@ -18,7 +18,7 @@ if [[ ,$2, == *,place,* ]]; then
   unset DISPLAY
   export XDG_SESSION_TYPE=wayland WAYLAND_DISPLAY=jetto-test
   dbus-run-session -- bash -ec '
-    weston --no-config --backend=headless-backend.so --width=1600 --height=1000 --idle-time=0 --socket="$WAYLAND_DISPLAY" &
+    weston --no-config --backend=headless-backend.so --renderer=pixman --width=1600 --height=1000 --idle-time=0 --socket="$WAYLAND_DISPLAY" &
     wm=$!
     trap "kill $wm" EXIT
     for n in {1..200}; do [[ -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY" ]] && break; sleep 0.05; done

@@ -71,13 +71,15 @@ function show(data: string, link: Link) {
   const firstPaint = once(win, 'ready-to-show').then(() => trace('First paint.'))
   win.webContents.ipc.on('screen', async event => {
     if (shown || !ours(win.webContents, event)) return
-    await firstPaint
     // Ask the compositor for a frame after the first screen has arrived. Animation frames can take
     // a second each in a hidden window. One pixel is enough and nothing from the picture is kept.
     // On Wayland there is no surface to capture until the compositor configures the shown window.
-    if (!wayland) await win.webContents.capturePage({ x: 0, y: 0, width: 1, height: 1 })
+    if (!wayland) {
+      await firstPaint
+      await win.webContents.capturePage({ x: 0, y: 0, width: 1, height: 1 })
+    }
     if (shown || ending || win.isDestroyed()) return
-    trace('Page painted.')
+    trace(wayland ? 'Page ready for Wayland.' : 'Page painted.')
     atStart.remember(win)
     if (atStart.large) win.maximize()
     if (position) win.showInactive()
