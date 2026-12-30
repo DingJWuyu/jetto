@@ -90,10 +90,14 @@ if __name__ == '__main__':
         print(json.dumps(icons(hwnd, *args)))
     elif command == 'area':
         print(json.dumps(area(hwnd)))
-    elif command == 'placement':
+    elif command in ('placement', 'border'):
         # Tauri reads GetWindowRect for the corner and the client rectangle for the size.
         rect = w.RECT()
         assert user.GetWindowRect(hwnd, c.byref(rect))
-        print(json.dumps([rect.left, rect.top, *area(hwnd)[2:]]))
+        x, y, width, height = area(hwnd)
+        if command == 'placement':
+            print(json.dumps([rect.left, rect.top, width, height]))
+        else:
+            print(json.dumps([x - rect.left, y - rect.top, rect.right - x - width, rect.bottom - y - height]))
     else:
         raise ValueError(command)

@@ -36,9 +36,13 @@ export default [
         await shown(t, i + 2)
         assert.equal(await t.run('devicePixelRatio'), scale)
         const actual = await placement(t)
-        fact(`At ${scale * 100}% the desktop reports ${str(actual)} and the page ${str(await t.run('[innerWidth,innerHeight]'))}.`)
+        // Windows scales the *whole* rectangle, then takes the resize border from the result in pixels.
+        // At 150%, for example, an 8 pixel border takes 5 whole screen units on either side.
+        const [l, u, r, b] = windows ? win32(t, 'border') : [0, 0, 0, 0]
+        const pixels = (n, a, b) => Math.round((n + Math.round(a / scale) + Math.round(b / scale)) * scale) - a - b
+        fact(`At ${scale * 100}% the desktop reports ${str(actual)}, the border ${str([l, u, r, b])} and the page ${str(await t.run('[innerWidth,innerHeight]'))}.`)
         assert.deepEqual(await t.run('[innerWidth, innerHeight]'), [scaled.width, scaled.height])
-        assert.deepEqual(actual, [scaled.x, scaled.y, scaled.width * scale, scaled.height * scale])
+        assert.deepEqual(actual, [scaled.x, scaled.y, pixels(scaled.width, l, r), pixels(scaled.height, u, b)])
       }
     }, { ...options, seed: t => writeFileSync(file(t), str(scaled)) },
   ]] : []),
