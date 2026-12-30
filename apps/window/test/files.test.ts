@@ -119,6 +119,15 @@ test('a huge picture is refused before reading it', async t => {
   assert.equal((await get('files/01AB/big.png'))?.bytes.length, 25 << 20)
 })
 
+test('Save as takes only the last decoded name of a picture', async t => {
+  const { write, get } = folder(t)
+  write('copies/T1/a/my chart.png')
+  assert.equal((await get('copies/T1/a/my%20chart.png'))?.name, 'my chart.png')
+  for (const odd of ['copies/T1/..', 'copies/T1/a%5Cb.png', 'copies/T1/a%2Fb.png', 'copies/T1/c%3Ab.png', '']) {
+    assert.equal(await get(odd), undefined)
+  }
+})
+
 test('only a chosen picture is kept, and it stays the same when the original changes', async t => {
   const { data, write, get } = folder(t)
   const given = [write('shot one.PNG'), write('notes.txt'), write('logo.svg', '<svg/>'), join(data, 'folder.png'), join(data, 'gone.png')]
