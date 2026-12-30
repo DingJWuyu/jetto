@@ -124,13 +124,13 @@ export default [
     const task = await t.task(), file = join(t.list().get(task).folder || join(t.data, 'copies', task), 'run.bat')
     // A machine of GitHub has Visual Studio too.
     await call(t, 'open_in_editor', { task, path: 'run.bat', with: 'windows' })
-    let pid
+    let pid, found
     try {
       await t.wait(() => {
-        const found = win32(t, 'program', 'notepad.exe', file)
-        pid = found?.[0]
-        return found?.[1]
-      }, 'Notepad with this file on the screen')
+        found = win32(t, 'program', 'notepad.exe', file)
+        pid = found.pid
+        return found.shown
+      }, 'Notepad with this file on the screen').catch(e => { throw new Error(str(found) + ' instead of ' + file, { cause: e }) })
       t.w.control('quit')
       await t.wait(() => t.w.exitCode === 0, 'Jetto ended')
       await sleep(500)
@@ -139,5 +139,6 @@ export default [
     } finally { if (pid) process.kill(pid) }
     await t.w.again()
     await t.until('!!document.querySelector(".nav.task")', 'the chat after the next start')
-  }, { env: { JETTO_POS: undefined } }]] : []),
+    // Notepad itself falls over (0xC0000005) when the home folder is the empty one of a test.
+  }, { env: { JETTO_POS: undefined, USERPROFILE: process.env.USERPROFILE } }]] : []),
 ]
