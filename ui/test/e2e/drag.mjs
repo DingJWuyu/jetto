@@ -1,7 +1,7 @@
-import { writeFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { area, click, hand, mac, scale, win32 } from '../window/desktop.mjs'
-import { assert, fact, str, windows } from './lib.mjs'
+import { assert, fact, sleep, str, windows } from './lib.mjs'
 
 const options = {
   env: { JETTO_POS: undefined },
@@ -37,6 +37,16 @@ async function pull(t, x, y, what) {
     return a > left + 48 && b > top + 20
   }, 'the window follows ' + what)
   assert.deepEqual((await area(t)).slice(2), [w, h])
+}
+
+// Where the name of the chat stands on the desktop, with its middle.
+async function name(t) {
+  const [left, top] = await area(t), k = await scale(t)
+  const [a, b] = await t.run(() => {
+    const r = document.querySelector('.title h1').getBoundingClientRect()
+    return [r.left + r.width / 2, r.top + r.height / 2]
+  })
+  return [left + a * k, top + b * k]
 }
 
 // The native buttons stay where the desktop puts them. The other three are drawn by the page.
@@ -85,17 +95,25 @@ export default [
       await t.until('window.pressed && !document.querySelector(".menu")', 'the page closes its menu on press, before release')
     } finally { await hand(t, ['up', x, y]) }
     assert.ok(await t.run('document.activeElement.matches(\'button[aria-label="More for this task"], textarea\')'), 'focus came back')
-    const [left, top] = await area(t), k = await scale(t)
-    const [a, b] = await t.run(() => {
-      const r = document.querySelector('.title h1').getBoundingClientRect()
-      return [r.left + r.width / 2, r.top + r.height / 2]
-    })
-    await click(t, left + a * k, top + b * k, true)
+    await t.click('button', 'More for this task')
+    await t.until('!!document.querySelector(".menu")', 'the task menu again')
+    await click(t, ...await name(t))
+    await t.until('!document.querySelector(".menu")', 'a press on the name closes it too')
+    assert.ok(await t.run('document.activeElement !== document.body'), 'and the focus came back')
+    // The whole chat is selected until the next press, also one on the title.
+    await t.run('document.querySelector("[data-chat]").focus()')
+    await t.key('a', { ctrl: true })
+    await t.until('!!document.querySelector(".scroll.whole")', 'the whole chat is selected')
+    await click(t, ...await point(t))
+    await t.until('!document.querySelector(".scroll.whole")', 'a press on the title ends that')
+    // After a moment, so that this press and the ones before it aren't one double click.
+    await sleep(600)
+    await click(t, ...await name(t), true)
     await t.until('document.activeElement.matches("input.rename")', 'double click edits the name')
     assert.equal(await t.run('innerHeight'), 510)
     await t.key('Escape')
     await t.until('!!document.querySelector(".title h1")', 'the name again')
-    await pull(t, left + a * k, top + b * k, 'the name of the chat')
+    await pull(t, ...await name(t), 'the name of the chat')
     assert.equal(await t.run('!!document.querySelector("input.rename")'), false)
 
     // The panel lies over the chat at this width. Its veil and its lists leave the title to the window.
@@ -112,6 +130,31 @@ export default [
     await t.key('Escape')
     assert.equal(await t.run('!!document.querySelector(".lights")'), mac)
   }, options],
+
+  ['A quick drag by the name loses nothing, and many leave the size alone', async t => {
+    await ready(t)
+    if (!mac) {
+      await t.w.again({ close: true, args: ['--force-device-scale-factor=1.75'] })
+      await t.wait(() => t.w.outside().split('Window shown.').length === 3, 'the window at 175%')
+      await t.until('!!document.querySelector(".start textarea")', 'the new chat')
+    }
+    await t.say('say: the answer')
+    await t.until('!!document.querySelector(".title h1") && !document.querySelector(".send.stop")', 'the title of a chat')
+    await t.run('document.querySelector(".box textarea").focus()')
+    await click(t, ...await name(t))
+    assert.ok(await t.run('document.activeElement.matches(".box textarea")'), 'the message box keeps the focus')
+    for (const way of [1, -1, 1, -1, 1, -1]) {
+      const [left, top] = await area(t), [x, y] = await name(t), to = [x + 90 * way, y + 40 * way]
+      await hand(t, ['move', x, y], ['down', x, y], ['drag', ...to], ['up', ...to])
+      await t.wait(async () => {
+        const [a, b] = await area(t)
+        return Math.abs(a - left - 90 * way) <= 3 && Math.abs(b - top - 40 * way) <= 3
+      }, 'the window went the whole way')
+    }
+    await t.w.again({ close: true })
+    const { width, height } = JSON.parse(readFileSync(join(t.data, 'window.json'), 'utf8'))
+    assert.deepEqual([width, height], [501, 403], 'the size after six drags')
+  }, { env: options.env, seed: ({ data }) => writeFileSync(join(data, 'window.json'), str({ x: 111, y: 47, width: 501, height: 403, maximised: false })) }],
 
   ['The three buttons enlarge, minimise and close the window', async t => {
     await ready(t)

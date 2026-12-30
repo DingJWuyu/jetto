@@ -41,7 +41,7 @@ export interface Calls {
   see_page: Call<{ task: string; path: string; scripts: boolean; net: boolean }, string>
 
   // The window
-  /// `drag`: the pointer holds the name of a chat, and the window follows it. `first` begins there.
+  /// `drag`: the pointer holds the name of a chat, and the window follows it. `first` is the press, which moves nothing.
   window: Call<{ do: 'minimise' | 'maximise' | 'close' | 'full_screen' } | { do: 'zoom'; to: number } | { do: 'drag'; first: boolean }>
   /// How high our title bar is now, in pixels of the page, and its colours: the buttons that the system draws follow it.
   title_bar: Call<{ height: number; back: string; sign: string; theme: 'system' | 'light' | 'dark' }>

@@ -111,7 +111,7 @@ function show(data: string, link: Link, theme: ReturnType<typeof appearance>, pa
   const page = recover(win, link, present, failed, !!position)
   bridge(win, data, link, {
     came_back: page.came_back,
-    ...controls(win, theme.remember, () => screen.getCursorScreenPoint()), clock_hours: () => clock(systemPreferences), app_icon: icons(win, data, pale),
+    ...controls(win, theme.remember, () => screen.getCursorScreenPoint(), atStart.size), clock_hours: () => clock(systemPreferences), app_icon: icons(win, data, pale),
   })
   const firstPaint = once(win, 'ready-to-show').then(() => trace('First paint.'))
   win.webContents.ipc.on('screen', async (event, composer: unknown, corner: unknown) => {

@@ -157,6 +157,13 @@ export default [
         return [(r.left + r.width / 2) * devicePixelRatio, (r.top + r.height / 2) * devicePixelRatio]
       })
       assert.equal(win32(t, 'hit', Math.round(x + a), Math.round(y + b)), 1, 'HTCLIENT: the page gets this press')
+      const under = await t.run(() => {
+        const free = innerWidth - document.querySelector('.side-t .wins').getBoundingClientRect().width
+        return [...document.querySelectorAll('.side-t > :not(.wins)')].map(e => e.getBoundingClientRect())
+          .filter(r => r.width && r.right > free + 0.5).length
+      })
+      assert.equal(under, 0, 'nothing of the sidebar lies under them')
+      await picture(t, 'Right at 60', 0.6)
     }, { env: options.env, seed: ({ data }) => writeFileSync(join(data, 'window.json'), str({ x: 32, y: 86, width: 500, height: 475, maximised: false })) },
   ]] : []),
 

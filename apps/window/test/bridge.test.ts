@@ -34,7 +34,7 @@ test('the main process ignores a child frame, another window, a foreign origin a
   const win = Object.assign(new EventEmitter(), { webContents: page })
   const frame = win as unknown as BrowserWindow
   bridge(frame, 'here', link as unknown as Link, {
-    came_back: () => null, ...controls(frame, () => {}, () => ({ x: 0, y: 0 })), clock_hours: async () => '24' as const, app_icon: () => {},
+    came_back: () => null, ...controls(frame, () => {}, () => ({ x: 0, y: 0 }), () => ({ width: 880, height: 510 })), clock_hours: async () => '24' as const, app_icon: () => {},
   })
   const own = { sender: page, senderFrame: page.mainFrame }
   assert.deepEqual(await call(own, 'clock_hours'), { yes: '24' })
