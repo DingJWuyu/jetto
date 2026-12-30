@@ -1,13 +1,13 @@
 // Charts and small visuals in answers: the values with the mouse and the keys, the table, Copy, what is broken, and an answer that
 // is still being written. With SHOTS=<folder> it also saves pictures, dark and light, wide and narrow.
 import assert from 'node:assert/strict'
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { policy as csp } from '../../apps/window/src/page.ts'
 import { late, until, wait, withEdge } from './edge.mjs'
 
 const str = JSON.stringify, shots = process.env.SHOTS
 if (shots) mkdirSync(shots, { recursive: true })
-const csp = JSON.parse(readFileSync(join(import.meta.dirname, '../../apps/desktop/tauri.conf.json'), 'utf8')).app.security.csp
 await withEdge(async (p) => {
   const box = (title) => `[...document.querySelectorAll('[data-chat] .drawn')].find((b) => b.querySelector('figcaption')?.innerText.startsWith(${str(title)}))`
   const show = async (title) => {

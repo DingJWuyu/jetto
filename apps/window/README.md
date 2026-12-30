@@ -18,24 +18,33 @@ Electron is pinned. TypeScript checks both ends of the contract. esbuild makes o
 
 ## The desktop
 
-Both programs read and write `window.json` and `appicon.bin` in the data folder. The corner is in physical pixels and the size in unscaled units. On Wayland the compositor chooses the corner. In `webview/chromium`, `Jetto.theme` keeps the choice for the first frame and Windows also has a copy of the current taskbar set in `Jetto.ico`. The page keeps zoom and text size in its own store.
+Both programs read and write `window.json`, `windows.json` and `appicon.bin` in the data folder. The corner is in physical pixels and the size in unscaled units. On Wayland the compositor chooses the corner. In `webview/chromium`, `Jetto.theme` keeps the choice for the first frame and Windows also has a copy of the current taskbar set in `Jetto.ico`. The page keeps zoom and text size in its own store.
 
 On Windows the system draws the three buttons. On a Mac the window places the red, yellow and green buttons, and supplies the application, File, Edit, View, Window and Help menus. On Linux the page draws the buttons. The desktop moves the window on all three systems. The page keeps control of a press while a menu is waiting for an outside click.
 
-Close hides Jetto where the tray or Dock can bring it back. On Linux the window checks for a panel with `gdbus` or `busctl`, then for the owner of the X11 tray. With neither available, Close quits. `--tray` starts quietly and a second normal start shows the original window. Quit checks the drafts and asks before leaving an agent or a website running.
+Closing the main window hides Jetto where the tray or Dock can bring it back. On Linux the window checks for a panel with `gdbus` or `busctl`, then for the owner of the X11 tray. With neither available, Close quits. `--tray` starts quietly and a second normal start shows the original window. Quit checks the drafts and asks before leaving an agent or a website running.
+
+Use Ctrl+Shift+N (Cmd+Shift+N on a Mac) in a chat to give it a window of its own. The same shortcut there puts it back. Closing that window keeps the draft. Each chat has its own connection to the engine. Quit checks all the windows and keeps their places for the next start. The tray and the Mac Window menu can bring them all forward or put all the chats back.
 
 Settings, General can start Jetto quietly at sign-in. The Run value, XDG desktop file and Mac launch agent are shared with the Tauri window. `--uninstall` removes Jetto's entry and exits before the window starts. With either `JETTO_DATA` or `JETTO_POS` the choice stays in `startup.txt` in that data folder.
 
 The tray lists waiting tasks by name under **Needs you**. Windows and Linux take the tray image from the same set of colours as the taskbar. On a Mac the number sits beside a template image. Linux keeps a session bus connection open for docks that understand Unity launcher counts.
+
+## Files and links
+
+The interface can ask about a file by task id and a relative path. The engine supplies the roots. The preload reads dropped paths from Chromium. The main process owns the system dialogs, the picture handler and the choice of external programs. Linux uses `gio mime` and `gio` for the plain text editor. If it cannot open the file as text, Jetto shows it in its folder.
+
+The PDF viewer, web pages with scripts off and the media player use `doc:`. **Run scripts** gives the web page a new address at `run:`. **Allow internet** is a separate choice. Both choices last for this visit. Every system can play a recording in parts.
 
 ## Check a change
 
 ```
 npm --prefix apps/window run check
 npm --prefix apps/window test
-node apps/window/ledger.ts 4
+node apps/window/ledger.ts 7
 npm --prefix apps/window run pack -- --test
 node ui/test/e2e/run.mjs target/window-test --electron --only open,recovery,backup,tauri,crash,lifetime
+node ui/test/e2e/run.mjs target/window-test --electron --only files,visuals,frames,windows
 node ui/test/e2e/run.mjs target/window-test --electron --only startup,waiting 'sign-in switch' 'Two waiting tasks survive'
 ```
 
@@ -45,4 +54,4 @@ Both forms of `pack` use the existing `ui/dist` and `target/release/jetto-engine
 
 `node apps/window/ledger.ts --list` reads the old files and tests from commit `c2d56bd0` and adds the paths listed in the script. A shallow checkout needs `git fetch --no-tags --depth=1 origin c2d56bd0d28440b67ece840a04eb07231da2ff84` first.
 
-For every source, [ledger.tsv](../../docs/ledger.tsv) gives its milestone, replacement and evidence, or a reason for retiring it. A dash marks an unused field. Only later milestones may leave all three fields open. The check now goes through M4. At 16 the whole list must be complete.
+For every source, [ledger.tsv](../../docs/ledger.tsv) gives its milestone, replacement and evidence, or a reason for retiring it. A dash marks an unused field. Only later milestones may leave all three fields open. The check now goes through M7. At 16 the whole list must be complete.

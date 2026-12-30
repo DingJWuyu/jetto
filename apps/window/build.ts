@@ -37,6 +37,7 @@ try {
   writeFileSync(join(app, 'package.json'), JSON.stringify({ name: 'jetto', productName: 'Jetto', version, main: 'main.js' }))
   const icon = process.platform === 'win32' ? 'icon.ico' : 'icon.png'
   copyFileSync(join(root, 'apps/desktop/icons', icon), join(app, icon))
+  cpSync(join(import.meta.dirname, 'src/see'), join(app, 'see'), { recursive: true })
   cpSync(join(root, 'ui/dist'), join(app, 'ui'), { recursive: true })
   await createPackage(app, join(resources, 'app.asar'))
 } finally { rmSync(app, { recursive: true, force: true }) }

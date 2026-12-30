@@ -124,9 +124,11 @@ export async function reopenKey() {
 export function OwnMenu({ close, more }: { close: () => void; more: () => void }) {
   useSignal(wins.s)
   const me = wins.all.find((w) => w.task === mine), w = shell()?.windows
+  const change = (what: 'top' | 'narrow') => void w?.({ do: what, on: !me?.[what] }).catch(e =>
+    say(e?.text ?? (typeof e === 'string' ? e : 'Couldn’t change this window'), { bad: true }))
   return <Menu className="end" style={{ minWidth: 'min(300rem, calc(100vw - 16px))' }} label="This window" close={close} items={[
     { t: 'Back to the main window', icon: 'undo-2', r: keyOf('own'), do: () => back('open') }, { t: 'Put beside the main chat', icon: 'panel-right', do: () => back('beside') }, null,
-    { t: 'Stay on top', icon: me?.top ? 'check' : 'pin', on: !!me?.top, do: () => void w?.({ do: 'top', on: !me?.top }) }, { t: me?.narrow ? 'Make wide' : 'Make narrow', icon: 'panel-left', do: () => void w?.({ do: 'narrow', on: !me?.narrow }) }, null,
+    { t: 'Stay on top', icon: me?.top ? 'check' : 'pin', on: !!me?.top, do: () => change('top') }, { t: me?.narrow ? 'Make wide' : 'Make narrow', icon: 'panel-left', do: () => change('narrow') }, null,
     { t: 'Next that needs you', icon: 'arrow-down', r: keyOf('next'), do: nextTask },
     { t: 'This task…', icon: 'ellipsis', do: more }, null, { t: 'Close window', icon: 'x', r: 'Ctrl W', do: () => void back('nothing') }]} />
 }

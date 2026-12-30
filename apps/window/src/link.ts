@@ -6,6 +6,7 @@ import type { Failure } from './backup.ts'
 import { fromPage, ours, pageAck, type PageRequest, unavailable } from './contract.ts'
 import { StartupError } from './data.ts'
 import { findEngine, type launch } from './engine.ts'
+import { Folders } from './folders.ts'
 import { frame } from './frames.ts'
 import { engineLives } from './locks.ts'
 import { ask, open, type Pipe, replyId } from './pipe.ts'
@@ -52,7 +53,8 @@ async function stopRunning(data: string, id: number, timeout: number): Promise<O
 
 export class Link {
   private readonly data: string
-  readonly quitting = new Pending()
+  readonly quitting: Pending
+  readonly folders: Folders
   observe?: (push: Push) => void
   private next = ours
   private stopping = false
@@ -70,9 +72,17 @@ export class Link {
   private write?: (request: PageRequest) => void
   private readonly unsent: PageRequest[] = []
 
-  constructor(data: string, version: string, problem: (text: string) => void, failed = (e: StartupError) => problem(e.message), begin?: typeof launch) {
+  constructor(data: string, version: string | Pending, problem: (text: string) => void, failed = (e: StartupError) => problem(e.message), begin?: typeof launch) {
     this.data = data
+    this.folders = new Folders(data)
     this.problem = problem
+    if (version instanceof Pending) {
+      this.quitting = version
+      this.connect = signal => this.join(signal)
+      this.ready = this.connect(this.controller.signal)
+      return
+    }
+    this.quitting = new Pending()
     const watch: { failure?: Failure } = {}
     const show = (state: BackingUp) => {
       this.backup = state.on ? state : undefined
@@ -86,6 +96,21 @@ export class Link {
     })
     // Start beside the page. The iterator is paused just after hello, even if the snapshot came in the same read.
     this.ready = this.connect(this.controller.signal)
+  }
+
+  // Only the main window starts the engine, checks its version and tells the user if it fails.
+  other() { return new Link(this.data, this.quitting, this.problem) }
+
+  private async join(signal: AbortSignal) {
+    while (!signal.aborted) {
+      if (this.quitting.taken) { await this.quitting.wait(); continue }
+      const found = await open(this.data)
+      if (found && typeof found !== 'string') {
+        if (!signal.aborted && !this.quitting.taken) return found
+        found.socket.destroy()
+      }
+      if (!signal.aborted) await wait(100)
+    }
   }
 
   attach(hear: (text: string) => void, show?: (state: BackingUp) => void) {
@@ -140,12 +165,17 @@ export class Link {
             }
             waiting.delete(id)
           }
+          // Read each list once for the folders and the tray. Most changes are pieces of an answer.
+          const snapshot = json.startsWith('{"t":"snapshot",')
+          const changes = json.startsWith('{"t":"changes",')
+          const tasks = snapshot || (changes && json.includes('{"is":"task'))
+          const read = tasks || (changes && json.includes('{"is":"project'))
+          const push: Push | undefined = read ? JSON.parse(json) : undefined
+          if (push) this.folders.learn(push)
           hear(json)
-          // Most changes are pieces of an answer. Only lists and task changes concern the tray.
-          if (this.observe && (json.startsWith('{"t":"snapshot",') ||
-              (json.startsWith('{"t":"changes",') && json.includes('{"is":"task')))) {
+          if (tasks && push && this.observe) {
             // A desktop that refuses an icon must not interrupt the conversation.
-            try { this.observe(JSON.parse(json)) }
+            try { this.observe(push) }
             catch { trace('Could not update waiting tasks.') }
           }
         }

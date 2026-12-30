@@ -1,4 +1,4 @@
-// All programs started by the window leave the desktop alone, including console programs on Windows.
+// All programs started by the window leave the desktop alone, including console programs on Windows. Only an editor shows itself.
 import { spawn, spawnSync, type SpawnOptions } from 'node:child_process'
 import { join } from 'node:path'
 
@@ -23,12 +23,12 @@ export function desktopScheme() {
 export function start(program: string, args: string[], options: SpawnOptions) {
   // A concurrently starting engine must inherit the user's theme, including when no override was set.
   if (process.env.GTK_THEME !== gtk) options = { ...options, env: { ...options.env ?? process.env, GTK_THEME: gtk } }
-  return spawn(program, args, { ...options, windowsHide: true, shell: false })
+  return spawn(program, args, { windowsHide: true, ...options, shell: false })
 }
 
-export function answer(program: string, args: string[]) {
+export function answer(program: string, args: string[], env?: NodeJS.ProcessEnv) {
   return new Promise<string>(done => {
-    const child = start(program, args, { stdio: ['ignore', 'pipe', 'ignore'], timeout: 3000 })
+    const child = start(program, args, { stdio: ['ignore', 'pipe', 'ignore'], timeout: 3000, env })
     let said = ''
     child.stdout!.on('data', bytes => { said += bytes })
     child.on('error', () => done(''))

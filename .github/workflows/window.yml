@@ -8,7 +8,7 @@ on:
       flows:
         description: Flow files in ui/test/e2e, separated by commas
         required: true
-        default: open,place,controls,icon,drag,keys,paint,bars,recovery,backup,tauri,crash,return,stays,lifetime,tray,startup,waiting,news-of-jetto
+        default: open,place,controls,icon,drag,keys,paint,bars,recovery,backup,tauri,crash,return,stays,lifetime,tray,startup,waiting,attachments,dialogs,file-actions,files,visuals,frames,windows,chat-desktop,news-of-jetto
 
 permissions:
   contents: read
@@ -44,7 +44,7 @@ jobs:
       - name: Check the ledger against the Tauri sources on every system
         run: |
           git fetch --no-tags --depth=1 origin c2d56bd0d28440b67ece840a04eb07231da2ff84
-          node apps/window/ledger.ts 4
+          node apps/window/ledger.ts 7
       - name: Check types and build the interface
         run: |
           npm --prefix ui ci --no-audit --no-fund
@@ -107,7 +107,7 @@ jobs:
           "$bin/python" -m pip install --disable-pip-version-check --quiet Pillow==13.0.0
       - name: Run the real window with a fresh data folder for each flow
         env:
-          FLOWS: ${{ inputs.flows || 'open,place,controls,icon,drag,keys,paint,bars,recovery,backup,tauri,crash,return,stays,lifetime,tray,startup,waiting,news-of-jetto' }}
+          FLOWS: ${{ inputs.flows || 'open,place,controls,icon,drag,keys,paint,bars,recovery,backup,tauri,crash,return,stays,lifetime,tray,startup,waiting,attachments,dialogs,file-actions,files,visuals,frames,windows,chat-desktop,news-of-jetto' }}
           E2E_KEEP: '1'
           E2E_OUT: window-results
         run: |
@@ -115,7 +115,7 @@ jobs:
             sudo chown root:root target/window{,-test}/chrome-sandbox
             sudo chmod 4755 target/window{,-test}/chrome-sandbox
             sudo apt-get update
-            sudo apt-get install -y --no-install-recommends openbox weston xdotool libglib2.0-bin gsettings-desktop-schemas python3-gi stalonetray x11-utils desktop-file-utils
+            sudo apt-get install -y --no-install-recommends openbox weston xdotool gdb libglib2.0-bin gsettings-desktop-schemas python3-gi stalonetray x11-utils desktop-file-utils
             bash ui/test/window/linux.sh target/window-test "$FLOWS"
           else
             node ui/test/e2e/run.mjs target/window-test --electron --only "$FLOWS"
