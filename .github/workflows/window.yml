@@ -13,24 +13,27 @@ on:
 permissions:
   contents: read
 
+defaults:
+  run:
+    shell: bash
+
 jobs:
   window:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-2025, macos-26, ubuntu-24.04]
+        os: [windows-2025, ubuntu-24.04]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
-    defaults:
-      run:
-        shell: bash
     env:
-      PROGRAMS: |
-        target/release/jetto-engine${{ matrix.os == 'windows-2025' && '.exe' || '' }}
-        target/release/examples/pretend-services${{ matrix.os == 'windows-2025' && '.exe' || '' }}
-        target/release/examples/pretend-dictation${{ matrix.os == 'windows-2025' && '.exe' || '' }}
-        target/release/examples/pretend-acp${{ matrix.os == 'windows-2025' && '.exe' || '' }}
-    steps:
+      SYSTEM: ${{ matrix.os }}
+    steps: &checks
+      - name: Identify the machine
+        id: machine
+        run: |
+          echo "started=yes" >> "$GITHUB_OUTPUT"
+          echo "$SYSTEM, $RUNNER_ARCH" | tee -a "$GITHUB_STEP_SUMMARY"
+          if [[ "$RUNNER_OS" == macOS ]]; then sw_vers; fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -52,8 +55,12 @@ jobs:
         id: rust
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: ${{ env.PROGRAMS }}
-          key: window-v1-${{ matrix.os }}-${{ runner.arch }}-${{ hashFiles('crates/**', 'Cargo.lock', 'Cargo.toml', 'rust-toolchain.toml', '.cargo/config.toml', 'fixtures/**', 'catalogue/**') }}
+          path: &programs |
+            target/release/jetto-engine${{ runner.os == 'Windows' && '.exe' || '' }}
+            target/release/examples/pretend-services${{ runner.os == 'Windows' && '.exe' || '' }}
+            target/release/examples/pretend-dictation${{ runner.os == 'Windows' && '.exe' || '' }}
+            target/release/examples/pretend-acp${{ runner.os == 'Windows' && '.exe' || '' }}
+          key: window-v1-${{ env.SYSTEM }}-${{ runner.arch }}-${{ hashFiles('crates/**', 'Cargo.lock', 'Cargo.toml', 'rust-toolchain.toml', '.cargo/config.toml', 'fixtures/**', 'catalogue/**') }}
       - name: Build the engine and pretend programs
         if: steps.rust.outputs.cache-hit != 'true'
         run: |
@@ -63,7 +70,7 @@ jobs:
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         if: steps.rust.outputs.cache-hit != 'true'
         with:
-          path: ${{ env.PROGRAMS }}
+          path: *programs
           key: ${{ steps.rust.outputs.cache-primary-key }}
       - name: Unit tests of the window and the interface
         run: |
@@ -94,6 +101,51 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: window-${{ matrix.os }}-${{ github.run_attempt }}
+          name: window-${{ env.SYSTEM }}-${{ github.run_attempt }}
           path: window-results
           if-no-files-found: error
+      - id: finish
+        run: echo "passed=yes" >> "$GITHUB_OUTPUT"
+
+  # Take the first kind that answers. Windows and Linux start independently.
+  free:
+    uses: ./.github/workflows/mac-free.yml
+  which:
+    permissions:
+      contents: read
+      actions: read
+    uses: ./.github/workflows/mac-runner.yml
+    with:
+      patience: '0'
+
+  # Even the chosen queue can run out. Only a job that never started gets a second try.
+  mac:
+    needs: which
+    name: Mac (${{ needs.which.outputs.label }})
+    runs-on: ${{ needs.which.outputs.label }}
+    timeout-minutes: 45
+    continue-on-error: true
+    outputs:
+      started: ${{ steps.machine.outputs.started }}
+      passed: ${{ steps.finish.outputs.passed }}
+    env:
+      SYSTEM: ${{ needs.which.outputs.label }}
+    steps: *checks
+
+  retry:
+    needs: [which, mac]
+    if: ${{ !cancelled() && !needs.mac.outputs.started }}
+    runs-on: &other ${{ needs.which.outputs.label == 'macos-15' && 'macos-26' || 'macos-15' }}
+    timeout-minutes: 45
+    env:
+      SYSTEM: *other
+    steps: *checks
+
+  # A build, test or artifact failure on the first Mac must still fail the run.
+  mac-result:
+    needs: [mac, retry]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Require a complete run on a Mac
+        run: test "${{ needs.mac.outputs.passed == 'yes' || needs.retry.result == 'success' }}" = true
