@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { open, placement } from '../src/screen.ts'
+import { noted, open, placement } from '../src/screen.ts'
 
 const screen = (x: number, y: number, width: number, height: number, scale: number, left = x, top = y) =>
   ({ free: { x, y, width, height }, scale, origin: { x: left, y: top } })
@@ -50,6 +50,14 @@ test('a smaller resolution makes it fit and a bad size gives the minimum', () =>
   const small = screen(0, 0, 1280, 672, 1)
   assert.deepEqual(open(kept(0, 0, 1800, 1000), small, [small]), small.free)
   assert.deepEqual(open(kept(10, 10, -5, NaN), main, [main]), { x: 720, y: 316, width: 480, height: 400 })
+})
+
+test('starting again on a fractional scale changes nothing, and a real move is kept', () => {
+  // What Chromium did on X11 at 175 %: (111, 75), 623 x 425 came back as (110, 75), 624 x 426.
+  const was = { x: 111, y: 75, width: 623, height: 425, maximised: false }
+  assert.deepEqual(noted(was, { x: 110, y: 75, width: 624, height: 426 }, 1.75), was)
+  assert.deepEqual(noted(was, { x: 140, y: 75, width: 624, height: 500 }, 1.75), { ...was, x: 140, height: 500 })
+  for (const scale of [1, 2]) assert.deepEqual(noted(was, { x: 110, y: 76, width: 624, height: 426 }, scale), { ...was, x: 110, y: 76, width: 624, height: 426 })
 })
 
 test('the same file opens in both windows and partial or invalid records are ignored', () => {
