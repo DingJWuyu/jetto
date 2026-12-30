@@ -101,6 +101,14 @@ function show(data: string, link: Link, theme: ReturnType<typeof appearance>) {
   })
   win.webContents.on('preload-error', () => failed("Jetto can't open its page."))
   win.webContents.on('render-process-gone', () => { if (!shown) failed("Jetto can't open its page.") })
+  if (drive) {
+    win.on('minimize', () => trace('Minimised.'))
+    win.on('restore', () => trace('Restored.'))
+    if (process.platform === 'darwin') {
+      const action = systemPreferences.getUserDefault('AppleActionOnDoubleClick', 'string')
+      if (['None', 'Minimize', 'Maximize', 'Fill'].includes(action)) trace('Double click ' + action + '.')
+    }
+  }
   if (drive) win.once('show', () => {
     if (process.platform === 'win32') trace('Window handle ' + win.getNativeWindowHandle().readBigUInt64LE() + '.')
     trace('Window shown.')

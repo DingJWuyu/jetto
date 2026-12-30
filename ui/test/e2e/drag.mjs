@@ -26,6 +26,20 @@ async function point(t) {
   return [left + Math.round(spot[0]), top + Math.round(spot[1])]
 }
 
+// The native buttons stay where the desktop puts them. The other three are drawn by the page.
+async function button(t, name) {
+  const [x, y, w] = await area(t), k = await scale(t)
+  const at = mac ? { Close: 20, Minimise: 40, Maximise: 60 }[name] * k : w - { Close: 23, Maximise: 69, Minimise: 115 }[name] * k
+  await click(t, x + at, y + 20 * k)
+}
+
+async function back(t) {
+  await t.wait(() => t.w.outside().includes('Minimised.'), 'the window minimised')
+  assert.equal(t.w.tryStart(), 0)
+  await t.wait(() => t.w.outside().includes('Restored.'), 'the second start restores it')
+  await t.until('document.visibilityState === "visible"', 'the page is visible')
+}
+
 export default [
   ['The title bar moves the window and double click restores it', async t => {
     await ready(t)
@@ -74,4 +88,44 @@ export default [
     await t.key('Escape')
     assert.equal(await t.run('!!document.querySelector(".lights")'), mac)
   }, options],
+
+  ['The three buttons enlarge, minimise and close the window', async t => {
+    await ready(t)
+    await button(t, 'Maximise')
+    if (mac) {
+      await t.until('!!document.querySelector(".clock") && !document.querySelector(".lights")', 'the green button fills the screen')
+      await hand(t, ['move', 320, 290])
+      await t.key('F11')
+      await t.until('!!document.querySelector(".lights") && !document.querySelector(".clock")', 'the lights return')
+    } else {
+      await t.until('innerHeight > 530', 'the maximise button')
+      await button(t, 'Maximise')
+    }
+    await t.until('innerWidth === 880 && innerHeight === 510', 'restored before minimising')
+    await button(t, 'Minimise')
+    await back(t)
+    await button(t, 'Close')
+    await t.wait(() => t.w.exitCode === 0, 'the window ended normally')
+    await t.w.again()
+    await ready(t)
+  }, options],
+
+  // NSArgumentDomain supplies defaults to this process alone, leaving the runner's settings untouched.
+  ...(mac ? ['Minimize', 'None', 'Maximize', 'Fill'].map(choice => [
+    'A Mac double click obeys ' + choice, async t => {
+      await ready(t)
+      const stamp = t.w.outside().length
+      await t.w.again({ close: true, args: ['-AppleActionOnDoubleClick', choice] })
+      await t.wait(() => t.w.outside().slice(stamp).includes('Window shown.'), 'the new launch')
+      assert.ok(t.w.outside().slice(stamp).includes('Double click ' + choice + '.'), 'AppKit read the choice')
+      const original = await area(t)
+      await click(t, ...await point(t), true)
+      if (choice === 'Minimize') await back(t)
+      else if (choice === 'None') {
+        await t.run(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => done()))))
+        assert.deepEqual(await area(t), original)
+        assert.ok(!t.w.outside().includes('Minimised.'))
+      } else await t.until('innerHeight > 530', 'the window enlarged')
+    }, options,
+  ]) : []),
 ]

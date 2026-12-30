@@ -49,10 +49,10 @@ export async function withElectron(web, use, env, seed, { programs, lost }) {
       if (result.status !== 0) for (const pid of engines()) try { process.kill(pid, 'SIGKILL') } catch { /* It ended meanwhile. */ }
     }
   }
-  async function begin() {
+  async function begin(args = []) {
     rmSync(portFile, { force: true })
     // On Windows STARTF_USESHOWWINDOW with SW_HIDE also hides the first GUI window.
-    child = spawn(program, ['--fake'], { env: all, windowsHide: !hosted || !!all.JETTO_POS, stdio: 'ignore' })
+    child = spawn(program, ['--fake', ...args], { env: all, windowsHide: !hosted || !!all.JETTO_POS, stdio: 'ignore' })
     let error
     child.once('error', e => { error = e })
     for (const t = Date.now(); ; await sleep(25)) {
@@ -89,6 +89,7 @@ export async function withElectron(web, use, env, seed, { programs, lost }) {
       top, data, logs, main, outside, engines, started, heard, at: `http://127.0.0.1:${server.address().port}`,
       get bin() { return bin },
       get pid() { return child.pid },
+      get exitCode() { return child.exitCode },
       shot: file => w.main.shot(file), page: ok => cdp(port, ok), pages: async () => (await pages()).length,
       screen: file => {
         if (!hosted || windows) throw new Error('A desktop picture needs a disposable Mac or Linux runner.')
@@ -101,7 +102,7 @@ export async function withElectron(web, use, env, seed, { programs, lost }) {
         execFileSync('python', ['-I', '-c', 'import psutil, sys\np = psutil.Process(int(sys.argv[1]))\np.suspend() if sys.argv[2] == "suspend" else p.resume()', String(pid), how], { windowsHide: true })
       },
       // As with the old driver, again() ends the window abruptly. A normal close lets Chromium flush its store.
-      again: async ({ close = false, folder, before } = {}) => {
+      again: async ({ close = false, folder, before, args } = {}) => {
         if (child.exitCode === null && !child.signalCode) {
           const exit = once(child, 'exit', { signal: AbortSignal.timeout(15_000) })
           // Page.close bypasses the window's close event, including saving its size.
@@ -114,7 +115,7 @@ export async function withElectron(web, use, env, seed, { programs, lost }) {
         w.main.close()
         if (folder) { stop(); select(folder) }
         await before?.()
-        w.main = await begin()
+        w.main = await begin(args)
         w.main.errors.unshift(...errors)
         return w.main
       },
