@@ -78,6 +78,13 @@ try {
     assert(!(result.stdout + result.stderr).includes('private.ts'))
     writeFileSync(file, before)
   })
+  const smaller = join(top, 'smaller.exe')
+  if (electron) {
+    const german = join(now, 'locales/de.pak')
+    renameSync(german, join(top, 'de.pak'))
+    copyFileSync(build(now, version, data, true), smaller)
+    renameSync(join(top, 'de.pak'), german)
+  }
   const setup = build(now, version, data, electron)
 
   const install = (...more) => start(setup, ['/S', ...more, `/D=${dir}`])
@@ -118,13 +125,7 @@ try {
   writeFileSync(join(project, 'mine.txt'), 'mine'); makeData()
 
   if (electron) {
-    const previous = build(before, '0.0.1', data, false), smaller = join(top, 'smaller.exe')
-    const german = join(now, 'locales/de.pak'), full = join(top, 'full.exe')
-    renameSync(setup, full)
-    renameSync(german, join(top, 'de.pak'))
-    renameSync(build(now, version, data, true), smaller)
-    renameSync(join(top, 'de.pak'), german)
-    renameSync(full, setup)
+    const previous = build(before, '0.0.1', data, false)
     await recovery({ top, data, setup, smaller, previous, contents, start, step })
     await step('the six-file Tauri setup can be upgraded and cannot silently downgrade Electron', async () => {
       const folder = join(top, 'from Tauri')
