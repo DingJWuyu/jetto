@@ -1,7 +1,7 @@
 // The unpacked Electron window, its own profile and the unmodified engine.
 import { chmodSync, closeSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { open } from '../../../apps/window/src/engine.ts'
+import { open } from '../../../apps/window/src/pipe.ts'
 import { frame } from '../../../apps/window/src/frames.ts'
 import { engineLives, windowLock } from '../../../apps/window/src/locks.ts'
 import { withWindow } from '../window/kit.mjs'

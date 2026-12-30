@@ -1,38 +1,18 @@
 import assert from 'node:assert/strict'
-import { randomBytes } from 'node:crypto'
-import { once } from 'node:events'
-import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
-import { createServer, type Socket } from 'node:net'
-import { tmpdir } from 'node:os'
+import { rmSync } from 'node:fs'
 import { join } from 'node:path'
-import { test, type TestContext } from 'node:test'
+import { test } from 'node:test'
 import { setTimeout as wait } from 'node:timers/promises'
 import { fromPage, ours, pageAck } from '../src/contract.ts'
-import { findEngine, open } from '../src/engine.ts'
+import { findEngine } from '../src/engine.ts'
 import { frame, maxFrame, messages } from '../src/frames.ts'
-import { Link, replyId } from '../src/link.ts'
+import { Link } from '../src/link.ts'
+import { open, replyId } from '../src/pipe.ts'
+import { listen } from './listen.ts'
 
 const greet = '{"t":"reply","id":0,"result":{"ok":{"is":"done"}}}'
 const snapshot = '{"t":"snapshot","snapshot":{"tasks":[]}}'
 const reply = (id: number) => `{"t":"reply","id":${id},"result":{"ok":{"is":"done"}}}`
-
-async function listen(t: TestContext, answer: (s: Socket) => void) {
-  const data = mkdtempSync(join(realpathSync.native(tmpdir()), 'j-'))
-  const name = process.platform === 'win32' ? '\\\\.\\pipe\\jetto-' + randomBytes(16).toString('hex') : join(data, 'engine.sock')
-  const server = createServer(socket => {
-    socket.on('error', () => {})
-    answer(socket)
-  })
-  t.after(async () => {
-    await new Promise<void>(done => server.close(() => done()))
-    rmSync(data, { recursive: true, force: true })
-  })
-  server.listen(name)
-  await once(server, 'listening')
-  const address = (key: string) => writeFileSync(join(data, 'engine.address'), name + '\n' + key + '\n')
-  address('first')
-  return { data, address }
-}
 
 test('messages cross every boundary, including a split UTF-8 character', async () => {
   const expected = [greet, snapshot, '文字', 'This is the last one.']

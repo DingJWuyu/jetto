@@ -3,15 +3,10 @@ import type { BackingUp } from '../../../ui/src/backing-up.ts'
 import type { Push, Request } from '../../../ui/src/protocol.ts'
 import { fromPage, ours, pageAck, type PageRequest, unavailable } from './contract.ts'
 import { StartupError } from './data.ts'
-import { findEngine, type Pipe } from './engine.ts'
+import { findEngine } from './engine.ts'
 import { frame } from './frames.ts'
+import { type Pipe, replyId } from './pipe.ts'
 import { drive, trace } from './test.ts'
-
-// The engine writes the tag and id first. A long reply need not be read twice.
-export function replyId(text: string) {
-  const id = /^\{"t":"reply","id":(\d+),/.exec(text)
-  return id ? Number(id[1]) : undefined
-}
 
 function answerPage(pipe: Pipe, json: string) {
   const request: Extract<Push, { t: 'page' }> = JSON.parse(json)
