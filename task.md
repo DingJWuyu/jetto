@@ -56,12 +56,12 @@ The order is the order of the pull requests. Putting packages together (M12, M13
 - **Evidence:** 24 flows in the real window on windows-2025, 29 on macos-15-intel, 24 on ubuntu-24.04 with X11 and 2 with Wayland, [run 52774265923](https://github.com/DingJWuyu/jetto/actions/runs/52774265923) for `5f4ecd97`. The title bars stand beside those of the old window, in light and dark, at 100 % and 130 %, and look the same except for the three buttons that Windows draws itself. Five starts each in turn on the owner's Linux computer: ready to type after 393 to 402 ms (M1 635 to 659 ms), 395 to 401 MB at rest (M1 374 to 378 MB in the same turns), so 1.43 times Tauri at most.
 - **Review:**
 
-### [ ] M3. The engine and the page may fall over
+### [?] M3. The engine and the page may fall over
 
 - **Goal:** A killed engine, a page that crashes, a backup, an older engine and a data folder of the Tauri version lose nothing. The folder is made once by the old window at `c2d56bd0`, with made-up content, and its projects, tasks, chats and engine settings are compared one by one.
 - **Rows:** C2, C3, C4, C5, C9, C10 (main window).
 - **Depends on:** M1.
-- **Evidence:**
+- **Evidence:** 28 unit tests for the engine, the backup, an older engine and crashes, and seven flows in the real window on each system: a killed engine while an agent works and during a send, a real backup and a failed one, four crashes of the page in a row with the plain page and the way back, a draft after a crash and after quitting at once, and the folder in `fixtures/tauri` that the old window made at `c2d56bd0` (three projects, six tasks with 101 events, two attachments, two settings, an automation). The run is named with the review. An engine of an older version is a pretend one with real pipes and locks: no earlier release runs in that test. Five starts each in turn on the owner's Linux computer: ready to type after 375 ms, 414.64 MB at rest, Tauri 349.89 MB in the same turns. That is under the limit of 423 MB from the first measuring by 8 MB only, so M16 has to look at memory.
 - **Review:**
 
 ### [ ] M4a. It stays
