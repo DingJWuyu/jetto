@@ -13,3 +13,14 @@ export function trace(line: string) {
 export function dockPicture(image: NativeImage) {
   if (drive && process.env.JETTO_TEST_LOG) writeFileSync(join(dirname(process.env.JETTO_TEST_LOG), 'dock.png'), image.toPNG())
 }
+
+// The test driver can use Quit even when the renderer is hung. There is no command channel on the page.
+export function commands(take: (command: string) => void) {
+  if (!drive || !process.env.JETTO_TEST_LOG) return
+  let pending = ''
+  process.stdin.setEncoding('utf8').on('data', part => {
+    const lines = (pending + part).split('\n')
+    pending = lines.pop()!
+    for (const line of lines) take(line)
+  })
+}

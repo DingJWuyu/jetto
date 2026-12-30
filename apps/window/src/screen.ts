@@ -114,6 +114,7 @@ export function place(data: string, screen: Screen, wayland: boolean, test?: Poi
     win.on('unmaximize', moved)
     win.on('blur', save)
     win.on('close', save)
+    return save
   }
   return { bounds, large, align, remember }
 }

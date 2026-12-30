@@ -1,0 +1,174 @@
+import { app, type BrowserWindow, dialog, Menu, powerMonitor } from 'electron'
+import { setTimeout as wait } from 'node:timers/promises'
+import type { Events } from '../../../ui/src/bridge.ts'
+import { tell } from './bridge.ts'
+import { Drafts } from './drafts.ts'
+import type { Link } from './link.ts'
+import { macMenu } from './menus.ts'
+import { outside } from './outside.ts'
+import { type Question, quit } from './quitting.ts'
+import { commands, drive, trace } from './test.ts'
+import { tray } from './tray.ts'
+
+const mac = process.platform === 'darwin', linux = process.platform === 'linux'
+
+export function lifetime(win: BrowserWindow, data: string, link: Link, offscreen: boolean, visible: boolean,
+    firstShow: () => () => void) {
+  const session = win.webContents.session
+  const drafts = new Drafts(() => win.isDestroyed() ? [] : [win.webContents])
+  const { note, firstClose } = outside(data, offscreen)
+  const icon = tray(front, () => app.quit(), offscreen)
+  let painted = false, ending = false, change = 0
+  let save: (() => void) | undefined, go: Events['jetto-go'] | undefined
+  let answer: ((yes: boolean) => void) | undefined, deadline: NodeJS.Timeout | undefined
+
+  function front(where?: Events['jetto-go']) {
+    if (ending || win.isDestroyed()) return
+    change++
+    visible = true
+    if (where) go = where
+    if (!painted) return
+    if (mac && !offscreen && app.isHidden()) app.show()
+    const back = !win.isVisible() && !!save
+    save ??= firstShow()
+    if (win.isMinimized()) win.restore()
+    if (!win.isVisible()) {
+      if (offscreen) win.showInactive()
+      else win.show()
+    }
+    if (!offscreen) win.focus()
+    if (go) { tell(win.webContents, 'jetto-go', go); go = undefined }
+    if (drive && back && win.isVisible()) trace('Window back.')
+  }
+
+  // The panel may start later than Jetto at sign-in. After half a minute the user must be able to find the window.
+  async function begin() {
+    for (let attempt = 0; ; attempt++) {
+      if (await icon.available() || visible || ending) return
+      if (!linux || attempt === 15) { front(); return }
+      await wait(2000)
+      if (visible || ending) return
+    }
+  }
+
+  async function close() {
+    if (link.quitting.taken || ending) return
+    const at = ++change
+    const hide = await icon.available()
+    if (at !== change || ending || link.quitting.taken || win.isDestroyed()) return
+    if (!hide) { app.quit(); return }
+    win.hide()
+    firstClose()
+  }
+
+  function end(flushDrafts = false) {
+    if (ending) return
+    ending = true
+    save?.()
+    const leave = () => {
+      session.flushStorageData()
+      link.close()
+      icon.remove()
+      trace('Window quitting.')
+      // A hung page cannot be allowed to stop the choice to discard, or the end of a session.
+      app.exit(0)
+    }
+    // A signal can arrive while the last word is still in the composer's delayed save.
+    if (flushDrafts) {
+      session.flushStorageData()
+      void drafts.ask(1000).then(leave)
+    } else leave()
+  }
+
+  async function ask({ title, message, buttons, line }: Question) {
+    if (ending) return false
+    if (title !== 'Quit without checking drafts?') front()
+    if (drive) trace('Question ' + JSON.stringify([title, ...buttons]))
+    if (offscreen) {
+      note(line)
+      if (drive && process.env.JETTO_TEST_ASK === '1') return new Promise<boolean>(resolve => { answer = resolve })
+      return false
+    }
+    const cancelId = buttons.length - 1
+    const question = mac && title !== 'Jetto' ? { message: title, detail: message } : { title, message }
+    const options = { ...question, buttons, defaultId: cancelId, cancelId }
+    const result = mac && win.isVisible() ? await dialog.showMessageBox(win, options) : await dialog.showMessageBox(options)
+    return result.response === 0
+  }
+
+  async function request(signingOut = false) {
+    const cancel = link.quitting.claim()
+    if (!cancel || ending) return
+    try {
+      const result = await quit({ check: () => drafts.check(), stop: () => link.stopEngine(), ask }, signingOut)
+      if (result !== 'cancel') {
+        if (drive && result === 'stopped') trace('Engine confirmed stop.')
+        end()
+      }
+    } finally {
+      if (!ending) {
+        clearTimeout(deadline)
+        deadline = undefined
+        cancel()
+        trace('Quit cancelled.')
+      }
+    }
+  }
+
+  function shutdown() {
+    if (ending || deadline) return
+    session.flushStorageData()
+    if (mac) {
+      // Electron routes the following terminate: through before-quit. Let that event wait for this one decision.
+      deadline = setTimeout(end, 25_000)
+      void request(true)
+    } else end(true)
+  }
+
+  win.on('close', event => {
+    if (ending) return
+    event.preventDefault()
+    session.flushStorageData()
+    void close()
+  })
+  app.on('before-quit', event => {
+    if (ending) return
+    event.preventDefault()
+    void request()
+  })
+  if (mac) app.on('activate', (_, any) => {
+    trace('Dock reopen.')
+    if (!any || !win.isVisible() || win.isMinimized()) front()
+  })
+  if (process.platform === 'win32') {
+    win.on('query-session-end', () => { session.flushStorageData(); void drafts.check() })
+    win.on('session-end', () => end(true))
+  } else {
+    for (const signal of ['SIGTERM', 'SIGINT', 'SIGHUP'] as const) process.on(signal, () => end(true))
+    powerMonitor.on('shutdown', shutdown)
+  }
+  Menu.setApplicationMenu(mac ? Menu.buildFromTemplate(macMenu(front, () => app.quit())) : null)
+  if (drive) {
+    win.on('hide', () => trace('Window hidden.'))
+    commands(command => {
+      if (command === 'quit') app.quit()
+      if (command === 'end') end()
+      if (command === 'shutdown') powerMonitor.emit('shutdown')
+      if (command === 'yes' || command === 'no') { answer?.(command === 'yes'); answer = undefined }
+      if (command === 'tray') trace('Tray bounds ' + JSON.stringify(icon.bounds()))
+    })
+  }
+  void begin()
+  return {
+    front,
+    ready() {
+      painted = true
+      if (visible) front()
+      else trace('Quiet start.')
+    },
+    updates(what: unknown) {
+      if (!what || typeof what !== 'object' || !('do' in what) || what.do !== 'state') drafts.reply(win.webContents, what)
+      return { version: app.getVersion(), can: false, on: false, doing: null, part: 0, ready: null, looked: null, problem: null, calm: null, done: null }
+    },
+  }
+}

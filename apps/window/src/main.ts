@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, Menu, nativeTheme, protocol, screen, session, shell, systemPreferences } from 'electron'
+import { app, BrowserWindow, dialog, nativeTheme, protocol, screen, session, shell, systemPreferences } from 'electron'
 import { once } from 'node:events'
 import { closeSync, writeSync } from 'node:fs'
 import { join } from 'node:path'
@@ -9,6 +9,7 @@ import { clock } from './clock.ts'
 import { controls } from './controls.ts'
 import { dataFolder, noAccess, profile, StartupError } from './data.ts'
 import { icons, lightTaskbar } from './icons.ts'
+import { lifetime } from './lifetime.ts'
 import { Link } from './link.ts'
 import { WindowInUse, windowLock } from './locks.ts'
 import { logError } from './log.ts'
@@ -61,14 +62,8 @@ function unexpected() {
   if (log) logError(log)
 }
 
-function show(data: string, link: Link, theme: ReturnType<typeof appearance>, pale: boolean) {
+function show(data: string, link: Link, theme: ReturnType<typeof appearance>, pale: boolean, visible: boolean) {
   if (drive && (process.env.JETTO_TEST_THEME === 'dark' || process.env.JETTO_TEST_THEME === 'light')) nativeTheme.themeSource = process.env.JETTO_TEST_THEME
-  // On a Mac even a plain text box gets its editing shortcuts from the application menu.
-  Menu.setApplicationMenu(process.platform === 'darwin' ? Menu.buildFromTemplate([
-    { role: 'appMenu' },
-    { label: 'Edit', submenu: [{ role: 'undo' }, { role: 'redo' }, { type: 'separator' }, { role: 'cut' },
-      { role: 'copy' }, { role: 'paste' }, { role: 'pasteAndMatchStyle' }, { role: 'selectAll' }] },
-  ]) : null)
   const ses = session.defaultSession
   ses.setPermissionRequestHandler((_, _permission, answer) => answer(false))
   ses.setPermissionCheckHandler(() => false)
@@ -106,11 +101,14 @@ function show(data: string, link: Link, theme: ReturnType<typeof appearance>, pa
   }
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
   win.webContents.on('will-attach-webview', event => event.preventDefault())
-  // A quick close can beat Chromium's first write of local storage, even on a normal exit.
-  win.on('close', () => ses.flushStorageData())
+  const life = lifetime(win, data, link, !!position, visible, () => {
+    const save = atStart.remember(win)
+    if (atStart.large) win.maximize()
+    return save
+  })
   const page = recover(win, link, present, failed, !!position)
   bridge(win, data, link, {
-    came_back: page.came_back,
+    came_back: page.came_back, updates: life.updates,
     ...controls(win, theme.remember, () => screen.getCursorScreenPoint()), clock_hours: () => clock(systemPreferences), app_icon: icons(win, data, pale),
   })
   const firstPaint = once(win, 'ready-to-show').then(() => trace('First paint.'))
@@ -132,11 +130,8 @@ function show(data: string, link: Link, theme: ReturnType<typeof appearance>, pa
     }
     if (shown || ending || win.isDestroyed()) return
     trace(wayland ? 'Page ready for Wayland.' : 'Page painted.')
-    atStart.remember(win)
-    if (atStart.large) win.maximize()
-    if (position) win.showInactive()
-    else win.show()
     shown = true
+    life.ready()
   }
   win.webContents.on('preload-error', () => failed("Jetto can't open its page."))
   if (drive) {
@@ -152,12 +147,8 @@ function show(data: string, link: Link, theme: ReturnType<typeof appearance>, pa
     trace('Window shown.')
     if (process.env.JETTO_TEST_ERROR === '1') setImmediate(() => { throw new Error('Test after show') })
   })
-  app.on('second-instance', (_, args) => {
-    if (!shown || position || args.includes('--tray')) return
-    win.show()
-    win.focus()
-  })
   void page.start()
+  return life.front
 }
 
 function begin() {
@@ -193,11 +184,18 @@ function begin() {
     if (error instanceof FolderError) void offerFolder(data, error.message)
     else failed(error.message)
   })
-  app.once('will-quit', () => { link.close(); closeSync(lock); trace('Window quitting.') })
+  // Another start may arrive before Windows has told us the taskbar colour or before the first paint.
+  let visible = !process.argv.includes('--tray'), front: (() => void) | undefined
+  app.on('second-instance', (_, args) => {
+    if (args.includes('--tray')) { trace('Quiet second start.'); return }
+    visible = true
+    front?.()
+  })
+  app.once('quit', () => { link.close(); closeSync(lock) })
   app.on('window-all-closed', () => app.quit())
   // Windows needs its taskbar colour for the saved icon. Ask while Electron is starting.
   void Promise.all([app.whenReady(), lightTaskbar()]).then(([, pale]) => {
-    if (!ending) show(data, link, theme, pale)
+    if (!ending) front = show(data, link, theme, pale, visible)
   }).catch(unexpected)
 }
 
