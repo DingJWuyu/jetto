@@ -211,7 +211,9 @@ export function windows({ data, offscreen, wayland, main, make, load, front, cha
   function handle(me: One | Own, args: unknown) {
     const what = command(args)
     const own = 'chat' in me ? me : undefined
-    if (ending || me.win.isDestroyed()) throw unavailable
+    if (me.win.isDestroyed()) throw unavailable
+    // A page can still change its title while Jetto ends. Nobody there waits for the refusal, so it would be an error.
+    if (ending) return new Promise<never>(() => {})
     switch (what.do) {
       case 'list': return chats.list(!wayland)
       case 'title': return me.win.setTitle(what.text)
