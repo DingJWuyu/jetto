@@ -3,8 +3,8 @@ apps/desktop/Cargo.toml	M1	apps/window/package.json and package-lock.json	Window
 apps/desktop/build.rs	M1	apps/window/build.ts (unpacked layout, packages in M12 and M13)	Window on WML, pack and open.mjs	-
 apps/desktop/capabilities/chats.json	M7	-	-	-
 apps/desktop/capabilities/main.json	M1	apps/window/src/bridge.ts and src/preload.ts	Window on WML, open.mjs, own page only	-
-apps/desktop/icons/icon.ico	M2	-	-	-
-apps/desktop/icons/icon.png	M2	-	-	-
+apps/desktop/icons/icon.ico	M2	apps/window/build.ts and src/main.ts, shared default before a first choice	Window on Windows, pack and icon.mjs	-
+apps/desktop/icons/icon.png	M2	apps/window/build.ts and src/main.ts, shared default before a first choice	Window on Mac and Linux, pack and icon.mjs	-
 apps/desktop/manifest.xml	M12	-	-	-
 apps/desktop/src/browser.rs	M10	-	-	-
 apps/desktop/src/browser.rs::only_the_last_page_use_can_start_cleanup	M10	-	-	-
@@ -35,8 +35,8 @@ apps/desktop/src/chats.rs::one_that_leaves_is_not_in_the_list_but_still_found	M7
 apps/desktop/src/chats.rs::closing_waits_for_a_matching_save_and_keeps_ownership_until_then	M7	-	-	-
 apps/desktop/src/chats.rs::a_window_hands_over_only_its_own_message_box	M7	-	-	-
 apps/desktop/src/chats.rs::the_page_speaks_this	M7	-	-	-
-apps/desktop/src/clock.rs	M2	-	-	-
-apps/desktop/src/clock.rs::the_short_time_of_windows_says_12_or_24	M2	-	-	-
+apps/desktop/src/clock.rs	M2	apps/window/src/clock.ts, clock	Window on WML, controls.mjs checks the full screen clock against the system	-
+apps/desktop/src/clock.rs::the_short_time_of_windows_says_12_or_24	M2	apps/window/src/clock.ts, hours	Window on WML, clock.test.ts, the short time of Windows says 12 or 24	-
 apps/desktop/src/crash.rs	M3	-	-	-
 apps/desktop/src/crash.rs::the_plain_page_has_what_the_script_changes	M3	-	-	-
 apps/desktop/src/crash.rs::the_plain_page_is_found_without_an_address	M3	-	-	-
@@ -77,10 +77,10 @@ apps/desktop/src/files.rs::a_chosen_picture_is_kept_and_can_be_shown	M5	-	-	-
 apps/desktop/src/files.rs::a_path_without_the_marks_of_windows	M5	-	-	-
 apps/desktop/src/files.rs::a_picture_is_saved_whole_or_not_at_all	M5	-	-	-
 apps/desktop/src/files.rs::only_plain_kinds_open_with_their_own_program	M5	-	-	-
-apps/desktop/src/icon.rs	M2	-	-	-
-apps/desktop/src/icon.rs::every_size_is_found_for_both_taskbars	M2	-	-	-
-apps/desktop/src/icon.rs::only_a_whole_one_is_taken_from_the_last_time	M2	-	-	-
-apps/desktop/src/icon.rs::windows_takes_every_size	M2	-	-	-
+apps/desktop/src/icon.rs	M2	apps/window/src/icon.ts and src/icons.ts, both sets of colours and the native images (tray in M4)	Window on WML, icon.mjs checks the change of colour and reopening	-
+apps/desktop/src/icon.rs::every_size_is_found_for_both_taskbars	M2	apps/window/src/icon.ts, picture	Window on WML, icon.test.ts, each size has the right pixels for each taskbar	-
+apps/desktop/src/icon.rs::only_a_whole_one_is_taken_from_the_last_time	M2	apps/window/src/icon.ts, saved	Window on WML, icon.test.ts, only a whole icon comes back from the last time	-
+apps/desktop/src/icon.rs::windows_takes_every_size	M2	apps/window/src/icon.ts, ico	Window on Windows, icon.mjs and win32.py ask LoadImageW for every size and WM_GETICON for both system sizes	-
 apps/desktop/src/link.rs	M1	apps/window/src/engine.ts, src/frames.ts and src/link.ts (healthy engine, recovery in M3)	Window on WML, engine.test.ts and open.mjs	-
 apps/desktop/src/link.rs::the_silence_counts_from_the_end_of_the_backup	M3	-	-	-
 apps/desktop/src/link.rs::the_page_hears_how_far_the_backup_is_and_when_it_ends	M3	-	-	-
@@ -139,9 +139,9 @@ apps/desktop/src/mac_startup.rs::only_a_yes_makes_the_file_and_a_no_takes_it_awa
 apps/desktop/src/mac_startup.rs::it_follows_a_program_that_moved	M4	-	-	-
 apps/desktop/src/mac_startup.rs::a_file_that_is_not_ours_stays	M4	-	-	-
 apps/desktop/src/mac_startup.rs::a_copy_that_goes_away_is_never_started_again	M4	-	-	-
-apps/desktop/src/mac_window.rs	M2	-	-	-
-apps/desktop/src/mac_window.rs::a_double_click_does_what_the_mac_is_set_to	M2	-	-	-
-apps/desktop/src/mac_window.rs::the_dock_icon_has_an_empty_edge_and_multiplied_colours	M2	-	-	-
+apps/desktop/src/mac_window.rs	M2	apps/window/src/controls.ts, src/icons.ts and the AppKit title bar	Window on Mac, bars.mjs measures the buttons on the desktop, drag.mjs uses them and icon.mjs checks the Dock image	-
+apps/desktop/src/mac_window.rs::a_double_click_does_what_the_mac_is_set_to	M2	apps/window/src/main.ts, native title with drag regions in ui/src/electron.css	Window on Mac, drag.mjs double clicks with Minimize, None, Maximize and Fill in the process defaults	-
+apps/desktop/src/mac_window.rs::the_dock_icon_has_an_empty_edge_and_multiplied_colours	M2	apps/window/src/icon.ts, bitmap	Window on WML, icon.test.ts, the Dock has an empty margin and the colours include alpha	-
 apps/desktop/src/main.rs	M1	apps/window/src/main.ts and src/data.ts (startup, frame in M2, lifetime in M4)	Window on WML, open.mjs and data.test.ts	-
 apps/desktop/src/news.rs	M8	-	-	-
 apps/desktop/src/news.rs::a_no_on_macos_is_not_the_same_as_no_notification_centre	M8	-	-	-
@@ -183,13 +183,13 @@ apps/desktop/src/quitting.rs	M4	-	-	-
 apps/desktop/src/quitting.rs::update_and_quit_share_one_decision	M4	-	-	-
 apps/desktop/src/quitting.rs::quit_blocks_reconnect_until_cancelled	M4	-	-	-
 apps/desktop/src/quitting.rs::repeated_quit_waits_for_the_first_choice	M4	-	-	-
-apps/desktop/src/screen.rs	M2	-	-	-
-apps/desktop/src/screen.rs::the_first_time_it_opens_in_the_middle_of_the_main_screen	M2	-	-	-
-apps/desktop/src/screen.rs::it_is_never_larger_than_the_free_area	M2	-	-	-
-apps/desktop/src/screen.rs::it_comes_back_where_it_was	M2	-	-	-
-apps/desktop/src/screen.rs::a_screen_that_is_gone_means_the_middle_of_the_main_one	M2	-	-	-
-apps/desktop/src/screen.rs::a_title_bar_out_of_reach_means_the_middle_too	M2	-	-	-
-apps/desktop/src/screen.rs::a_smaller_resolution_makes_it_fit_and_nonsense_gets_the_smallest_size	M2	-	-	-
+apps/desktop/src/screen.rs	M2	apps/window/src/screen.ts, placement, open and place	Window on WML, place.mjs and drag.mjs, including size only on Wayland in place.mjs	-
+apps/desktop/src/screen.rs::the_first_time_it_opens_in_the_middle_of_the_main_screen	M2	apps/window/src/screen.ts, open	Window on WML, screen.test.ts, first start centres the window in the free area	-
+apps/desktop/src/screen.rs::it_is_never_larger_than_the_free_area	M2	apps/window/src/screen.ts, open	Window on WML, screen.test.ts, oversized windows fit beside a taskbar, and place.mjs	-
+apps/desktop/src/screen.rs::it_comes_back_where_it_was	M2	apps/window/src/screen.ts, open and place	Window on WML, screen.test.ts, a reachable corner comes back on the screen with the most grip, and drag.mjs	-
+apps/desktop/src/screen.rs::a_screen_that_is_gone_means_the_middle_of_the_main_one	M2	apps/window/src/screen.ts, open	Window on WML, screen.test.ts, a missing screen keeps the size, and place.mjs	-
+apps/desktop/src/screen.rs::a_title_bar_out_of_reach_means_the_middle_too	M2	apps/window/src/screen.ts, grip and open	Window on WML, screen.test.ts, a title bar out of reach returns to the middle, and place.mjs	-
+apps/desktop/src/screen.rs::a_smaller_resolution_makes_it_fit_and_nonsense_gets_the_smallest_size	M2	apps/window/src/screen.ts, open	Window on WML, screen.test.ts, a smaller resolution makes it fit, and place.mjs	-
 apps/desktop/src/see.rs	M6	-	-	-
 apps/desktop/src/see.rs::a_web_page_gets_its_own_folder_and_nothing_else	M6	-	-	-
 apps/desktop/src/see.rs::what_the_user_allows_is_what_it_gets	M6	-	-	-
@@ -215,7 +215,7 @@ apps/desktop/src/spelling.rs::the_best_of_each_language_comes_first	M9	-	-	-
 apps/desktop/src/spelling.rs::windows_knows_better	M9	-	-	-
 apps/desktop/src/startup.rs	M4	-	-	-
 apps/desktop/src/startup.rs::it_is_off_until_chosen_and_leaves_nothing_behind	M4	-	-	-
-apps/desktop/src/system.rs	M2	-	-	-
+apps/desktop/src/system.rs	M2	apps/window/src/main.ts and src/controls.ts, native window, buttons and snap area (crashes in M3, lifetime in M4, spelling in M9)	Window on WML, drag.mjs and keys.mjs. Windows, bars.mjs checks the system hit codes	-
 apps/desktop/src/toast.rs	M8	-	-	-
 apps/desktop/src/update.rs	M14	-	-	-
 apps/desktop/src/update.rs::update_checks_both_download_and_install_drives_when_known	M14	-	-	-
@@ -395,7 +395,7 @@ ui/test/mac-quit.mjs	M4	-	-	-
 ui/test/see-files.mjs	M6	-	-	-
 ui/test/see.mjs	M6	-	-	-
 ui/test/sizes.mjs	M16	-	-	-
-ui/test/startup-ready.mjs	M2	-	-	-
+ui/test/startup-ready.mjs	M2	ui/test/e2e/open.mjs and apps/window/src/preload.ts	Window on WML, the composer is ready before show, the first task starts once and heavy pages stay unloaded	-
 ui/test/startup-stall.mjs	M3	-	-	-
 ui/test/unit.mjs	M6	-	-	-
 ui/test/visual-safe.mjs	M6	-	-	-

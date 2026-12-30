@@ -21,7 +21,7 @@ Electron is pinned. TypeScript checks both ends of the contract. esbuild makes o
 ```
 npm --prefix apps/window run check
 npm --prefix apps/window test
-node apps/window/ledger.ts 1
+node apps/window/ledger.ts 2
 npm --prefix apps/window run pack -- --test
 node ui/test/e2e/run.mjs target/window-test --electron --only open
 ```
