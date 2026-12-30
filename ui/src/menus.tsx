@@ -125,6 +125,8 @@ export function RightClick() {
   useEffect(() => {
     let n = 0
     const on = (e: MouseEvent) => {
+      // A second right click can arrive before the window answers the first.
+      spelled = null
       // A task or a project already opened its own menu.
       if (e.defaultPrevented) { setMenu(null); return }
       if ((e.target as Element).closest('.menu')) { e.preventDefault(); return }
@@ -136,9 +138,9 @@ export function RightClick() {
       if (!box || box.readOnly || !spells()) { e.preventDefault(); open(itemsFor(e)); return }
       // The browser hears of this one. It never shows a menu of its own, but it tells the window what it would put right, a few
       // milliseconds later. The menu waits for that, so that nothing moves under your pointer.
-      let done = false
-      const show = (words: string[]) => { if (done) return; done = true; spelled = null; if (box.isConnected) open(inBox(box, words.slice(0, 5))) }
-      spelled?.([]); spelled = show; setTimeout(show, 600, [])
+      const show = (words: string[]) => { if (spelled !== show) return; spelled = null; if (box.isConnected) open(inBox(box, words.slice(0, 5))) }
+      spelled = show
+      if (!window.jetto) setTimeout(show, 600, [])
     }
     addEventListener('contextmenu', on); return () => removeEventListener('contextmenu', on)
   }, [])
