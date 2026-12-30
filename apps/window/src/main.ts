@@ -82,6 +82,13 @@ function show(data: string, link: Link, theme: ReturnType<typeof appearance>) {
       nodeIntegration: false, spellcheck: false, devTools: drive,
     },
   })
+  // The native frame is measured during creation. At a fractional display scale, centring it
+  // and then moving it can add a few pixels. Apply the corner and size together once it exists.
+  if (!wayland && process.platform !== 'darwin') {
+    const bounds = win.getBounds(), wanted = atStart.bounds
+    if (drive) trace('Requested ' + JSON.stringify(wanted) + ', created ' + JSON.stringify(bounds) + '.')
+    if (bounds.width !== wanted.width || bounds.height !== wanted.height) win.setBounds(wanted)
+  }
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
   win.webContents.on('will-navigate', event => event.preventDefault())
   win.webContents.on('will-attach-webview', event => event.preventDefault())

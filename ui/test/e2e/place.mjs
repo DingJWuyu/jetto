@@ -34,7 +34,8 @@ export default [
         assert.deepEqual(JSON.parse(readFileSync(file(t), 'utf8')), scaled)
         await shown(t, i + 2)
         assert.equal(await t.run('devicePixelRatio'), scale)
-        await size(t, scaled.width, scaled.height)
+        fact(`At ${scale * 100}% the desktop reports ${str(await area(t))} and the page ${str(await t.run('[innerWidth,innerHeight]'))}.`)
+        assert.deepEqual(await t.run('[innerWidth, innerHeight]'), [scaled.width, scaled.height])
         assert.deepEqual(await area(t), [scaled.x, scaled.y, scaled.width * scale, scaled.height * scale])
       }
     }, { ...options, seed: t => writeFileSync(file(t), str(scaled)) },
