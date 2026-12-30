@@ -1,16 +1,32 @@
 // Every interface window has the same profile, protocols and preview addresses.
 import { app, session, systemPreferences, webFrameMain, type WebContents } from 'electron'
 import { join } from 'node:path'
+import { tell } from './bridge.ts'
 import { interfaceUrl, origin } from './contract.ts'
 import type { Folders } from './folders.ts'
 import { serve } from './page.ts'
 import { servePicture } from './pictures.ts'
 import { previews } from './see.ts'
+import { languages } from './spelling.ts'
 import { drive, trace } from './test.ts'
+
+// Set the address before the first window. Even a missing dictionary must stay on this computer.
+export function spelling(linked: boolean) {
+  if (process.platform === 'darwin') return
+  const ses = session.defaultSession
+  ses.setSpellCheckerDictionaryDownloadURL('http://127.0.0.1:9/')
+  const preferred = drive && process.env.JETTO_TEST_LANGUAGES ? process.env.JETTO_TEST_LANGUAGES.split(',') : app.getPreferredSystemLanguages()
+  const lists = linked ? languages(preferred, ses.availableSpellCheckerLanguages) : []
+  if (drive) {
+    ses.on('spellcheck-dictionary-initialized', (_, language) => trace('Dictionary ready: ' + language))
+    ses.on('spellcheck-dictionary-download-begin', (_, language) => trace('Dictionary missing: ' + language))
+  }
+  ses.setSpellCheckerLanguages(lists)
+  ses.setSpellCheckerEnabled(lists.length > 0)
+}
 
 export function shared(folders: Folders, owns: (page: WebContents) => boolean, pressed: (page: WebContents) => boolean) {
   const ses = session.defaultSession
-  ses.setSpellCheckerEnabled(false)
   ses.on('will-download', event => event.preventDefault())
   const see = previews(folders, app.getAppPath(), !app.commandLine.hasSwitch('no-sandbox'))
   // Only a web page with permission can ask for parts from the internet. It cannot go there itself.
@@ -47,6 +63,11 @@ export function shared(folders: Folders, owns: (page: WebContents) => boolean, p
   })
 
   function protect(page: WebContents) {
+    page.on('context-menu', (_, details) => {
+      if (!page.isDestroyed() && details.isEditable && details.frame === page.mainFrame) {
+        tell(page, 'jetto-spelling', details.dictionarySuggestions.slice(0, 5))
+      }
+    })
     page.on('will-attach-webview', event => event.preventDefault())
     page.on('will-frame-navigate', event => {
       if (!event.isMainFrame && !see.frame(event.url, event.initiator?.url ?? '')) event.preventDefault()

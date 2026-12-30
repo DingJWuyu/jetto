@@ -18,7 +18,8 @@ import { recover } from './recover.ts'
 import { picked } from './picked.ts'
 import { read, replace } from './save.ts'
 import { placement } from './screen.ts'
-import { shared } from './session.ts'
+import { shared, spelling } from './session.ts'
+import { dictionaries } from './spelling.ts'
 import { speech } from './speech.ts'
 import { startup } from './startup.ts'
 import { drive, trace } from './test.ts'
@@ -204,6 +205,7 @@ function begin() {
     app.commandLine.appendSwitch('use-file-for-fake-audio-capture', process.env.JETTO_TEST_MICROPHONE)
     app.commandLine.appendSwitch('mute-audio')
   }
+  const words = process.platform === 'darwin' || dictionaries(here, process.resourcesPath)
   log = join(data, 'webview', 'window.log')
   const theme = appearance(here)
   // The user can choose X11 in a Wayland session too.
@@ -229,7 +231,9 @@ function begin() {
   app.on('window-all-closed', () => app.quit())
   // Windows needs its taskbar colour for the saved icon. Ask while Electron is starting.
   void Promise.all([app.whenReady(), lightTaskbar()]).then(([, pale]) => {
-    if (!ending) front = show(data, link, theme, login, pale, visible)
+    if (ending) return
+    spelling(words)
+    front = show(data, link, theme, login, pale, visible)
   }).catch(unexpected)
 }
 

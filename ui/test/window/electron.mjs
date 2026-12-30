@@ -57,6 +57,7 @@ export async function withElectron(web, use, env, seed, { programs, lost }) {
     if (file !== program) throw new Error('The sign-in entry names another program.')
     rmSync(portFile, { force: true })
     // On Windows STARTF_USESHOWWINDOW with SW_HIDE also hides the first GUI window.
+    if (all.JETTO_TEST_PROXY_PORT) args = [...args, '--proxy-server=127.0.0.1:' + all.JETTO_TEST_PROXY_PORT]
     child = spawn(file, ['--fake', ...args], { env: all, windowsHide: !hosted || !!all.JETTO_POS, stdio: 'ignore' })
     let error
     child.once('error', e => { error = e })

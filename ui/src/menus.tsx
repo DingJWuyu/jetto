@@ -132,7 +132,7 @@ export function RightClick() {
       const open = (items: MenuItem[]) => setMenu(items.length ? { items, x: key ? r.left + 20 : e.clientX, y: key ? Math.min(r.bottom, r.top + 40) : e.clientY, n: ++n } : null)
       const box = (e.target as Element).closest<Box>(BOX)
       // WebKit has a menu for this itself, with its spelling, and pasting from it needs no second yes. Two menus is one too many.
-      if (box && !box.readOnly && !onWindows()) { setMenu(null); return }
+      if (box && !box.readOnly && !window.jetto && !onWindows()) { setMenu(null); return }
       if (!box || box.readOnly || !spells()) { e.preventDefault(); open(itemsFor(e)); return }
       // The browser hears of this one. It never shows a menu of its own, but it tells the window what it would put right, a few
       // milliseconds later. The menu waits for that, so that nothing moves under your pointer.

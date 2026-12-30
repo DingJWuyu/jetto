@@ -135,6 +135,7 @@ function electron(b: Bridge): Link {
     updates: what => b.call('updates', what),
     onUpdates(f) { b.on('updates', u => f(u)) },
     onBackup(f) { b.on('backing-up', f) },
+    onSpelling: f => b.on('jetto-spelling', f),
     onDictation: f => b.on('dictation', f),
     dictation(what, run) {
       if (what.do === 'cancel' && listening?.run === run) listening = undefined

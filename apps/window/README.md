@@ -16,6 +16,8 @@ The last command checks the types, builds the interface and release engine and p
 
 Electron is pinned. TypeScript checks both ends of the contract. esbuild makes one script for the main process and one for the sandboxed preload, which can only require Electron. `@electron/asar` puts them and the built interface into `app.asar`. `@electron/fuses` makes Electron load that archive, turns off running as Node, Node options and the inspector, and drops the extra privileges of file URLs. The window loads no npm modules at run time.
 
+On Windows and Linux the first build needs `hunspell_dictionaries.zip` from the pinned Electron release. The build uses Electron's downloader, cache and checksums. Once the zip is in the cache, packing works offline. Keep the entire `resources/dictionaries` directory with its licences. A Mac uses its own spelling service.
+
 ## The desktop
 
 Both programs read and write `window.json`, `windows.json` and `appicon.bin` in the data folder. The corner is in physical pixels and the size in unscaled units. On Wayland the compositor chooses the corner. In `webview/chromium`, `Jetto.theme` keeps the choice for the first frame and Windows also has a copy of the current taskbar set in `Jetto.ico`. The page keeps zoom and text size in its own store.
