@@ -11,7 +11,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { answers } from './speech.mjs'
 import { recovery } from './test-recovery.mjs'
-import { installedFiles, normalWindow, signIn, signInEntry } from './test-installed.mjs'
+import { installedFiles, normalWindow, shortcuts, signIn, signInEntry } from './test-installed.mjs'
 
 const here = import.meta.dirname, root = join(here, '..')
 const wait = (ms) => new Promise((r) => setTimeout(r, ms))
@@ -632,6 +632,8 @@ async function realTest(setup) {
   assert(!existsSync(data), 'Jetto was used on this computer')
   await step('install', async () => { assert.equal(await start(setup, ['/S']).end, 0); assert(existsSync(link)); assert(listed()) })
   if (electron) {
+    await step('the Start menu and matching pin share the window ID, and another pin stays untouched',
+      () => shortcuts(dir, link, () => start(setup, ['/S']).end))
     await step('the installed files, licences, Windows version, icon and DLL imports', () => installedFiles(dir))
     await step('the normal program starts its engine, keeps debugging and Node off and ends on --uninstall', () => normalWindow(dir, until))
   }

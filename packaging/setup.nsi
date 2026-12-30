@@ -1301,6 +1301,45 @@ Function CheckStaging
   ${EndIf}
 FunctionEnd
 
+!ifdef ELECTRON
+  !ifndef TRY
+    !include Win\COM.nsh
+    !include Win\Propkey.nsh
+    ; Windows groups the running window with its shortcut by this ID. A pin may belong to another copy.
+    Function SetAppId
+      IfFileExists "$R0" 0 done
+      !insertmacro ComHlpr_CreateInProcInstance ${CLSID_ShellLink} ${IID_IShellLink} r0 ""
+      StrCmp $0 0 done
+      ${IUnknown::QueryInterface} $0 '("${IID_IPersistFile}",.r1)'
+      StrCmp $1 0 link
+      ${IPersistFile::Load} $1 '("$R0",${STGM_READWRITE}).r2'
+      StrCmp $2 0 0 file
+      ${IShellLink::GetPath} $0 '(.r2,${NSIS_MAX_STRLEN},0,0).r3'
+      StrCmp $3 0 0 file
+      StrCmp $2 "$INSTDIR\jetto.exe" 0 file
+      ${IUnknown::QueryInterface} $0 '("${IID_IPropertyStore}",.r2)'
+      StrCmp $2 0 file
+      System::Call '*${SYSSTRUCT_PROPERTYKEY}(${PKEY_AppUserModel_ID})p.r3'
+      System::Call '*(&w${NSIS_MAX_STRLEN} "dev.jetto.desktop")p.r4'
+      System::Call '*${SYSSTRUCT_PROPVARIANT}(${VT_LPWSTR},,r4)p.r5'
+      ${IPropertyStore::SetValue} $2 '($3,$5).r6'
+      System::Free $5
+      System::Free $4
+      System::Free $3
+      ${If} $6 = 0
+        ${IPropertyStore::Commit} $2 ""
+        ${IPersistFile::Save} $1 '("$R0",1)'
+      ${EndIf}
+      ${IUnknown::Release} $2 ""
+      file:
+        ${IUnknown::Release} $1 ""
+      link:
+        ${IUnknown::Release} $0 ""
+      done:
+    FunctionEnd
+  !endif
+!endif
+
 Section
   ${If} ${Silent}
     Call CheckDestination
@@ -1421,6 +1460,12 @@ Section
 
   !ifndef TRY
     CreateShortcut "$SMPROGRAMS\Jetto.lnk" "$INSTDIR\jetto.exe"
+    !ifdef ELECTRON
+      StrCpy $R0 "$SMPROGRAMS\Jetto.lnk"
+      Call SetAppId
+      StrCpy $R0 "$APPDATA\Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar\Jetto.lnk"
+      Call SetAppId
+    !endif
     WriteRegStr HKCU "${UNINSTALL}" "DisplayName" "Jetto"
     WriteRegStr HKCU "${UNINSTALL}" "DisplayVersion" "${VERSION}"
     WriteRegStr HKCU "${UNINSTALL}" "DisplayIcon" "$INSTDIR\jetto.exe"
