@@ -70,7 +70,14 @@ jobs:
           npm --prefix apps/window test
           npm --prefix ui test
       - name: Put the unpacked program together
-        run: npm --prefix apps/window run pack -- --test
+        run: |
+          npm --prefix apps/window run pack -- --test
+          mkdir target/window-test/examples
+          end=''
+          if [[ "$RUNNER_OS" == Windows ]]; then end=.exe; fi
+          for name in pretend-services pretend-dictation pretend-acp; do
+            cp "target/release/examples/$name$end" target/window-test/examples/
+          done
       - name: Run the real window with a fresh data folder for each flow
         env:
           FLOWS: ${{ inputs.flows || 'open' }}
