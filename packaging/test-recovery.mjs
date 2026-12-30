@@ -133,6 +133,22 @@ export async function recovery({ top, data, setup, smaller, previous, contents, 
     assert.equal(await install(retry, reference), 0)
     const expected = contents(reference)
     const files = expected.map(name => [name, readFileSync(join(reference, name))])
+    const verify = (folder, what) => {
+      assert.deepEqual(contents(folder), expected, what)
+      for (const [name, bytes] of files) assert(readFileSync(join(folder, name)).equals(bytes), what + ', ' + name)
+    }
+    // The smaller list is already installed but de.pak still belongs to the previous list.
+    if (retry === setup) for (const cut of ['jetto-files.txt', 'jetto.exe']) {
+      await step('the full installer can return after the smaller one moved ' + cut, async () => {
+        const folder = join(top, 'return at ' + cut)
+        assert.equal(await install(setup, folder, 'jetto.exe'), 88)
+        assert.equal(await install(smaller, folder, cut), 88)
+        assert(existsSync(join(folder, 'locales/de.pak')))
+        assert(!readFileSync(join(folder, 'jetto-files.txt'), 'utf8').includes('locales\\de.pak'))
+        assert.equal(await install(setup, folder), 0)
+        verify(folder, cut)
+      })
+    }
     for (const upgrade of [true, false]) {
       const label = (upgrade ? 'upgrade' : 'first install') + (retry === setup ? ', same files' : ', one file fewer')
       await step('every pair of cuts during ' + label, async () => {
@@ -142,8 +158,7 @@ export async function recovery({ top, data, setup, smaller, previous, contents, 
           assert.equal(await install(setup, folder, first), 88, 'first cut: ' + what)
           assert.equal(await install(retry, folder, second), 88, 'second cut: ' + what)
           assert.equal(await install(retry, folder), 0, 'final setup: ' + what)
-          assert.deepEqual(contents(folder), expected, what)
-          for (const [name, bytes] of files) assert(readFileSync(join(folder, name)).equals(bytes), what + ', ' + name)
+          verify(folder, what)
         }
       })
     }
