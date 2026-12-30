@@ -30,7 +30,7 @@ export default [
     const write = line => writeFileSync(progress, new Date().toISOString() + '\n' + line + '\n')
     renameSync(address, held)
     try {
-      await t.w.again({ close: true, before: () => write('0 0') })
+      await t.w.again({ end: true, before: () => write('0 0') })
       await t.until(`document.querySelector('[data-backup]')?.innerText.includes('Counting your files')`, 'counting the files')
       await t.wait(() => t.w.outside().split('Window shown.').length === 3, 'the backup screen shows before the snapshot')
       write('3 8')

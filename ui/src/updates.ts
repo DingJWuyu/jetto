@@ -30,14 +30,17 @@ export const unsentText = (of: Pick<Storage, 'length' | 'key' | 'getItem'> = loc
   return !!v && v !== 'null' && v !== '[]' && v.replace(/\\[nt]|["\s]/g, '') !== ''
 })
 export const update = (what: UpdateDo) => new Promise<void>((y) => withShell((l) => void (l.updates?.(what) ?? Promise.reject()).then(hear).catch(() => {}).then(() => y())))
+export function typed(probe?: number): UpdateDo {
+  // Flush debounced changes before checking storage. Files can still be arriving without a keystroke.
+  const saving = savingDraft() || !editing.saved()
+  return { do: 'typed', probe, any: unsentText(), now: recentInput(), saving: saving || undefined }
+}
 export function begin() {
   if (begun) return
   begun = true
   withShell((l) => l.onUpdates?.((u, probe) => {
     if (u) return hear(u)
-    // Flush debounced changes before checking storage. Files can still be arriving without a keystroke.
-    const saving = savingDraft() || !editing.saved()
-    void l.updates?.({ do: 'typed', probe, any: unsentText(), now: recentInput(), saving: saving || undefined })
+    void l.updates?.(typed(probe))
   }))
   if (!mine) void update({ do: 'state' })
 }

@@ -114,6 +114,7 @@ export function place(data: string, screen: Screen, wayland: boolean, test?: Poi
     win.on('unmaximize', moved)
     win.on('blur', save)
     win.on('close', save)
+    return save
   }
   const size = () => ({ width: kept.width, height: kept.height })
   return { bounds, large, align, remember, size }

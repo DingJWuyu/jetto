@@ -1,12 +1,15 @@
 // One reader for each page. Keep the original JSON unchanged on the way to the page.
 import type { BackingUp } from '../../../ui/src/backing-up.ts'
-import type { Push, Request } from '../../../ui/src/protocol.ts'
+import { setTimeout as wait } from 'node:timers/promises'
+import type { Outcome, Push, Request } from '../../../ui/src/protocol.ts'
 import type { Failure } from './backup.ts'
 import { fromPage, ours, pageAck, type PageRequest, unavailable } from './contract.ts'
 import { StartupError } from './data.ts'
 import { findEngine, type launch } from './engine.ts'
 import { frame } from './frames.ts'
-import { type Pipe, replyId } from './pipe.ts'
+import { engineLives } from './locks.ts'
+import { ask, open, type Pipe, replyId } from './pipe.ts'
+import { Pending } from './quitting.ts'
 import { drive, trace } from './test.ts'
 
 function answerPage(pipe: Pipe, json: string) {
@@ -25,7 +28,33 @@ function restarted(id: number) {
   return JSON.stringify(reply)
 }
 
+// The page can be between connections just as Quit puts reconnect on hold. Ask the running
+// engine on its own pipe. The lock can appear before the address, but the stop is sent only once.
+async function stopRunning(data: string, id: number, timeout: number): Promise<Outcome | undefined> {
+  const until = performance.now() + timeout
+  try {
+    if (!engineLives(data)) return
+    trace('Quit found a running engine.')
+    do {
+      const pipe = await open(data, until - performance.now())
+      if (typeof pipe === 'string') return
+      if (pipe) {
+        const clock = setTimeout(() => pipe.socket.destroy(), until - performance.now())
+        try {
+          if (performance.now() < until) return await ask(pipe, id, 'engine.stopForUpdate')
+        } finally { clearTimeout(clock); pipe.socket.destroy() }
+        return
+      }
+      await wait(Math.min(50, until - performance.now()))
+    } while (performance.now() < until && engineLives(data))
+  } catch { /* The engine ended before it could answer. */ }
+}
+
 export class Link {
+  private readonly data: string
+  readonly quitting = new Pending()
+  private next = ours
+  private stopping?: { id: number; finish: (result?: Outcome) => void }
   private readonly connect: (signal: AbortSignal) => Promise<Pipe | undefined>
   private readonly problem: (text: string) => void
   private controller = new AbortController()
@@ -40,13 +69,14 @@ export class Link {
   private readonly unsent: PageRequest[] = []
 
   constructor(data: string, version: string, problem: (text: string) => void, failed = (e: StartupError) => problem(e.message), begin?: typeof launch) {
+    this.data = data
     this.problem = problem
     const watch: { failure?: Failure } = {}
     const show = (state: BackingUp) => {
       this.backup = state.on ? state : undefined
       this.show?.(state)
     }
-    this.connect = signal => findEngine(data, signal, { version, again: this.met, problem, show, begin, watch }).catch(e => {
+    this.connect = signal => findEngine(data, signal, { version, again: this.met, problem, show, quitting: this.quitting, begin, watch }).catch(e => {
       if (signal.aborted) return undefined
       this.over = true
       failed(e instanceof StartupError ? e : new StartupError("Jetto can't connect to its engine."))
@@ -79,7 +109,7 @@ export class Link {
       // Once a write begins it may have reached the engine. Keep only its number, on this pipe.
       const waiting = new Set<number>()
       const write = ({ id, text }: PageRequest) => {
-        waiting.add(id)
+        if (id < ours) waiting.add(id)
         pipe.socket.write(frame(text))
       }
       try {
@@ -98,13 +128,22 @@ export class Link {
           if (json.startsWith('{"t":"page"')) { answerPage(pipe, json); continue }
           const id = replyId(json)
           if (id !== undefined) {
-            if (id >= ours) continue
+            if (id >= ours) {
+              if (this.stopping?.id === id) {
+                const reply: Push = JSON.parse(json)
+                if (reply.t === 'reply') this.stopping.finish(reply.result)
+              }
+              continue
+            }
             waiting.delete(id)
           }
           hear(json)
         }
       } finally {
-        if (this.write === write) this.write = undefined
+        if (this.write === write) {
+          this.write = undefined
+          this.stopping?.finish()
+        }
         pipe.socket.destroy()
         if (!signal.aborted) for (const id of waiting) hear(restarted(id))
       }
@@ -121,8 +160,28 @@ export class Link {
     else this.unsent.push(request)
   }
 
+  // A stop never goes in the queue for the next connection.
+  stopEngine(timeout = 5000): Promise<Outcome | undefined> {
+    const write = this.write
+    if (this.stopping) return Promise.resolve(undefined)
+    if (!write) return stopRunning(this.data, this.next++, timeout)
+    // The ordinary stop also ends websites. This form asks the engine to leave them running and name them instead.
+    const request: Request = { id: this.next++, cmd: 'engine.stopForUpdate', args: {} }
+    return new Promise(resolve => {
+      const clock = setTimeout(() => finish(), timeout)
+      const finish = (reply?: Outcome) => {
+        clearTimeout(clock)
+        this.stopping = undefined
+        resolve(reply)
+      }
+      this.stopping = { id: request.id, finish }
+      write({ id: request.id, cmd: request.cmd, text: JSON.stringify(request) })
+    })
+  }
+
   close() {
     this.controller.abort()
+    this.stopping?.finish()
     this.show = undefined
     this.backup = undefined
     this.write = undefined

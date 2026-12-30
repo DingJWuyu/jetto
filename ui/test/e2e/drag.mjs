@@ -39,6 +39,16 @@ async function pull(t, x, y, what) {
   assert.deepEqual((await area(t)).slice(2), [w, h])
 }
 
+// A Mac enlarges a window step by step. A place read on the way is already wrong when the pointer gets there.
+async function settled(t) {
+  let last, since
+  await t.wait(async () => {
+    const now = String(await area(t))
+    if (now !== last) { last = now; since = Date.now() }
+    return Date.now() - since > 300
+  }, 'the window standing still')
+}
+
 // Where the name of the chat stands on the desktop, with its middle.
 async function name(t) {
   const [left, top] = await area(t), k = await scale(t)
@@ -71,6 +81,7 @@ export default [
     await pull(t, x, y, 'the pointer')
     await click(t, ...await point(t), true)
     await t.until('innerHeight > 530', 'the first double click enlarges the window')
+    await settled(t)
     await click(t, ...await point(t), true)
     await t.until('innerWidth === 880 && innerHeight === 510', 'the second restores the window')
     const moved = await area(t)
@@ -153,11 +164,17 @@ export default [
       // The window goes along with the pointer, so two quick presses on the name are a double click, which edits it.
       await sleep(600)
       const [left, top] = await area(t), [x, y] = await name(t), to = [x + 90 * way, y + 40 * way]
-      await hand(t, ['move', x, y], ['down', x, y], ['drag', ...to], ['up', ...to])
-      await t.wait(async () => {
-        const [a, b] = await area(t)
-        return Math.abs(a - left - 90 * way) <= 3 && Math.abs(b - top - 40 * way) <= 3
-      }, 'the window went the whole way')
+      // Even a quick hand passes a few places. Once in some hundred drags a Mac missed the one that this test had.
+      const passed = mac ? [1 / 3, 2 / 3].map(part => ['drag', x + 90 * way * part, y + 40 * way * part]) : []
+      await hand(t, ['move', x, y], ['down', x, y], ...passed, ['drag', ...to], ['up', ...to])
+      let went
+      try {
+        await t.wait(async () => {
+          const [a, b] = await area(t)
+          went = [a - left, b - top]
+          return Math.abs(went[0] - 90 * way) <= 3 && Math.abs(went[1] - 40 * way) <= 3
+        }, 'the window went the whole way')
+      } catch (e) { throw new Error(`Asked to go ${90 * way},${40 * way} the window went ${went}.`, { cause: e }) }
     }
     await t.w.again({ close: true })
     const { width, height } = JSON.parse(readFileSync(join(t.data, 'window.json'), 'utf8'))
@@ -180,8 +197,14 @@ export default [
     await button(t, 'Minimise')
     await back(t)
     await button(t, 'Close')
-    await t.wait(() => t.w.exitCode === 0, 'the window ended normally')
-    await t.w.again()
+    if (mac || windows) {
+      await t.wait(() => t.w.outside().includes('Window hidden.'), 'Close hides the window')
+      assert.equal(t.w.exitCode, null)
+      await t.w.again({ close: true })
+    } else {
+      await t.wait(() => t.w.exitCode === 0, 'without a panel Close quits normally')
+      await t.w.again()
+    }
     await ready(t)
   }, options],
 

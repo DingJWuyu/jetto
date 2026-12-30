@@ -1,0 +1,55 @@
+// One fresh answer per page. A late answer, or one from a window that just closed, cannot speak for its replacement.
+// Checks don't disturb each other: the end of a session can come while Quit waits for its own answer.
+import type { WebContents } from 'electron'
+import { tell } from './bridge.ts'
+import { unavailable } from './contract.ts'
+
+type Saved = { any: boolean; now: boolean; saving: boolean }
+type Result = Saved | undefined
+
+export class Drafts {
+  private number = 0
+  private readonly pending = new Map<number, { pages: Set<WebContents>; result: Saved; finish: (result: Result) => void }>()
+  private readonly windows: () => WebContents[]
+
+  constructor(windows: () => WebContents[]) {
+    this.windows = windows
+  }
+
+  async check() {
+    const saved = await this.ask()
+    return !saved ? 'unknown' : saved.saving ? 'saving' : 'saved'
+  }
+
+  ask(timeout = 3000): Promise<Result> {
+    const all = [...this.windows()]
+    const result = { any: false, now: false, saving: false }
+    if (!all.length) return Promise.resolve(result)
+    const probe = this.number = (this.number + 1) >>> 0
+    return new Promise(resolve => {
+      const clock = setTimeout(() => finish(undefined), timeout)
+      const finish = (saved: Result) => {
+        clearTimeout(clock)
+        this.pending.delete(probe)
+        const current = this.windows()
+        resolve(current.length === all.length && all.every(p => current.includes(p)) ? saved : undefined)
+      }
+      this.pending.set(probe, { pages: new Set(all), result, finish })
+      try { for (const page of all) tell(page, 'updates-typed', probe) }
+      catch { finish(undefined) }
+    })
+  }
+
+  reply(page: WebContents, args: unknown) {
+    if (!args || typeof args !== 'object' || !('do' in args) || args.do !== 'typed' ||
+        !('probe' in args) || typeof args.probe !== 'number' || (args.probe >>> 0) !== args.probe ||
+        !('any' in args) || typeof args.any !== 'boolean' || !('now' in args) || typeof args.now !== 'boolean' ||
+        ('saving' in args && args.saving !== undefined && typeof args.saving !== 'boolean')) throw unavailable
+    const p = this.pending.get(args.probe)
+    if (!p?.pages.delete(page)) return
+    p.result.any ||= args.any
+    p.result.now ||= args.now
+    p.result.saving ||= 'saving' in args && args.saving === true
+    if (p.pages.size === 0) p.finish(p.result)
+  }
+}

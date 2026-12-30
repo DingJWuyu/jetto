@@ -11,6 +11,7 @@ import { frame, messages } from '../src/frames.ts'
 import { engineLives } from '../src/locks.ts'
 import { madeRoom, version, whileOlder } from '../src/old-engine.ts'
 import { open } from '../src/pipe.ts'
+import { Pending } from '../src/quitting.ts'
 import { hold, listen } from './listen.ts'
 
 const mine = '0.1.3'
@@ -101,7 +102,7 @@ test('a busy engine serves the page until it agrees to stop on a later check', {
   state.calm.works.push('Fix the total')
   const pipe = await page(data)
   assert.equal(await madeRoom(data, mine, t.signal), false)
-  whileOlder(data, mine, pipe.socket, t.signal, 15)
+  whileOlder(data, mine, pipe.socket, t.signal, undefined, 15)
   while (state.asked < 3) await wait(5, undefined, { signal: t.signal })
   assert.ok(engineLives(data))
   assert.equal(state.stops, 0)
@@ -150,7 +151,7 @@ test('the same, a newer or an unknown version is left alone, now and later', { t
   for (const by of [mine, '0.1.4', '0.1.10', '1.0.0', undefined, 'future', '0.1.1-rc', 3]) {
     writeFileSync(marker, JSON.stringify({ format: 2, by }))
     assert.equal(await madeRoom(data, mine, t.signal), false)
-    whileOlder(data, mine, pipe.socket, t.signal, 1)
+    whileOlder(data, mine, pipe.socket, t.signal, undefined, 1)
   }
   writeFileSync(marker, '{')
   assert.equal(await madeRoom(data, mine, t.signal), false)
@@ -188,4 +189,19 @@ test('the version in the window package can be compared as three numbers', () =>
   assert.ok(version(/^version = "([^"]+)"/m.exec(manifest)?.[1]))
   assert.deepEqual(version('1.09.123456'), [1, 9, 123456])
   for (const bad of ['0.1', '1..2', '1.2.3.4', '-1.1.1', '1234567.0.0', '1.2.3\n']) assert.equal(version(bad), undefined)
+})
+
+test('an older engine gets no further questions while Quit waits for an answer', { timeout: 5000 }, async t => {
+  const { data, state } = await pretend(t)
+  const pipe = await page(data), decision = new Pending(), cancel = decision.claim()!
+  try {
+    whileOlder(data, mine, pipe.socket, t.signal, decision, 10)
+    assert.equal(await madeRoom(data, mine, t.signal, decision), false)
+    await wait(40)
+    assert.equal(state.asked, 0)
+    cancel()
+    assert.equal((await pipe.incoming.next()).done, true)
+    assert.equal(state.asked, 1)
+    assert.equal(state.stops, 1)
+  } finally { pipe.socket.destroy() }
 })

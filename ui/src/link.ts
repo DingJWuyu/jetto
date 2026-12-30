@@ -161,6 +161,8 @@ async function tauri(): Promise<Link> {
 
 function electron(b: Bridge): Link {
   void b.call('data_folder').then(home)
+  // Quit can arrive before the first screen has loaded the update controls.
+  b.on('updates-typed', probe => void import('./updates').then(m => b.call('updates', m.typed(probe))).catch(() => {}))
   const unavailable = () => say('This is not available in this version of Jetto', { bad: true })
   const action = (what: Calls['window']['args']) => void b.call('window', what).catch(unavailable)
   return {
@@ -185,6 +187,9 @@ function electron(b: Bridge): Link {
     appIcon: pixels => b.call('app_icon', pixels),
     clockHours: () => b.call('clock_hours'), cameBack: () => b.call('came_back'),
     startup: () => b.call('startup'), setStartup: on => b.call('set_startup', { on }),
+    onWindows(f) { b.on('jetto-go', go => f({ is: 'go', go })) },
+    updates: what => b.call('updates', what),
+    onUpdates(f) { b.on('updates', u => f(u)) },
     onBackup(f) { b.on('backing-up', f) },
   }
 }

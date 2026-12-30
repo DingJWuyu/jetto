@@ -85,7 +85,7 @@ apps/desktop/src/link.rs	M1	apps/window/src/pipe.ts, src/engine.ts, src/frames.t
 apps/desktop/src/link.rs::the_silence_counts_from_the_end_of_the_backup	M3	apps/window/test/backup.test.ts	Window on WML, silence after a long copy	-
 apps/desktop/src/link.rs::the_page_hears_how_far_the_backup_is_and_when_it_ends	M3	apps/window/test/backup.test.ts	Window on WML, progress and the last event	-
 apps/desktop/src/link.rs::a_backup_is_waited_for_and_its_failure_is_the_last_word	M3	apps/window/test/backup.test.ts	Window on WML, the reason wins over a failed start	-
-apps/desktop/src/link.rs::quit_timeout_cannot_stop_a_new_engine	M4	-	-	-
+apps/desktop/src/link.rs::quit_timeout_cannot_stop_a_new_engine	M4	apps/window/src/link.ts, stopEngine stays with one pipe	Window on WML, engine.test.ts, a late reply after the timeout and a replacement engine	-
 apps/desktop/src/link.rs::stalled_handshake_retries_without_starting_another_engine	M1	apps/window/src/engine.ts, findEngine	Window on WML, engine.test.ts, a missing engine, a stalled hello and a refusal are distinct	-
 apps/desktop/src/link.rs::handshake_accepts_an_answer_but_distinguishes_a_missing_engine	M1	apps/window/src/engine.ts, open	Window on WML, engine.test.ts, hello uses version two and reads the secret again for each connection	-
 apps/desktop/src/link.rs::automation_changes_reach_desktop_notifications_without_a_task	M8	-	-	-
@@ -101,9 +101,9 @@ apps/desktop/src/linux_desktop.rs::the_dock_hears_how_many_wait	M4	-	-	-
 apps/desktop/src/linux_notify.rs	M8	-	-	-
 apps/desktop/src/linux_notify.rs::the_service_hears_the_words_the_sound_and_gives_the_click	M8	-	-	-
 apps/desktop/src/linux_notify.rs::markup_characters_are_text	M8	-	-	-
-apps/desktop/src/linux_reopen.rs	M4	-	-	-
-apps/desktop/src/linux_reopen.rs::a_second_launch_wakes_only_the_locked_profile_without_changing_its_contents	M4	-	-	-
-apps/desktop/src/linux_reopen.rs::a_missing_lock_does_not_create_a_listener	M4	-	-	-
+apps/desktop/src/linux_reopen.rs	M4	apps/window/src/main.ts, second-instance on the Chromium profile	Window on Linux, open.mjs and lifetime.mjs, two hidden profiles and quiet starts	-
+apps/desktop/src/linux_reopen.rs::a_second_launch_wakes_only_the_locked_profile_without_changing_its_contents	M4	apps/window/src/main.ts and src/locks.ts	Window on Linux, open.mjs and lifetime.mjs, only the requested window comes back	-
+apps/desktop/src/linux_reopen.rs::a_missing_lock_does_not_create_a_listener	M4	-	-	Electron delivers a second start through the Chromium profile. Jetto no longer creates an inotify listener for window.lock.
 apps/desktop/src/linux_startup.rs	M4	-	-	-
 apps/desktop/src/linux_startup.rs::only_trusted_owners_and_permissions	M4	-	-	-
 apps/desktop/src/linux_startup.rs::writable_folders_and_entry_are_refused_in_place	M4	-	-	-
@@ -117,23 +117,23 @@ apps/desktop/src/linux_startup.rs::paths_cannot_add_fields_arguments_or_replacem
 apps/desktop/src/linux_startup.rs::interrupted_publish_and_stale_temporary_file	M4	-	-	-
 apps/desktop/src/linux_startup.rs::desktop_overrides_and_foreign_files_survive	M4	-	-	-
 apps/desktop/src/linux_startup.rs::no_redirected_writes_or_deletion_of_a_link	M4	-	-	-
-apps/desktop/src/linux_tray.rs	M4	-	-	-
-apps/desktop/src/linux_tray.rs::a_window_only_hides_where_a_panel_shows_the_icon	M4	-	-	-
-apps/desktop/src/linux_tray.rs::missing_providers_skip_the_tray_without_querying_symbols	M4	-	-	-
-apps/desktop/src/linux_tray.rs::incomplete_first_provider_cannot_be_rescued_by_a_later_one	M4	-	-	-
-apps/desktop/src/linux_tray.rs::each_supported_provider_can_be_used_alone	M4	-	-	-
-apps/desktop/src/mac_menu.rs	M4	-	-	-
-apps/desktop/src/mac_menu.rs::only_our_own_items_lead_somewhere	M4	-	-	-
+apps/desktop/src/linux_tray.rs	M4	apps/window/src/linux-tray.ts and src/tray.ts, host or X11 selection owner	Window on Linux, tray.mjs, D-Bus, stalonetray and neither	-
+apps/desktop/src/linux_tray.rs::a_window_only_hides_where_a_panel_shows_the_icon	M4	apps/window/src/linux-tray.ts, shown at startup and on each close	Window on Linux, linux-tray.test.ts and tray.mjs, including a late panel and a panel that leaves	-
+apps/desktop/src/linux_tray.rs::missing_providers_skip_the_tray_without_querying_symbols	M4	-	-	Electron supplies the StatusNotifierItem and GTK tray implementations. Jetto loads no AppIndicator symbols. tray.mjs checks both implementations on Linux.
+apps/desktop/src/linux_tray.rs::incomplete_first_provider_cannot_be_rescued_by_a_later_one	M4	-	-	Electron supplies the StatusNotifierItem and GTK tray implementations. Jetto loads no AppIndicator symbols. tray.mjs checks both implementations on Linux.
+apps/desktop/src/linux_tray.rs::each_supported_provider_can_be_used_alone	M4	-	-	Electron supplies the StatusNotifierItem and GTK tray implementations. Jetto loads no AppIndicator symbols. tray.mjs checks both implementations on Linux.
+apps/desktop/src/mac_menu.rs	M4	apps/window/src/menus.ts and src/lifetime.ts, application and window menus	Window on Mac, keys.mjs and tray.mjs	-
+apps/desktop/src/mac_menu.rs::only_our_own_items_lead_somewhere	M4	apps/window/src/menus.ts, separate callbacks for tray and application items	Window on Mac, menus.test.ts and tray.mjs, New Task, Settings and Quit	-
 apps/desktop/src/mac_notify.rs	M8	-	-	-
 apps/desktop/src/mac_notify.rs::a_notification_has_a_sound_only_when_it_was_chosen	M8	-	-	-
 apps/desktop/src/mac_profile.rs	M1	apps/window/src/data.ts and src/main.ts, sessionData per folder	Window on macOS, open.mjs and data.test.ts	-
 apps/desktop/src/mac_profile.rs::an_unknown_or_older_version_cannot_silently_share_the_default_store	M1	-	-	Chromium has a separate profile path on every supported Mac. The WebKit store identifier API is gone.
 apps/desktop/src/mac_profile.rs::detached_windows_and_restarts_share_only_their_own_profile	M7	-	-	-
-apps/desktop/src/mac_quit.rs	M4	-	-	-
-apps/desktop/src/mac_quit.rs::quit_asks_first_and_the_end_of_the_session_is_never_refused_at_once	M4	-	-	-
-apps/desktop/src/mac_quit.rs::no_event_means_that_the_session_goes_on	M4	-	-	-
-apps/desktop/src/mac_reopen.rs	M4	-	-	-
-apps/desktop/src/mac_reopen.rs::only_a_second_start_in_the_same_profile_wakes_the_owner	M4	-	-	-
+apps/desktop/src/mac_quit.rs	M4	apps/window/src/lifetime.ts and src/quitting.ts, before-quit and powerMonitor	Window on Mac, tray.mjs and lifetime.mjs, Dock Quit and the 25 second deadline	-
+apps/desktop/src/mac_quit.rs::quit_asks_first_and_the_end_of_the_session_is_never_refused_at_once	M4	apps/window/src/quitting.ts, one check for sign-out and a choice for active work	Window on Mac, quitting.test.ts and lifetime.mjs, cancellation and an unanswered question	-
+apps/desktop/src/mac_quit.rs::no_event_means_that_the_session_goes_on	M4	apps/window/src/lifetime.ts, an ordinary quit unless shutdown arrived	Window on Mac, tray.mjs, Cmd Q and the request sent by the Dock	-
+apps/desktop/src/mac_reopen.rs	M4	apps/window/src/main.ts, second-instance on the Chromium profile	Window on Mac, open.mjs and lifetime.mjs, two hidden profiles and quiet starts	-
+apps/desktop/src/mac_reopen.rs::only_a_second_start_in_the_same_profile_wakes_the_owner	M4	apps/window/src/main.ts and src/locks.ts	Window on Mac, open.mjs and lifetime.mjs, only the requested window comes back	-
 apps/desktop/src/mac_startup.rs	M4	-	-	-
 apps/desktop/src/mac_startup.rs::only_a_yes_makes_the_file_and_a_no_takes_it_away	M4	-	-	-
 apps/desktop/src/mac_startup.rs::it_follows_a_program_that_moved	M4	-	-	-
@@ -142,7 +142,7 @@ apps/desktop/src/mac_startup.rs::a_copy_that_goes_away_is_never_started_again	M4
 apps/desktop/src/mac_window.rs	M2	apps/window/src/controls.ts, src/icons.ts and the AppKit title bar	Window on Mac, bars.mjs measures the buttons on the desktop, drag.mjs uses them and icon.mjs checks the Dock image	-
 apps/desktop/src/mac_window.rs::a_double_click_does_what_the_mac_is_set_to	M2	apps/window/src/main.ts, native title with drag regions in ui/src/electron.css	Window on Mac, drag.mjs double clicks with Minimize, None, Maximize and Fill in the process defaults	-
 apps/desktop/src/mac_window.rs::the_dock_icon_has_an_empty_edge_and_multiplied_colours	M2	apps/window/src/icon.ts, bitmap	Window on WML, icon.test.ts, the Dock has an empty margin and the colours include alpha	-
-apps/desktop/src/main.rs	M1	apps/window/src/main.ts, src/data.ts and src/screen.ts, startup and frame (lifetime in M4)	Window on WML, open.mjs, place.mjs, paint.mjs, bars.mjs and data.test.ts	-
+apps/desktop/src/main.rs	M1	apps/window/src/main.ts, src/data.ts and src/screen.ts, startup and frame, with src/lifetime.ts for close and quit	Window on WML, open.mjs, place.mjs, paint.mjs, bars.mjs and data.test.ts, lifetime.mjs and tray.mjs	-
 apps/desktop/src/news.rs	M8	-	-	-
 apps/desktop/src/news.rs::a_no_on_macos_is_not_the_same_as_no_notification_centre	M8	-	-	-
 apps/desktop/src/news.rs::scheduled_arrival_review_and_cancellation_have_no_answer_to_announce	M8	-	-	-
@@ -179,10 +179,10 @@ apps/desktop/src/old_engine.rs::the_version_of_this_window_can_be_compared	M3	ap
 apps/desktop/src/older_mac.rs	M12	-	-	-
 apps/desktop/src/older_mac.rs::an_older_macos_asks_once_for_each_version_of_jetto	M12	-	-	-
 apps/desktop/src/older_mac.rs::another_version_counts_only_in_a_test	M12	-	-	-
-apps/desktop/src/quitting.rs	M4	-	-	-
-apps/desktop/src/quitting.rs::update_and_quit_share_one_decision	M4	-	-	-
-apps/desktop/src/quitting.rs::quit_blocks_reconnect_until_cancelled	M4	-	-	-
-apps/desktop/src/quitting.rs::repeated_quit_waits_for_the_first_choice	M4	-	-	-
+apps/desktop/src/quitting.rs	M4	apps/window/src/quitting.ts, Pending	Window on WML, quitting.test.ts and lifetime.mjs	-
+apps/desktop/src/quitting.rs::update_and_quit_share_one_decision	M4	apps/window/src/quitting.ts, claim and release	Window on WML, quitting.test.ts, including a late cancellation	-
+apps/desktop/src/quitting.rs::quit_blocks_reconnect_until_cancelled	M4	apps/window/src/link.ts, src/engine.ts and src/old-engine.ts	Window on WML, engine.test.ts and old-engine.test.ts, reconnect and retirement wait	-
+apps/desktop/src/quitting.rs::repeated_quit_waits_for_the_first_choice	M4	apps/window/src/lifetime.ts and src/quitting.ts	Window on WML, lifetime.mjs, two requests share one question	-
 apps/desktop/src/screen.rs	M2	apps/window/src/screen.ts, placement, open and place	Window on WML, place.mjs and drag.mjs, including size only on Wayland in place.mjs	-
 apps/desktop/src/screen.rs::the_first_time_it_opens_in_the_middle_of_the_main_screen	M2	apps/window/src/screen.ts, open	Window on WML, screen.test.ts, first start centres the window in the free area	-
 apps/desktop/src/screen.rs::it_is_never_larger_than_the_free_area	M2	apps/window/src/screen.ts, open	Window on WML, screen.test.ts, oversized windows fit beside a taskbar, and place.mjs	-
@@ -198,9 +198,9 @@ apps/desktop/src/see.rs::sound_and_film_come_in_parts	M6	-	-	-
 apps/desktop/src/see.rs::a_pdf_comes_whole_or_says_why	M6	-	-	-
 apps/desktop/src/see/page.js	M6	-	-	-
 apps/desktop/src/see/policy.txt	M6	-	-	-
-apps/desktop/src/shell.rs	M4	-	-	-
-apps/desktop/src/shell.rs::quitting_without_a_stop_confirmation_skips_update	M4	-	-	-
-apps/desktop/src/shell.rs::a_title_never_becomes_an_option_of_osascript	M4	-	-	-
+apps/desktop/src/shell.rs	M4	apps/window/src/tray.ts, src/outside.ts, src/lifetime.ts and src/quitting.ts (waiting tasks in M4b, notifications in M8)	Window on WML, tray.mjs, lifetime.mjs and outside.test.ts, first close, menu and quit	-
+apps/desktop/src/shell.rs::quitting_without_a_stop_confirmation_skips_update	M4	apps/window/src/quitting.ts, only a confirmed stop after the second check returns stopped	Window on WML, quitting.test.ts and engine.test.ts, timeout and busy work	-
+apps/desktop/src/shell.rs::a_title_never_becomes_an_option_of_osascript	M8	-	-	-
 apps/desktop/src/shell.rs::the_page_hears_what_no_notification_says	M8	-	-	-
 apps/desktop/src/sound.rs	M6	-	-	-
 apps/desktop/src/sound.rs::a_player_gets_the_part_it_asks_for	M6	-	-	-
@@ -215,7 +215,7 @@ apps/desktop/src/spelling.rs::the_best_of_each_language_comes_first	M9	-	-	-
 apps/desktop/src/spelling.rs::windows_knows_better	M9	-	-	-
 apps/desktop/src/startup.rs	M4	-	-	-
 apps/desktop/src/startup.rs::it_is_off_until_chosen_and_leaves_nothing_behind	M4	-	-	-
-apps/desktop/src/system.rs	M2	apps/window/src/main.ts and src/controls.ts, native window, buttons and snap area (crashes in M3, lifetime in M4, spelling in M9)	Window on WML, drag.mjs and keys.mjs. Windows, bars.mjs checks the system hit codes	-
+apps/desktop/src/system.rs	M2	apps/window/src/main.ts and src/controls.ts, native window, buttons and snap area, with src/lifetime.ts for close and quit (spelling in M9)	Window on WML, drag.mjs, keys.mjs, lifetime.mjs and tray.mjs. On Windows bars.mjs checks the system hit codes	-
 apps/desktop/src/toast.rs	M8	-	-	-
 apps/desktop/src/update.rs	M14	-	-	-
 apps/desktop/src/update.rs::update_checks_both_download_and_install_drives_when_known	M14	-	-	-
@@ -232,16 +232,16 @@ apps/desktop/src/update.rs::pending_saves_or_missing_replies_block_even_an_expli
 apps/desktop/src/update.rs::delayed_restart_stops_naming_finished_work_while_typing	M14	-	-	-
 apps/desktop/src/update.rs::completed_drafts_keep_the_existing_typing_policy	M14	-	-	-
 apps/desktop/src/update.rs::quit_rechecks_updates_after_waiting_for_the_engine	M14	-	-	-
-apps/desktop/src/update.rs::windows_quit_distinguishes_a_missing_page_from_an_unsaved_draft	M14	-	-	-
-apps/desktop/src/update.rs::mac_quit_requires_a_fresh_save_from_every_window	M14	-	-	-
-apps/desktop/src/update.rs::detached_draft_save_counts_until_the_next_complete_probe	M14	-	-	-
-apps/desktop/src/update.rs::typed_replies_accept_absent_saving_but_require_boolean_when_present	M14	-	-	-
+apps/desktop/src/update.rs::windows_quit_distinguishes_a_missing_page_from_an_unsaved_draft	M14	apps/window/src/drafts.ts, numbered checks for the whole set of pages	Window on WML, drafts.test.ts, no pages, a missing reply and a page still saving	-
+apps/desktop/src/update.rs::mac_quit_requires_a_fresh_save_from_every_window	M14	apps/window/src/drafts.ts, numbered checks for the whole set of pages	Window on WML, drafts.test.ts, a reply from each page for the current check	-
+apps/desktop/src/update.rs::detached_draft_save_counts_until_the_next_complete_probe	M14	apps/window/src/drafts.ts, numbered checks for the whole set of pages	Window on WML, drafts.test.ts, one page still saving and both saved on a new check	-
+apps/desktop/src/update.rs::typed_replies_accept_absent_saving_but_require_boolean_when_present	M14	apps/window/src/drafts.ts, numbered checks for the whole set of pages	Window on WML, drafts.test.ts, a missing flag and invalid flags	-
 apps/desktop/src/update.rs::update_preference_save_failure_can_be_retried_without_reenabling_checks	M14	-	-	-
 apps/desktop/src/update.rs::cancelling_while_checking_cannot_restart_or_resume_waiting	M14	-	-	-
 apps/desktop/src/update.rs::quiet_restart_never_becomes_a_user_requested_retry	M14	-	-	-
 apps/desktop/src/update.rs::a_website_at_the_final_stop_returns_to_the_warning	M14	-	-	-
 apps/desktop/src/update.rs::postponed_restart_still_warns_about_a_website	M14	-	-	-
-apps/desktop/src/update.rs::wait_for_every_window_and_ignore_old_or_duplicate_replies	M14	-	-	-
+apps/desktop/src/update.rs::wait_for_every_window_and_ignore_old_or_duplicate_replies	M14	apps/window/src/drafts.ts, numbered checks for the whole set of pages	Window on WML, drafts.test.ts, old, duplicate and unknown senders	-
 apps/desktop/src/update.rs::every_failed_check_names_its_kind	M14	-	-	-
 apps/desktop/src/update.rs::every_refused_restart_names_its_kind	M14	-	-	-
 apps/desktop/src/update.rs::the_reason_of_setup_is_told_once	M15	-	-	-
@@ -390,8 +390,8 @@ ui/test/frame.mjs	M6	-	-	-
 ui/test/frame-scripts.mjs	M6	-	-	-
 ui/test/idle.mjs	M16	-	-	-
 ui/test/mac-browser.mjs	M5	-	-	-
-ui/test/mac-profile.mjs	M1	ui/test/e2e/open.mjs, profile before navigation (Dock in M4, detached in M7)	Window on macOS, two folders and a restart	-
-ui/test/mac-quit.mjs	M4	-	-	-
+ui/test/mac-profile.mjs	M1	ui/test/e2e/open.mjs, profile before navigation (Dock in tray.mjs, detached in M7)	Window on macOS, two folders and a restart, Dock reopen	-
+ui/test/mac-quit.mjs	M4	ui/test/e2e/tray.mjs, lifetime.mjs and apps/window/test/quitting.test.ts	Window on Mac, actual keys, Dock Quit, cancellation and a shutdown event with a deadline	-
 ui/test/see-files.mjs	M6	-	-	-
 ui/test/see.mjs	M6	-	-	-
 ui/test/sizes.mjs	M16	-	-	-
@@ -415,7 +415,7 @@ ui/test/e2e/edits.mjs	M16	-	-	-
 ui/test/e2e/files.mjs	M5	-	-	-
 ui/test/e2e/frames.mjs	M6	-	-	-
 ui/test/e2e/lib.mjs	M1	ui/test/e2e/lib.mjs, evidence in every successful flow	Window on WML, open.mjs	-
-ui/test/e2e/mac-linux-desktop.mjs	M1	ui/test/e2e/open.mjs, bars.mjs, controls.mjs, drag.mjs and crash.mjs (lifetime in M4)	Window on ML for a denied folder and a crashed page, on Mac for the three buttons and double click	-
+ui/test/e2e/mac-linux-desktop.mjs	M1	ui/test/e2e/open.mjs, bars.mjs, controls.mjs, drag.mjs crash.mjs, lifetime.mjs and tray.mjs	Window on ML for a denied folder and a crashed page, on Mac for the three buttons and double click, the application menu and Dock Quit	-
 ui/test/e2e/mac-linux-engine.mjs	M3	ui/test/e2e/mac-linux-engine.mjs uses the shared driver and the unchanged engine	Electron on local Linux and Real window systems on ML for the shell and sleep inhibitor	-
 ui/test/e2e/mac-linux-page.mjs	M3	ui/test/e2e/mac-linux-page.mjs, first flow shared by both windows (the WebKit text menu changes in M9)	Electron on local Linux, field sizing, selection, copy menu and Settings wording. Window on WML, keys.mjs	-
 ui/test/e2e/paid.mjs	M16	-	-	-
@@ -423,7 +423,7 @@ ui/test/e2e/recovery.mjs	M3	ui/test/e2e/recovery.mjs runs against both windows, 
 ui/test/e2e/review.mjs	M16	-	-	-
 ui/test/e2e/run.mjs	M1	ui/test/e2e/run.mjs, strict file and flow selection	Window on WML, open.mjs	-
 ui/test/e2e/speak.mjs	M9	-	-	-
-ui/test/e2e/stays.mjs	M4	-	-	-
+ui/test/e2e/stays.mjs	M4	ui/test/e2e/stays.mjs, shared with the old window	Window on WML, first answer with and without a project	-
 ui/test/e2e/things.mjs	M10	-	-	-
 ui/test/e2e/things.test.mjs	M10	-	-	-
 ui/test/e2e/update.mjs	M15	-	-	-

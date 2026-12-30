@@ -88,13 +88,73 @@ def chord(key, shift):
         user.keybd_event(vk, 0, 2, 0)
 
 
+def tray(pid, action):
+    # The notification area can put a new icon in its overflow. Ask the shell for this icon,
+    # then send its click to the same private host window as Explorer does in Electron 45.
+    class Identifier(c.Structure):
+        _fields_ = [('size', w.DWORD), ('window', w.HWND), ('id', w.UINT), ('guid', c.c_byte * 16)]
+
+    owner = w.DWORD()
+    user.FindWindowExW.restype = w.HWND
+    host = None
+    while owner.value != pid:
+        host = user.FindWindowExW(None, w.HWND(host), 'Electron_NotifyIconHostWindow', None)
+        assert host and user.GetWindowThreadProcessId(w.HWND(host), c.byref(owner)), 'the tray host of this window'
+    icon = Identifier(c.sizeof(Identifier), host, 3)
+    rect = w.RECT()
+    result = c.windll.shell32.Shell_NotifyIconGetRect(c.byref(icon), c.byref(rect))
+    assert result >= 0 and rect.right > rect.left and rect.bottom > rect.top, f'Windows found the tray icon ({result})'
+    user.AllowSetForegroundWindow(pid)
+    user.SetCursorPos(400, 400)
+    assert user.PostMessageW(w.HWND(host), 0x8001, icon.id, 0x201 if action == 'open' else 0x204)
+    return [rect.left, rect.top, rect.right, rect.bottom]
+
+
+def menu(keys):
+    for key in keys:
+        code = {'Home': 0x24, 'Down': 0x28, 'Enter': 0x0d, 'Escape': 0x1b}[key]
+        user.keybd_event(code, 0, 0, 0)
+        user.keybd_event(code, 0, 2, 0)
+        time.sleep(.06)
+
+
+def dialog(pid):
+    # Electron gives a question a thread and a window of its own.
+    found = []
+
+    @c.WINFUNCTYPE(w.BOOL, w.HWND, w.LPARAM)
+    def look(hwnd, _):
+        owner, name = w.DWORD(), c.create_unicode_buffer(32)
+        user.GetWindowThreadProcessId(w.HWND(hwnd), c.byref(owner))
+        user.GetClassNameW(w.HWND(hwnd), name, 32)
+        if owner.value == pid and name.value == '#32770' and user.IsWindowVisible(w.HWND(hwnd)):
+            found.append(hwnd)
+        return True
+
+    assert user.EnumWindows(look, 0)
+    return bool(found)
+
+
 if __name__ == '__main__':
     command, pid, handle, *args = sys.argv[1:]
     hwnd = w.HWND(int(handle))
     owner = w.DWORD()
     assert user.GetWindowThreadProcessId(hwnd, c.byref(owner)) and owner.value == int(pid), 'the window belongs to this launch'
-    assert user.IsWindowVisible(hwnd), 'Windows shows the test window'
-    if command == 'mouse':
+    if command not in ('tray', 'menu', 'dialog', 'session'):
+        assert user.IsWindowVisible(hwnd), 'Windows shows the test window'
+    if command == 'tray':
+        print(json.dumps(tray(int(pid), *args)))
+    elif command == 'menu':
+        menu(args)
+        print('true')
+    elif command == 'dialog':
+        print(json.dumps(dialog(int(pid))))
+    elif command == 'session':
+        # WM_QUERYENDSESSION, WM_ENDSESSION. Address only this test window.
+        assert user.SendMessageW(hwnd, 0x11, 0, 0x80000000), 'Jetto allowed Windows to sign out'
+        assert user.PostMessageW(hwnd, 0x16, 1, 0x80000000)
+        print('true')
+    elif command == 'mouse':
         hand(json.loads(args[0]))
         print('true')
     elif command == 'key':

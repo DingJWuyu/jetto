@@ -1,0 +1,74 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import type { WebContents } from 'electron'
+import { origin } from '../src/contract.ts'
+import { Drafts } from '../src/drafts.ts'
+
+function page() {
+  const sent: number[] = []
+  const web = {
+    mainFrame: { origin, url: origin + '/' }, isDestroyed: () => false,
+    send: (name: string, n: number) => { assert.equal(name, 'updates-typed'); sent.push(n) },
+  } as unknown as WebContents
+  return { web, sent }
+}
+const typed = (probe: number, saving?: boolean) => ({ do: 'typed', probe, any: true, now: true, saving })
+
+test('quit needs a fresh answer from every page, even after the main window has saved', async () => {
+  const main = page(), chat = page(), other = page()
+  const drafts = new Drafts(() => [main.web, chat.web])
+  const first = drafts.check()
+  drafts.reply(main.web, typed(1))
+  drafts.reply(main.web, typed(1, true))
+  drafts.reply(other.web, typed(1))
+  drafts.reply(chat.web, typed(1, true))
+  assert.equal(await first, 'saving')
+  const second = drafts.check()
+  drafts.reply(chat.web, typed(1, true))
+  drafts.reply(main.web, typed(2))
+  drafts.reply(chat.web, typed(2))
+  assert.equal(await second, 'saved')
+  assert.deepEqual(main.sent, [1, 2])
+  assert.deepEqual(main.sent, chat.sent)
+  const merged = drafts.ask()
+  drafts.reply(chat.web, { ...typed(3), any: false, saving: true })
+  drafts.reply(main.web, { ...typed(3), now: false })
+  assert.deepEqual(await merged, { any: true, now: true, saving: true })
+})
+
+test('a check that begins later leaves the one before it alone, and each needs its own answer', async () => {
+  const { web } = page(), drafts = new Drafts(() => [web])
+  let ended = false
+  const signal = drafts.ask(1000).then(saved => { ended = true; return saved })
+  const quit = drafts.check()
+  drafts.reply(web, typed(2, true))
+  assert.equal(await quit, 'saving')
+  assert.equal(ended, false)
+  drafts.reply(web, typed(1))
+  assert.deepEqual(await signal, { any: true, now: true, saving: false })
+})
+
+test('a changed set of pages and a timeout are unknown. No windows can leave', async () => {
+  const a = page(), b = page()
+  const pages = [a.web], drafts = new Drafts(() => pages)
+  const first = drafts.check()
+  const next = drafts.check()
+  drafts.reply(a.web, typed(1))
+  assert.equal(await first, 'saved')
+  pages[0] = b.web
+  drafts.reply(a.web, typed(2))
+  assert.equal(await next, 'unknown')
+  assert.equal(await drafts.ask(5), undefined)
+  pages.length = 0
+  assert.equal(await drafts.check(), 'saved')
+})
+
+test('a missing saving flag means false, and only booleans can confirm a save', async () => {
+  const { web } = page(), drafts = new Drafts(() => [web])
+  const result = drafts.check()
+  for (const bad of [null, {}, { ...typed(1), saving: null }, { ...typed(1), now: 'false' }, typed(-1), typed(2 ** 32)]) {
+    assert.throws(() => drafts.reply(web, bad))
+  }
+  drafts.reply(web, { do: 'typed', probe: 1, any: true, now: false })
+  assert.equal(await result, 'saved')
+})

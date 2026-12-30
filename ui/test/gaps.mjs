@@ -15,6 +15,21 @@ function watch() {
     let o = 1; for (let x = e; x; x = x.parentElement) { const s = getComputedStyle(x); if (s.display === 'none') return false; o *= +s.opacity } return o >= 0.1
   }
   const any = (s, full) => [...document.querySelectorAll(s)].some((e) => seen(e) && (!full || full(e))), sign = (e) => !!e.querySelector('svg, img'), words = (re) => (e) => re.test(e.textContent.trim())
+  // Windows and macOS draw their own buttons in Electron. The space they occupy must remain clear every frame.
+  const platform = document.documentElement.dataset.electron
+  const zoom = Number(localStorage.getItem('zoom')) || 1
+  const buttons = () => {
+    if (platform !== 'win32' && platform !== 'darwin') return any('header.title button', sign)
+    const mac = platform === 'darwin'
+    return any(mac ? '.lights' : '.wins', e => {
+      const r = e.getBoundingClientRect()
+      if (Math.abs(r.width * zoom - (mac ? 78 : 138)) >= (mac ? 1 : 4) || Math.abs(r.top) > 1 || r.height < 20) return false
+      return (mac ? [20, 40, 60] : [23, 69, 115]).every(x => {
+        const at = document.elementFromPoint(r.left + x / zoom, r.top + r.height / 2)
+        return at && !at.closest('button, a, input, h1, svg')
+      })
+    })
+  }
   const need = {
     'the message box': () => any('.box textarea'),
     'the plus of the box': () => any('.box-r [data-plus]', sign),
@@ -22,7 +37,7 @@ function watch() {
     'the send button of the box': () => any('.box-r .send', sign),
     'New task in the sidebar': () => any('aside[aria-label=Tasks] .nav', words(/^New task/)),
     'Settings in the sidebar': () => any('aside[aria-label=Tasks] .nav', words(/^Settings/)),
-    'the buttons of the window': () => any('header.title button', sign),
+    'the buttons of the window': buttons,
   }
   // At a very first start there is no chat yet.
   if (document.querySelector('.nav.task')) need['the chats in the sidebar'] = () => any('aside[aria-label=Tasks] .nav.task', words(/\S/))
@@ -55,7 +70,8 @@ export const gaps = (p, folder) => ({
   begin: async () => assert.deepEqual(await p.run(watch), [], 'everything is there before it begins'),
   end: async (name) => {
     const r = await p.run(() => window.gaps.end()), long = r.all.map((x, i) => ({ ...x, i })).filter((x) => x.ms > MOST), pictures = []
-    assert.ok(r.frames > 10 && r.ms / r.frames < 60, `${name}: only ${r.frames} frames in ${r.ms} ms were looked at`)
+    // Too few frames say nothing about what was away. A caller can look once more.
+    if (r.frames <= 10 || r.ms / r.frames >= 60) throw Object.assign(new Error(`${name}: only ${r.frames} frames in ${r.ms} ms were looked at`), { slow: true })
     for (const x of long.filter((x, n) => long.findIndex((y) => y.at === x.at) === n)) {
       mkdirSync(folder, { recursive: true }); await p.run((i) => window.gaps.show(i), x.i); await new Promise((r) => setTimeout(r, 100))
       const f = join(folder, `${name.replace(/\W+/g, '-')}-${x.at}ms.png`), picture = await p.shot(f); if (picture) writeFileSync(f, picture); pictures.push(f)

@@ -13,7 +13,7 @@ export function ours(page: WebContents, event: IpcMainEvent | IpcMainInvokeEvent
   return event.sender === page && !!frame && frame === page.mainFrame && isInterface(frame)
 }
 
-function tell<K extends keyof Events>(page: WebContents, name: K, value: Events[K]) {
+export function tell<K extends keyof Events>(page: WebContents, name: K, value: Events[K]) {
   if (isEvent(name) && !page.isDestroyed() && isInterface(page.mainFrame)) page.send(name, value)
 }
 
@@ -21,7 +21,7 @@ function tell<K extends keyof Events>(page: WebContents, name: K, value: Events[
 type Handlers = { [K in keyof Calls]?: (args: unknown) => Calls[K]['gives'] | Promise<Calls[K]['gives']> }
 const object = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object'
 
-export function bridge(win: BrowserWindow, data: string, link: Link, desktop: Pick<Required<Handlers>, 'came_back' | 'clock_hours' | 'app_icon' | 'window' | 'title_bar'>) {
+export function bridge(win: BrowserWindow, data: string, link: Link, desktop: Pick<Required<Handlers>, 'came_back' | 'clock_hours' | 'app_icon' | 'window' | 'title_bar'> & Pick<Handlers, 'updates'>) {
   const page = win.webContents
   const handlers: Handlers = {
     attach: () => {
