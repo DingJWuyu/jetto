@@ -64,6 +64,7 @@ export function bridge(win: BrowserWindow, data: string, link: Link, role: Role,
       return result instanceof Promise ? result.then(yes => ({ yes }), refused) : { yes: result }
     } catch (e) { return refused(e) }
   })
+  page.ipc.on('arrived', event => { event.returnValue = true })
   // No page call takes paths for a drop. Only the isolated preload can use this channel.
   page.ipc.on('drop', async (event, paths: unknown) => {
     if (win.isDestroyed() || !ours(page, event) || !Array.isArray(paths) || !paths.length ||

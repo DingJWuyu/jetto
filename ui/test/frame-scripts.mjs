@@ -25,7 +25,7 @@ test('the Electron preload starts only on the main interface and reports its san
     const context = createContext({
       process: { isMainFrame, sandboxed }, location: { origin, pathname }, origin: 'jetto://app',
       document: { querySelector: () => null }, MutationObserver: class { observe() { did.push('observe') } },
-      ipcRenderer: { on: name => did.push(name) }, addEventListener: name => did.push(name),
+      ipcRenderer: { on: name => did.push(name), sendSync: name => did.push(name) }, addEventListener: name => did.push(name),
       beforeDrawing: () => did.push('title bar'),
       contextBridge: { exposeInMainWorld: (name, bridge) => did.push([name, bridge.can.scripts]) },
     })
@@ -35,6 +35,8 @@ test('the Electron preload starts only on the main interface and reports its san
   for (const sandboxed of [true, false]) {
     const own = start(true, 'jetto://app', '/', sandboxed)
     assert.ok(own.includes('title bar'))
+    // `beforeDrawing` reads the local storage, and Chromium has it only for a page that the main process knows.
+    assert.equal(own[0], 'arrived')
     assert.deepEqual(own.at(-1), ['jetto', sandboxed])
   }
   assert.deepEqual(start(true, 'jetto://app', '/stopped.html'), [])
