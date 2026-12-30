@@ -556,11 +556,24 @@ FunctionEnd
       Return
     ${EndIf}
     !insertmacro IfCurrent keep
+    ; A different version can finish the previous swap. Keep files its installed list still uses.
+    ${If} $Retry = 1
+      StrCpy $Manifest "$INSTDIR\files.txt"
+      Call Listed
+      ${If} $Found = 1
+        Return
+      ${EndIf}
+    ${EndIf}
     Call RemoveFile
     keep:
   FunctionEnd
 
   Function RemoveObsolete
+    System::Call 'kernel32::GetFileAttributesW(w "${OLD}\files.txt") i .r0'
+    IntOp $0 $0 & 0x410
+    ${If} $0 <> 0
+      Return
+    ${EndIf}
     ClearErrors
     FileOpen $R2 "${OLD}\files.txt" r
     ${If} ${Errors}
@@ -1083,6 +1096,12 @@ Section
   ${ElseIf} ${FileExists} "${NEW}\jetto.exe"
     !insertmacro Each Mend
     Call CheckRestored
+  !ifdef ELECTRON
+  ${ElseIf} $Retry = 1
+  ${AndIf} ${FileExists} "$INSTDIR\files.txt"
+    ; The window moved last. Finish cleanup before CleanAll discards the previous list.
+    Call RemoveObsolete
+  !endif
   ${EndIf}
   Call CleanAll
   ; CheckDestination leaves $9 set only for a recognized installation.
