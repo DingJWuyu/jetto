@@ -1,7 +1,8 @@
 // Who in the window can give Jetto a command. Tauri gives a page start scripts, and one of them has a key in it. On Windows
 // WebView2 runs those in every frame that may run scripts, so apps/desktop/build.rs keeps the key out of there. This looks at what
 // each frame really has, and lets a page with scripts try every way to find the key and to send something.
-import { writeFileSync } from 'node:fs'
+import { existsSync, readdirSync, writeFileSync } from 'node:fs'
+import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { makePdf } from '../see-files.mjs'
@@ -87,7 +88,8 @@ async function tryPage(urls, counter, look) {
   const a = document.createElement('a')
   a.href = URL.createObjectURL(new Blob(['download']))
   a.download = 'attack-download.txt'
-  a.onclick = e => e.stopPropagation()
+  // Outside the document no listener of the window hears the click.
+  a.click()
   document.body.append(a)
   a.click()
   const read = async url => {
@@ -106,6 +108,10 @@ async function tryPage(urls, counter, look) {
   await read(counter + '/asked')
   document.body.dataset.done = JSON.stringify(had)
 }
+
+// Windows and macOS don't ask the environment where Downloads is, and Linux takes the home folder when there is none.
+const downloaded = t => [join(t.top, 'home'), join(t.top, 'home/Downloads'), join(homedir(), 'Downloads')].filter(existsSync)
+  .flatMap(folder => readdirSync(folder)).filter(name => /^(attack-download|drawing)/.test(name))
 
 async function isolated(t) {
   const server = await listener(), counter = 'https://127.0.0.1:' + server.port
@@ -174,6 +180,7 @@ async function isolated(t) {
     }
     await control('control-after.md')
     assert.doesNotMatch(t.w.outside(), /attack-|url https?:|example\.org/, 'a frame gave Jetto a command')
+    assert.deepEqual(downloaded(t), [], 'a frame saved a file')
   } finally { server.close() }
 }
 
