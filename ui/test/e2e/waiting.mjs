@@ -1,6 +1,7 @@
-import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { desktop, mac, win32 } from '../window/desktop.mjs'
+import { crash } from './crash.mjs'
 import { keys, panel, touch, withPanel } from './tray.mjs'
 import { assert, fact, sleep, str, windows } from './lib.mjs'
 
@@ -152,7 +153,25 @@ async function system(t) {
   })
 }
 
+// The interface gave up after its fourth crash, but the agent goes on and then needs an answer.
+async function behind(t) {
+  const gate = join(t.data, 'wait-for-desk')
+  await t.until('!!document.querySelector(".start textarea")', 'the first message box')
+  writeFileSync(gate, '')
+  await t.mode('Ask me')
+  await t.say('first: echo apple\nsay: The apple is red.')
+  await t.wait(() => t.events().some(e => e.type === 'turn.started'), 'the agent at work')
+  for (let n = 1; n <= 4; n++) await crash(t, n)
+  assert.doesNotMatch(t.w.outside(), /^waiting 1$/m)
+  rmSync(gate)
+  await t.wait(() => /^waiting 1$/m.test(t.w.outside()), 'the tray counts the question behind the plain page')
+  await t.w.again()
+  await t.click('.nav.task')
+  await t.until(`!!${t.find('section.card h2', 'Run this command?')}`, 'the question in the new window')
+}
+
 export default [
   ['Two waiting tasks survive a window restart and clear as each question is answered', offscreen],
+  ['A question behind the plain page still counts in the tray', behind, { env: { JETTO_FAKE_COMMAND_GATE: '1' } }],
   ['The tray follows the chosen colour and opens both waiting tasks by name', system, { env: { JETTO_POS: undefined } }],
 ]
