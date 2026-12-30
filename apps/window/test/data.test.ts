@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { chmodSync, closeSync, existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
+import { chmodSync, closeSync, existsSync, linkSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -175,6 +175,22 @@ test('a link with a non-UTF-8 name cannot hide behind a regular file', { skip: !
   writeFileSync(link.toString(), 'keep')
   assert.throws(() => check(data), /private data folder/)
   assert.equal(readFileSync(link.toString(), 'utf8'), 'keep')
+})
+
+test('a link to a folder whose name is not UTF-8 is refused before anything is made', { skip: !unix }, t => {
+  const top = temp(t), bad = Buffer.concat([Buffer.from(join(top, 'home-')), Buffer.from([0xff])]), link = join(top, 'link')
+  try { mkdirSync(bad, { mode: 0o700 }) }
+  catch (e) {
+    if (process.platform === 'darwin' && ['EINVAL', 'EILSEQ'].includes((e as NodeJS.ErrnoException).code ?? '')) {
+      return t.skip('This volume rejects non-UTF-8 names.')
+    }
+    throw e
+  }
+  symlinkSync(bad, link)
+  const before = readdirSync(top).length
+  assert.throws(() => check(join(link, 'data')), /single-line UTF-8 path/)
+  assert.equal(readdirSync(top).length, before)
+  assert.deepEqual(readdirSync(bad), [])
 })
 
 test('a copied address cannot lead back to the original socket', { skip: !unix }, async t => {

@@ -40,13 +40,13 @@ The order is the order of the pull requests. Putting packages together (M12, M13
 - **Evidence:** intent.md, design.md, `ui/src/bridge.ts` (checked by `tsc`), docs/adr, docs/parity.md. Approved on 30 December 2026.
 - **Review:** The design, by `gpt-6.3-astra` high: six blockers and two suggestions. All were checked. Five were taken over as proposed; the three about recovery after an update, the unlocked Mac and the sandbox were solved in another way (design.md, ADR 2). This plan, by `gpt-6.3-astra` high: ten findings, all checked against the source and taken over (decisions 6 to 10).
 
-### [?] M1. Jetto opens in Electron and answers
+### [x] M1. Jetto opens in Electron and answers
 
 - **Goal:** On all three systems an unpacked Jetto (Electron, interface, engine beside it) opens the unchanged interface on a fresh data folder, starts the engine or finds a running one, and the words of the pretend agent's answer stand in the chat. What the rest stands on is there: the layout of the program, `window.lock`, the bridge with its checks on both sides, one driver for the real window over the DevTools protocol, the workflow **Window** on every pull request, and the ledger with its script.
 - **Rows:** S1, S6 (without the failed restore of an update), S7, S12, C1.
 - **Depends on:** M0.
-- **Evidence:**
-- **Review:**
+- **Evidence:** eight flows in the real window and the unit tests on windows-2025, macos-26 and ubuntu-24.04, [run 52741570368](https://github.com/DingJWuyu/jetto/actions/runs/52741570368) for `7d137417`. The rows name their tests. A first look at the numbers on the owner's Linux computer, five starts each in turn, without a graphics card (Xvfb): ready to type after 553 ms (Tauri 710 ms), 395 MB at rest (Tauri 282 MB, so 1.40 times; the limit is 1.5). The processor at rest is over 0.5 % of a core in both versions there.
+- **Review:** Round 1, `gpt-6.3-astra` high, sent it back: a dead connection when the engine ends during the start, a window that ends without a word when Chromium's profile can't be used, a link with a name that isn't UTF-8. All three were shown, then repaired with tests that failed before. A blank first frame went to M2. Round 2 confirmed the repairs and found one more way to a folder with such a name, through a link. The orchestrator didn't take it for a blocker (it needs a folder whose name isn't text), closed it with one condition and a test, and called no third round.
 
 ### [ ] M2. The window behaves like Jetto's
 
@@ -191,6 +191,7 @@ What was decided during the build, by the orchestrator. The design wins over thi
 | 8 | `allow_sandbox` is added to the bridge. **Adds to the design**, which has the question in Settings but had no call for it | |
 | 9 | Old data and an update are two different things to show. M3 opens a folder of the Tauri version (without its drafts, as intent.md says). M15 goes from Electron to Electron, with drafts and looks | The old flow for updates: it needs published releases, and Jetto has none |
 | 10 | Tests move over with the part they test | All of them in M16: then half the suite would still test the old window until the end |
+| 11 | A review and the next milestone run side by side, each in its own checkout. What the review finds is repaired on the branch it belongs to and merged upwards | Waiting for each other: most of the time of M1 after its first version went into waiting, above all for a Mac of GitHub |
 
 ## Open problems
 
