@@ -1,10 +1,10 @@
 // For the tests of the release steps: a small checkout, three builds and a release server, all made up. Never the release key.
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { Worker } from 'node:worker_threads'
-import { gzipSync } from 'node:zlib'
+import { tmpdir } from 'node:os'
 
 const from = join(import.meta.dirname, '..'), ours = (f) => readFileSync(join(from, f), 'utf8')
 const put = (file, bytes) => { mkdirSync(dirname(file), { recursive: true }); writeFileSync(file, bytes) }
@@ -13,15 +13,16 @@ export const hash = (bytes) => createHash('sha256').update(bytes).digest('hex')
 export const git = (root, ...args) => execFileSync('git', ['-C', root, '-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', '-c', 'core.autocrlf=false', ...args], { encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'], env: { ...process.env, GIT_CONFIG_GLOBAL: join(root, 'none'), GIT_CONFIG_NOSYSTEM: '1' } }).trim()
 export const commit = (root) => { git(root, 'add', '--all'); git(root, 'commit', '-q', '--allow-empty', '-m', 'A test'); return git(root, 'rev-parse', 'HEAD') }
 
-/// A checkout with only what a release reads: its version, and the real scripts and source.rs with the first key made up.
+/// A checkout with only what a release reads: its version, and the real scripts and source.ts with the first key made up.
 export function checkout(root, version, first, releases = 'http://127.0.0.1:9/') {
   mkdirSync(join(root, 'packaging'), { recursive: true })
-  for (const f of ['owner.mjs', 'pick.ps1', 'NEW-KEY.cmd', 'check-release.mjs']) copyFileSync(join(from, 'packaging', f), join(root, 'packaging', f))
+  for (const f of ['owner.mjs', 'release-file.mjs', 'pick.ps1', 'NEW-KEY.cmd', 'check-release.mjs']) copyFileSync(join(from, 'packaging', f), join(root, 'packaging', f))
   put(join(root, 'packaging/mac/install.sh'), '#!/bin/sh\necho install\n')
   put(join(root, 'packaging/release.mjs'), ours('packaging/release.mjs').replace(/const OLD = '(?:[0-9a-f]{128})?'/, () => `const OLD = '${first}'`))
   numbered(root, version)
-  put(join(root, 'apps/desktop/src/update/source.rs'), ours('apps/desktop/src/update/source.rs').replace(/(const KEYS: &\[&str\] = )&\[[^\]]*\];/, (_, a) => `${a}&[\n    "${first}",\n];`)
-    .replace(/(const LIST: &str = )"[.\w]+"/, '$1".txt"').replace(/(const RELEASES: &str = )"[^"]*"/, `$1"${releases}"`))
+  put(join(root, 'apps/window/src/source.ts'), ours('apps/window/src/source.ts')
+    .replace(/^(export const KEYS: readonly string\[\] = ).*$/m, `$1['${first}']`)
+    .replace(/^export const LIST = .*$/m, "export const LIST = '.txt'").replace(/^export const RELEASES = .*$/m, `export const RELEASES = '${releases}'`))
   git(root, 'init', '-q'); commit(root)
   return root
 }
@@ -36,19 +37,29 @@ export function exe(version) {
   b.write('MZ'); b.write('bd04effe', 16, 'hex'); b.writeUInt16LE(minor, 24); b.writeUInt16LE(major, 26); b.writeUInt16LE(patch, 30)
   return b
 }
+// A real archive with a small stand-in for the Electron program.
+export function bundle(key, version, minimum = '13.3.0') {
+  const at = mkdtempSync(join(tmpdir(), 'jetto-archive-'))
+  try {
+    put(join(at, 'Jetto.app/Contents/Resources/app.asar'), key)
+    put(join(at, 'Jetto.app/Contents/Info.plist'), `<key>CFBundleShortVersionString</key><string>${version}</string><key>LSMinimumSystemVersion</key><string>${minimum}</string>`)
+    const tar = process.platform === 'win32' ? join(process.env.SystemRoot, 'System32/tar.exe') : 'tar'
+    return execFileSync(tar, ['-czf', '-', '-C', at, 'Jetto.app'], { windowsHide: true })
+  } finally { rmSync(at, { recursive: true, force: true }) }
+}
 /// What the three workflows make of this commit, as { artifact: { file: bytes } }.
 export function builds(root) {
-  const head = git(root, 'rev-parse', 'HEAD'), version = /version = "(.*)"/.exec(readFileSync(join(root, 'Cargo.toml'), 'utf8'))[1], key = /"([0-9a-f]{128})"/.exec(readFileSync(join(root, 'apps/desktop/src/update/source.rs'), 'utf8'))[1]
-  const program = (system) => Buffer.from(`${system} ${key} <string>${version}</string><key>LSMinimumSystemVersion</key><string>11.0.0</string>`), sums = (files, mark) => Object.entries(files).map(([n, b]) => `${hash(b)} ${mark}${n}\n`).join('')
+  const head = git(root, 'rev-parse', 'HEAD'), version = /version = "(.*)"/.exec(readFileSync(join(root, 'Cargo.toml'), 'utf8'))[1], key = /'([0-9a-f]{128})'/.exec(readFileSync(join(root, 'apps/window/src/source.ts'), 'utf8'))[1]
+  const program = (system) => Buffer.from(`${system} ${key}`), sums = (files, mark) => Object.entries(files).map(([n, b]) => `${hash(b)} ${mark}${n}\n`).join('')
   const unsigned = (platform, file, b) => JSON.stringify({ what: `jetto ${platform}`, version, file, size: b.length, sha256: hash(b), news: ['Test build from GitHub Actions. Not a release.'] })
   const image = Buffer.alloc(64); image.writeUInt32BE(0x7f454c46, 0); image.write('AI', 8); image[10] = 2
-  const windows = { [`Jetto-${version}-setup.exe`]: exe(version), 'programs/jetto.exe': program('windows'), 'programs/jetto-engine.exe': Buffer.from('engine'), 'programs/jetto-dictation.exe': Buffer.from('speech') }
-  const mac = { 'Jetto-macos-arm64.dmg': Buffer.from('arm64 disk'), 'Jetto-macos-arm64.tar.gz': gzipSync(program('arm64')), 'Jetto-macos-x64.dmg': Buffer.from('x64 disk'), 'Jetto-macos-x64.tar.gz': gzipSync(program('x64')) }
-  const linux = { 'Jetto-linux-x64.AppImage': image, [`jetto_${version}_amd64.deb`]: Buffer.from('!<arch>\ndebian-binary   0           0     0     100644  4         `\n2.0\n'), 'Jetto-linux-x64.tar.gz': gzipSync(program('linux')), [`jetto-${version}-1.x86_64.rpm`]: Buffer.from('an rpm') }
+  const windows = { [`Jetto-${version}-setup.exe`]: exe(version), 'programs/jetto.exe': exe(version), 'programs/app.asar': program('windows'), 'programs/jetto-engine.exe': Buffer.from('engine'), 'programs/jetto-dictation.exe': Buffer.from('speech') }
+  const mac = { 'Jetto-macos-arm64.dmg': Buffer.from('arm64 disk'), 'Jetto-macos-arm64.tar.gz': bundle(program('arm64'), version), 'Jetto-macos-x64.dmg': Buffer.from('x64 disk'), 'Jetto-macos-x64.tar.gz': bundle(program('x64'), version) }
+  const linux = { 'Jetto-linux-x64.AppImage': image, [`jetto_${version}_amd64.deb`]: Buffer.from('!<arch>\ndebian-binary   0           0     0     100644  4         `\n2.0\n'), 'Jetto-linux-x64.tar.xz': Buffer.concat([Buffer.from('fd377a585a00', 'hex'), Buffer.from('linux archive')]), 'programs/app.asar': program('linux'), [`jetto-${version}-1.x86_64.rpm`]: Buffer.from('an rpm') }
   return {
     [`jetto-${version}-windows-x64-unsigned`]: { ...windows, 'SHA256SUMS.txt': sums(windows, '*'), 'build-info.txt': `commit                       ${head}\nnode                         v24\n` },
     [`jetto-macos-${head}`]: { ...mac, 'SHA256SUMS.txt': sums(mac, ' '), ...Object.fromEntries(['arm64', 'x64'].map((a) => [`macos-${a}.unsigned.json`, unsigned(`macos-${a}`, `Jetto-macos-${a}.tar.gz`, mac[`Jetto-macos-${a}.tar.gz`])])) },
-    [`jetto-linux-x64-${head}`]: { ...linux, 'SHA256SUMS.txt': sums(linux, ' '), 'linux-x64.unsigned.json': unsigned('linux-x64', 'Jetto-linux-x64.tar.gz', linux['Jetto-linux-x64.tar.gz']) },
+    [`jetto-linux-x64-${head}`]: { ...linux, 'SHA256SUMS.txt': sums(linux, ' '), 'linux-x64.unsigned.json': unsigned('linux-x64', 'Jetto-linux-x64.tar.xz', linux['Jetto-linux-x64.tar.xz']) },
   }
 }
 export const write = (dir, all) => { for (const [name, b] of Object.entries(all)) if (b instanceof Buffer || typeof b === 'string') put(join(dir, name), b); else write(join(dir, name), b) }
@@ -56,7 +67,7 @@ export const write = (dir, all) => { for (const [name, b] of Object.entries(all)
 export function releaseFolder(root, dir) {
   const all = builds(root); write(join(dir, 'builds'), all)
   const files = Object.assign({}, ...Object.values(all)), debian = Object.keys(files).find((n) => n.endsWith('.deb'))
-  for (const n of Object.keys(files)) if (/setup\.exe$|\.tar\.gz$|\.AppImage$/.test(n)) put(join(dir, 'sign-in', n), files[n])
+  for (const n of Object.keys(files)) if (/setup\.exe$|\.tar\.(gz|xz)$|\.AppImage$/.test(n)) put(join(dir, 'sign-in', n), files[n])
   put(join(dir, 'sign-in/Jetto-linux-x64.deb'), files[debian]); put(join(dir, 'news.txt'), 'Faster\n')
   return dir
 }

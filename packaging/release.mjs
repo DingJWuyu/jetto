@@ -5,22 +5,23 @@
 //       or the first key of all when there is none yet
 //   node packaging/release.mjs sign <setup.exe> <key> <news>    makes target/packaging/release/ with the two files of a release
 //   node packaging/release.mjs sign-all <folder> <key> <news>   signs every platform found in <folder> at once, one password:
-//       Jetto-<version>-setup.exe, Jetto-macos-arm64.tar.gz, Jetto-macos-x64.tar.gz, Jetto-linux-x64.tar.gz,
+//       Jetto-<version>-setup.exe, Jetto-macos-arm64.tar.gz, Jetto-macos-x64.tar.gz, Jetto-linux-x64.tar.xz,
 //       Jetto-linux-x64.AppImage and Jetto-linux-x64.deb. Makes target/packaging/release/ with each file and its
 //       <platform>.txt. When two keys sign a release (see `which`): once with --key OLD and once with --key NEW, to the same
 //       --out. The new key signs <platform>.2.txt.
 //   node packaging/release.mjs which                            says the version of this checkout and the keys that sign it
-//   --public <hex>   with sign or sign-all: checks against this key instead of the one in apps/desktop/src/update/source.rs. For tests.
+//   --public <hex>   with sign or sign-all: checks against this key instead of the one in apps/window/src/source.ts. For tests.
 //   --out <folder>   with sign or sign-all: another empty folder
-import { createCipheriv, createHash, createPrivateKey, createPublicKey, generateKeyPairSync, pbkdf2Sync, randomBytes, sign, verify } from 'node:crypto'
-import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs'
+import { createCipheriv, createPrivateKey, createPublicKey, generateKeyPairSync, pbkdf2Sync, randomBytes, sign, verify } from 'node:crypto'
+import { constants, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs'
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { createInterface } from 'node:readline'
 import { Writable } from 'node:stream'
+import { digest, head } from './release-file.mjs'
 
-const root = join(import.meta.dirname, '..'), source = join(root, 'apps/desktop/src/update/source.rs')
+const root = join(import.meta.dirname, '..'), source = join(root, 'apps/window/src/source.ts')
 /// The first key, once a second one replaces it: every copy from before that knows only this one. Its lists are the `<platform>.txt`.
-/// While the next key is in source.rs, a release has both kinds of list. Empty: there is no second key, or hardly anyone has such an
+/// While the next key is in source.ts, a release has both kinds of list. Empty: there is no second key, or hardly anyone has such an
 /// old copy anymore. Those then find no list, and stay as they are.
 const OLD = ''
 const stop = (why) => { console.error(`Stopped: ${why}`); process.exit(1) }
@@ -36,20 +37,19 @@ async function password(what) {
   const text = await new Promise((y) => r.question('', y)); r.close(); process.stdout.write('\n')
   return text
 }
-/// x and then y of the point, in hex: what source.rs holds.
+/// x and then y of the point, in hex: what source.ts holds.
 const half = (key) => { const { x, y } = createPublicKey(key).export({ format: 'jwk' }); return Buffer.concat([x, y].map((n) => Buffer.from(n, 'base64url'))).toString('hex') }
 /// The other way around. Throws when it's no key.
 const opened = (hex) => createPublicKey({ key: { kty: 'EC', crv: 'P-256', x: Buffer.from(hex.slice(0, 64), 'hex').toString('base64url'), y: Buffer.from(hex.slice(64), 'hex').toString('base64url') }, format: 'jwk' })
-const KEYS = /(const KEYS: &\[&str\] = &\[\s*")([0-9a-f]{128})(",?\s*\];)/, LIST = /(const LIST: &str = ")([.\w]+)(";)/
-/// In source.rs before the first release.
-const NONE = 'const KEYS: &[&str] = &[];'
+const KEYS = /^(export const KEYS: readonly string\[\] = \[')([0-9a-f]{128})('\])$/m, LIST = /^(export const LIST = ')([.\w]+)(')$/m
+const NONE = 'export const KEYS: readonly string[] = []'
 /// Who signs a release: `{ public, name, list }`, with how the names of its lists end.
 function signers() {
   const text = readFileSync(source, 'utf8'), key = KEYS.exec(text)?.[2], list = LIST.exec(text)?.[2]
   if (text.includes(NONE) && !other) stop('this version has no update key yet. “Before the first release” in docs/RELEASE.md says how to make one.')
   if (other) return [{ public: other, name: 'key', list: list ?? '.txt' }]
   // A new key under the name that old copies read, or the first key under the new name: copies would refuse each other's lists.
-  if (!key || !list || (OLD && (key === OLD) !== (list === '.txt'))) stop('KEYS and LIST in apps/desktop/src/update/source.rs don’t belong together. Use: node packaging/release.mjs trust <public half>')
+  if (!key || !list || (OLD && (key === OLD) !== (list === '.txt'))) stop('KEYS and LIST in apps/window/src/source.ts don’t belong together. Use: node packaging/release.mjs trust <public half>')
   return OLD && key !== OLD ? [{ public: OLD, name: 'OLD key', list: '.txt' }, { public: key, name: 'NEW key', list }] : [{ public: key, name: 'key', list }]
 }
 /// The one that signs now.
@@ -78,7 +78,7 @@ function locked(key, word) {
 }
 /// The version that Windows shows, as setup and Jetto read it: 0xFEEF04BD, and the numbers 8 bytes further.
 function exeVersion(bytes, setup) {
-  const at = bytes.indexOf(Buffer.from('bd04effe', 'hex')); if (at < 0 || at > 1e6) stop(`${setup} has no version in it.`)
+  const at = bytes.indexOf(Buffer.from('bd04effe', 'hex')); if (at < 0 || at > 1e6 || at + 16 > bytes.length) stop(`${setup} has no version in it.`)
   return [bytes.readUInt16LE(at + 10), bytes.readUInt16LE(at + 8), bytes.readUInt16LE(at + 14)].join('.')
 }
 /// A line of the file is one thing that is new.
@@ -93,10 +93,15 @@ async function openKey(keyFile, needs) {
   try { key = createPrivateKey({ key: readFileSync(keyFile), passphrase: await password(`The password of the ${needs.name}: `) }) } catch { stop('this password doesn’t open this key.') }
   if (half(key) === needs.public) return key
   const found = signers().find((s) => s.public === half(key))
-  stop(found ? `this is the ${found.name}, and the ${needs.name} was asked.` : 'this key isn’t in KEYS in apps/desktop/src/update/source.rs, so nobody’s Jetto would take this release.')
+  stop(found ? `this is the ${found.name}, and the ${needs.name} was asked.` : 'this key isn’t in KEYS in apps/window/src/source.ts, so nobody’s Jetto would take this release.')
 }
-/// The signed bytes of a list: the same keys in the same order on every platform, as Jetto reads them (update/release.rs).
-const body = (platform, version, file, bytes, news) => Buffer.from(JSON.stringify({ what: `jetto ${platform}`, version, file, size: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex'), news }))
+/// The signed bytes of a list: the same keys in the same order on every platform, as Jetto reads them (release.ts).
+const body = (platform, version, file, info, news) => Buffer.from(JSON.stringify({ what: `jetto ${platform}`, version, file, ...info, news }))
+// A change between checking and copying must not give the signed list another file.
+function keep(from, to, info) {
+  copyFileSync(from, to, constants.COPYFILE_EXCL)
+  if (digest(to).sha256 !== info.sha256) stop(`${basename(from)} changed during signing.`)
+}
 function signBody(rest, key) {
   const signature = sign('sha256', rest, { key, dsaEncoding: 'ieee-p1363' })
   if (!verify('sha256', rest, { key: createPublicKey(key), dsaEncoding: 'ieee-p1363' }, signature)) stop('the signature is wrong.')
@@ -132,29 +137,26 @@ if (args[0] === 'key') {
 } else if (args[0] === 'sign') {
   const [, setup, keyFile, newsFile] = args
   if (!setup || !keyFile || !newsFile) stop('node packaging/release.mjs sign <setup.exe> <key> <news.txt>')
-  const bytes = readFileSync(setup)
-  const version = exeVersion(bytes, setup)
+  const version = exeVersion(head(setup), setup), info = digest(setup)
   const news = readNews(newsFile), needs = signer(), name = `windows-x64${needs.list}`
   const key = await openKey(keyFile, needs)
   const file = `Jetto-${version}-setup.exe`
-  const rest = Buffer.from(JSON.stringify({ what: 'jetto windows-x64', version, file, size: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex'), news }))
-  const signature = sign('sha256', rest, { key, dsaEncoding: 'ieee-p1363' })
-  if (!verify('sha256', rest, { key: createPublicKey(key), dsaEncoding: 'ieee-p1363' }, signature)) stop('the signature is wrong.')
+  const rest = body('windows-x64', version, file, info, news)
   const installer = join(out, file), list = join(out, name)
   mkdirSync(out, { recursive: true })
   const entries = readdirSync(out, { withFileTypes: true })
   if (!entries.length) {
     // Write exactly the bytes that were signed. A file that appeared meanwhile stays untouched.
-    writeFileSync(installer, bytes, { flag: 'wx' })
-    writeFileSync(list, Buffer.concat([Buffer.from(signature.toString('hex') + '\n'), rest]), { flag: 'wx' })
+    keep(setup, installer, info)
+    writeFileSync(list, signBody(rest, key), { flag: 'wx' })
   } else {
     // An identical release can be used again. Matching filenames alone don't establish ownership.
     const refuse = () => stop('the output folder is in use. Choose an empty folder with --out.')
     if (entries.length !== 2 || entries.some((e) => !e.isFile() || ![file, name].includes(e.name))) refuse()
     const prior = readFileSync(list)
-    if (!signed(prior, rest, needs.public) || !readFileSync(installer).equals(bytes)) refuse()
+    if (!signed(prior, rest, needs.public) || digest(installer).sha256 !== info.sha256) refuse()
   }
-  console.log(`Version ${version}, ${(bytes.length / 1e6).toFixed(1)} MB. These two files are the release:\n${join(out, file)}\n${list}`)
+  console.log(`Version ${version}, ${(info.size / 1e6).toFixed(1)} MB. These two files are the release:\n${join(out, file)}\n${list}`)
 } else if (args[0] === 'sign-all') {
   const [, folder, keyFile, newsFile] = args
   if (!folder || !keyFile || !newsFile) stop('node packaging/release.mjs sign-all <folder> <key> <news.txt>')
@@ -165,36 +167,39 @@ if (args[0] === 'key') {
     ['windows-x64', `Jetto-${version}-setup.exe`, (b) => b[0] === 0x4d && b[1] === 0x5a],
     ['macos-arm64', 'Jetto-macos-arm64.tar.gz', gzip],
     ['macos-x64', 'Jetto-macos-x64.tar.gz', gzip],
-    ['linux-x64', 'Jetto-linux-x64.tar.gz', gzip],
+    ['linux-x64', 'Jetto-linux-x64.tar.xz', (b) => b.toString('hex', 0, 6) === 'fd377a585a00'],
     // An ELF program with the AppImage mark "AI" 2 at byte 8.
     ['linux-x64-appimage', 'Jetto-linux-x64.AppImage', (b) => b.readUInt32BE(0) === 0x7f454c46 && b[8] === 0x41 && b[9] === 0x49 && b[10] === 2],
     // An ar archive whose first member is debian-binary: jetto_<version>_amd64.deb from the Linux build, renamed.
     ['linux-x64-deb', 'Jetto-linux-x64.deb', (b) => b.toString('latin1', 0, 21) === '!<arch>\ndebian-binary'],
   ]
   const names = readdirSync(folder)
-  const stray = names.filter((n) => /^Jetto-.*(\.exe|\.tar\.gz|\.AppImage|\.deb)$/.test(n) && !kinds.some((k) => k[1] === n))
+  const stray = names.filter((n) => /^Jetto-.*(\.exe|\.tar\.(gz|xz)|\.AppImage|\.deb)$/.test(n) && !kinds.some((k) => k[1] === n))
   if (stray.length) stop(`${stray.join(', ')} isn’t a file of version ${version}. Check out the release commit, or remove it from ${folder}.`)
   const found = kinds.filter(([, file]) => names.includes(file) && statSync(join(folder, file)).isFile())
   if (!found.length) stop(`${folder} has none of the files of version ${version}.`)
   const lists = found.map(([platform, file, looks]) => {
-    const bytes = readFileSync(join(folder, file))
+    const path = join(folder, file), bytes = head(path, platform === 'windows-x64' ? undefined : 64)
     if (bytes.length < 16 || !looks(bytes)) stop(`${file} isn’t what its name says.`)
     if (platform === 'windows-x64' && exeVersion(bytes, file) !== version) stop(`${file} says version ${exeVersion(bytes, file)}, Cargo.toml says ${version}.`)
-    const rest = body(platform, version, file, bytes, news)
+    const info = digest(path), rest = body(platform, version, file, info, news)
     // The Mac build writes the same bytes, unsigned. When it is here, both must agree.
     const unsigned = join(folder, `${platform}.unsigned.json`)
     if (existsSync(unsigned) && !readFileSync(unsigned).equals(rest)) stop(`${platform}.unsigned.json differs from ${file} with this news. Use the same news.txt as the build, or remove that file.`)
-    return { platform, file, bytes, rest }
+    return { platform, file, info, rest }
   })
   const key = await openKey(keyFile, needs)
   mkdirSync(out, { recursive: true })
   // The other key can have been here first, for exactly these files.
-  for (const name of readdirSync(out)) {
-    const bytes = readFileSync(join(out, name)), known = lists.some((l) => (name === l.file && bytes.equals(l.bytes)) || rest.some((s) => name === l.platform + s.list && signed(bytes, l.rest, s.public)))
-    if (!rest.length || !known) stop('the output folder is in use. Choose an empty folder with --out.')
+  for (const entry of readdirSync(out, { withFileTypes: true })) {
+    const name = entry.name, path = join(out, name)
+    const known = entry.isFile() && rest.length && lists.some(l => name === l.file
+      ? digest(path).sha256 === l.info.sha256
+      : rest.some(s => name === l.platform + s.list && signed(readFileSync(path), l.rest, s.public)))
+    if (!known) stop('the output folder is in use. Choose an empty folder with --out.')
   }
   for (const l of lists) {
-    if (!existsSync(join(out, l.file))) writeFileSync(join(out, l.file), l.bytes, { flag: 'wx' })
+    if (!existsSync(join(out, l.file))) keep(join(folder, l.file), join(out, l.file), l.info)
     writeFileSync(join(out, l.platform + needs.list), signBody(l.rest, key), { flag: 'wx' })
   }
   const todo = rest.filter((s) => lists.some((l) => !existsSync(join(out, l.platform + s.list))))
@@ -207,11 +212,11 @@ if (args[0] === 'key') {
   try { if (!/^[0-9a-f]{128}$/.test(hex)) throw 0; opened(hex) } catch { stop('this isn’t the public half of a key. It has 128 letters and digits.') }
   if (hex === OLD) stop('this is the first key.')
   if (!OLD && text.includes(NONE)) {
-    writeFileSync(source, text.replace(NONE, () => `const KEYS: &[&str] = &[\n    "${hex}",\n];`))
+    writeFileSync(source, text.replace(NONE, () => `export const KEYS: readonly string[] = ['${hex}']`))
     console.log(`The next version trusts only ${hex}\nSet RELEASES beside it too, and REPO in ui/src/repo.ts.`); process.exit(0)
   }
   // A third key needs a third name for its lists.
-  if (KEYS.exec(text)?.[2] !== OLD || LIST.exec(text)?.[2] !== '.txt') stop('source.rs doesn’t have the first key anymore.')
+  if (KEYS.exec(text)?.[2] !== OLD || LIST.exec(text)?.[2] !== '.txt') stop('source.ts doesn’t have the first key anymore.')
   writeFileSync(source, text.replace(KEYS, (_, a, b, c) => a + hex + c).replace(LIST, (_, a, b, c) => a + '.2.txt' + c))
   console.log(`The next version trusts only ${hex}`)
 } else stop('key, trust, sign, sign-all or which? The first lines of packaging/release.mjs say how.')

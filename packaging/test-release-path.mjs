@@ -7,7 +7,7 @@ import { join } from 'node:path'
 
 const script = join(import.meta.dirname, 'release.mjs')
 // The list that the copies of this checkout read.
-const LIST = 'windows-x64' + /const LIST: &str = "([.\w]+)";/.exec(readFileSync(join(import.meta.dirname, '../apps/desktop/src/update/source.rs'), 'utf8'))[1]
+const LIST = 'windows-x64' + /^export const LIST = '([.\w]+)'$/m.exec(readFileSync(join(import.meta.dirname, '../apps/window/src/source.ts'), 'utf8'))[1]
 for (const name of ['private-test.pem', '..private-test.pem', '..private-dir/test.pem']) {
   const result = spawnSync(process.execPath, [script, 'key', join(import.meta.dirname, '..', name)], {
     windowsHide: true, input: '', encoding: 'utf8', env: { ...process.env, JETTO_KEY_PASSWORD: '' },

@@ -23,7 +23,7 @@ const WORD = 'pretend Password 42', WRONG = 'another Password 17'
 /// What is out now, for the question whether this version is newer.
 const site = join(top, 'site'), server = (mkdirSync(site), await serve(site)); released(site, '0.1.2')
 const checkout = (name, version, first) => madeUp(join(top, name), version, first, server.at), releaseFolder = (name, root) => builtFolder(root, join(top, name))
-const source = (root) => readFileSync(join(root, 'apps/desktop/src/update/source.rs'), 'utf8')
+const source = (root) => readFileSync(join(root, 'apps/window/src/source.ts'), 'utf8')
 function node(root, script, args, pick, word = WORD) {
   const r = spawnSync(process.execPath, [join(root, 'packaging', script), ...args], { encoding: 'utf8', windowsHide: true, input: '', env: { ...process.env, JETTO_KEY_PASSWORD: word, JETTO_PICK: pick ?? '' } })
   return { good: r.status === 0, said: r.stdout + r.stderr, last: r.stdout.trim().split('\n\n').at(-1).trim() }
@@ -254,15 +254,15 @@ test('trust takes only a real key, once, and leaves nothing of the old key in th
     assert.ok(!node(root, 'release.mjs', ['trust', bad]).good, bad); assert.equal(source(root), before)
   }
   assert.ok(node(root, 'release.mjs', ['trust', fresh.half]).good)
-  assert.equal(source(root), before.replace(old.half, fresh.half).replace('LIST: &str = ".txt"', 'LIST: &str = ".2.txt"')); assert.ok(!source(root).includes(old.half))
+  assert.equal(source(root), before.replace(old.half, fresh.half).replace("LIST = '.txt'", "LIST = '.2.txt'")); assert.ok(!source(root).includes(old.half))
   assert.match(node(root, 'release.mjs', ['trust', stranger.half]).said, /doesn’t have the first key anymore/)
   assert.equal(node(root, 'release.mjs', ['which']).said, '0.2.0 OLD key, NEW key\n')
 })
 
 test('a key and a name of the list that don’t belong together stop before a password is asked', () => {
-  for (const [i, change] of [(s) => s.replace(old.half, fresh.half), (s) => s.replace('".txt"', '".2.txt"'), (s) => s.replace(`"${old.half}",`, `"${old.half}", "${fresh.half}",`)].entries()) {
+  for (const [i, change] of [(s) => s.replace(old.half, fresh.half), (s) => s.replace("'.txt'", "'.2.txt'"), (s) => s.replace(`'${old.half}'`, `'${old.half}', '${fresh.half}'`)].entries()) {
     const root = checkout(`bad${i}`, '0.2.0', old.half), after = change(source(root))
-    assert.notEqual(after, source(root)); writeFileSync(join(root, 'apps/desktop/src/update/source.rs'), after)
+    assert.notEqual(after, source(root)); writeFileSync(join(root, 'apps/window/src/source.ts'), after)
     assert.match(node(root, 'release.mjs', ['which']).said, /^Stopped: KEYS and LIST/)
   }
   // And the real one can be read. Before the first release it has no key.
@@ -270,13 +270,13 @@ test('a key and a name of the list that don’t belong together stop before a pa
 })
 
 test('trust puts in the first key of all, and a release then has one kind of list', () => {
-  const root = checkout('none yet', '0.2.0', old.half), none = (s) => s.replace(`&[\n    "${old.half}",\n]`, '&[]'), f = join(root, 'packaging/release.mjs')
+  const root = checkout('none yet', '0.2.0', old.half), none = (s) => s.replace(`['${old.half}']`, '[]'), f = join(root, 'packaging/release.mjs')
   writeFileSync(f, readFileSync(f, 'utf8').replace(/const OLD = '[0-9a-f]{128}'/, "const OLD = ''"))
-  const before = none(source(root)); assert.notEqual(before, source(root)); writeFileSync(join(root, 'apps/desktop/src/update/source.rs'), before)
+  const before = none(source(root)); assert.notEqual(before, source(root)); writeFileSync(join(root, 'apps/window/src/source.ts'), before)
   assert.match(node(root, 'release.mjs', ['which']).said, /^Stopped: this version has no update key yet/)
   assert.ok(!node(root, 'release.mjs', ['trust', 'ab'.repeat(64)]).good); assert.equal(source(root), before)
   assert.ok(node(root, 'release.mjs', ['trust', fresh.half]).good)
-  assert.equal(source(root), before.replace('&[]', `&[\n    "${fresh.half}",\n]`)); assert.equal(node(root, 'release.mjs', ['which']).said, '0.2.0 key\n')
+  assert.equal(source(root), before.replace(' = []', ` = ['${fresh.half}']`)); assert.equal(node(root, 'release.mjs', ['which']).said, '0.2.0 key\n')
 })
 
 test('the other tests of release.mjs also hold after a new key', () => {

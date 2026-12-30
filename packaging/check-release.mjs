@@ -13,19 +13,31 @@ import { execFileSync } from 'node:child_process'
 import { createHash, createPublicKey, verify } from 'node:crypto'
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, resolve } from 'node:path'
-import { gunzipSync } from 'node:zlib'
+import { digest, head } from './release-file.mjs'
 
 /// The versions for which the owner chose to keep the first key. They have one list for each system, `<platform>.txt`, signed with that
 /// key. In every other version the first key means that `trust` was forgotten.
 const FIRST_KEY_IN = ['0.2.0']
 const root = join(import.meta.dirname, '..'), STAGES = ['sign-in', 'signed', 'upload', 'draft', 'published']
-const hash = (bytes) => createHash('sha256').update(bytes).digest('hex')
 const opened = (hex) => createPublicKey({ key: { kty: 'EC', crv: 'P-256', x: Buffer.from(hex.slice(0, 64), 'hex').toString('base64url'), y: Buffer.from(hex.slice(64), 'hex').toString('base64url') }, format: 'jwk' })
 const newer = (a, b) => { const [x, y] = [a, b].map((v) => v.split('.').map(Number)), i = x.findIndex((n, i) => n !== y[i]); return i >= 0 && x[i] > y[i] }
 async function get(url) {
   const answer = await fetch(url, { headers: { 'cache-control': 'no-cache' }, signal: AbortSignal.timeout(600_000) })
   if (!answer.ok) throw Error(`it answers ${answer.status}`)
-  return Buffer.from(await answer.arrayBuffer())
+  return answer
+}
+
+async function remoteSum(url) {
+  const hash = createHash('sha256')
+  for await (const bytes of (await get(url)).body) hash.update(bytes)
+  return hash.digest('hex')
+}
+
+// Read just the two files of the app itself. Electron's helpers have their own versions and Info.plist files.
+function macFile(archive, file) {
+  const tar = process.platform === 'win32' ? join(process.env.SystemRoot, 'System32/tar.exe') : 'tar'
+  return execFileSync(tar, ['-xOzf', archive, 'Jetto.app/Contents/' + file],
+    { stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true, maxBuffer: 160_000_000 })
 }
 
 /// Every reason why it isn't right, in plain sentences: none is good. `signed`: another folder than signed/, for signing itself.
@@ -33,14 +45,14 @@ async function get(url) {
 export async function check(stage, folder, { signed = join(folder, 'signed'), offline = false, noOldMac = false } = {}) {
   const wrong = new Set(), no = (line) => { wrong.add(line) }, until = STAGES.indexOf(stage)
   const text = (file) => readFileSync(join(root, file), 'utf8').replaceAll('\r', '')
-  const source = text('apps/desktop/src/update/source.rs'), NEW = /const KEYS: &\[&str\] = &\[\s*"([0-9a-f]{128})",?\s*\];/.exec(source)?.[1], LIST = /const LIST: &str = "([.\w]+)";/.exec(source)?.[1]
-  const RELEASES = /const RELEASES: &str = "([^"]+)";/.exec(source)?.[1], OLD = /const OLD = '([0-9a-f]{128})?'/.exec(text('packaging/release.mjs'))?.[1]
+  const source = text('apps/window/src/source.ts'), NEW = /^export const KEYS: readonly string\[\] = \['([0-9a-f]{128})'\]$/m.exec(source)?.[1], LIST = /^export const LIST = '([.\w]+)'$/m.exec(source)?.[1]
+  const RELEASES = /^export const RELEASES = '([^']+)'$/m.exec(source)?.[1], OLD = /const OLD = '([0-9a-f]{128})?'/.exec(text('packaging/release.mjs'))?.[1]
   const version = /^\[workspace\.package\]\n[^[]*?^version\s*=\s*"(\d+\.\d+\.\d+)"/m.exec(text('Cargo.toml'))?.[1]
   // ---------- the checkout. Without these nothing below says anything.
   if (!version) return ['Cargo.toml has no version of three numbers.']
   const first = !!OLD && NEW === OLD && LIST === '.txt' && FIRST_KEY_IN.includes(version)
-  if (!NEW || !RELEASES) return ['source.rs has no update key or no address for its releases yet. “Before the first release” in docs/RELEASE.md says how to set them.']
-  if (!first && OLD && (NEW === OLD || LIST === '.txt')) return ['source.rs still trusts the first key. Run `node packaging/release.mjs trust <public half>`, commit it, and build again.']
+  if (!NEW || !LIST || !RELEASES) return ['source.ts has no update key or no address for its releases yet. “Before the first release” in docs/RELEASE.md says how to set them.']
+  if (!first && OLD && (NEW === OLD || LIST === '.txt')) return ['source.ts still trusts the first key. Run `node packaging/release.mjs trust <public half>`, commit it, and build again.']
   const git = (...args) => execFileSync('git', ['-C', root, ...args], { encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] }).trim()
   let commit
   try { commit = git('rev-parse', 'HEAD'); if (git('status', '--porcelain')) no('This checkout has changes that aren’t in its commit.') } catch { return ['This isn’t a checkout of Git, so nothing says which commit was built.'] }
@@ -51,7 +63,7 @@ export async function check(stage, folder, { signed = join(folder, 'signed'), of
   }
 
   // ---------- the files and lists of a release
-  const setup = `Jetto-${version}-setup.exe`, debian = `jetto_${version}_amd64.deb`, archive = { 'macos-arm64': 'Jetto-macos-arm64.tar.gz', 'macos-x64': 'Jetto-macos-x64.tar.gz', 'linux-x64': 'Jetto-linux-x64.tar.gz' }
+  const setup = `Jetto-${version}-setup.exe`, debian = `jetto_${version}_amd64.deb`, archive = { 'macos-arm64': 'Jetto-macos-arm64.tar.gz', 'macos-x64': 'Jetto-macos-x64.tar.gz', 'linux-x64': 'Jetto-linux-x64.tar.xz' }
   const kinds = { 'windows-x64': setup, ...archive, 'linux-x64-appimage': 'Jetto-linux-x64.AppImage', 'linux-x64-deb': 'Jetto-linux-x64.deb' }, files = Object.values(kinds)
   const keys = first ? [['.txt', OLD, 'first']] : [...OLD ? [['.txt', OLD, 'old']] : [], [LIST, NEW, 'new']]
   const lists = Object.entries(kinds).flatMap(([platform, file]) => keys.map(([end, key, age]) => ({ name: platform + end, platform, file, key, age })))
@@ -60,7 +72,11 @@ export async function check(stage, folder, { signed = join(folder, 'signed'), of
   const windows = `builds/jetto-${version}-windows-x64-unsigned`, mac = `builds/jetto-macos-${commit}`, linux = `builds/jetto-linux-x64-${commit}`
   const dmgs = ['Jetto-macos-arm64.dmg', 'Jetto-macos-x64.dmg'], rpm = `jetto-${version}-1.x86_64.rpm`, programs = ['jetto', 'jetto-engine', 'jetto-dictation'].map((p) => `programs/${p}.exe`)
   const at = (f) => f.startsWith('signed/') ? join(signed, f.slice(7)) : join(folder, f), read = (f) => existsSync(at(f)) ? readFileSync(at(f)) : null
-  const sums = new Map(), sum = (f) => { if (!sums.has(f)) { const b = read(f); sums.set(f, b && hash(b)) } return sums.get(f) }
+  const sums = new Map(), info = (f) => {
+    if (!sums.has(f)) sums.set(f, existsSync(at(f)) ? digest(at(f)) : undefined)
+    return sums.get(f)
+  }
+  const sum = (f) => info(f)?.sha256
   /// Exactly these files are in a folder: none missing, and none twice under another name or of another version.
   const only = (dir, names) => {
     if (!existsSync(at(`${dir}/`))) return no(`The folder ${dir} is missing.`)
@@ -84,30 +100,38 @@ export async function check(stage, folder, { signed = join(folder, 'signed'), of
     if (first) { if (!bytes.includes(OLD)) no(`${name} doesn’t trust the first key: it is from another build.`) } else if (!bytes.includes(NEW) || (OLD && bytes.includes(OLD))) no(`${name} doesn’t trust the new key only: it is from another build.`)
   }
 
+  const asar = 'programs/app.asar'
   // ---------- the three builds
   const three = [windows, mac, linux].map((b) => b.slice(7)), had = existsSync(at('builds')) ? readdirSync(at('builds')) : []
   for (const b of three) if (!had.includes(b)) no(`builds has no ${b}.`)
   for (const b of had) if (!three.includes(b)) no(`builds has ${b}, which isn’t a build of Jetto ${version} at commit ${commit}.`)
   if (had.includes(three[0])) {
-    only(windows, [setup, ...programs, 'build-info.txt', 'SHA256SUMS.txt']); listed(windows, [setup, ...programs])
-    const info = read(`${windows}/build-info.txt`), exe = read(`${windows}/${setup}`), program = read(`${windows}/${programs[0]}`)
+    only(windows, [setup, ...programs, asar, 'build-info.txt', 'SHA256SUMS.txt']); listed(windows, [setup, ...programs, asar])
+    const info = read(`${windows}/build-info.txt`), path = at(`${windows}/${setup}`), exe = existsSync(path) && head(path)
     if (info && /^commit\s+(\S+)/m.exec(info)?.[1] !== commit) no(`The Windows build is of another commit than ${commit}.`)
-    if (exe) { const i = exe.indexOf(Buffer.from('bd04effe', 'hex')), is = i < 0 ? 'no version' : `version ${[10, 8, 14].map((n) => exe.readUInt16LE(i + n)).join('.')}`; if (is !== `version ${version}`) no(`${setup} has ${is} inside, and not ${version}.`) }
-    if (program) keyIn(`${windows}/${programs[0]}`, program)
+    if (exe) { const i = exe.indexOf(Buffer.from('bd04effe', 'hex')), is = i < 0 || i + 16 > exe.length ? 'no version' : `version ${[10, 8, 14].map((n) => exe.readUInt16LE(i + n)).join('.')}`; if (is !== `version ${version}`) no(`${setup} has ${is} inside, and not ${version}.`) }
   }
   if (had.includes(three[1])) { const all = [archive['macos-arm64'], archive['macos-x64'], ...dmgs]; only(mac, [...all, 'macos-arm64.unsigned.json', 'macos-x64.unsigned.json', 'SHA256SUMS.txt']); listed(mac, all) }
-  if (had.includes(three[2])) { const all = [kinds['linux-x64-appimage'], debian, archive['linux-x64'], rpm]; only(linux, [...all, 'linux-x64.unsigned.json', 'SHA256SUMS.txt']); listed(linux, all) }
+  if (had.includes(three[2])) { const all = [kinds['linux-x64-appimage'], debian, archive['linux-x64'], rpm, asar]; only(linux, [...all, 'linux-x64.unsigned.json', 'SHA256SUMS.txt']); listed(linux, all) }
+  for (const dir of [windows, linux]) {
+    const program = read(`${dir}/${asar}`)
+    if (program) keyIn(`${dir}/${asar}`, program)
+  }
   for (const [platform, file] of Object.entries(archive)) {
-    const dir = platform === 'linux-x64' ? linux : mac, bytes = read(`${dir}/${file}`), said = read(`${dir}/${platform}.unsigned.json`)
+    const dir = platform === 'linux-x64' ? linux : mac, name = `${dir}/${file}`, bytes = info(name), said = read(`${dir}/${platform}.unsigned.json`)
     if (!bytes) continue
-    let inside = Buffer.alloc(0); try { inside = gunzipSync(bytes) } catch { no(`${dir}/${file} can’t be unpacked.`); continue }
-    keyIn(`${dir}/${file}`, inside)
-    if (dir === mac && !inside.includes(`<string>${version}</string>`)) no(`${dir}/${file} isn’t version ${version}.`)
-    // Copies up to 0.1.2 don't look which macOS a new version needs. Those on an old one may only get what starts there, and says what it needs.
-    const needs = dir === mac && /<key>LSMinimumSystemVersion<\/key>\s*<string>(\d+)\.(\d+)[.\d]*<\/string>/.exec(inside)
-    if (dir === mac && until >= 2 && goes.some((l) => l.age !== 'new' && l.platform === platform) && (!needs || +needs[1] > 11 || (+needs[1] === 11 && +needs[2] > 0))) no(`${file} needs macOS ${needs ? `${needs[1]}.${needs[2]}` : '(it doesn’t say)'}, and ${platform}.txt gives it to copies that don’t look at that. It has to start on macOS 11${first ? '' : ', or use --no-old-mac-lists without macos-arm64.txt and macos-x64.txt'}.`)
+    if (dir === mac) {
+      let plist
+      try {
+        keyIn(name, macFile(at(name), 'Resources/app.asar'))
+        plist = macFile(at(name), 'Info.plist').toString()
+      } catch { no(`${name} can’t be unpacked.`); continue }
+      if (/<key>CFBundleShortVersionString<\/key>\s*<string>([^<]+)<\/string>/.exec(plist)?.[1] !== version) no(`${name} isn’t version ${version}.`)
+      const needs = /<key>LSMinimumSystemVersion<\/key>\s*<string>(\d+)\.(\d+)[.\d]*<\/string>/.exec(plist)
+      if (until >= 2 && goes.some(l => l.age !== 'new' && l.platform === platform) && (!needs || +needs[1] > 13 || (+needs[1] === 13 && +needs[2] > 3))) no(`${file} needs macOS ${needs ? `${needs[1]}.${needs[2]}` : '(it doesn’t say)'}, and ${platform}.txt gives it to copies on macOS 13.3. It has to start on macOS 13.3${first ? '' : ', or use --no-old-mac-lists without macos-arm64.txt and macos-x64.txt'}.`)
+    } else if (head(at(name), 6).toString('hex') !== 'fd377a585a00') no(`${name} isn’t an xz archive.`)
     let j = {}; try { j = JSON.parse(said ?? '{}') } catch { /* said below */ }
-    if (said && (j.what !== `jetto ${platform}` || j.version !== version || j.size !== bytes.length || j.sha256 !== hash(bytes))) no(`${dir}/${platform}.unsigned.json isn’t about ${file} of ${version}.`)
+    if (said && (j.what !== `jetto ${platform}` || j.version !== version || j.file !== file || j.size !== bytes.size || j.sha256 !== bytes.sha256)) no(`${dir}/${platform}.unsigned.json isn’t about ${file} of ${version}.`)
   }
 
   // ---------- what is signed
@@ -118,7 +142,7 @@ export async function check(stage, folder, { signed = join(folder, 'signed'), of
   if (!news.length || news.length > 12 || news.some((l) => l.length > 200)) no('news.txt needs 1 to 12 lines of at most 200 letters.')
   if (!offline && stage !== 'signed' && stage !== 'published') {
     // What an installed Jetto compares with.
-    try { const out = JSON.parse((await get(`${RELEASES}windows-x64.txt`)).subarray(129)).version; if (!newer(version, out)) no(`Version ${version} isn’t newer than ${out}, which is out now.`) } catch (e) { no(`It isn’t known which version is out now: ${e.message}.`) }
+    try { const out = JSON.parse((await (await get(`${RELEASES}windows-x64.txt`)).text()).slice(129)).version; if (!newer(version, out)) no(`Version ${version} isn’t newer than ${out}, which is out now.`) } catch (e) { no(`It isn’t known which version is out now: ${e.message}.`) }
   }
 
   // ---------- after signing
@@ -126,11 +150,11 @@ export async function check(stage, folder, { signed = join(folder, 'signed'), of
     only('signed', [...files, ...lists.map((l) => l.name)])
     for (const f of files) same(`signed/${f}`, `sign-in/${f}`)
     for (const l of lists) {
-      const list = read(`signed/${l.name}`), bytes = read(`signed/${l.file}`), rest = list?.subarray(129)
+      const list = read(`signed/${l.name}`), bytes = info(`signed/${l.file}`), rest = list?.subarray(129)
       if (!list || !bytes) continue
       const good = list[128] === 10 && verify('sha256', rest, { key: opened(l.key), dsaEncoding: 'ieee-p1363' }, Buffer.from(list.toString('ascii', 0, 128), 'hex'))
       if (!good) { no(`signed/${l.name} isn’t signed with the ${l.age} key.`); continue }
-      if (rest.toString() !== JSON.stringify({ what: `jetto ${l.platform}`, version, file: l.file, size: bytes.length, sha256: hash(bytes), news })) no(`signed/${l.name} isn’t about ${l.file} of ${version} with this news.`)
+      if (rest.toString() !== JSON.stringify({ what: `jetto ${l.platform}`, version, file: l.file, ...bytes, news })) no(`signed/${l.name} isn’t about ${l.file} of ${version} with this news.`)
     }
   }
 
@@ -151,11 +175,11 @@ export async function check(stage, folder, { signed = join(folder, 'signed'), of
   if (stage === 'published') {
     const github = /^https:\/\/github\.com\/([^/]+\/[^/]+)\/releases\/latest\/download\/$/.exec(RELEASES)
     try {
-      const now = JSON.parse(await get(github ? `https://api.github.com/repos/${github[1]}/releases/latest` : `${RELEASES}release.json`)), there = now.assets.map((a) => a.name)
+      const now = await (await get(github ? `https://api.github.com/repos/${github[1]}/releases/latest` : `${RELEASES}release.json`)).json(), there = now.assets.map((a) => a.name)
       if (now.tag_name !== `v${version}`) no(`Latest is ${now.tag_name}, and not v${version}.`)
       for (const n of there) if (!all.includes(n)) no(`The release has ${n}, which isn’t a part of Jetto ${version}.`)
     } catch (e) { no(`The release can’t be read: ${e.message}.`) }
-    for (const n of all) try { if (hash(await get(RELEASES + n)) !== sum(`upload/${n}`)) no(`Who downloads ${n} gets another file than the one in upload.`) } catch (e) { no(`${n} can’t be downloaded: ${e.message}.`) }
+    for (const n of all) try { if (await remoteSum(RELEASES + n) !== sum(`upload/${n}`)) no(`Who downloads ${n} gets another file than the one in upload.`) } catch (e) { no(`${n} can’t be downloaded: ${e.message}.`) }
   }
   return [...wrong]
 }
