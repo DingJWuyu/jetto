@@ -190,20 +190,20 @@ apps/desktop/src/screen.rs::it_comes_back_where_it_was	M2	apps/window/src/screen
 apps/desktop/src/screen.rs::a_screen_that_is_gone_means_the_middle_of_the_main_one	M2	apps/window/src/screen.ts, open	Window on WML, screen.test.ts, a missing screen keeps the size, and place.mjs	-
 apps/desktop/src/screen.rs::a_title_bar_out_of_reach_means_the_middle_too	M2	apps/window/src/screen.ts, grip and open	Window on WML, screen.test.ts, a title bar out of reach returns to the middle, and place.mjs	-
 apps/desktop/src/screen.rs::a_smaller_resolution_makes_it_fit_and_nonsense_gets_the_smallest_size	M2	apps/window/src/screen.ts, open	Window on WML, screen.test.ts, a smaller resolution makes it fit, and place.mjs	-
-apps/desktop/src/see.rs	M6	-	-	-
-apps/desktop/src/see.rs::a_web_page_gets_its_own_folder_and_nothing_else	M6	-	-	-
-apps/desktop/src/see.rs::what_the_user_allows_is_what_it_gets	M6	-	-	-
-apps/desktop/src/see.rs::our_script_comes_first_in_any_page	M6	-	-	-
-apps/desktop/src/see.rs::sound_and_film_come_in_parts	M6	-	-	-
-apps/desktop/src/see.rs::a_pdf_comes_whole_or_says_why	M6	-	-	-
-apps/desktop/src/see/page.js	M6	-	-	-
-apps/desktop/src/see/policy.txt	M6	-	-	-
+apps/desktop/src/see.rs	M6	apps/window/src/see.ts, html.ts and site.ts	Window on WML, see.test.ts and the real previews in files.mjs and frames.mjs	-
+apps/desktop/src/see.rs::a_web_page_gets_its_own_folder_and_nothing_else	M6	apps/window/test/see.test.ts	Window on WML, canonical paths, links, encoded names, protected files, real file handles and response headers	-
+apps/desktop/src/see.rs::what_the_user_allows_is_what_it_gets	M6	apps/window/test/see.test.ts	Window on WML, all four policies, navigation, network permission and expiry at visit 51	-
+apps/desktop/src/see.rs::our_script_comes_first_in_any_page	M6	apps/window/test/see.test.ts	Window on WML, comments, doctype, byte order marks, UTF-16 and a legacy encoding	-
+apps/desktop/src/see.rs::sound_and_film_come_in_parts	M6	apps/window/test/see.test.ts and ui/test/e2e/files.mjs	Window on WML, malformed and bounded ranges, large films and a seek beyond the first 4 MiB of a WAV recording	-
+apps/desktop/src/see.rs::a_pdf_comes_whole_or_says_why	M6	apps/window/test/see.test.ts	Window on WML, the exact bytes and the reasons for refusing a missing, empty, oversized or misnamed PDF	-
+apps/desktop/src/see/page.js	M6	apps/window/src/see/page.js	Window on WML, files.mjs and frames.mjs. Local Linux, see.mjs uses this script in the demo	-
+apps/desktop/src/see/policy.txt	M6	apps/window/src/see/policy.txt and html.ts	Window on WML, see.test.ts and the connection counters in files.mjs and frames.mjs	-
 apps/desktop/src/shell.rs	M4	apps/window/src/tray.ts, src/waiting.ts, src/outside.ts, src/lifetime.ts and src/quitting.ts (notifications in M8)	Window on WML, tray.mjs, waiting.mjs, lifetime.mjs and outside.test.ts, first close, menus, count and quit	-
 apps/desktop/src/shell.rs::quitting_without_a_stop_confirmation_skips_update	M4	apps/window/src/quitting.ts, only a confirmed stop after the second check returns stopped	Window on WML, quitting.test.ts and engine.test.ts, timeout and busy work	-
 apps/desktop/src/shell.rs::a_title_never_becomes_an_option_of_osascript	M8	-	-	-
 apps/desktop/src/shell.rs::the_page_hears_what_no_notification_says	M8	-	-	-
-apps/desktop/src/sound.rs	M6	-	-	-
-apps/desktop/src/sound.rs::a_player_gets_the_part_it_asks_for	M6	-	-	-
+apps/desktop/src/sound.rs	M6	apps/window/src/pictures.ts, part and servePicture	Window on WML, files.test.ts checks the speech player at pic:	-
+apps/desktop/src/sound.rs::a_player_gets_the_part_it_asks_for	M6	apps/window/test/files.test.ts	Window on WML, the speech player gets full, partial and suffix ranges and rejects invalid ranges	-
 apps/desktop/src/sounds.rs	M8	-	-	-
 apps/desktop/src/sounds.rs::master_alone_and_old_preferences_never_enable_events	M8	-	-	-
 apps/desktop/src/sounds.rs::mute_is_saved_without_changing_the_visible_notice_or_buttons	M8	-	-	-
@@ -386,20 +386,20 @@ ui/test/click-groups.mjs	M16	-	-	-
 ui/test/detached-save.mjs	M7	-	-	-
 ui/test/edge.mjs	M16	-	-	-
 ui/test/first-size.mjs	M1	Same check on the shared interface with both bridges	Window on WML, npm --prefix ui test	-
-ui/test/frame.mjs	M6	-	-	-
-ui/test/frame-scripts.mjs	M6	-	-	-
+ui/test/frame.mjs	M6	ui/test/frame.mjs stays with the shared interface, ui/test/e2e/drag.mjs checks the native title bar	Local Linux, frame.mjs in the demo, including files and links. Window on WML, drag.mjs	-
+ui/test/frame-scripts.mjs	M6	ui/test/frame-scripts.mjs with apps/window/src/preload.ts	Window on WML, the platform sandbox flag and the preload on the main page, the error page and subframes	-
 ui/test/idle.mjs	M16	-	-	-
-ui/test/mac-browser.mjs	M5	ui/test/mac-browser.mjs and apps/window/test/bridge.test.ts	Window on WML, the picture handler, folder choice, editor id and link errors. Frames and the browser follow in M6 and M10	-
+ui/test/mac-browser.mjs	M5	ui/test/mac-browser.mjs and apps/window/test/bridge.test.ts	Window on WML, the picture handler, folder choice, editor id, link errors, script permission and preview addresses. The browser follows in M10	-
 ui/test/mac-profile.mjs	M1	ui/test/e2e/open.mjs, profile before navigation (Dock in tray.mjs, detached in M7)	Window on macOS, two folders and a restart, Dock reopen	-
 ui/test/mac-quit.mjs	M4	ui/test/e2e/tray.mjs, lifetime.mjs and apps/window/test/quitting.test.ts	Window on Mac, actual keys, Dock Quit, cancellation and a shutdown event with a deadline	-
-ui/test/see-files.mjs	M6	-	-	-
-ui/test/see.mjs	M6	-	-	-
+ui/test/see-files.mjs	M6	ui/test/see-files.mjs uses apps/window/src/html.ts, page.ts and see/	Local Linux, see.mjs in the demo. Window on WML, the same documents and pages in files.mjs	-
+ui/test/see.mjs	M6	ui/test/see.mjs with the Electron policies and page script	Local Linux, demo click tests of zoom, PDFs, pages, playback, documents and errors. Window on WML, files.mjs	-
 ui/test/sizes.mjs	M16	-	-	-
 ui/test/startup-ready.mjs	M2	ui/test/e2e/open.mjs and apps/window/src/preload.ts	Window on WML, the composer is ready before show, the first task starts once and heavy pages stay unloaded	-
 ui/test/startup-stall.mjs	M3	ui/test/startup-stall.mjs stays with the shared interface	Local Linux demo click test holds back the history script, Window on WML checks the first send in open.mjs	-
-ui/test/unit.mjs	M6	-	-	-
-ui/test/visual-safe.mjs	M6	-	-	-
-ui/test/visuals.mjs	M6	-	-	-
+ui/test/unit.mjs	M6	ui/test/unit.mjs stays with the shared interface, ui/test/mac-browser.mjs checks the Electron addresses	Window on WML, npm --prefix ui test checks picture paths and the link to the window	-
+ui/test/visual-safe.mjs	M6	ui/test/visual-safe.mjs uses the Electron content policy	Local Linux, the demo checks large and endless content and how long the interface takes to answer	-
+ui/test/visuals.mjs	M6	ui/test/visuals.mjs uses the Electron content policy	Local Linux, demo click tests of charts, visuals, copying and broken answers. Window on WML, visuals.mjs	-
 ui/test/windows.mjs	M7	-	-	-
 ui/test/window/agent.mjs	M11	-	-	-
 ui/test/window/browser.mjs	M11	-	-	-
@@ -412,8 +412,8 @@ ui/test/e2e/asks.mjs	M8	-	-	-
 ui/test/e2e/autos.mjs	M8	-	-	-
 ui/test/e2e/basics.mjs	M1	ui/test/e2e/open.mjs, first start and the visible answer	Window on WML, open.mjs	-
 ui/test/e2e/edits.mjs	M16	-	-	-
-ui/test/e2e/files.mjs	M5	ui/test/e2e/file-actions.mjs, attachments.mjs and dialogs.mjs	Window on WML, the task picture, file actions and attachments. The other previews in files.mjs belong to M6	-
-ui/test/e2e/frames.mjs	M6	-	-	-
+ui/test/e2e/files.mjs	M5	ui/test/e2e/files.mjs, file-actions.mjs, attachments.mjs and dialogs.mjs	Window on WML, the task picture, file actions and attachments in M5. In M6 the PDF, recorded sound and film, web pages, Office documents and a picture	-
+ui/test/e2e/frames.mjs	M6	ui/test/e2e/frames.mjs, isolated	Window on WML, the visual, PDF, and a hostile page with and without internet. E2E_PLANT fails locally on Linux	-
 ui/test/e2e/lib.mjs	M1	ui/test/e2e/lib.mjs, evidence in every successful flow	Window on WML, open.mjs	-
 ui/test/e2e/mac-linux-desktop.mjs	M1	ui/test/e2e/open.mjs, bars.mjs, controls.mjs, drag.mjs crash.mjs, lifetime.mjs and tray.mjs	Window on ML for a denied folder and a crashed page, on Mac for the three buttons and double click, the application menu and Dock Quit	-
 ui/test/e2e/mac-linux-engine.mjs	M3	ui/test/e2e/mac-linux-engine.mjs uses the shared driver and the unchanged engine	Electron on local Linux and Real window systems on ML for the shell and sleep inhibitor	-
@@ -427,4 +427,4 @@ ui/test/e2e/stays.mjs	M4	ui/test/e2e/stays.mjs, shared with the old window	Windo
 ui/test/e2e/things.mjs	M10	-	-	-
 ui/test/e2e/things.test.mjs	M10	-	-	-
 ui/test/e2e/update.mjs	M15	-	-	-
-ui/test/e2e/visuals.mjs	M6	-	-	-
+ui/test/e2e/visuals.mjs	M6	ui/test/e2e/visuals.mjs in the real Electron window	Window on WML, chart bars and line, pixels of two frames and explanations for broken ones	-
