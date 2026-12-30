@@ -575,8 +575,8 @@ Function CheckDestination
           ${If} $5 <> 0
             System::Call 'version::VerQueryValueW(p r4, w "\StringFileInfo\040904b0\ProductName", *p .r6, *i .r7) i .r5'
             ${If} $5 <> 0
-            ${AndIf} $7 = 8
-              System::Call '*$6(&w8 .r8)'
+            ${AndIf} $7 = 6
+              System::Call '*$6(&w6 .r8)'
               ${If} $8 == "Jetto"
                 StrCpy $9 1
               ${EndIf}
