@@ -52,6 +52,11 @@ async function picture(t, name, zoom = 1) {
       assert.ok(Math.abs(left - (20 + 20 * i)) <= 3, 'the horizontal centre in points: ' + left)
       assert.ok(Math.abs(top - h / k / 2) <= 1, 'the vertical centre in points: ' + top + ' of ' + h / k)
     }
+    const free = await t.run((points, zoom) => points.every(([x, y]) => {
+      const el = document.elementFromPoint(x / zoom, y / zoom)
+      return el && !el.closest('button, a, input, h1, svg')
+    }), pixels, zoom)
+    assert.ok(free, name + ' has no page control under the lights')
     fact(name + ' has button centres ' + str(pixels) + ' in a ' + Math.round(h / k) + ' point bar.')
   } else {
     // Glass on Linux blurs the whole bar behind a dialog, including its symbols.
@@ -79,6 +84,33 @@ async function ready(t) {
 }
 
 export default [
+  ...(mac ? [1100, 620].map(width => [
+    'The Mac buttons keep their corner at ' + width + ' points', async t => {
+      await ready(t)
+      const look = (state, zoom) => picture(t, width + ' ' + state, zoom)
+      await look('start')
+      const side = '!!document.querySelector("aside.side")', was = await t.run(side)
+      await t.key('b', { ctrl: true })
+      await t.until(`${side} !== ${was}`, 'the sidebar changed')
+      await look('sidebar')
+      await t.key('b', { ctrl: true })
+      await t.until(`${side} === ${was}`, 'the sidebar as it was')
+      for (let i = 0; i < 2; i++) await t.key('=', { ctrl: true })
+      await t.until('Number(localStorage.getItem("zoom")) === 1.2', '120%')
+      await look('zoom', 1.2)
+      await t.key('0', { ctrl: true })
+      await t.until('Number(localStorage.getItem("zoom")) === 1', 'back at 100%')
+      await t.say('say: the answer')
+      await t.until('!!document.querySelector(".title h1")', 'the title changed')
+      await look('chat')
+      await t.key('F11')
+      await t.until('!!document.querySelector(".clock") && !document.querySelector(".lights, .lit")', 'the full screen bar')
+      await t.key('F11')
+      await t.until(`!!document.querySelector(".lights") && innerWidth === ${width}`, 'the free corner after full screen')
+      await look('after full screen')
+    }, { env: options.env, seed: ({ data }) => writeFileSync(join(data, 'window.json'), str({ x: 20, y: 60, width, height: 640, maximised: false })) },
+  ]) : []),
+
   ['The system buttons follow the theme, text and zoom', async t => {
     await ready(t)
     const base = await scale(t)
@@ -124,5 +156,23 @@ export default [
       if (!mac) assert.notDeepEqual(forced, plain, 'the buttons use the system palette')
     }
     await t.main.send('Emulation.setEmulatedMedia', { features: [] })
+    await choose(t, 'Dark')
+    const normal = await picture(t, 'Normal contrast')
+    await t.key(',', { ctrl: true })
+    await t.click('[role=tab]', 'Text and layout')
+    await t.click('[aria-label="Contrast"] button', 'High')
+    await t.until('document.documentElement.dataset.contrast === "high"', 'high contrast in Settings')
+    await t.key('Escape')
+    await t.until('!!document.querySelector(".start textarea")', 'back to the chat')
+    const high = await picture(t, 'High contrast')
+    if (!mac) assert.notDeepEqual(high, normal, 'the symbols follow the contrast chosen in Settings')
+    await t.say('say: the answer')
+    await t.until('!!document.querySelector(".title h1") && !document.querySelector(".send.stop")', 'the title in a chat')
+    const chat = await picture(t, 'Chat')
+    await t.key('p', { ctrl: true })
+    await t.until('!!document.querySelector(".panel-scrim")', 'a panel below the bar')
+    const panel = await picture(t, 'Chat with panel')
+    // The panel casts a shadow on the background. The light strokes on the dark bar stay as bright.
+    if (!mac) assert.deepEqual(panel.map(p => p[1]), chat.map(p => p[1]), 'a panel leaves the symbols uncovered')
   }, options],
 ]
