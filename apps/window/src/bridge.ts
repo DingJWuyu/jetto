@@ -14,7 +14,9 @@ function tell<K extends keyof Events>(page: WebContents, name: K, value: Events[
   if (isEvent(name) && !page.isDestroyed() && page.mainFrame.origin === origin) page.send(name, value)
 }
 
-type Handlers = { [K in keyof Calls]?: (args: Calls[K]['args']) => Calls[K]['gives'] }
+// The types describe what the interface sends. At this end the arguments are untrusted.
+type Handlers = { [K in keyof Calls]?: (args: unknown) => Calls[K]['gives'] }
+const object = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object'
 
 export function bridge(win: BrowserWindow, data: string, link: Link) {
   const page = win.webContents
@@ -26,15 +28,16 @@ export function bridge(win: BrowserWindow, data: string, link: Link) {
     startup: () => null,
     editors: () => [],
     windows: what => {
-      if (what?.do === 'list') return []
+      if (object(what) && what.do === 'list') return []
       throw unavailable
     },
     notification_sounds: args => {
-      if (args?.edit === null) return null
+      if (object(args) && args.edit === null) return null
       throw unavailable
     },
     window: what => {
-      switch (what?.do) {
+      if (!object(what)) throw unavailable
+      switch (what.do) {
         case 'close': return win.close()
         case 'minimise': return win.minimize()
         case 'maximise': return win.isMaximized() ? win.unmaximize() : win.maximize()
@@ -43,7 +46,7 @@ export function bridge(win: BrowserWindow, data: string, link: Link) {
       }
     },
     dictation: args => {
-      if (args?.what?.do !== 'state') throw unavailable
+      if (!object(args) || !object(args.what) || args.what.do !== 'state') throw unavailable
       return { can: false, settings: false, models: [], mic: false, getting: null, trouble: null }
     },
   }
@@ -55,7 +58,7 @@ export function bridge(win: BrowserWindow, data: string, link: Link) {
     if (!isCall(name)) return { no: unavailable }
     const handler = handlers[name]
     if (!handler) return { no: missing }
-    try { return { yes: handler(args as never) } }
+    try { return { yes: handler(args) } }
     catch { return { no: unavailable } }
   })
   page.ipc.on('send', (event, text: unknown) => { if (ours(page, event)) link.send(text) })

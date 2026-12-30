@@ -1,5 +1,6 @@
 // These two lists are checked against the contract at build time and on both sides of IPC at run time.
 import { at, type Calls, type Events } from '../../../ui/src/bridge.ts'
+import { maxFrame } from './frames.ts'
 
 export const origin = at.page.slice(0, -1)
 const calls = {
@@ -23,7 +24,9 @@ export const unavailable = 'This is not available in this version of Jetto.'
 // Zero is the hello. The window counts from here, leaving the last number for page.done.
 export const ours = 2 ** 50, pageAck = Number.MAX_SAFE_INTEGER
 export function fromPage(text: unknown): text is string {
-  if (typeof text !== 'string') return false
+  if (typeof text !== 'string' || text.length > maxFrame) return false
+  // At most three UTF-8 bytes per UTF-16 unit. The sandbox has TextEncoder but no Node Buffer.
+  if (text.length > maxFrame / 3 && new TextEncoder().encode(text).length > maxFrame) return false
   try {
     const { id, cmd } = JSON.parse(text)
     return Number.isSafeInteger(id) && id > 0 && id < ours && typeof cmd === 'string' && cmd !== 'hello' && cmd !== 'page.done'
