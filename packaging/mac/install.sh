@@ -149,10 +149,11 @@ main() {
     ditto "$tmp/unpacked/$APP" "$staged"
 
     # The quarantine flag only exists when the archive came from a browser or another app that
-    # sets it. Remove it from this copy only, never from other apps.
+    # sets it. Remove it from this copy only, never from other apps. A framework holds links, and
+    # without -s the mark of a link stays while that of its target is removed twice, which fails.
     flagged="$(find "$staged" -xattrname com.apple.quarantine | wc -l | tr -d ' ')"
     if [ "$flagged" != "0" ]; then
-        find "$staged" -xattrname com.apple.quarantine -exec xattr -d com.apple.quarantine {} +
+        find "$staged" -xattrname com.apple.quarantine -exec xattr -d -s com.apple.quarantine {} +
         say "removed the quarantine flag from the installed app ($flagged files)"
     else
         say "no quarantine flag to remove"

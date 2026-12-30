@@ -1,5 +1,35 @@
 # A local macOS app for testing
 
+## Build the Electron downloads
+
+Use a Mac of the target architecture with the workspace toolchains. Build the interface before Rust as in the [workspace instructions](../../AGENTS.md). These commands use a new output directory and the checks in [Window packages](../../.github/workflows/window-packages.yml).
+
+```sh
+export MACOSX_DEPLOYMENT_TARGET=13.3
+npm --prefix ui ci
+npm --prefix apps/window ci
+npm --prefix ui run build
+node apps/window/node_modules/electron/install.js
+cargo build --locked --release -j 4 -p engine
+node packaging/speech.mjs build
+cargo fetch --locked --target "$(rustc -vV | awk '/^host:/ {print $2}')"
+node apps/window/build.ts --unsigned
+cp target/release/jetto-dictation target/window/
+mkdir -p target/mac/window/downloads
+app=target/mac/window/Jetto.app
+for action in build check; do
+  node packaging/mac/bundle.mjs "$action" --electron --reviewed --applications --with target/window --out "$app" || exit 1
+done
+node packaging/mac/oldest.mjs "$app"
+bash packaging/mac/package.sh "$app" "$(node -p process.arch)" target/mac/window/downloads
+```
+
+The window build prepares the helpers and sets the switches in Electron's framework. The packager adds the speech program, icon and licence texts. The check compares the app with the pinned distribution and the prepared inputs before signing. Only the launcher may load the bundled Electron framework. The minimum system is macOS 13.3.
+
+`package.sh` calls `sign.sh` unless given `--signed`. The workflow signs first so it can open the app before compression. It checks the signatures and relative links in both downloads. `installed.mjs` copies the app out of the mounted image and runs `install.sh` with `JETTO_FROM` for the archive. Only a separate test build has a debugging port. Run `node --test packaging/mac/test*.mjs` on Linux or Mac for the checks with stand-ins.
+
+## The local Tauri app
+
 This tool assembles an unsigned `Jetto.app` from two existing Mac executables. It uses Node 24.11 or later and the standard library. It does not run either program, download packages, sign code or publish a release.
 
 ## Assemble and inspect

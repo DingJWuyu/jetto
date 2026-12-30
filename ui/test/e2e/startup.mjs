@@ -15,6 +15,10 @@ async function settings(t, on) {
   await t.key(',', { ctrl: true })
   await t.click('button.nav', 'General')
   await t.until('!!document.querySelector(".set-general")', 'General in Settings')
+  if (process.env.E2E_INSTALLED === '1') {
+    await t.until('!!document.querySelector(".set-version [role=status]")', 'the update status in Settings')
+    assert.doesNotMatch(await t.run('document.querySelector(".set-version [role=status]").innerText'), /wasn[’']t installed/)
+  }
   assert.equal(await t.run('window.jetto.call("startup")'), on)
   await checked(t, on)
 }

@@ -176,9 +176,9 @@ apps/desktop/src/old_engine.rs::an_automation_that_starts_soon_finds_the_engine_
 apps/desktop/src/old_engine.rs::the_same_a_newer_and_an_unknown_one_are_left_alone	M3	apps/window/test/old-engine.test.ts	Window on WML, the same, newer and unknown versions	-
 apps/desktop/src/old_engine.rs::without_an_engine_there_is_nothing_to_ask	M3	apps/window/test/old-engine.test.ts	Window on WML, no running engine	-
 apps/desktop/src/old_engine.rs::the_version_of_this_window_can_be_compared	M3	apps/window/test/old-engine.test.ts	Window on WML, the packaged version	-
-apps/desktop/src/older_mac.rs	M12	-	-	-
-apps/desktop/src/older_mac.rs::an_older_macos_asks_once_for_each_version_of_jetto	M12	-	-	-
-apps/desktop/src/older_mac.rs::another_version_counts_only_in_a_test	M12	-	-	-
+apps/desktop/src/older_mac.rs	M12	-	-	macOS checks LSMinimumSystemVersion 13.3 before starting Jetto. See U8 and packaging/mac/test.mjs.
+apps/desktop/src/older_mac.rs::an_older_macos_asks_once_for_each_version_of_jetto	M12	-	-	macOS owns the message, so Jetto has no per-version warning to remember.
+apps/desktop/src/older_mac.rs::another_version_counts_only_in_a_test	M12	-	-	The minimum is in Info.plist. The old window needed a test override for its own version check.
 apps/desktop/src/quitting.rs	M4	apps/window/src/quitting.ts, Pending	Window on WML, quitting.test.ts and lifetime.mjs	-
 apps/desktop/src/quitting.rs::update_and_quit_share_one_decision	M4	apps/window/src/quitting.ts, claim and release	Window on WML, quitting.test.ts, including a late cancellation	-
 apps/desktop/src/quitting.rs::quit_blocks_reconnect_until_cancelled	M4	apps/window/src/link.ts, src/engine.ts and src/old-engine.ts	Window on WML, engine.test.ts and old-engine.test.ts, reconnect and retirement wait	-
@@ -308,10 +308,10 @@ apps/desktop/tauri.conf.json	M1	apps/window/build.ts, src/main.ts and src/page.t
 .github/workflows/checks.yml	M16	-	-	-
 .github/workflows/linux-build.yml	M13	.github/workflows/window-packages.yml, linux and linux-start	Window packages on Linux, four sizes, two builds with matching sums and five clean installations	-
 .github/workflows/linux-trial.yml	M13	.github/workflows/window-packages.yml, linux-desktop and .github/workflows/window.yml	Window packages on Ubuntu, test-installed.mjs, speech.mjs check, open.mjs and startup.mjs	-
-.github/workflows/mac-build.yml	M12	-	-	-
-.github/workflows/mac-free.yml	M12	-	-	-
-.github/workflows/mac-runner.yml	M12	-	-	-
-.github/workflows/mac-trial.yml	M12	-	-	-
+.github/workflows/mac-build.yml	M12	.github/workflows/window-packages.yml	Window packages builds and installs the image and archive on Apple silicon and Intel	-
+.github/workflows/mac-free.yml	M12	-	-	Testing each native build requires its own processor. A free Mac of another kind cannot replace it.
+.github/workflows/mac-runner.yml	M12	-	-	Window packages requests macos-26 and macos-15-intel directly to run both native builds.
+.github/workflows/mac-trial.yml	M12	.github/workflows/window.yml and window-packages.yml	Window runs the desktop flows on Mac. Window packages opens the installed app on both processors.	-
 .github/workflows/packages.yml	M12	-	-	-
 .github/workflows/real-window-system.yml	M1	.github/workflows/window.yml (more flows with their milestones)	Window on WML, open.mjs and its artifacts	-
 .github/workflows/real-window.yml	M1	.github/workflows/window.yml (more flows with their milestones)	Window on WML, open.mjs and its artifacts	-
@@ -364,18 +364,18 @@ packaging/linux/test_wayland.py	M13	-	-	The Sway tree parser and the check for w
 packaging/linux/test_wayland_guard.py	M13	-	-	The checks guard a manual VM-only Tauri trial. The Electron tests start their own private displays on disposable runners.
 packaging/linux/test_wayland_package.py	M13	-	-	The eight-file VM allowlist belongs to the Tauri staging folder. test_package.py checks the Electron tree and its required files.
 packaging/linux/test_x11.py	M13	ui/test/e2e/lifetime.mjs and startup.mjs replace the simulated X11 recovery	Window on Linux checks both quiet starts, visibility and the live engine on a private display	-
-packaging/mac/bundle.mjs	M12	-	-	-
-packaging/mac/install.sh	M12	-	-	-
-packaging/mac/licences.mjs	M12	-	-	-
-packaging/mac/macho.mjs	M12	-	-	-
-packaging/mac/manifest.mjs	M12	-	-	-
-packaging/mac/oldest.mjs	M12	-	-	-
-packaging/mac/package.sh	M12	-	-	-
-packaging/mac/runner.mjs	M12	-	-	-
-packaging/mac/test-manifest.mjs	M12	-	-	-
-packaging/mac/test-notices.mjs	M12	-	-	-
-packaging/mac/test-runner.mjs	M12	-	-	-
-packaging/mac/test.mjs	M12	-	-	-
+packaging/mac/bundle.mjs	M12	apps/window/build.ts and packaging/mac/bundle.mjs --electron	packaging/mac/test.mjs and Window packages compare files, permissions, helpers and links	-
+packaging/mac/install.sh	M12	packaging/mac/install.sh with the same options	Window packages on both Macs, installed.mjs installs with JETTO_FROM and replaces the first copy	-
+packaging/mac/licences.mjs	M12	packaging/mac/licences.mjs for the engine and speech, plus the Electron and Chromium notices	packaging/mac/test-notices.mjs and installed.mjs check the texts	-
+packaging/mac/macho.mjs	M12	packaging/mac/macho.mjs with the bundled framework for the launcher	packaging/mac/test.mjs checks the architectures, load commands and rejected dependencies	-
+packaging/mac/manifest.mjs	M12	packaging/mac/manifest.mjs	packaging/mac/test-manifest.mjs and Window packages make the unsigned list for the archive	-
+packaging/mac/oldest.mjs	M12	packaging/mac/oldest.mjs for the launcher, engine and speech	Window packages checks the system libraries and symbols against macOS 13.3 on both Macs	-
+packaging/mac/package.sh	M12	packaging/mac/sign.sh and package.sh	Window packages verifies signatures and links before packing, in the unpacked archive and on the image	-
+packaging/mac/runner.mjs	M12	-	-	Both native runners are required. The selector remains for the old workflows.
+packaging/mac/test-manifest.mjs	M12	packaging/mac/test-manifest.mjs	Window packages runs the existing archive and manifest tests on both Macs	-
+packaging/mac/test-notices.mjs	M12	packaging/mac/test-notices.mjs	Window packages checks dependency graphs for both windows on Mac	-
+packaging/mac/test-runner.mjs	M12	-	-	The tests remain for the Tauri runner selector. The Electron builds use fixed native runners.
+packaging/mac/test.mjs	M12	packaging/mac/test.mjs	Window packages checks both bundle layouts, the minimum system, permissions, icon and framework links	-
 ui/public/stopped.html	M3	ui/public/stopped.html served by apps/window/src/page.ts without scripts or the bridge	Window on WML, crash.mjs, crash.test.ts and bridge.test.ts	-
 ui/src/link.ts	M1	electron() alongside tauri(), with window commands, events, clock and icon	Window on WML, open.mjs, controls.mjs, keys.mjs and icon.mjs	-
 ui/vite.config.ts	M16	-	-	-

@@ -677,6 +677,10 @@ Portable copies on a system that blocks user namespaces need the permission ques
 
 On CachyOS, sending SIGTERM after Chromium created local storage but before the first window appeared left Jetto running 15 seconds later. The sandbox test now checks that the installed window is visible before it inspects the renderer and asks the window to end. Handling a signal that early in startup remains open.
 
+### The Electron downloads for Mac, 30 December 2026
+
+A Mac older than 13.3 still has to show the system message. The tests read the minimum in the installed app and check our three programs. They rely on Electron for the rest of its framework. The hosted Macs have developer tools. A Mac that has never seen Jetto, Gatekeeper after a browser download, and a real sign-out and sign-in still need trials. The downloads have ad hoc signatures and no notarization.
+
 ### The unpacked Electron window, 30 December 2026
 
 The Window workflow uses a fresh folder and the pretend agent on Windows, macOS and Linux. The test archive alone opens a DevTools port. The tests check the startup error and exit status through `JETTO_POS`. On Xvfb the ordinary Linux program kept its debugging port closed and showed native dialogs for a read-only folder, a blocked profile, a link with a non-UTF-8 name and an engine that refused the data. The file system on the Mac runner refused to create a link with a non-UTF-8 name, so only Linux ran that test. The native dialogs on Windows and macOS, Windows account permissions beyond a blocked or read-only lock file, and recovery after a failed update remain untested.

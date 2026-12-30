@@ -46,6 +46,12 @@ At M3 on a private Xvfb display, five starts each in turn gave Electron 375 ms a
 
 At M4a five starts each in turn on a private Xvfb display with Openbox and stalonetray gave medians of 369.62 MB for Electron and 263.73 MB for Tauri, a ratio of 1.40. Both had a 1280 by 860 window and a new home and data folder for every start. The sum of PSS included the engine and helpers ten seconds after a character appeared. The Tauri reading also changed substantially from M3, so the difference between runs cannot tell us the cost of the tray.
 
+### The Electron downloads for Mac
+
+`apps/window/build.ts` gives the app and its four helpers their Jetto names before it sets the Electron switches. [The Mac builder](../packaging/mac/README.md) adds speech and notices, checks the files against the inputs, then signs the libraries, programs and bundles from the inside out. A copy that resolves the framework's relative links changes the bundle. The tests compare the links again after unpacking the archive and mounting the image.
+
+The launcher uses the bundled Electron framework. The engine and speech program still have to use system libraries alone. The three programs must run on macOS 13.3. That minimum in `Info.plist` lets macOS tell the user when their system is older, before Jetto starts.
+
 ## Desktop platform checks
 
 Linux account folders use device and inode identity when both exist. An absolute Linux path keeps its trailing spaces. Migration checks the expected file and folder types for accounts, recovery and automations. **Finding programs there** (`crates/computer/src/login.rs`): from the Dock or a menu PATH is short, so the engine asks the user's shell once for its PATH (`computer::begin`), and again when its settings changed (`computer::refresh` looks at their times). Nobody waits but `computer::settle`, 5 seconds at most, and `agents::ready` before an agent is looked for or started. The PATH of our own process never changes: `computer::folders` gives the merged one, and `computer::equip` gives it to every program we start, so a new place that starts programs has to call that. The order is that of the shell, unless a terminal started Jetto. `keep_out` holds for all that is added. The manual packaging trials live in packaging/mac and packaging/linux.
