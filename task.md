@@ -48,13 +48,13 @@ The order is the order of the pull requests. Putting packages together (M12, M13
 - **Evidence:** eight flows in the real window and the unit tests on windows-2025, macos-26 and ubuntu-24.04, [run 52741570368](https://github.com/DingJWuyu/jetto/actions/runs/52741570368) for `7d137417`. The rows name their tests. A first look at the numbers on the owner's Linux computer, five starts each in turn, without a graphics card (Xvfb): ready to type after 553 ms (Tauri 710 ms), 395 MB at rest (Tauri 282 MB, so 1.40 times; the limit is 1.5). The processor at rest is over 0.5 % of a core in both versions there.
 - **Review:** Round 1, `gpt-6.3-astra` high, sent it back: a dead connection when the engine ends during the start, a window that ends without a word when Chromium's profile can't be used, a link with a name that isn't UTF-8. All three were shown, then repaired with tests that failed before. A blank first frame went to M2. Round 2 confirmed the repairs and found one more way to a folder with such a name, through a link. The orchestrator didn't take it for a blocker (it needs a folder whose name isn't text), closed it with one condition and a test, and called no third round.
 
-### [ ] M2. The window behaves like Jetto's
+### [x] M2. The window behaves like Jetto's
 
 - **Goal:** Place, size, title bar, zoom, full screen, keys, icon, colours and times are as before on each system.
 - **Rows:** S2, S11, W1 to W10 (W8 without the tray).
 - **Depends on:** M1.
-- **Evidence:**
-- **Review:**
+- **Evidence:** 29 flows in the real window on windows-2025, 31 on macos-15-intel, 30 on ubuntu-24.04 with X11 and 2 with Wayland, [run 52792449063](https://github.com/DingJWuyu/jetto/actions/runs/52792449063) for `439c0321`. The title bars stand beside those of the old window, in light and dark, at 100 % and 130 %, and look the same except for the three buttons that Windows draws itself. Five starts each in turn on the owner's Linux computer: ready to type after 393 to 402 ms (M1 635 to 659 ms), 395 to 401 MB at rest (M1 374 to 378 MB in the same turns), so 1.43 times Tauri at most.
+- **Review:** Three rounds, the most there are. Round 1, `gpt-6.3-astra` high: with a scale that isn't whole the window moved a little at every start, and the name of a chat didn't drag the window. Round 2, the same model afresh: with such a scale dragging the name made the window grow, and a quick drag did nothing. Round 3, `gpt-6.3-astra` and `claude-opus-5-6`, both high and apart from each other: Search's Clear lay under Windows' Minimise in a low window, a dark desktop that only the portal knows was shown light, a still press on the name moved the window, "Match system" without a portal needed a new start (astra), and full screen on Windows had no buttons (Opus). All were shown, then repaired with tests in the real window. One wasn't taken over: after the release the window follows the pointer for a few more pixels. Only a pointer that jumps shows it, and coordinates of the page would be wrong on Windows while the window moves. The repairs of round 3 (`ebfc961a`, `439c0321`) weren't reviewed again.
 
 ### [ ] M3. The engine and the page may fall over
 
@@ -64,11 +64,19 @@ The order is the order of the pull requests. Putting packages together (M12, M13
 - **Evidence:**
 - **Review:**
 
-### [ ] M4. It stays, and it comes back
+### [ ] M4a. It stays
 
-- **Goal:** Closing, quitting, signing out, a second start and the start at sign-in work as before, with the tray, the Dock and the menus of a Mac.
-- **Rows:** S3, S5, S8, S9, S10, O6, O7 (without chats in windows), O8, W8 (tray).
+- **Goal:** Closing hides the window and agents go on. It comes back from the tray, the Dock and by a second start. Quitting and signing out ask when agents work, once at a time, and lose no draft. A Mac has its menus.
+- **Rows:** S3, S8, S9, S10, O7 (without chats in windows), O8.
 - **Depends on:** M2, M3.
+- **Evidence:**
+- **Review:**
+
+### [ ] M4b. It comes back by itself
+
+- **Goal:** The start at sign-in works as before, and the tray and the Dock show how many tasks wait, in the user's colour.
+- **Rows:** S5, O6, W8 (tray).
+- **Depends on:** M4a.
 - **Evidence:**
 - **Review:**
 
@@ -76,7 +84,7 @@ The order is the order of the pull requests. Putting packages together (M12, M13
 
 - **Goal:** Picking, dropping, pasting, showing, opening and saving files, and links.
 - **Rows:** F1 to F9.
-- **Depends on:** M4.
+- **Depends on:** M4b.
 - **Evidence:**
 - **Review:**
 
@@ -92,15 +100,23 @@ The order is the order of the pull requests. Putting packages together (M12, M13
 
 - **Goal:** They open, come back, close with their draft kept, and have no right that isn't theirs.
 - **Rows:** C6 (without its browser page), C7, C8, C10 (their windows), O7 (their entries), X2 (without updates).
-- **Depends on:** M4, M6.
+- **Depends on:** M4b, M6.
 - **Evidence:**
 - **Review:**
 
-### [ ] M8. News
+### [ ] M8a. What there is to tell
 
-- **Goal:** Notifications with their buttons and sounds, once each, and nothing after a no.
-- **Rows:** O1 to O5, O9.
+- **Goal:** Which news there is, once each, with its words, buttons and sound, a yes or no that answers only its own question, and the message in the page while the user looks at Jetto.
+- **Rows:** O1 (what is told), O2 (the rule for Allow and the answer), O3, O4, O5 (the choices and the sound in the window).
 - **Depends on:** M7.
+- **Evidence:**
+- **Review:**
+
+### [ ] M8b. The system shows it
+
+- **Goal:** Windows, macOS and Linux show it with its buttons and take it back. Nothing shows after a no.
+- **Rows:** O1 and O2 on each system, O5 in a notification, O9, and the notification "Jetto is still here" of the first close (S3).
+- **Depends on:** M8a.
 - **Evidence:**
 - **Review:**
 
@@ -192,6 +208,14 @@ What was decided during the build, by the orchestrator. The design wins over thi
 | 9 | Old data and an update are two different things to show. M3 opens a folder of the Tauri version (without its drafts, as intent.md says). M15 goes from Electron to Electron, with drafts and looks | The old flow for updates: it needs published releases, and Jetto has none |
 | 10 | Tests move over with the part they test | All of them in M16: then half the suite would still test the old window until the end |
 | 11 | A review and the next milestone run side by side, each in its own checkout. What the review finds is repaired on the branch it belongs to and merged upwards | Waiting for each other: most of the time of M1 after its first version went into waiting, above all for a Mac of GitHub |
+| 12 | On GitHub's Intel Mac the tests of the interface check their results but not their time limits. Windows, Linux and Mac with Apple silicon keep the limits | Making search and the colours of code faster for that one machine, as M2 had begun: the interface isn't part of this move, and such a change needs a review of its own. It was taken back. Waiting for macos-26 each time: 10 to 15 minutes, and often no machine |
+| 13 | A builder hands in after two hours at the latest, with a list of what is open. Speed and memory are measured against the limits of intent.md and made better in M16 only | Working on until nothing can be improved: M2 took three hours, and one of them went into measuring under the limit and into time limits of old tests |
+| 14 | `title_bar` of the bridge also carries the chosen theme. **Adds to the design**: the window needs it to open in the right colour when Jetto and the system disagree | Asking the page: it is there only after the first frame |
+| 15 | M4 is cut in two, so there are 19 pull requests. It covers about 3,000 lines of the old window, and one half works without the other. The lines of the ledger keep the name M4 | One milestone of three hours, as M2 was |
+| 16 | The bridge gets `drag` in `window`. **Adds to the design**: a double click on the name of a chat edits it, so the system can't have that press, and without `drag` the name would no longer move the window as it did. It doesn't snap to an edge and can't work under Wayland | Giving the name to the system: then its double click enlarges the window. Leaving it out: the name is the largest thing in the title of a chat |
+| 17 | When the engine can't start, the first start ends with the reason at once. A window that is already open goes on trying, as the old one does | Waiting 20 seconds at the first start too, as the old window does, with nothing to see |
+| 18 | M8 is cut in two as well, so there are 20 pull requests. Its lines of the ledger keep the name M8. On Linux the window speaks to the notification service itself, in TypeScript, as the old one did in Rust: Electron's own notifications there can't be silent and don't escape what a stranger wrote | One milestone of three hours. Electron's notifications on Linux: a title from GitHub with markup in it would be shown as markup |
+| 19 | In full screen on Windows the page draws its three buttons, as before, because Windows shows none there. Maximise then leads back to the window | Leaving the corner empty: then only the keyboard leaves full screen |
 
 ## Open problems
 

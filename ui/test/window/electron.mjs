@@ -25,6 +25,7 @@ export async function withElectron(web, use, env, seed, { programs, lost }) {
   select(programs)
   const top = mkdtempSync(join(realpathSync.native(mac ? '/tmp' : tmpdir()), 'jetto-e-'))
   const data = join(top, 'data'), home = join(top, 'home'), log = join(top, 'test.log')
+  const duplicate = join(top, 'second.log')
   const portFile = join(data, 'webview/chromium/DevToolsActivePort')
   const heard = [], server = createServer((request, response) => {
     const url = new URL(request.url, 'http://localhost')
@@ -42,16 +43,17 @@ export async function withElectron(web, use, env, seed, { programs, lost }) {
   let child, all, port
   const pages = async () => (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).filter(t => t.type === 'page')
   const stop = () => {
-    child?.kill()
+    child?.kill('SIGKILL')
     // Only engines that this test launched count. A pre-existing window or agent is none of ours.
     if (engines().length) {
       const result = spawnSync(engine, ['--stop'], { env: all, windowsHide: true, stdio: 'ignore', timeout: 25_000 })
       if (result.status !== 0) for (const pid of engines()) try { process.kill(pid, 'SIGKILL') } catch { /* It ended meanwhile. */ }
     }
   }
-  async function begin() {
+  async function begin(args = []) {
     rmSync(portFile, { force: true })
-    child = spawn(program, ['--fake'], { env: all, windowsHide: true, stdio: 'ignore' })
+    // On Windows STARTF_USESHOWWINDOW with SW_HIDE also hides the first GUI window.
+    child = spawn(program, ['--fake', ...args], { env: all, windowsHide: !hosted || !!all.JETTO_POS, stdio: 'ignore' })
     let error
     child.once('error', e => { error = e })
     for (const t = Date.now(); ; await sleep(25)) {
@@ -88,6 +90,7 @@ export async function withElectron(web, use, env, seed, { programs, lost }) {
       top, data, logs, main, outside, engines, started, heard, at: `http://127.0.0.1:${server.address().port}`,
       get bin() { return bin },
       get pid() { return child.pid },
+      get exitCode() { return child.exitCode },
       shot: file => w.main.shot(file), page: ok => cdp(port, ok), pages: async () => (await pages()).length,
       screen: file => {
         if (!hosted || windows) throw new Error('A desktop picture needs a disposable Mac or Linux runner.')
@@ -100,25 +103,29 @@ export async function withElectron(web, use, env, seed, { programs, lost }) {
         execFileSync('python', ['-I', '-c', 'import psutil, sys\np = psutil.Process(int(sys.argv[1]))\np.suspend() if sys.argv[2] == "suspend" else p.resume()', String(pid), how], { windowsHide: true })
       },
       // As with the old driver, again() ends the window abruptly. A normal close lets Chromium flush its store.
-      again: async ({ close = false, folder } = {}) => {
+      again: async ({ close = false, folder, before, args } = {}) => {
         if (child.exitCode === null && !child.signalCode) {
           const exit = once(child, 'exit', { signal: AbortSignal.timeout(15_000) })
-          if (close) void w.main.send('Page.close').catch(() => {}) // The connection can end before the answer.
+          // Page.close bypasses the window's close event, including saving its size.
+          if (close) void w.main.run('window.jetto.call("window", { do: "close" })').catch(() => {})
           else child.kill('SIGKILL')
-          const [code] = await exit
-          if (close && code !== 0) throw new Error('The window did not close normally')
+          const [code, signal] = await exit
+          if (close && code !== 0) throw new Error(`The window did not close normally (${signal ?? code})`)
         }
         const errors = await w.main.wrong()
         w.main.close()
         if (folder) { stop(); select(folder) }
-        w.main = await begin()
+        await before?.()
+        w.main = await begin(args)
         w.main.errors.unshift(...errors)
         return w.main
       },
       swap: folder => w.again({ close: true, folder }),
       // A second start that should finish without opening a window.
+      second: () => read(duplicate),
       tryStart: (folder = data) => {
-        const result = spawnSync(program, ['--fake'], { env: { ...all, JETTO_DATA: folder }, windowsHide: true, timeout: 20_000, stdio: 'ignore' })
+        const env = { ...all, JETTO_DATA: folder, JETTO_TEST_LOG: folder === data ? duplicate : log }
+        const result = spawnSync(program, ['--fake'], { env, windowsHide: true, timeout: 20_000, stdio: 'ignore' })
         if (result.error) throw result.error
         return result.status
       },

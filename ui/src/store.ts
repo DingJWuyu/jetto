@@ -361,11 +361,13 @@ let planned = false
 /// Drawn with the other changes of this frame.
 export const soon = (s: Signal) => void touched.add(s)
 /// All changes of one frame are drawn together.
-function plan() {
+function plan(first = false) {
   if (planned) return
   planned = true
   const flush = () => { planned = false; const s = [...touched]; touched.clear(); for (const x of s) x.fire() }
-  if (document.hidden) setTimeout(flush, 300); else requestAnimationFrame(flush)
+  // On Wayland the first animation frame may wait for the window to show, which waits for this snapshot.
+  if (first) queueMicrotask(flush)
+  else if (document.hidden) setTimeout(flush, 300); else requestAnimationFrame(flush)
 }
 
 /// Everything in memory of a chat that is gone. What you read of it and which messages came back stays written down: a project that
@@ -435,6 +437,7 @@ export function receive(p: Push) {
   } else if (p.t === 'changes') { for (const c of p.changes) change(c); plan() }
   else if (p.t === 'snapshot') {
     // Also after the engine started again. Then every chat is read again.
+    const first = !world.ready
     fill(p.snapshot); world.ready = true; writing.clear(); suggested.clear()
     const said = p.snapshot.skills ?? []; skills = [...said, ...keep.get<SkillList[]>('skills', []).filter(notOf(said))]; if (said[0]) keep.set('skills', skills.slice(0, 30)); allowed.list = p.snapshot.allowed ?? []; touched.add(sAllowed); caps.list = p.snapshot.caps ?? []; touched.add(sCaps)
     autos.clear(); for (const a of p.snapshot.autos ?? []) autos.set(a.id, a)
@@ -444,7 +447,7 @@ export function receive(p: Push) {
     for (const [id, c] of chats) if (world.tasks.get(c.task)?.chat === id) c.again(); else chats.delete(id)
     for (const c of subChats.values()) c.again()
     touched.add(sWorld); touched.add(sAny); for (const s of sTasks.values()) touched.add(s)
-    plan(); remember()
+    plan(first); remember()
   }
   if (p.t === 'changes') remember()
 }

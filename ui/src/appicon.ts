@@ -2,8 +2,8 @@ import { mark } from './kit/icons'
 import { palette, sSettings, type Settings, settings } from './theme'
 import { withShell } from './store'
 
-/// The icon of Jetto in Windows, in your colour. Windows needs pixels, so it's drawn here in every size and given to
-/// the window (icon.rs), which picks the set that fits the taskbar. Your own logo stays inside the app.
+/// The icon of Jetto in your colour. The window picks the set that fits the taskbar.
+/// Your own logo stays inside the app.
 export const iconSizes = [16, 20, 24, 32, 48, 64, 256]
 type Ground = 'white' | 'dark' | 'none'
 /// What stands behind the disc on a dark and on a light taskbar.
@@ -14,7 +14,8 @@ export const groundOn = (bar: 'dark' | 'light', choice: Settings['icon']): Groun
 export function draw(c: OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D, z: number, accent: Settings['accent'], ground: Ground) {
   const p = palette(accent), small = z <= 24, s = ground === 'none' ? 1 : small ? 0.86 : 0.78, unit = z / 20
   c.clearRect(0, 0, z, z)
-  const disc = new OffscreenCanvas(z, z), d = disc.getContext('2d')!
+  // The pictures go straight to memory. Release each bitmap as soon as its pixels are copied.
+  const disc = new OffscreenCanvas(z, z), d = disc.getContext('2d', { willReadFrequently: true })!
   d.setTransform(unit * s, 0, 0, unit * s, (z - z * s) / 2, (z - z * s) / 2)
   const g = d.createRadialGradient(15, 3.5, 0, 15, 3.5, 17.5)
   g.addColorStop(0, p['logo-0']); g.addColorStop(0.28, p['logo-1']); g.addColorStop(0.62, p['logo-2']); g.addColorStop(1, p['logo-3'])
@@ -28,6 +29,7 @@ export function draw(c: OffscreenCanvasRenderingContext2D | CanvasRenderingConte
     c.fillStyle = b; c.beginPath(); c.roundRect(edge, edge, z - 2 * edge, z - 2 * edge, 4.4 * unit); c.fill()
   }
   c.drawImage(disc, 0, 0)
+  disc.width = 0
 }
 
 /// All sizes for a dark taskbar, and then all of them for a light one.
@@ -39,6 +41,7 @@ export function pixels(s: Pick<Settings, 'accent' | 'icon'>): Uint8Array {
     draw(c, z, s.accent, groundOn(bar, s.icon))
     const { data } = c.getImageData(0, 0, z, z)
     out.set(data, at); at += data.length
+    c.canvas.width = 0
   }
   return out
 }

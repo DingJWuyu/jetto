@@ -12,7 +12,7 @@ import { Planet, SendButton } from './kit/planet'
 import { mic } from './mic'
 import { icons as modeIcons } from './mode'
 import { shownName } from './shown'
-import { piece } from './part'
+import { piece, useThere } from './part'
 import { agentTells } from './paysay'
 import { own as starts } from './starts'
 import { agentName, agentPrefs, drop, elsewhere, isEarly, keep, modelOf, modelShort, shell, Signal, startEffort, useSignal, useWorld, world } from './store'
@@ -226,6 +226,8 @@ function StartForm({ reset }: { reset: () => void }) {
   }
   // Only before bringing chats over. At the first start itself the box has the one control, and a line under it says what it means.
   const mode = first && <FirstMode value={now.setting} set={(setting) => change({ setting })} />
+  // React can hold back a suspended welcome for 300 ms. As soon as its file arrives it can ask about imports.
+  if (!useThere(hi ? Welcome : null)) return null
   if (hi) return <Welcome mode={mode} setting={now.setting} done={(id) => { keep.set('greeted', true); setGreet(false); if (id) setPid(id); setTimeout(() => act.focus?.()) }} />
   // Already the chat it becomes: your message where it stays, at the top, and the box and its working line where they will be.
   // So nothing moves when the task is there and the real chat takes over.

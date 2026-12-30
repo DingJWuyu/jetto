@@ -1,6 +1,7 @@
 // Search: any order of words, accents, typos, and fast enough to keep up with typing. Run with `node test/find.mjs`.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { checkTime } from './timing.mjs'
 import { createServer } from 'vite'
 
 // The screens ask the browser for a few things while they load. Here every answer is the same empty thing.
@@ -49,5 +50,5 @@ test('5,000 tasks in under 5 ms', (t) => {
     all.sort((x, y) => x - y); best = all[12]; times.push([q, best])
   }
   t.diagnostic(`first time ${cold.toFixed(1)} ms, then ${times.map(([q, x]) => `${q} ${x.toFixed(2)}`).join(', ')}`)
-  for (const [q, x] of times) assert.ok(x < 5, `"${q}" took ${x.toFixed(1)} ms`)
+  for (const [q, x] of times) checkTime(x < 5, `"${q}" took ${x.toFixed(1)} ms`)
 })

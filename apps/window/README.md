@@ -16,12 +16,18 @@ The last command checks the types, builds the interface and release engine and p
 
 Electron is pinned. TypeScript checks both ends of the contract. esbuild makes one script for the main process and one for the sandboxed preload, which can only require Electron. `@electron/asar` puts them and the built interface into `app.asar`. `@electron/fuses` makes Electron load that archive, turns off running as Node, Node options and the inspector, and drops the extra privileges of file URLs. The window loads no npm modules at run time.
 
+## The desktop
+
+Both programs read and write `window.json` and `appicon.bin` in the data folder. The corner is in physical pixels and the size in unscaled units. On Wayland the compositor chooses the corner. In `webview/chromium`, `Jetto.theme` keeps the choice for the first frame and Windows also has a copy of the current taskbar set in `Jetto.ico`. The page keeps zoom and text size in its own store.
+
+On Windows the system draws the three buttons. On a Mac the window places the red, yellow and green buttons, and supplies the Edit menu for text fields. On Linux the page draws the buttons. The desktop moves the window on all three systems. The page keeps control of a press while a menu is waiting for an outside click.
+
 ## Check a change
 
 ```
 npm --prefix apps/window run check
 npm --prefix apps/window test
-node apps/window/ledger.ts 1
+node apps/window/ledger.ts 2
 npm --prefix apps/window run pack -- --test
 node ui/test/e2e/run.mjs target/window-test --electron --only open
 ```

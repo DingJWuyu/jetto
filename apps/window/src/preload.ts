@@ -1,18 +1,28 @@
 // This is the whole surface of the isolated world. No IPC object or Electron event crosses it.
 import { contextBridge, ipcRenderer } from 'electron'
 import type { Answer, Bridge, Calls, Events } from '../../../ui/src/bridge.ts'
+import { beforeDrawing } from './bar.ts'
 import { fromPage, isCall, isEvent, origin, unavailable } from './contract.ts'
 
+declare const TEST_BUILD: boolean
+
 // Chromium's first paint can be just the background. The interface then draws the bar while the engine
-// answers, and an empty body while the first screen loads. Wait for that screen, including a backup or error.
+// answers, an empty body while loading and an empty welcome while looking for chats to import.
+// Wait for the first actual screen, including a backup, the import progress message or an error.
 function firstScreen() {
   const watch = new MutationObserver(check)
   function check() {
     const app = document.querySelector('#root > .app')
-    if (!app?.firstElementChild || app.querySelector(':scope > main > .body:empty')) return
+    if (!app?.firstElementChild || app.querySelector(':scope > main > .body:empty, .hello:empty')) return
     if (app.classList.contains('first-app') && !app.querySelector('[data-backup], [role=alert]')) return
     watch.disconnect()
-    ipcRenderer.send('screen')
+    let composer
+    if (TEST_BUILD) {
+      const box = app.querySelector<HTMLTextAreaElement>('.start .box textarea')
+      if (box?.checkVisibility() && !box.disabled && !box.readOnly) composer = Math.round(performance.now())
+    }
+    // Chromium includes the invisible Windows resize border in the corner it reports to the page.
+    ipcRenderer.send('screen', composer, process.platform === 'win32' ? { x: screenX, y: screenY } : undefined)
   }
   watch.observe(document, { childList: true, subtree: true })
   check()
@@ -21,7 +31,10 @@ function firstScreen() {
 function expose() {
   firstScreen()
   let full = false
-  ipcRenderer.on('full_screen', (_, value: boolean) => { full = value })
+  ipcRenderer.on('full_screen', (_, value: boolean) => {
+    full = value
+    document.documentElement.toggleAttribute('data-full', full)
+  })
   const bridge: Bridge = {
     can: { browser: false, scripts: false },
     async call<K extends keyof Calls>(name: K, ...args: Calls[K]['args'] extends void ? [] : [Calls[K]['args']]) {
@@ -43,6 +56,7 @@ function expose() {
     },
     drop() { throw new Error(unavailable) },
   }
+  beforeDrawing(bridge)
   contextBridge.exposeInMainWorld('jetto', bridge)
 }
 

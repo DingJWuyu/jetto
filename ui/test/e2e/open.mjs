@@ -5,7 +5,7 @@ import { open } from '../../../apps/window/src/engine.ts'
 import { frame } from '../../../apps/window/src/frames.ts'
 import { engineLives, windowLock } from '../../../apps/window/src/locks.ts'
 import { withWindow } from '../window/kit.mjs'
-import { assert, helpers, str, windows } from './lib.mjs'
+import { assert, fact, helpers, str, windows } from './lib.mjs'
 
 const box = 'textarea[aria-label="New chat"]'
 const ready = async (t, openings = 1) => {
@@ -44,6 +44,18 @@ export default [
     assert.doesNotMatch(t.w.outside(), /doesn't answer|backup/i)
     await t.shot('Ready to type')
     await answer(t, 'snowdrops')
+    await t.until('document.documentElement.hasAttribute("data-parts") && !!document.querySelector(".chat .box textarea")', 'all screens and the follow-up box')
+    const launch = t.w.outside()
+    assert.match(launch, /Read task-title\./, 'the task title loads separately')
+    const readyAt = /Composer ready at (\d+) ms\./.exec(launch)
+    assert.ok(readyAt && Number(readyAt[1]) > 0, launch)
+    for (const part of ['overview', 'pulls', 'issues']) {
+      assert.ok(launch.indexOf('Read ' + part + '.') > readyAt.index, part + ' waits for a usable composer: ' + launch)
+    }
+    assert.equal(launch.match(/^Start a task\.$/gm)?.length, 1, 'just one task.start over the bridge')
+    assert.equal(t.events().filter(e => e.type === 'message.user').length, 1, 'one message reached the engine')
+    assert.equal(t.events().filter(e => e.type === 'message.agent').length, 1, 'one answer')
+    fact('The renderer had a usable composer after ' + readyAt[1] + ' ms. Optional screens came later.')
     assert.equal(t.w.engines().length, 1)
     assert.equal(t.w.started().length, 1)
   }],
@@ -53,9 +65,9 @@ export default [
     const [first] = t.w.engines()
     assert.ok(first)
     await t.run(() => localStorage.setItem('restart', 'first'))
-    const before = t.w.outside()
+    // The first window can still be drawing the icon and reading files in the background.
     assert.equal(t.w.tryStart(), 0, 'a simultaneous second window ends')
-    assert.equal(t.w.outside(), before, 'a second start stays quiet')
+    assert.equal(t.w.second(), '', 'a second start stays quiet')
     assert.equal(await t.w.pages(), 1)
     // The engine already holds its lock, but a starting window may have to wait for its address.
     const address = join(t.data, 'engine.address'), held = join(t.data, 'held')

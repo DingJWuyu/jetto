@@ -1,5 +1,6 @@
 // A whole chat as a Markdown file: what it says, and what never goes along. Made-up names and keys only.
 import assert from 'node:assert/strict'
+import { checkTime } from './timing.mjs'
 import { after, test } from 'node:test'
 import { createServer } from 'vite'
 
@@ -97,5 +98,5 @@ test('the name of the file fits every system', () => {
 test('a long chat is ready at once', () => {
   const many = Array.from({ length: 4000 }, (_, i) => ({ k: 'say', key: 's' + i, live: false, text: `Line ${i} of C:\\Users\\kim\\file${i}.ts with token = abc and some-long-word-${'a-b.'.repeat(20)}. `.repeat(3) }))
   const t = performance.now(); chatFile([...many, { k: 'say', key: 'z', live: false, text: 'A'.repeat(1e6) }], from); const ms = performance.now() - t
-  assert.ok(ms < 4000, `${Math.round(ms)} ms`)
+  checkTime(ms < 4000, `${Math.round(ms)} ms`)
 })

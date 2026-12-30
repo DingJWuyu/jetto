@@ -1,5 +1,6 @@
 // The parts that decide what you see, without a browser.
 import assert from 'node:assert/strict'
+import { checkTime } from './timing.mjs'
 import { test } from 'node:test'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -325,7 +326,7 @@ test('a diff has the right numbers, and text over several lines keeps its colour
 })
 test('10,000 lines of diff are read fast', () => {
   const raw = '@@ -1,5000 +1,10000 @@\n' + Array.from({ length: 5000 }, (_, i) => ` const a${i} = "x";\n+const b${i} = await f(${i}) // y`).join('\n'), t = performance.now(), d = new Diff(raw, 'a.ts'); d.colour(40)
-  assert.equal(d.length, 10_000); assert.ok(performance.now() - t < 100)
+  assert.equal(d.length, 10_000); checkTime(performance.now() - t < 100, 'Reading 10,000 lines of diff took at least 100 ms.')
 })
 test('a plan ring and its title skip invalid and expired reset dates', async () => {
   const { fullest, usageTitle } = await load('usage.ts')
@@ -483,28 +484,30 @@ test('code gets colours in the common languages, and 10,000 lines of every one a
   assert.deepEqual(kinds('SELECT id FROM t', 'a.sql'), ['SELECT:k', 'FROM:k'])
   assert.deepEqual(kinds('## Title', 'a.md'), ['## Title:k']); assert.deepEqual(kinds('- run `npm test`', 'a.md'), ['-:k', '`npm test`:s'])
   assert.equal(hl.line('```ts', hl.langOf('a.md'), '')[1], '```'); assert.deepEqual(kinds('const a', 'a.md', '```'), ['const a:s'])
+  const raw = '@@ -1,5000 +1,10000 @@\n' + Array.from({ length: 5000 }, (_, i) => ` const a${i} = "x"; <b c="d"> $e -eq [f] # g\n+  key_${i}: Value(${i}) // y /* z */ \`q\``).join('\n')
   for (const name of ['a.ts', 'a.rs', 'a.py', 'a.go', 'a.cs', 'a.java', 'a.css', 'a.html', 'a.json', 'a.yaml', 'a.toml', 'a.sh', 'a.ps1', 'a.sql', 'a.md']) {
-    const raw = '@@ -1,5000 +1,10000 @@\n' + Array.from({ length: 5000 }, (_, i) => ` const a${i} = "x"; <b c="d"> $e -eq [f] # g\n+  key_${i}: Value(${i}) // y /* z */ \`q\``).join('\n'), t = performance.now(), d = new Diff(raw, name)
+    const t = performance.now(), d = new Diff(raw, name)
     d.colour(d.length - 1)
-    assert.ok(performance.now() - t < 250, `${name}: ${performance.now() - t} ms`)
+    checkTime(performance.now() - t < 250, `${name}: ${performance.now() - t} ms`)
   }
 })
 
 test('a long or hostile line never holds the window: a 2 MB line in 50 ms, and nasty lines just under the limit read once', () => {
   const names = ['a.ts', 'a.rs', 'a.go', 'a.c', 'a.py', 'a.rb', 'a.sql', 'a.sh', 'a.ps1', 'a.css', 'a.html', 'a.yaml', 'a.json', 'a.md', 'a.txt']
   const big = Array.from({ length: 2e6 / 16 }, (_, i) => `.c${i % 1e5}{color:red}`).join('').slice(0, 2e6)
+  const long = [['minified', big], ['one word', 'a'.repeat(2e6)], ['open text', '"' + 'a\\"'.repeat(5e5)]]
   const nasty = ['{'.repeat(9), '[('.repeat(9), '"\\\\', "'a", '${', '[', '``x', '`a', '/*', '<a ', '"', 'a: ', 'Get-', '$a', '#!', '{ \n', ' ', 'x("', '<!--', '-- ', '[[x](', '\\']
   for (const name of names) {
     const l = hl.langOf(name)
-    for (const [what, s] of [['minified', big], ['one word', 'a'.repeat(2e6)], ['open text', '"' + 'a\\"'.repeat(5e5)]]) {
+    for (const [what, s] of long) {
       const t = performance.now(); hl.line(s, l, ''); hl.line(s, l, '*/'); hl.code(s, name)
-      assert.ok(performance.now() - t < 50, `${name}, ${what}: ${performance.now() - t} ms`)
+      checkTime(performance.now() - t < 50, `${name}, ${what}: ${performance.now() - t} ms`)
       assert.deepEqual(hl.line(s, l, '')[0], [], 'too long to colour')
     }
     for (const bit of nasty) {
       const s = bit.repeat(Math.floor(hl.LONG / bit.length)), t = performance.now()
       for (let k = 0; k < 10; k++) hl.line(s, l, '')
-      assert.ok(performance.now() - t < 50, `${name}, ${JSON.stringify(bit)}: ${performance.now() - t} ms for 10 lines`)
+      checkTime(performance.now() - t < 50, `${name}, ${JSON.stringify(bit)}: ${performance.now() - t} ms for 10 lines`)
     }
   }
   assert.deepEqual(hl.line('/* a', hl.langOf('a.ts'), '')[1], '*/'); assert.equal(hl.line('x'.repeat(6000) + ' /* a', hl.langOf('a.ts'), '')[1], '*/')

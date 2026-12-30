@@ -1,0 +1,19 @@
+/* A native drag region consumes the press. While something waits for an outside press, let the page take it. The panel beside a
+   chat ends below the title, so its veil waits for none there. */
+:where([data-electron]:not(:has(.menu, .scrim:not(.panel-scrim), .ask-k, .pmt, .scroll.whole, [data-opens=on]))) [data-tauri-drag-region] { app-region: drag }
+[data-electron] [data-tauri-drag-region] > :is(:not([data-tauri-drag-region]), h1) { app-region: no-drag }
+[data-electron] { overscroll-behavior: none }
+
+/* The three buttons of Windows stay the same width in screen units, even when the page grows. In full screen Windows has none,
+   so there the page draws its own. */
+[data-electron=win32]:not([data-full]) .wins { width: calc(100vw - env(titlebar-area-width, 100vw)); min-height: 40rem }
+[data-electron=win32]:not([data-full]) .win, [data-electron=darwin] .wins { display: none }
+/* They lie over everything, so in a low window a dialog that rises to the top begins below them. */
+[data-electron=win32] .scrim:has(> .find) { padding-top: max(44rem, min(150px, 16.7vh)) }
+[data-electron=win32] .scrim:has(> .shortcuts) { padding-top: max(44rem, min(64px, 5vh)) }
+[data-electron=win32] .scrim:has(> .pic), [data-electron=win32][data-aside] .scrim:has(> :is(.fr-d, .cmp-d)) { padding-top: 44rem }
+@media (max-height: 520px) { [data-electron=win32] .scrim:has(> .find) { padding-top: 44rem } }
+/* At a small zoom they take more of a sidebar on the right. It keeps room for its own button and the logo beside them, and the
+   name goes where it doesn't fit. */
+[data-electron=win32][data-side=right] .side:not(.scrim) { min-width: calc(100vw - env(titlebar-area-width, 100vw) + 62rem) }
+[data-electron=win32][data-side=right] .side-t > b { max-width: calc((100cqw - 100vw + env(titlebar-area-width, 100vw) - 106rem) * 999); overflow: hidden }

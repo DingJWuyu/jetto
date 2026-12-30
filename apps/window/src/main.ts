@@ -1,14 +1,19 @@
-import { app, BrowserWindow, dialog, Menu, protocol, screen, session } from 'electron'
+import { app, BrowserWindow, dialog, Menu, nativeTheme, protocol, screen, session, systemPreferences } from 'electron'
 import { once } from 'node:events'
 import { closeSync, writeSync } from 'node:fs'
 import { join } from 'node:path'
 import { at } from '../../../ui/src/bridge.ts'
+import { appearance } from './appearance.ts'
 import { bridge, ours } from './bridge.ts'
+import { clock } from './clock.ts'
+import { controls } from './controls.ts'
 import { dataFolder, noAccess, profile, StartupError } from './data.ts'
+import { icons, lightTaskbar } from './icons.ts'
 import { Link } from './link.ts'
 import { WindowInUse, windowLock } from './locks.ts'
 import { logError } from './log.ts'
 import { serve } from './page.ts'
+import { place, smallest } from './screen.ts'
 import { drive, trace } from './test.ts'
 
 const position = /^(-?\d+),(-?\d+)$/.exec(process.env.JETTO_POS ?? '')
@@ -41,8 +46,14 @@ function unexpected() {
   if (log) logError(log)
 }
 
-function show(data: string, link: Link) {
-  Menu.setApplicationMenu(null)
+function show(data: string, link: Link, theme: ReturnType<typeof appearance>, pale: boolean) {
+  if (drive && (process.env.JETTO_TEST_THEME === 'dark' || process.env.JETTO_TEST_THEME === 'light')) nativeTheme.themeSource = process.env.JETTO_TEST_THEME
+  // On a Mac even a plain text box gets its editing shortcuts from the application menu.
+  Menu.setApplicationMenu(process.platform === 'darwin' ? Menu.buildFromTemplate([
+    { role: 'appMenu' },
+    { label: 'Edit', submenu: [{ role: 'undo' }, { role: 'redo' }, { type: 'separator' }, { role: 'cut' },
+      { role: 'copy' }, { role: 'paste' }, { role: 'pasteAndMatchStyle' }, { role: 'selectAll' }] },
+  ]) : null)
   const ses = session.defaultSession
   ses.setPermissionRequestHandler((_, _permission, answer) => answer(false))
   ses.setPermissionCheckHandler(() => false)
@@ -50,38 +61,81 @@ function show(data: string, link: Link) {
   ses.on('will-download', event => event.preventDefault())
   ses.webRequest.onBeforeRequest({ urls: ['http://*/*', 'https://*/*', 'ws://*/*', 'wss://*/*'] }, (_, done) => done({ cancel: true }))
   const root = join(app.getAppPath(), 'ui')
-  ses.protocol.handle('jetto', request => serve(root, request))
-  const { width, height } = screen.getPrimaryDisplay().workAreaSize
+  ses.protocol.handle('jetto', request => {
+    if (drive) {
+      // Chromium leaves local protocol requests out of the page's resource timing entries.
+      const part = /^jetto:\/\/app\/assets\/(overview|pulls|issues|task-title)-[a-z0-9_-]+\.js$/i.exec(request.url)
+      if (part) trace('Read ' + part[1] + '.')
+    }
+    return serve(root, request)
+  })
+  const wayland = process.platform === 'linux' && app.commandLine.getSwitchValue('ozone-platform') === 'wayland'
+  const atStart = place(data, screen, wayland, position ? { x: +position[1], y: +position[2] } : undefined)
   const win = new BrowserWindow({
-    title: 'Jetto', width: Math.min(width, 1360), height: Math.min(height, 860), minWidth: 480, minHeight: 400,
-    show: false, backgroundColor: '#131416', titleBarStyle: 'hidden',
-    ...(process.platform === 'darwin' ? { trafficLightPosition: { x: 14, y: 13 } } : { frame: false }),
-    ...(position && { x: Number(position[1]), y: Number(position[2]), skipTaskbar: true }),
+    title: 'Jetto', ...atStart.bounds, ...smallest, skipTaskbar: !!position,
+    icon: join(app.getAppPath(), process.platform === 'win32' ? 'icon.ico' : 'icon.png'),
+    show: false, backgroundColor: theme.dark(nativeTheme.shouldUseDarkColors) ? '#131416' : '#ffffff', titleBarStyle: 'hidden',
+    ...(process.platform === 'darwin' ? { trafficLightPosition: { x: 13, y: 12 } } : { frame: false }),
+    ...(process.platform === 'win32' && { titleBarOverlay: { color: '#00000000', symbolColor: '#cdd0d6', height: 40 } }),
     webPreferences: {
       preload: join(app.getAppPath(), 'preload.js'), sandbox: true, contextIsolation: true,
       nodeIntegration: false, spellcheck: false, devTools: drive,
     },
   })
+  // The native frame is measured during creation. At a fractional display scale, centring it
+  // and then moving it can add a few pixels. Apply the corner and size together once it exists.
+  if (!wayland && process.platform !== 'darwin') {
+    const bounds = win.getBounds(), wanted = atStart.bounds
+    if (drive) trace('Requested ' + JSON.stringify(wanted) + ', created ' + JSON.stringify(bounds) + '.')
+    if (bounds.width !== wanted.width || bounds.height !== wanted.height) win.setBounds(wanted)
+  }
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
   win.webContents.on('will-navigate', event => event.preventDefault())
   win.webContents.on('will-attach-webview', event => event.preventDefault())
-  bridge(win, data, link)
+  // A quick close can beat Chromium's first write of local storage, even on a normal exit.
+  win.on('close', () => ses.flushStorageData())
+  function remember(choice: Parameters<typeof theme.remember>[0]) {
+    const system = theme.remember(choice)
+    if (system && nativeTheme.shouldUseDarkColors !== (system === 'dark')) nativeTheme.themeSource = system
+  }
+  bridge(win, data, link, {
+    ...controls(win, remember, () => screen.getCursorScreenPoint(), atStart.size), clock_hours: () => clock(systemPreferences), app_icon: icons(win, data, pale),
+  })
   const firstPaint = once(win, 'ready-to-show').then(() => trace('First paint.'))
-  win.webContents.ipc.on('screen', async event => {
+  win.webContents.ipc.on('screen', async (event, composer: unknown, corner: unknown) => {
     if (shown || !ours(win.webContents, event)) return
-    await firstPaint
+    if (drive && typeof composer === 'number') trace('Composer ready at ' + composer + ' ms.')
+    atStart.align(win, corner)
+    if (drive && corner) trace('Outer corner ' + JSON.stringify(corner) + ', aligned ' + JSON.stringify(win.getBounds()) + '.')
     // Ask the compositor for a frame after the first screen has arrived. Animation frames can take
     // a second each in a hidden window. One pixel is enough and nothing from the picture is kept.
-    await win.webContents.capturePage({ x: 0, y: 0, width: 1, height: 1 })
+    // On Wayland there is no surface to capture until the compositor configures the shown window.
+    if (!wayland) {
+      await firstPaint
+      await win.webContents.capturePage({ x: 0, y: 0, width: 1, height: 1 })
+    }
     if (shown || ending || win.isDestroyed()) return
-    trace('Page painted.')
+    trace(wayland ? 'Page ready for Wayland.' : 'Page painted.')
+    atStart.remember(win)
+    if (atStart.large) win.maximize()
     if (position) win.showInactive()
     else win.show()
     shown = true
   })
   win.webContents.on('preload-error', () => failed("Jetto can't open its page."))
   win.webContents.on('render-process-gone', () => { if (!shown) failed("Jetto can't open its page.") })
-  if (drive) win.once('show', () => trace('Window shown.'))
+  if (drive) {
+    win.on('minimize', () => trace('Minimised.'))
+    win.on('restore', () => trace('Restored.'))
+    if (process.platform === 'darwin') {
+      const action = systemPreferences.getUserDefault('AppleActionOnDoubleClick', 'string')
+      if (['None', 'Minimize', 'Maximize', 'Fill'].includes(action)) trace('Double click ' + action + '.')
+    }
+  }
+  if (drive) win.once('show', () => {
+    if (process.platform === 'win32') trace('Window handle ' + win.getNativeWindowHandle().readBigUInt64LE() + '.')
+    trace('Window shown.')
+  })
   app.on('second-instance', (_, args) => {
     if (!shown || position || args.includes('--tray')) return
     win.show()
@@ -95,6 +149,7 @@ function begin() {
   app.setPath('userData', here)
   app.setPath('sessionData', here)
   app.setAppUserModelId('dev.jetto.desktop')
+  if (process.platform === 'linux') app.setDesktopName('dev.jetto.desktop')
   // Chromium also says no when it cannot create its own lock. A running Jetto holds both.
   const primary = app.requestSingleInstanceLock()
   let lock: number
@@ -109,10 +164,20 @@ function begin() {
   }
   if (drive) app.commandLine.appendSwitch('remote-debugging-port', '0')
   log = join(data, 'webview', 'window.log')
+  const theme = appearance(here)
+  // The user can choose X11 in a Wayland session too.
+  const system = app.commandLine.getSwitchValue('ozone-platform')
+  if (process.platform === 'linux' && process.env.DISPLAY && (system === 'x11' || (system !== 'wayland' && !process.env.WAYLAND_DISPLAY))) {
+    const restore = theme.gtk()
+    if (restore) app.once('ready', restore)
+  }
   const link = new Link(data, report, text => shown ? report(text) : failed(text))
-  app.once('will-quit', () => { link.close(); closeSync(lock) })
+  app.once('will-quit', () => { link.close(); closeSync(lock); trace('Window quitting.') })
   app.on('window-all-closed', () => app.quit())
-  void app.whenReady().then(() => { if (!ending) show(data, link) }).catch(unexpected)
+  // Windows needs its taskbar colour for the saved icon. Ask while Electron is starting.
+  void Promise.all([app.whenReady(), lightTaskbar()]).then(([, pale]) => {
+    if (!ending) show(data, link, theme, pale)
+  }).catch(unexpected)
 }
 
 process.on('uncaughtException', unexpected)
