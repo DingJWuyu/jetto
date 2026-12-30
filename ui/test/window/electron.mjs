@@ -53,9 +53,10 @@ export async function withElectron(web, use, env, seed, { programs, lost }) {
   async function begin(args = []) {
     rmSync(portFile, { force: true })
     // On Windows STARTF_USESHOWWINDOW with SW_HIDE also hides the first GUI window.
-    child = spawn(program, ['--fake', ...args], { env: all, windowsHide: !hosted || !!all.JETTO_POS, stdio: 'ignore' })
+    child = spawn(program, ['--fake', ...args], { env: all, windowsHide: !hosted || !!all.JETTO_POS, stdio: ['pipe', 'ignore', 'ignore'] })
     let error
     child.once('error', e => { error = e })
+    child.stdin.on('error', e => { if (e.code !== 'EPIPE') throw e })
     for (const t = Date.now(); ; await sleep(25)) {
       if (error) throw error
       if (child.exitCode !== null || child.signalCode || Date.now() - t > 40_000) {
@@ -85,7 +86,7 @@ export async function withElectron(web, use, env, seed, { programs, lost }) {
     server.listen(0, '127.0.0.1')
     await once(server, 'listening')
     let main
-    try { main = await begin() } catch (error) { await lost?.(logs); throw error }
+    try { main = await begin(all.JETTO_TEST_TRAY === '1' ? ['--tray'] : []) } catch (error) { await lost?.(logs); throw error }
     const w = {
       top, data, logs, main, outside, engines, started, heard, at: `http://127.0.0.1:${server.address().port}`,
       get bin() { return bin },
@@ -102,15 +103,16 @@ export async function withElectron(web, use, env, seed, { programs, lost }) {
         if (!windows) return process.kill(pid, how === 'suspend' ? 'SIGSTOP' : 'SIGCONT')
         execFileSync('python', ['-I', '-c', 'import psutil, sys\np = psutil.Process(int(sys.argv[1]))\np.suspend() if sys.argv[2] == "suspend" else p.resume()', String(pid), how], { windowsHide: true })
       },
-      // As with the old driver, again() ends the window abruptly. A normal close lets Chromium flush its store.
-      again: async ({ close = false, folder, before, args } = {}) => {
+      // The test archive takes commands from its parent even while the renderer hangs.
+      control: command => child.stdin.write(command + '\n'),
+      // A normal Quit can stop the engine too. A session end saves the window and leaves the engine alone.
+      again: async ({ close = false, end = false, folder, before, args } = {}) => {
         if (child.exitCode === null && !child.signalCode) {
           const exit = once(child, 'exit', { signal: AbortSignal.timeout(15_000) })
-          // Page.close bypasses the window's close event, including saving its size.
-          if (close) void w.main.run('window.jetto.call("window", { do: "close" })').catch(() => {})
+          if (close || end) w.control(close ? 'quit' : 'end')
           else child.kill('SIGKILL')
           const [code, signal] = await exit
-          if (close && code !== 0) throw new Error(`The window did not close normally (${signal ?? code})`)
+          if ((close || end) && code !== 0) throw new Error(`The window did not close normally (${signal ?? code})`)
         }
         const errors = await w.main.wrong()
         w.main.close()
@@ -123,9 +125,9 @@ export async function withElectron(web, use, env, seed, { programs, lost }) {
       swap: folder => w.again({ close: true, folder }),
       // A second start that should finish without opening a window.
       second: () => read(duplicate),
-      tryStart: (folder = data) => {
+      tryStart: (folder = data, args = []) => {
         const env = { ...all, JETTO_DATA: folder, JETTO_TEST_LOG: folder === data ? duplicate : log }
-        const result = spawnSync(program, ['--fake'], { env, windowsHide: true, timeout: 20_000, stdio: 'ignore' })
+        const result = spawnSync(program, ['--fake', ...args], { env, windowsHide: true, timeout: 20_000, stdio: 'ignore' })
         if (result.error) throw result.error
         return result.status
       },

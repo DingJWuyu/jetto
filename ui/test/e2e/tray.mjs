@@ -1,0 +1,198 @@
+// Use a disposable desktop. None of these windows have JETTO_POS.
+import { spawn } from 'node:child_process'
+import { once } from 'node:events'
+import { existsSync, rmSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { engineLives } from '../../../apps/window/src/locks.ts'
+import { chord, desktop, mac, win32 } from '../window/desktop.mjs'
+import { assert, fact, str, windows } from './lib.mjs'
+
+const options = { env: { JETTO_POS: undefined } }
+const panel = join(import.meta.dirname, '../window/panel.py')
+const labels = ['Open Jetto', 'New task', '', 'Quit Jetto']
+const seen = (t, text, n = 1) => t.wait(() => t.w.outside().split('\n').filter(s => s === text).length === n, text)
+const start = t => t.until('!!document.querySelector(".start textarea")', 'the box in New task')
+const close = t => t.run('window.jetto.call("window", { do: "close" })')
+const closed = t => t.wait(() => t.w.exitCode === 0 && !engineLives(t.data), 'the window and the engine ended')
+async function chat(t) {
+  await start(t)
+  await t.say('say: Standing by.')
+  await t.until('document.querySelector("[data-chat] .md p")?.innerText === "Standing by."', 'the answer in a chat')
+}
+async function hide(t, count = 1) {
+  await close(t)
+  await seen(t, 'Window hidden.', count)
+  assert.ok(existsSync(join(t.data, 'closed.once')))
+}
+async function stop(child) {
+  if (child.exitCode !== null || child.signalCode) return
+  child.kill()
+  await once(child, 'exit')
+}
+
+async function dbus(t) {
+  const host = spawn('/usr/bin/python3', ['-I', panel], { stdio: ['ignore', 'pipe', 'inherit'] })
+  let lines = ''
+  host.stdout.on('data', b => { lines += b })
+  try {
+    await t.wait(() => lines.startsWith('ready\n'), 'our panel on the session bus')
+    await t.w.again({ end: true })
+    await chat(t)
+    const address = JSON.parse(await t.wait(() => lines.split('\n')[1], 'an icon registered with the panel'))
+    const choose = action => assert.deepEqual(JSON.parse(desktop('/usr/bin/python3', '-I', panel, ...address, action)), labels)
+    await hide(t)
+    choose('Open Jetto')
+    await seen(t, 'Window back.')
+    assert.ok(await t.task())
+    await hide(t, 2)
+    choose('New task')
+    await seen(t, 'Window back.', 2)
+    await start(t)
+    fact('The panel found an image, Open Jetto, New task and Quit Jetto.')
+    await t.click('.nav.task')
+    choose('Quit Jetto')
+    await closed(t)
+    await t.w.again()
+    await start(t)
+    await seen(t, 'Tray on panel.', 2)
+  } finally { await stop(host) }
+  // The panel went away after we started. Close must ask again whether the icon is reachable.
+  await close(t)
+  await closed(t)
+  await t.w.again()
+  await start(t)
+}
+
+async function x11(t) {
+  const tray = spawn('stalonetray', ['--geometry', '2x1+10+10', '--icon-size', '24', '--slot-size', '32', '--window-type', 'dock'])
+  try {
+    const tree = () => desktop('xwininfo', '-root', '-tree')
+    await t.wait(() => tree().includes('"stalonetray"'), 'the old X11 tray')
+    await t.w.again({ end: true })
+    await chat(t)
+    const rect = await t.wait(() => /"jetto": .*?24x24\+\d+\+\d+\s+\+(\d+)\+(\d+)/i.exec(tree()), 'the icon in the X11 tray')
+    const at = ['mousemove', Number(rect[1]) + 12, Number(rect[2]) + 12]
+    await hide(t)
+    desktop('xdotool', ...at, 'click', 1)
+    await seen(t, 'Window back.')
+    assert.ok(await t.task())
+    await hide(t, 2)
+    desktop('xdotool', ...at, 'click', 3)
+    await t.wait(() => /"jetto": .*?\d{3}x\d+\+\d+\+\d+/i.test(tree()), 'the GTK menu of the icon')
+    desktop('xdotool', 'key', 'Home', 'Down', 'Return')
+    await seen(t, 'Window back.', 2)
+    await start(t)
+    fact('The X11 tray embedded Jetto. Its first click reopened the chat and its menu opened New task.')
+  } finally { await stop(tray) }
+}
+
+async function neither(t) {
+  await start(t)
+  await close(t)
+  await closed(t)
+  assert.ok(!existsSync(join(t.data, 'closed.once')))
+  await t.w.again()
+  await start(t)
+  assert.ok(!t.w.outside().includes('Tray on '))
+}
+
+const apple = body => desktop('/usr/bin/osascript', '-l', 'JavaScript', '-e',
+  "ObjC.import('AppKit'); ObjC.import('CoreGraphics'); " + body)
+const keys = (...codes) => apple(`for (const code of ${str(codes)}) for (const down of [true, false]) {
+  $.CGEventPost(0, $.CGEventCreateKeyboardEvent($(), code, down))
+  delay(0.06)
+}`)
+
+async function touch(t, action) {
+  if (windows) return win32(t, 'tray', action)
+  t.w.control('tray')
+  const { x, y, width, height } = JSON.parse(await t.wait(() =>
+    [...t.w.outside().matchAll(/^Tray bounds (.+)$/gm)].at(-1)?.[1], 'a status item in the Mac menu bar'))
+  assert.ok(width > 0 && height > 0)
+  const right = action === 'menu'
+  apple(`for (const kind of [5, ${right ? '3, 4' : '1, 2'}]) {
+    const event = $.CGEventCreateMouseEvent($(), kind, { x: ${x + width / 2}, y: ${y + height / 2} }, ${right ? 1 : 0})
+    $.CGEventSetIntegerValueField(event, 1, 1)
+    $.CGEventPost(0, event)
+    delay(0.07)
+  }`)
+}
+
+async function system(t) {
+  await chat(t)
+  await hide(t)
+  await touch(t, 'open')
+  await seen(t, 'Window back.')
+  assert.ok(await t.task())
+  await hide(t, 2)
+  const menu = 'Tray menu ' + str(labels) + '.'
+  await touch(t, 'menu')
+  await seen(t, menu)
+  if (windows) win32(t, 'menu', 'Home', 'Down', 'Enter')
+  else keys(45, 36) // Select by typing N, then Return.
+  await seen(t, 'Window back.', 2)
+  await start(t)
+  await t.click('.nav.task')
+  await touch(t, 'menu')
+  await seen(t, menu, 2)
+  if (windows) win32(t, 'menu', 'Home', 'Down', 'Down', 'Enter')
+  else keys(12, 36)
+  await closed(t)
+  await t.w.again()
+  await start(t)
+}
+
+async function menus(t) {
+  const focus = () => t.until('document.hasFocus()', 'the Mac has focused Jetto')
+  await chat(t)
+  await t.main.send('Emulation.setFocusEmulationEnabled', { enabled: false })
+  await focus()
+  chord(t, ',')
+  await t.until('!!document.querySelector(".skin")', 'Settings in the application menu')
+  chord(t, 'n')
+  await start(t)
+  chord(t, 'h')
+  await t.wait(() => apple(`$.NSRunningApplication.runningApplicationWithProcessIdentifier(${t.w.pid}).hidden`) === 'true', 'Hide Jetto')
+  assert.equal(t.w.tryStart(), 0)
+  await focus()
+  const before = t.w.outside()
+  chord(t, 'w')
+  await t.wait(() => t.w.outside().slice(before.length).includes('Window hidden.'), 'Close Window')
+  // Launch Services sends the same reopen event as a click in the Dock. Use the exact test bundle.
+  const current = t.w.outside()
+  desktop('/usr/bin/open', '-a', join(t.w.bin, '../..'))
+  await t.wait(() => t.w.outside().slice(current.length).includes('Dock reopen.'), 'the Dock asked to reopen')
+  await focus()
+  await start(t)
+  const gate = join(t.data, 'wait-for-desk')
+  writeFileSync(gate, '')
+  await t.say('first: echo apple\nsay: All done.')
+  await t.wait(() => t.events().filter(e => e.type === 'turn.started').length === 2, 'an agent at work')
+  chord(t, 'q')
+  const question = 'Question ' + str(['Jetto', 'Quit the window', 'Cancel'])
+  await seen(t, question)
+  await t.until('!document.hasFocus()', 'the sheet is in front')
+  keys(53)
+  await seen(t, 'Quit cancelled.')
+  await focus()
+  apple(`$.NSRunningApplication.runningApplicationWithProcessIdentifier(${t.w.pid}).terminate`)
+  await seen(t, question, 2)
+  await t.until('!document.hasFocus()', 'a second sheet for Quit in the Dock')
+  keys(53)
+  await seen(t, 'Quit cancelled.', 2)
+  assert.ok(engineLives(t.data))
+  rmSync(gate)
+  await t.wait(() => t.events().filter(e => e.type === 'turn.done').length === 2, 'the agent finished after cancellation')
+}
+
+export default [
+  ...(process.platform === 'linux' ? [
+    ['The panel reads the icon and uses its menus over D-Bus', dbus, options],
+    ['An X11 tray can open Jetto and start a task', x11, options],
+    ['With neither a panel nor an X11 tray Close quits', neither, options],
+  ] : [
+    ['The system tray icon opens the chat. Its menu starts a task and quits', system, options],
+  ]),
+  ...(mac ? [['The Mac menus edit and hide. The Dock reopens. Cmd Q and Quit in the Dock ask', menus,
+    { env: { ...options.env, JETTO_FAKE_COMMAND_GATE: '1' } }]] : []),
+]

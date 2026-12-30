@@ -129,8 +129,14 @@ export default [
     await button(t, 'Minimise')
     await back(t)
     await button(t, 'Close')
-    await t.wait(() => t.w.exitCode === 0, 'the window ended normally')
-    await t.w.again()
+    if (mac || windows) {
+      await t.wait(() => t.w.outside().includes('Window hidden.'), 'Close hides the window')
+      assert.equal(t.w.exitCode, null)
+      await t.w.again({ close: true })
+    } else {
+      await t.wait(() => t.w.exitCode === 0, 'without a panel Close quits normally')
+      await t.w.again()
+    }
     await ready(t)
   }, options],
 

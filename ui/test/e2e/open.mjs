@@ -73,7 +73,7 @@ export default [
     const address = join(t.data, 'engine.address'), held = join(t.data, 'held')
     renameSync(address, held)
     try {
-      await t.w.again({ close: true })
+      await t.w.again({ end: true })
       await t.wait(() => t.w.outside().split('First paint.').length === 3, 'the second window while the address is missing')
       assert.equal(t.w.outside().split('Window shown.').length, 2, 'the second window is still hidden')
     } finally { renameSync(held, address) }
@@ -105,7 +105,7 @@ export default [
         }
         assert.fail('The engine did not agree to stop.')
       }
-      await Promise.all([t.w.again({ close: true }), stop()])
+      await Promise.all([t.w.again({ end: true }), stop()])
     } finally { control.socket.destroy() }
     await t.wait(() => t.w.started().length === 2, 'one replacement engine')
     await ready(t, 2)
@@ -130,7 +130,14 @@ export default [
       assert.equal(await second.run('document.activeElement.value'), '')
       await second.main.type('A draft about a green kite')
       await second.run(() => localStorage.setItem('profile-check', 'green'))
+      for (const one of [t, second]) {
+        await one.run('window.jetto.call("window", {do: "close"})')
+        await one.wait(() => one.w.outside().includes('Window hidden.'), 'the hidden window of this folder')
+      }
       for (const [one, colour] of [[t, 'red'], [second, 'green']]) {
+        assert.equal(one.w.tryStart(), 0)
+        await one.wait(() => one.w.outside().includes('Window back.'), 'the right window came back')
+        if (one === t) assert.ok(!other.outside().includes('Window back.'), 'the other folder stays hidden')
         assert.equal(await one.run('location.href'), 'jetto://app/')
         assert.equal(await one.run('window.jetto.call("data_folder")'), one.data)
         assert.equal(await one.run('localStorage.getItem("profile-check")'), colour)

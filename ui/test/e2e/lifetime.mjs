@@ -1,0 +1,255 @@
+// The commands go to the main process, so Quit and the user's answer also work with a frozen page.
+import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { createServer } from 'node:net'
+import { join } from 'node:path'
+import { mac, win32 } from '../window/desktop.mjs'
+import { engineLives } from '../../../apps/window/src/locks.ts'
+import { assert, fact, shop, str, windows } from './lib.mjs'
+
+const draft = 'Three pears, 三个苹果 and a plum.'
+const said = 'The last apple is green.'
+const line = (t, text) => t.w.outside().split('\n').filter(s => s === text).length
+const hear = (t, text, n = 1) => t.wait(() => line(t, text) === n, text)
+const ready = t => t.until('!!document.querySelector(".start textarea")', 'the composer')
+const close = t => t.run('window.jetto.call("window", { do: "close" })')
+const waitForExit = (t, limit = 10_000) => t.wait(() => t.w.exitCode === 0, 'a normal exit', limit)
+const restored = t => t.until(`${t.find('textarea')}?.value === ${str(draft)}`, 'the whole draft in the composer')
+const gate = t => join(t.data, 'wait-for-desk')
+const questions = t => t.w.outside().split('\n').filter(s => s.startsWith('Question ')).map(s => JSON.parse(s.slice(9)))
+const asks = { env: { JETTO_TEST_ASK: '1', JETTO_FAKE_COMMAND_GATE: '1' } }
+const cancel = async t => { t.w.control('no'); await hear(t, 'Quit cancelled.') }
+
+// The pretend agent waits in its first command until this flow lets it finish.
+async function work(t) {
+  await ready(t)
+  writeFileSync(gate(t), '')
+  await t.say('first: echo apple\nsay: ' + said)
+  await t.wait(() => t.events().some(e => e.type === 'turn.started'), 'the agent is working')
+  await t.until('!!document.querySelector(".chat .box textarea")', 'the follow-up box')
+  assert.ok(!t.events().some(e => e.type === 'turn.done'))
+}
+async function finish(t) {
+  rmSync(gate(t))
+  await t.wait(() => t.events().some(e => e.type === 'turn.done'), 'the pretend agent finished')
+}
+async function answer(t) {
+  await t.until(`[...document.querySelectorAll('[data-chat] .md p')].some(p => p.checkVisibility() && p.innerText === ${str(said)})`, 'the answer on screen')
+  assert.equal(t.events().filter(e => e.type === 'message.user').length, 1)
+}
+function again(t) {
+  assert.equal(t.w.tryStart(), 0)
+  assert.equal(t.w.second(), '')
+}
+
+export default [
+  ['Close hides once per request and explains it once per folder while the agent goes on', async t => {
+    await work(t)
+    const [engine] = t.w.engines()
+    const first = join(t.data, 'closed.once')
+    assert.ok(!existsSync(first))
+    await t.main.send('Emulation.setFocusEmulationEnabled', { enabled: false })
+    await close(t)
+    await hear(t, 'Window hidden.')
+    await t.until('document.hidden', 'the hidden page')
+    assert.equal(readFileSync(first, 'utf8'), '')
+    assert.equal(line(t, 'still here'), 1)
+    if (windows) assert.match(t.w.outside(), /^tray <toast launch="open\|">.*Jetto keeps running in the tray.*<audio silent="true"\/><\/toast>$/m)
+    assert.equal(t.w.tryStart(t.data, ['--tray']), 0)
+    await hear(t, 'Quiet second start.')
+    assert.ok(await t.run('document.hidden'))
+    await finish(t)
+    assert.ok(await t.run('document.hidden'))
+    again(t)
+    await hear(t, 'Window back.')
+    await t.until('!document.hidden', 'the same page in front')
+    await answer(t)
+    await close(t)
+    await hear(t, 'Window hidden.', 2)
+    again(t)
+    await hear(t, 'Window back.', 2)
+    assert.equal(line(t, 'still here'), 1)
+    assert.deepEqual(t.w.started(), [engine])
+    await answer(t)
+    await t.w.again({ close: true })
+    await ready(t)
+    await close(t)
+    await hear(t, 'Window hidden.', 3)
+    again(t)
+    await hear(t, 'Window back.', 3)
+    assert.equal(line(t, 'still here'), 1)
+  }, asks],
+
+  ['A quiet start waits in the tray until a regular second start', async t => {
+    await hear(t, 'Quiet start.')
+    assert.equal(line(t, 'Window shown.'), 0)
+    assert.equal(t.w.tryStart(t.data, ['--tray']), 0)
+    await hear(t, 'Quiet second start.')
+    assert.equal(line(t, 'Window shown.'), 0)
+    assert.ok(!existsSync(join(t.data, 'closed.once')))
+    again(t)
+    await hear(t, 'Window shown.')
+    await ready(t)
+    assert.equal(t.w.started().length, 1)
+    await t.say('new draft', { send: false })
+    assert.equal(await t.run('document.querySelector(".start textarea").value'), 'new draft')
+  }, { env: { JETTO_TEST_TRAY: '1' } }],
+
+  ['Quit saves the last letter and stops the idle engine', async t => {
+    const [first] = t.w.engines()
+    assert.ok(first && engineLives(t.data))
+    await t.say(draft, { send: false })
+    t.w.control('quit')
+    await waitForExit(t)
+    await t.wait(() => !engineLives(t.data), 'the engine released its lock')
+    assert.deepEqual(t.w.started(), [first])
+    assert.equal(line(t, 'Engine confirmed stop.'), 1)
+    assert.deepEqual(questions(t), [])
+    await t.w.again()
+    await restored(t)
+    assert.equal(t.w.started().length, 2)
+    assert.notEqual(t.w.started()[1], first)
+  }],
+
+  ['Two requests to quit share one question. Cancel keeps the chat. Quit the window leaves the agent working', async t => {
+    await work(t)
+    const [engine] = t.w.engines()
+    t.w.control('quit')
+    await hear(t, 'quit blocked by active work')
+    t.w.control('quit')
+    await cancel(t)
+    assert.deepEqual(questions(t), [['Jetto', 'Quit the window', 'Cancel']])
+    assert.equal(t.w.exitCode, null)
+    assert.deepEqual(t.w.engines(), [engine])
+    assert.ok(await t.run('!!document.querySelector(".chat .box textarea")'))
+    t.w.control('quit')
+    await hear(t, 'quit blocked by active work', 2)
+    // An edit made after the first check must be saved as well.
+    await t.say(draft, { send: false })
+    t.w.control('yes')
+    await waitForExit(t)
+    assert.equal(questions(t).length, 2)
+    assert.equal(line(t, 'Engine confirmed stop.'), 0)
+    assert.ok(engineLives(t.data))
+    await finish(t)
+    await t.w.again()
+    await t.click('.nav.task')
+    await answer(t)
+    await restored(t)
+    assert.deepEqual(t.w.started(), [engine])
+  }, asks],
+
+  ['An unsaved message keeps the window open until it is safe to leave', async t => {
+    await ready(t)
+    await t.run(() => {
+      const save = Storage.prototype.setItem
+      window.restoreSaving = () => { Storage.prototype.setItem = save }
+      Storage.prototype.setItem = function (key, value) {
+        if (key === 'draft:new') throw new DOMException('Full', 'QuotaExceededError')
+        return save.call(this, key, value)
+      }
+    })
+    await t.say('Three pears', { send: false })
+    t.w.control('quit')
+    await hear(t, 'quit blocked by draft')
+    assert.deepEqual(questions(t), [['Jetto is still open', 'OK']])
+    await cancel(t)
+    assert.ok(engineLives(t.data))
+    await t.run('restoreSaving()')
+    await t.say(draft.slice('Three pears'.length), { send: false })
+    await t.w.again({ close: true })
+    await restored(t)
+  }, asks],
+
+  ['A hung page has an explicit way out without stopping the engine', async t => {
+    await ready(t)
+    const [engine] = t.w.engines()
+    await t.main.send('Debugger.enable')
+    await t.main.send('Debugger.pause')
+    const start = performance.now()
+    t.w.control('quit')
+    await hear(t, 'quit blocked by draft')
+    assert.ok(performance.now() - start >= 2900, 'the window waited for a draft reply')
+    assert.deepEqual(questions(t), [['Quit without checking drafts?', 'Quit anyway', 'Keep open']])
+    t.w.control('yes')
+    await waitForExit(t)
+    assert.ok(engineLives(t.data))
+    await t.w.again()
+    await ready(t)
+    assert.deepEqual(t.w.started(), [engine])
+  }, asks],
+
+  ...(windows ? [['Quit asks about a website after its agent is done', async t => {
+    const address = createServer()
+    await new Promise(resolve => address.listen(0, '127.0.0.1', resolve))
+    const { port } = address.address()
+    await new Promise(resolve => address.close(resolve))
+    const dir = shop(join(t.top, 'shop'), { git: false })
+    writeFileSync(join(dir, 'site.cjs'), `require('node:http').createServer((req, res) => res.end('The shop')).listen(${port}, '127.0.0.1')`)
+    await t.folder(dir, 'shop')
+    await t.say(`serve: Start-Process node -WindowStyle Hidden -ArgumentList 'site.cjs'; Start-Sleep 99 || Visit http://localhost:${port}/.`)
+    await t.wait(() => t.events().some(e => e.type === 'turn.done'), 'the agent finished starting the website', 30_000)
+    const visit = async () => (await fetch('http://127.0.0.1:' + port, { signal: AbortSignal.timeout(3000) })).text()
+    assert.equal(await visit(), 'The shop')
+    t.w.control('quit')
+    await hear(t, 'quit blocked by active work')
+    assert.deepEqual(questions(t), [['Jetto', 'Quit the window', 'Cancel']])
+    await cancel(t)
+    assert.equal(await visit(), 'The shop')
+    t.w.control('quit')
+    await hear(t, 'quit blocked by active work', 2)
+    t.w.control('yes')
+    await waitForExit(t)
+    assert.ok(engineLives(t.data))
+    assert.equal(await visit(), 'The shop')
+    await t.w.again()
+    await ready(t)
+  }, asks]] : []),
+
+  ...(mac ? [['A Mac sign-out asks only about work, accepts cancellation and ends even without an answer', async t => {
+    await work(t)
+    await t.say(draft, { send: false })
+    const question = 'the end of the session waits for active work'
+    t.w.control('shutdown')
+    await hear(t, question)
+    t.w.control('quit')
+    await cancel(t)
+    assert.deepEqual(questions(t), [['Jetto', 'Stop them', 'Stay signed in']])
+    assert.ok(engineLives(t.data))
+    const start = performance.now()
+    t.w.control('shutdown')
+    await hear(t, question, 2)
+    t.w.control('quit')
+    await waitForExit(t, 28_000)
+    const elapsed = performance.now() - start
+    assert.ok(elapsed >= 24_950 && elapsed < 27_000, 'the 25 second deadline includes the time to check drafts')
+    assert.equal(questions(t).length, 2)
+    await finish(t)
+    await t.w.again()
+    await t.click('.nav.task')
+    await answer(t)
+    await restored(t)
+  }, asks]] : []),
+
+  ...(windows ? ['session-end'] : ['SIGTERM', 'SIGINT', 'SIGHUP', ...(mac ? [] : ['shutdown'])]).map(signal => [
+    signal + ' ends within five seconds without a question and keeps the draft', async t => {
+      await work(t)
+      const [engine] = t.w.engines()
+      await t.say(draft, { send: false })
+      const start = performance.now()
+      if (windows) win32(t, 'session')
+      else if (signal === 'shutdown') t.w.control('shutdown')
+      else process.kill(t.w.pid, signal)
+      await waitForExit(t, 5000)
+      const delay = performance.now() - start
+      assert.ok(delay < 5000)
+      fact(signal + ' ended the window in ' + Math.round(delay) + ' ms.')
+      assert.deepEqual(questions(t), [])
+      await finish(t)
+      await t.w.again()
+      await t.click('.nav.task')
+      await answer(t)
+      await restored(t)
+      assert.deepEqual(t.w.started(), [engine])
+    }, asks,
+  ]),
+]
