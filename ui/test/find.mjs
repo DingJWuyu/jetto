@@ -34,6 +34,12 @@ test('typos, but not for short words', () => {
   assert.deepEqual(find('zzz'), []); assert.deepEqual(find('  '), []); assert.deepEqual(find('.*('), [])
   assert.equal(typos('retyr', 'retry', 1), 1)
 })
+test('a missing word leaves the other matches only in a loose search', () => {
+  assert.deepEqual(f.find('retry unknown', 9), [])
+  assert.deepEqual(f.find('unknown retry', 9, true), f.find('retry unknown', 9, true))
+  assert.deepEqual(f.find('unknown retry', 9, true).map(x => x.of).sort(), find('retry').sort())
+  assert.deepEqual(f.find('doubel', 9, false, true), [])
+})
 test('bold parts sit on the real letters', () => {
   assert.deepEqual(marks('Crème brûlée', 'bru'), [[6, 9]])
   assert.equal(fold('İstanbul ß').length, 'İstanbul ß'.length)
