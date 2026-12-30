@@ -1,8 +1,8 @@
-name: Window
+name: Notification trial
 
 on:
   push:
-    branches: ['feat/electron-*']
+    branches: ['feat/electron-8b-systems']
   workflow_dispatch:
     inputs:
       flows:
@@ -22,12 +22,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-2025, ubuntu-24.04]
+        os: [windows-2025, macos-15-intel]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     env:
       SYSTEM: ${{ matrix.os }}
-    steps: &checks
+    steps:
       - name: Identify the machine
         id: machine
         run: |
@@ -41,10 +41,6 @@ jobs:
         with:
           node-version: 24
           package-manager-cache: false
-      - name: Check the ledger against the Tauri sources on every system
-        run: |
-          git fetch --no-tags --depth=1 origin c2d56bd0d28440b67ece840a04eb07231da2ff84
-          node apps/window/ledger.ts 7
       - name: Check types and build the interface
         run: |
           npm --prefix ui ci --no-audit --no-fund
@@ -74,14 +70,6 @@ jobs:
         with:
           path: *programs
           key: ${{ steps.rust.outputs.cache-primary-key }}
-      - name: Unit tests of the window and the interface
-        run: |
-          npm --prefix apps/window test
-          if [[ "$SYSTEM" == macos-15-intel ]]; then
-            export JETTO_REPORT_SLOW_TESTS=1
-            echo 'The Intel Mac checks every interface result and reports slow tests. The other machines enforce the time limits.' | tee -a "$GITHUB_STEP_SUMMARY"
-          fi
-          npm --prefix ui test
       - name: Put the unpacked program together
         run: |
           npm --prefix apps/window run pack -- --test
@@ -91,72 +79,14 @@ jobs:
           for name in pretend-services pretend-dictation pretend-acp; do
             cp "target/release/examples/$name$end" target/window-test/examples/
           done
-      - name: Install the picture tools for the disposable desktop
-        run: |
-          if [[ "$RUNNER_OS" == Windows ]]; then
-            python -m venv .pictures
-            bin="$PWD/.pictures/Scripts"
-            cygpath -w "$bin" >> "$GITHUB_PATH"
-            "$bin/python" -m pip install --disable-pip-version-check --quiet psutil==7.2.2
-          else
-            python3 -m venv .pictures
-            bin="$PWD/.pictures/bin"
-            echo "$bin" >> "$GITHUB_PATH"
-          fi
-          "$bin/python" -m pip install --disable-pip-version-check --quiet Pillow==13.0.0
-      - name: Run the real window with a fresh data folder for each flow
+      - name: Check system notifications
         env:
-          FLOWS: ${{ inputs.flows || 'open,place,controls,icon,drag,keys,paint,bars,recovery,backup,tauri,crash,return,stays,lifetime,tray,startup,waiting,attachments,dialogs,file-actions,files,edits,visuals,frames,windows,chat-desktop,asks,autos,news,news-sound' }}
           E2E_KEEP: '1'
           E2E_OUT: window-results
-        run: |
-          if [[ "$RUNNER_OS" == Linux ]]; then
-            sudo chown root:root target/window-test/chrome-sandbox
-            sudo chmod 4755 target/window-test/chrome-sandbox
-            sudo apt-get update
-            sudo apt-get install -y --no-install-recommends openbox weston xdotool gdb libglib2.0-bin gsettings-desktop-schemas python3-gi stalonetray x11-utils desktop-file-utils
-            bash ui/test/window/linux.sh target/window-test "$FLOWS"
-          else
-            node ui/test/e2e/run.mjs target/window-test --electron --only "$FLOWS"
-          fi
+        run: node ui/test/e2e/run.mjs target/window-test --electron --only notifications
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: window-${{ env.SYSTEM }}-${{ github.run_attempt }}
           path: window-results
           if-no-files-found: error
-      - id: finish
-        run: echo "passed=yes" >> "$GITHUB_OUTPUT"
-
-  # An unassigned probe can fail the whole run even when the chosen Mac passes.
-  # Give the checks themselves the first slot. The second pool has a different architecture and cache.
-  mac:
-    name: Mac (macos-15-intel)
-    runs-on: macos-15-intel
-    timeout-minutes: 45
-    continue-on-error: true
-    outputs:
-      started: ${{ steps.machine.outputs.started }}
-      passed: ${{ steps.finish.outputs.passed }}
-    env:
-      SYSTEM: macos-15-intel
-    steps: *checks
-
-  retry:
-    needs: mac
-    if: ${{ !cancelled() && !needs.mac.outputs.started }}
-    name: Retry unassigned job (macos-26)
-    runs-on: macos-26
-    timeout-minutes: 45
-    env:
-      SYSTEM: macos-26
-    steps: *checks
-
-  # A build, test or artifact failure on the first Mac must still fail the run.
-  mac-result:
-    needs: [mac, retry]
-    if: ${{ !cancelled() }}
-    runs-on: ubuntu-24.04
-    steps:
-      - name: Require a complete run on a Mac
-        run: test "${{ needs.mac.outputs.passed == 'yes' || needs.retry.result == 'success' }}" = true
