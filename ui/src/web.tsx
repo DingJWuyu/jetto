@@ -33,6 +33,11 @@ function covered(el: HTMLElement) {
   return false
 }
 
+function area(box: HTMLElement) {
+  const r = box.getBoundingClientRect(), d = devicePixelRatio, x = Math.round(r.left * d), y = Math.round(r.top * d)
+  return { x, y, width: Math.round(r.right * d) - x, height: Math.round(r.bottom * d) - y }
+}
+
 /// Keeps the page where `el` is. Gives whether a picture has to stand there now.
 function usePlace(task: Task, p: Page, el: React.RefObject<HTMLDivElement | null>, on: boolean, behind: boolean) {
   const [still, setStill] = useState(false), now = useRef({ on, behind, still: false, sent: '', busy: false, until: 0 })
@@ -53,8 +58,7 @@ function usePlace(task: Task, p: Page, el: React.RefObject<HTMLDivElement | null
         void p.shoot().finally(() => { s.busy = false; if (gone || !covered(box)) { again(); return } s.still = true; setStill(true); requestAnimationFrame(() => requestAnimationFrame(() => { if (s.still && !gone) send('aside', () => void ask(task, { do: 'aside' })) })) })
         return
       }
-      const r = box.getBoundingClientRect(), d = devicePixelRatio, x = Math.round(r.left * d), y = Math.round(r.top * d)
-      const at = { x, y, width: Math.round(r.right * d) - x, height: Math.round(r.bottom * d) - y }
+      const at = area(box)
       send(JSON.stringify(at), () => void ask(task, { do: 'place', at }))
       if (s.still) { s.still = false; setTimeout(() => { if (!s.still && !gone) setStill(false) }, 80) }
       // While the panel slides or grows, on every frame.
@@ -92,7 +96,10 @@ export default function Web({ task }: { task: Task }) {
   const running = programs.find((x) => x.state === 'running')
 
   // ---------- what to show first
-  const go = (at: At) => { setPoint(false); setTyped(null); p.open(at) }
+  const go = (at: At) => {
+    setPoint(false); setTyped(null)
+    p.open(at, window.jetto && !p.alive && frame.current ? area(frame.current) : undefined)
+  }
   const want = wanted.get(task.id)
   useEffect(() => {
     if (want && want.n > p.asked) { p.asked = want.n; go({ url: want.url, path: want.path }) }

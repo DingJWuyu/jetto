@@ -1,6 +1,6 @@
 // A task has one page. It has no preload and shares neither its session nor its renderer with the interface.
 import { type BrowserWindow, WebContentsView } from 'electron'
-import type { Do } from '../../../../ui/src/webpage.ts'
+import type { Area, Do } from '../../../../ui/src/webpage.ts'
 import { tell } from '../bridge.ts'
 import { Refusal, unavailable } from '../contract.ts'
 import type { Folders } from '../folders.ts'
@@ -17,7 +17,7 @@ import { type Send, state } from './state.ts'
 const tabs = new Map<string, ReturnType<typeof make>>()
 const rest = /^\d+$/.test(process.env.JETTO_BROWSER_REST ?? '') ? Number(process.env.JETTO_BROWSER_REST) : 300_000
 
-function make(win: BrowserWindow, folders: Folders, offscreen: boolean, task: string, project: string) {
+function make(win: BrowserWindow, folders: Folders, offscreen: boolean, task: string, project: string, initial?: Area) {
   const owner = win.webContents, { seen } = outside(folders.data, offscreen)
   const view = new WebContentsView({ webPreferences: {
     session: profile(folders.data, project), sandbox: true, contextIsolation: true, nodeIntegration: false,
@@ -32,7 +32,7 @@ function make(win: BrowserWindow, folders: Folders, offscreen: boolean, task: st
   }
   const files = new ProjectFiles(folders, task, page)
   const current = state(page, task, files.folder, send)
-  const place = display(win, view, out => {
+  const place = display(win, view, initial, out => {
     clearTimeout(timer)
     timer = undefined
     if (!out || uses.active) return
@@ -70,7 +70,8 @@ function make(win: BrowserWindow, folders: Folders, offscreen: boolean, task: st
     if (closed || page.isDestroyed() || win.isDestroyed()) return null
     switch (what.do) {
       case 'open':
-        if (what.at) place.place(what.at)
+        // A restored page stays behind its picture until the interface uncovers it.
+        if (what.at && !what.scroll) place.place(what.at)
         current.open(url!, what.scroll)
         break
       case 'now': return current.now()
@@ -108,7 +109,7 @@ export async function browser(win: BrowserWindow, folders: Folders, offscreen: b
     if (!url || !mayGo(task, url)) throw new Refusal("This address isn't on this computer.")
     if (!tab) {
       if (!tabs.size) void sweep(folders.data)
-      tab = make(win, folders, offscreen, task, project)
+      tab = make(win, folders, offscreen, task, project, what.at)
       tabs.set(task, tab)
     }
   }

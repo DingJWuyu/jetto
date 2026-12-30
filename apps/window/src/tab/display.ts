@@ -2,11 +2,12 @@ import { BrowserWindow, screen, type WebContentsView } from 'electron'
 import type { Area } from '../../../../ui/src/webpage.ts'
 import { drive, trace } from '../test.ts'
 
+const first = { width: 1280, height: 800 }
 let hidden: BrowserWindow | undefined
 // A view in a window that has been hidden stops answering capturePage. One that has never been shown keeps drawing.
 function away() {
   if (!hidden || hidden.isDestroyed()) hidden = new BrowserWindow({
-    show: false, frame: false, skipTaskbar: true, focusable: false, width: 1280, height: 800,
+    show: false, frame: false, skipTaskbar: true, focusable: false, ...first,
     webPreferences: { sandbox: true, spellcheck: false, devTools: false, backgroundThrottling: false },
   })
   return hidden
@@ -24,11 +25,12 @@ export function bounds(at: Area, scale: number) {
   return { x, y, width: dip(at.x + at.width) - x, height: dip(at.y + at.height) - y }
 }
 
-export function display(win: BrowserWindow, view: WebContentsView, rest: (out: boolean) => void) {
+export function display(win: BrowserWindow, view: WebContentsView, initial: Area | undefined, rest: (out: boolean) => void) {
   const page = view.webContents, owner = win.webContents
   let at: Area | null = null, aside = false, host = win
   const live = () => !win.isDestroyed() && !page.isDestroyed()
   const visible = () => live() && host === win && win.isVisible() && !!at && !aside
+  const scale = () => screen.getDisplayMatching(win.getBounds()).scaleFactor
   function move(to: BrowserWindow) {
     if (to === host) return
     if (!host.isDestroyed()) host.contentView.removeChildView(view)
@@ -37,9 +39,10 @@ export function display(win: BrowserWindow, view: WebContentsView, rest: (out: b
   }
   function park() {
     if (!live() || host !== win) return
+    // A wider layout can shorten the document and clamp its scroll before we save it.
+    const { width, height } = view.getBounds()
     move(away())
-    const zoom = page.getZoomFactor()
-    view.setBounds({ x: 0, y: 0, width: Math.round(1280 * zoom), height: Math.round(800 * zoom) })
+    view.setBounds({ x: 0, y: 0, width, height })
     view.setVisible(true)
     if (drive) trace('Browser out of sight.')
     rest(true)
@@ -50,10 +53,10 @@ export function display(win: BrowserWindow, view: WebContentsView, rest: (out: b
       rest(false)
       move(win)
     }
-    const scale = screen.getDisplayMatching(win.getBounds()).scaleFactor
-    view.setBounds(bounds(at, scale))
+    const factor = scale()
+    view.setBounds(bounds(at, factor))
     view.setVisible(!aside)
-    if (drive) trace('Browser bounds ' + JSON.stringify(view.getBounds()) + ' at ' + scale)
+    if (drive) trace('Browser bounds ' + JSON.stringify(view.getBounds()) + ' at ' + factor)
   }
   function place(next: Area | null) {
     if (!live()) return
@@ -66,7 +69,10 @@ export function display(win: BrowserWindow, view: WebContentsView, rest: (out: b
   function leaving(event: Electron.Event<Electron.WebContentsDidStartNavigationEventParams>) {
     if (event.isMainFrame && !event.isSameDocument) out()
   }
-  view.setVisible(false)
+  // Chromium gives a hidden view a zero viewport on its first navigation. Let it
+  // lay out beside the panel until the interface uncovers the live page.
+  const size = initial && initial.width > 0 && initial.height > 0 ? bounds(initial, scale()) : first
+  view.setBounds({ x: -size.width, y: 0, width: size.width, height: size.height })
   win.contentView.addChildView(view)
   owner.on('did-start-navigation', leaving)
   owner.on('render-process-gone', out)

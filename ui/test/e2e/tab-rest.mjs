@@ -33,6 +33,9 @@ export async function reopen(t, task) {
   await openTab(t)
 }
 
+// A wide cart fits in one row. Widening the hidden page would discard its scroll position.
+const cart = shop + `<style>@media(min-width:1000px){body{height:auto;background:#7647a3}}</style>
+  <script>window.firstSize = [innerWidth, innerHeight]</script>`
 let hold = false, waiting
 export default [
   ['A menu covers a picture until the same page comes back', async t => {
@@ -59,17 +62,29 @@ export default [
       const page = await t.w.page(x => x.url === t.w.at + '/cart')
       await loaded(t, page, '/cart')
       await page.until('scrollY === ' + y, 'the saved scroll position')
+      await t.until('!document.querySelector(".web-i")', 'the page in its place')
+      assert.deepEqual(await page.run('firstSize'), await page.run('[innerWidth, innerHeight]'), 'the initial layout of the restored page')
       return page
     }
     let page = await visit(t)
+    await page.until('innerWidth > 200 && innerWidth < 1000', 'the narrow cart')
+    const size = await page.run('[innerWidth, innerHeight]')
+    assert.deepEqual(await page.run('firstSize'), size, 'the first layout of the cart')
+    const away = async (action, y) => {
+      const start = t.w.outside().length
+      await action()
+      await t.wait(() => t.w.outside().slice(start).includes('Browser out of sight.'), 'the cart in the hidden window')
+      assert.match(await call('picture'), /^data:image\/jpeg;base64,/)
+      assert.deepEqual(await page.run('[innerWidth, innerHeight, scrollY]'), [...size, y])
+    }
     await page.run('window.visit = 17; scrollTo(0, 510)')
     await page.until('scrollY === 510', 'the cart scrolled')
-    await t.click('[data-tab=changes]')
-    await page.until('innerWidth === 1280 && innerHeight === 800', 'the page keeps drawing at its own size')
-    assert.match(await call('picture'), /^data:image\/jpeg;base64,/)
+    await away(() => t.click('[data-tab=changes]'), 510)
+    const count = bounds(t).length
     await openTab(t)
-    await page.until('innerWidth !== 1280', 'the page is back in its panel')
-    assert.equal(await page.run('window.visit'), 17)
+    await t.wait(() => bounds(t).length > count, 'the cart returned to the panel')
+    await t.until('!document.querySelector(".web-i")', 'the live cart')
+    assert.deepEqual(await page.run('[window.visit, scrollY]'), [17, 510])
     await t.click('[data-tab=changes]')
     page.close()
     await rest(510)
@@ -79,10 +94,8 @@ export default [
     await page.run('scrollTo(0, 730)')
     await page.until('scrollY === 730', 'a different scroll position')
     await t.main.send('Emulation.setFocusEmulationEnabled', { enabled: false })
-    await t.run('window.jetto.call("window", { do: "close" })')
+    await away(() => t.run('window.jetto.call("window", { do: "close" })'), 730)
     await t.until('document.hidden', 'the hidden window')
-    await page.until('innerWidth === 1280 && innerHeight === 800', 'the page in the never shown window')
-    assert.match(await call('picture'), /^data:image\/jpeg;base64,/)
     page.close()
     await rest(730)
     assert.equal(t.w.tryStart(), 0)
@@ -96,12 +109,14 @@ export default [
     await t.until(saved, 'the last picture while the page is still loading')
     await drawn(t, '.web-i', [shade], 'the saved page after a restart', 0.7)
     await t.shot('Last picture while loading')
-    waiting.writeHead(200, { 'content-type': 'text/html' }).end(shop)
+    waiting.writeHead(200, { 'content-type': 'text/html' }).end(cart)
     page = await there(730)
-    await t.until('!document.querySelector(".web-i")', 'the live page replaces the picture')
     page.close()
   }, { env: { JETTO_BROWSER_REST: '3000' }, web(url, req, res, body) {
-    if (hold && url.pathname === '/cart') { waiting = res; return }
+    if (url.pathname === '/cart') {
+      if (hold) { waiting = res; return }
+      return cart
+    }
     return web(url, req, res, body)
   } }],
 ]

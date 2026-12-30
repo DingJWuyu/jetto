@@ -50,11 +50,11 @@ export class Page {
     const i = ZOOMS.findIndex(z => z >= this.zoom - 0.01)
     this.set({ zoom: d === 0 ? 1 : ZOOMS[Math.max(0, Math.min(ZOOMS.length - 1, i + d))] })
   }
-  open(at: At) {
+  open(at: At, bounds?: Area) {
     this.restoring = !this.alive && !!this.picture
     this.set({ opening: true, error: null, loading: true, ...(at.path !== undefined ? { file: at.path, url: this.file === at.path ? this.url : '' } : { file: null, url: at.url! }) })
     const scroll = this.scroll; this.scroll = undefined
-    void ask(this.task, { do: 'open', ...at, scroll }).then((r) => { this.set({ opening: false, alive: r !== undefined, ...(r === undefined ? { loading: false, restoring: false, error: 'other' } : {}) }) })
+    void ask(this.task, { do: 'open', ...at, at: bounds, scroll }).then((r) => { this.set({ opening: false, alive: r !== undefined, ...(r === undefined ? { loading: false, restoring: false, error: 'other' } : {}) }) })
   }
   /// Takes over a page that the agent opened before this tab was there. False: there is none.
   async adopt(): Promise<boolean> {
