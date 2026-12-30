@@ -72,6 +72,11 @@ export function tray(win: BrowserWindow, open: Parameters<typeof trayMenu>[0], q
         if (mac) {
           trace('Tray template ' + pixels.isTemplateImage() + '.')
           icon.on('mouse-enter', () => trace('Pointer over tray.'))
+          icon.on('mouse-leave', () => trace('Pointer left tray.'))
+          icon.on('mouse-down', () => trace('Tray button down.'))
+          icon.on('mouse-up', () => trace('Tray button up.'))
+          icon.on('click', () => trace('Tray clicked.'))
+          icon.on('right-click', () => trace('Tray right-clicked.'))
         }
       }
       return true

@@ -4,9 +4,10 @@ import { createServer } from 'node:net'
 import { join } from 'node:path'
 import { mac, win32 } from '../window/desktop.mjs'
 import { engineLives } from '../../../apps/window/src/locks.ts'
+import { crash } from './crash.mjs'
 import { assert, fact, shop, str, windows } from './lib.mjs'
 
-const draft = 'Three pears, 三个苹果 and a plum.'
+const draft = 'Three pears, 三个苹果 and a plum'
 const said = 'The last apple is green.'
 const line = (t, text) => t.w.outside().split('\n').filter(s => s === text).length
 const hear = (t, text, n = 1) => t.wait(() => line(t, text) === n, text)
@@ -143,6 +144,27 @@ export default [
     assert.deepEqual(t.w.started(), [engine])
   }, asks],
 
+  ['Quit finds a working engine while the page reconnects after a crash', async t => {
+    await work(t)
+    const [engine] = t.w.engines()
+    t.w.pause(engine)
+    try {
+      await crash(t, 1)
+      assert.equal(line(t, 'Engine connected.'), 1)
+      t.w.control('quit')
+      await t.wait(() => t.w.exitCode !== null || line(t, 'Quit found a running engine.'), 'Quit reached the disconnected engine')
+      assert.equal(t.w.exitCode, null, 'the window waits for the engine')
+    } finally { t.w.pause(engine, 'resume') }
+    await hear(t, 'quit blocked by active work')
+    assert.deepEqual(questions(t), [['Jetto', 'Quit the window', 'Cancel']])
+    await cancel(t)
+    await hear(t, 'Engine connected.', 2)
+    await finish(t)
+    await t.click('.nav.task')
+    await answer(t)
+    assert.deepEqual(t.w.started(), [engine])
+  }, asks],
+
   ['An unsaved message keeps the window open until it is safe to leave', async t => {
     await ready(t)
     await t.run(() => {
@@ -254,7 +276,9 @@ export default [
     signal + ' ends within five seconds without a question and keeps the draft', async t => {
       await work(t)
       const [engine] = t.w.engines()
-      await t.say(draft, { send: false })
+      const id = await t.wait(() => t.task(), 'the active task')
+      await t.say(draft.slice(0, -1), { send: false })
+      await t.main.type(draft.at(-1))
       const start = performance.now()
       if (windows) win32(t, 'session')
       else if (signal === 'shutdown') t.w.control('shutdown')
@@ -266,6 +290,8 @@ export default [
       assert.deepEqual(questions(t), [])
       await finish(t)
       await t.w.again()
+      const stored = await t.run(id => JSON.parse(localStorage.getItem('draft:' + id)), id)
+      assert.equal(stored, draft, 'the last letter reached storage before exit')
       await t.click('.nav.task')
       await answer(t)
       await restored(t)

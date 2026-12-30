@@ -1,12 +1,14 @@
 // One reader for each page. Keep the original JSON unchanged on the way to the page.
 import type { BackingUp } from '../../../ui/src/backing-up.ts'
+import { setTimeout as wait } from 'node:timers/promises'
 import type { Outcome, Push, Request } from '../../../ui/src/protocol.ts'
 import type { Failure } from './backup.ts'
 import { fromPage, ours, pageAck, type PageRequest, unavailable } from './contract.ts'
 import { StartupError } from './data.ts'
 import { findEngine, type launch } from './engine.ts'
 import { frame } from './frames.ts'
-import { type Pipe, replyId } from './pipe.ts'
+import { engineLives } from './locks.ts'
+import { ask, open, type Pipe, replyId } from './pipe.ts'
 import { Pending } from './quitting.ts'
 import { drive, trace } from './test.ts'
 
@@ -26,7 +28,30 @@ function restarted(id: number) {
   return JSON.stringify(reply)
 }
 
+// The page can be between connections just as Quit puts reconnect on hold. Ask the running
+// engine on its own pipe. The lock can appear before the address, but the stop is sent only once.
+async function stopRunning(data: string, id: number, timeout: number): Promise<Outcome | undefined> {
+  const until = performance.now() + timeout
+  try {
+    if (!engineLives(data)) return
+    trace('Quit found a running engine.')
+    do {
+      const pipe = await open(data, until - performance.now())
+      if (typeof pipe === 'string') return
+      if (pipe) {
+        const clock = setTimeout(() => pipe.socket.destroy(), until - performance.now())
+        try {
+          if (performance.now() < until) return await ask(pipe, id, 'engine.stopForUpdate')
+        } finally { clearTimeout(clock); pipe.socket.destroy() }
+        return
+      }
+      await wait(Math.min(50, until - performance.now()))
+    } while (performance.now() < until && engineLives(data))
+  } catch { /* The engine ended before it could answer. */ }
+}
+
 export class Link {
+  private readonly data: string
   readonly quitting = new Pending()
   observe?: (push: Push) => void
   private next = ours
@@ -45,6 +70,7 @@ export class Link {
   private readonly unsent: PageRequest[] = []
 
   constructor(data: string, version: string, problem: (text: string) => void, failed = (e: StartupError) => problem(e.message), begin?: typeof launch) {
+    this.data = data
     this.problem = problem
     const watch: { failure?: Failure } = {}
     const show = (state: BackingUp) => {
@@ -142,10 +168,11 @@ export class Link {
     else this.unsent.push(request)
   }
 
-  // Only the engine of this connection may hear a stop. Never queue it for a replacement.
+  // A stop never goes in the queue for the next connection.
   stopEngine(timeout = 5000): Promise<Outcome | undefined> {
     const write = this.write
-    if (!write || this.stopping) return Promise.resolve(undefined)
+    if (this.stopping) return Promise.resolve(undefined)
+    if (!write) return stopRunning(this.data, this.next++, timeout)
     // The ordinary stop also ends websites. This form asks the engine to leave them running and name them instead.
     const request: Request = { id: this.next++, cmd: 'engine.stopForUpdate', args: {} }
     return new Promise(resolve => {
