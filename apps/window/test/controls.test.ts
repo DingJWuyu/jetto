@@ -12,9 +12,9 @@ test('only a whole colour and a size the interface can ask for reach the title b
     setBackgroundColor: (s: string) => { back = s },
     isFullScreen: () => full,
     on: (event: string, f: () => void) => { if (event === 'leave-full-screen') redraw = f },
-  } as unknown as BrowserWindow)
-  const bar = { height: 40, back: '#212121', sign: '#F3F3F3' }
-  for (const value of [null, {}, { ...bar, height: NaN }, { ...bar, height: 2000 }, { ...bar, back: '#fff' }, { ...bar, sign: 'black' }]) {
+  } as unknown as BrowserWindow, () => {})
+  const bar = { height: 40, theme: 'system', back: '#212121', sign: '#F3F3F3' }
+  for (const value of [null, {}, { ...bar, theme: 'unknown' }, { ...bar, height: NaN }, { ...bar, height: 2000 }, { ...bar, back: '#fff' }, { ...bar, sign: 'black' }]) {
     assert.throws(() => title_bar(value))
   }
   for (const to of [null, '1', NaN, Infinity, 0.59, 2.01]) assert.throws(() => window({ do: 'zoom', to }))

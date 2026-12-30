@@ -43,7 +43,7 @@ export interface Calls {
   // The window
   window: Call<{ do: 'minimise' | 'maximise' | 'close' | 'full_screen' } | { do: 'zoom'; to: number }>
   /// How high our title bar is now, in pixels of the page, and its colours: the buttons that the system draws follow it.
-  title_bar: Call<{ height: number; back: string; sign: string }>
+  title_bar: Call<{ height: number; back: string; sign: string; theme: 'system' | 'light' | 'dark' }>
   /// The pixels of the icon in the user's colour, both sets (`appicon.ts`).
   app_icon: Call<Uint8Array>
   windows: Call<WinDo, unknown>

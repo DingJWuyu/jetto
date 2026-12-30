@@ -7,7 +7,7 @@ import { drive, trace } from './test.ts'
 type Bar = Calls['title_bar']['args']
 const colour = (s: unknown) => typeof s === 'string' && /^#[0-9a-f]{6}$/i.test(s)
 
-export function controls(win: BrowserWindow) {
+export function controls(win: BrowserWindow, remember: (theme: Bar['theme']) => void) {
   let bar: Bar | undefined
   const page = win.webContents
   function draw() {
@@ -27,6 +27,8 @@ export function controls(win: BrowserWindow) {
     title_bar(value: unknown) {
       const b = value as Bar
       if (!b || typeof b.height !== 'number' || !(b.height >= 20 && b.height <= 100) || !colour(b.back) || !colour(b.sign)) throw unavailable
+      if (b.theme !== 'light' && b.theme !== 'dark' && b.theme !== 'system') throw unavailable
+      remember(b.theme)
       if (b.back !== bar?.back) win.setBackgroundColor(b.back)
       bar = b
       draw()

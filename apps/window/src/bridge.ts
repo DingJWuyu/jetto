@@ -2,7 +2,6 @@ import type { BrowserWindow, IpcMainEvent, IpcMainInvokeEvent, WebContents } fro
 import type { Answer, Calls, Events } from '../../../ui/src/bridge.ts'
 import type { Problem } from '../../../ui/src/protocol.ts'
 import { isCall, isEvent, origin, unavailable } from './contract.ts'
-import { controls } from './controls.ts'
 import type { Link } from './link.ts'
 
 // Check the frame which sent the message, including when a navigation is already under way.
@@ -19,7 +18,7 @@ function tell<K extends keyof Events>(page: WebContents, name: K, value: Events[
 type Handlers = { [K in keyof Calls]?: (args: unknown) => Calls[K]['gives'] | Promise<Calls[K]['gives']> }
 const object = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object'
 
-export function bridge(win: BrowserWindow, data: string, link: Link, desktop: Pick<Required<Handlers>, 'clock_hours' | 'app_icon'>) {
+export function bridge(win: BrowserWindow, data: string, link: Link, desktop: Pick<Required<Handlers>, 'clock_hours' | 'app_icon' | 'window' | 'title_bar'>) {
   const page = win.webContents
   const handlers: Handlers = {
     attach: () => link.attach(text => tell(page, 'engine', text)),
@@ -36,7 +35,6 @@ export function bridge(win: BrowserWindow, data: string, link: Link, desktop: Pi
       if (object(args) && args.edit === null) return null
       throw unavailable
     },
-    ...controls(win),
     dictation: args => {
       if (!object(args) || !object(args.what) || args.what.do !== 'state') throw unavailable
       return { can: false, settings: false, models: [], mic: false, getting: null, trouble: null }

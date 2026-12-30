@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import type { BrowserWindow } from 'electron'
 import { bridge } from '../src/bridge.ts'
+import { controls } from '../src/controls.ts'
 import { isCall, isEvent, origin, unavailable } from '../src/contract.ts'
 import type { Link } from '../src/link.ts'
 import { serve } from '../src/page.ts'
@@ -31,7 +32,10 @@ test('the main process ignores a child frame, another window, a foreign origin a
   }
   const link = { attach: (f: typeof hear) => { hear = f }, send: (text: string) => calls.push(text) }
   const win = Object.assign(new EventEmitter(), { webContents: page })
-  bridge(win as unknown as BrowserWindow, 'here', link as unknown as Link, { clock_hours: async () => '24' as const, app_icon: () => {} })
+  const frame = win as unknown as BrowserWindow
+  bridge(frame, 'here', link as unknown as Link, {
+    ...controls(frame, () => {}), clock_hours: async () => '24' as const, app_icon: () => {},
+  })
   const own = { sender: page, senderFrame: page.mainFrame }
   assert.deepEqual(await call(own, 'clock_hours'), { yes: '24' })
   assert.deepEqual(call(own, 'data_folder'), { yes: 'here' })

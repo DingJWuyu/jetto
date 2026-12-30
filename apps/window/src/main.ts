@@ -1,10 +1,12 @@
-import { app, BrowserWindow, dialog, Menu, protocol, screen, session, systemPreferences } from 'electron'
+import { app, BrowserWindow, dialog, Menu, nativeTheme, protocol, screen, session, systemPreferences } from 'electron'
 import { once } from 'node:events'
 import { closeSync, writeSync } from 'node:fs'
 import { join } from 'node:path'
 import { at } from '../../../ui/src/bridge.ts'
+import { appearance } from './appearance.ts'
 import { bridge, ours } from './bridge.ts'
 import { clock } from './clock.ts'
+import { controls } from './controls.ts'
 import { dataFolder, noAccess, profile, StartupError } from './data.ts'
 import { icons } from './icons.ts'
 import { Link } from './link.ts'
@@ -44,7 +46,8 @@ function unexpected() {
   if (log) logError(log)
 }
 
-function show(data: string, link: Link) {
+function show(data: string, link: Link, theme: ReturnType<typeof appearance>) {
+  if (drive && (process.env.JETTO_TEST_THEME === 'dark' || process.env.JETTO_TEST_THEME === 'light')) nativeTheme.themeSource = process.env.JETTO_TEST_THEME
   // On a Mac even a plain text box gets its editing shortcuts from the application menu.
   Menu.setApplicationMenu(process.platform === 'darwin' ? Menu.buildFromTemplate([
     { role: 'appMenu' },
@@ -64,7 +67,7 @@ function show(data: string, link: Link) {
   const win = new BrowserWindow({
     title: 'Jetto', ...atStart.bounds, ...smallest, skipTaskbar: !!position,
     icon: join(app.getAppPath(), process.platform === 'win32' ? 'icon.ico' : 'icon.png'),
-    show: false, backgroundColor: '#131416', titleBarStyle: 'hidden',
+    show: false, backgroundColor: theme.dark(nativeTheme.shouldUseDarkColors) ? '#131416' : '#ffffff', titleBarStyle: 'hidden',
     ...(process.platform === 'darwin' ? { trafficLightPosition: { x: 13, y: 13 } } : { frame: false }),
     ...(process.platform === 'win32' && { titleBarOverlay: { color: '#00000000', symbolColor: '#cdd0d6', height: 40 } }),
     webPreferences: {
@@ -75,7 +78,9 @@ function show(data: string, link: Link) {
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
   win.webContents.on('will-navigate', event => event.preventDefault())
   win.webContents.on('will-attach-webview', event => event.preventDefault())
-  bridge(win, data, link, { clock_hours: () => clock(systemPreferences), app_icon: icons(win, data) })
+  bridge(win, data, link, {
+    ...controls(win, theme.remember), clock_hours: () => clock(systemPreferences), app_icon: icons(win, data),
+  })
   const firstPaint = once(win, 'ready-to-show').then(() => trace('First paint.'))
   win.webContents.ipc.on('screen', async event => {
     if (shown || !ours(win.webContents, event)) return
@@ -128,10 +133,15 @@ function begin() {
   }
   if (drive) app.commandLine.appendSwitch('remote-debugging-port', '0')
   log = join(data, 'webview', 'window.log')
+  const theme = appearance(here)
+  if (process.platform === 'linux' && process.env.DISPLAY && !process.env.WAYLAND_DISPLAY) {
+    const restore = theme.gtk()
+    if (restore) app.once('ready', restore)
+  }
   const link = new Link(data, report, text => shown ? report(text) : failed(text))
   app.once('will-quit', () => { link.close(); closeSync(lock) })
   app.on('window-all-closed', () => app.quit())
-  void app.whenReady().then(() => { if (!ending) show(data, link) }).catch(unexpected)
+  void app.whenReady().then(() => { if (!ending) show(data, link, theme) }).catch(unexpected)
 }
 
 process.on('uncaughtException', unexpected)

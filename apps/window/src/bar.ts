@@ -50,10 +50,12 @@ function follow(bridge: Bridge) {
       const alpha = shade[3] ?? 1
       ink = ink.map((v, i) => shade[i] * alpha + v * (1 - alpha))
     }
-    const sign = hex(ink), now = `${height} ${back} ${sign}`
+    const selected = localStorage.getItem('theme')
+    const theme = !selected || selected === '"system"' ? 'system' : root.dataset.theme === 'light' ? 'light' : 'dark'
+    const sign = hex(ink), now = `${height} ${back} ${sign} ${theme}`
     if (now === last) return
     last = now
-    void bridge.call('title_bar', { height, back, sign }).catch(() => { last = '' })
+    void bridge.call('title_bar', { height, back, sign, theme }).catch(() => { last = '' })
   }
 
   const size = new ResizeObserver(measure)
