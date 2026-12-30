@@ -15,8 +15,14 @@ export function ours(page: WebContents, event: IpcMainEvent | IpcMainInvokeEvent
   return !page.isDestroyed() && event.sender === page && !!frame && frame === page.mainFrame && isInterface(frame)
 }
 
+// Asking a page that has just crashed for its frame throws. The windows after it in a list still have to hear the news.
+function listens(page: WebContents) {
+  try { return !page.isDestroyed() && !page.isCrashed() && isInterface(page.mainFrame) }
+  catch { return false }
+}
+
 export function tell<K extends keyof Events>(page: WebContents, name: K, value: Events[K]) {
-  if (isEvent(name) && !page.isDestroyed() && isInterface(page.mainFrame)) page.send(name, value)
+  if (isEvent(name) && listens(page)) page.send(name, value)
 }
 
 // The types describe what the interface sends. At this end the arguments are untrusted.
@@ -54,13 +60,14 @@ export function bridge(win: BrowserWindow, data: string, link: Link, role: Role,
       return result instanceof Promise ? result.then(yes => ({ yes }), refused) : { yes: result }
     } catch (e) { return refused(e) }
   })
+  page.ipc.on('arrived', event => { event.returnValue = true })
   // No page call takes paths for a drop. Only the isolated preload can use this channel.
   page.ipc.on('drop', async (event, paths: unknown) => {
     if (win.isDestroyed() || !ours(page, event) || !Array.isArray(paths) || !paths.length ||
         !paths.every(p => typeof p === 'string' && isAbsolute(p) && !p.includes('\0'))) return
     const frame = event.senderFrame
     const kept = await dropped(data, paths)
-    if (!win.isDestroyed() && !page.isDestroyed() && page.mainFrame === frame) tell(page, 'dropped', kept)
+    if (!win.isDestroyed() && listens(page) && page.mainFrame === frame) tell(page, 'dropped', kept)
   })
   page.ipc.on('send', (event, text: unknown) => { if (!win.isDestroyed() && ours(page, event)) link.send(text) })
 }

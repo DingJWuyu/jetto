@@ -126,13 +126,11 @@ function show(data: string, link: Link, theme: ReturnType<typeof appearance>, lo
     const system = theme.remember(choice)
     if (system && nativeTheme.shouldUseDarkColors !== (system === 'dark')) nativeTheme.themeSource = system
   }
-  // When two pages first read the profile at once on Windows, one can get an empty
-  // localStorage for its whole lifetime. Finish each initial navigation before the next one.
-  let opening = Promise.resolve()
   function load(one: One | Own) {
     const { win, page, link, start } = one
     const own = 'chat' in one ? one : undefined
     if (own) icon.dress(win)
+    life.number(win)
     protect(page)
     const fail = own ? () => chats.failed(own) : failed
     const present = firstScreen(one, wayland, !!own, () => ending, () => {
@@ -156,7 +154,7 @@ function show(data: string, link: Link, theme: ReturnType<typeof appearance>, lo
       clock_hours: () => clock(systemPreferences), app_icon: icon.app_icon,
     })
     page.on('preload-error', () => { if (!win.isDestroyed()) fail("Jetto can't open its page.") })
-    opening = opening.then(recovery.start).catch(unexpected)
+    void recovery.start().catch(unexpected)
   }
   if (drive) {
     win.on('minimize', () => trace('Minimised.'))

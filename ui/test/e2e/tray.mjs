@@ -73,8 +73,7 @@ async function leave(t) {
   await t.say(draft, { send: false })
   await t.until(`localStorage.getItem('draft:new') === ${str(str(draft))}`, 'the draft in storage before the page hangs')
   await t.main.send('Emulation.setFocusEmulationEnabled', { enabled: false })
-  await t.main.send('Debugger.enable')
-  await t.main.send('Debugger.pause')
+  await t.main.hold()
   t.w.control('quit')
   await seen(t, 'Question ' + str(['Quit without checking drafts?', 'Quit anyway', 'Keep open']))
   if (mac) await sleep(1000) // The page can't say that it lost the focus to the sheet.
@@ -85,9 +84,8 @@ async function leave(t) {
   if (process.platform === 'linux') return
   // The page is ready before its window is on the screen, and only a window that is there can be closed.
   await seen(t, 'Window shown.', 2)
-  await t.main.send('Debugger.enable')
   await hide(t)
-  await t.main.send('Debugger.pause')
+  await t.main.hold()
   t.w.control('quit')
   // A Mac brings the window back, because a question without one would hold the whole program.
   if (mac) {

@@ -411,7 +411,7 @@ ui/test/window/windows.mjs	M7	ui/test/e2e/windows.mjs and chat-desktop.mjs (brow
 ui/test/e2e/asks.mjs	M8	ui/test/e2e/asks.mjs and news.mjs	Window on WML, accept and decline, refusal by an ACP agent and one answer per notification button	-
 ui/test/e2e/autos.mjs	M8	ui/test/e2e/autos.mjs	Window on WML, automation fires once on the pretend clock and keeps its run	-
 ui/test/e2e/basics.mjs	M1	ui/test/e2e/open.mjs, first start and the visible answer	Window on WML, open.mjs	-
-ui/test/e2e/edits.mjs	M16	-	-	-
+ui/test/e2e/edits.mjs	M7	ui/test/e2e/edits.mjs, shared with the old window	Window on WML, saving with a clash, switching branches, and the end of Jetto during a rename	-
 ui/test/e2e/files.mjs	M5	ui/test/e2e/files.mjs, file-actions.mjs, attachments.mjs and dialogs.mjs	Window on WML, the task picture, file actions and attachments in M5. In M6 the PDF, recorded sound and film, web pages, Office documents and a picture	-
 ui/test/e2e/frames.mjs	M6	ui/test/e2e/frames.mjs, isolated	Window on WML, the visual, PDF, and a hostile page with and without internet. E2E_PLANT fails locally on Linux	-
 ui/test/e2e/lib.mjs	M1	ui/test/e2e/lib.mjs, evidence in every successful flow	Window on WML, open.mjs	-

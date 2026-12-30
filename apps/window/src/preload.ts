@@ -29,6 +29,9 @@ function firstScreen() {
 }
 
 function expose() {
+  // This runs before the main process has heard that the page is here. Chromium then refuses it the local storage, and
+  // asks only once: the page would stay without its drafts and settings. The news and this question take the same way.
+  ipcRenderer.sendSync('arrived')
   firstScreen()
   let full = false
   ipcRenderer.on('full_screen', (_, value: boolean) => {

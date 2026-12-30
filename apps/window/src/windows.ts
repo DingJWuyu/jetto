@@ -61,6 +61,11 @@ export function windows({ data, offscreen, wayland, main, make, load, front, cha
   function finish(chat: Chat, draft: Record<string, string> | null) {
     const left = chats.finish(chat, draft)
     if (!left) return
+    // The chat has confirmed its draft. Chromium would hold it back for about a second more. The main page
+    // writes it once again, and neither write has an order with the messages that tell of it.
+    const { session } = main.page
+    session.flushStorageData()
+    setTimeout(() => session.flushStorageData(), 250)
     const one = of(chat)
     if (one && !one.win.isDestroyed()) one.win.destroy()
     if (left.then !== 'nothing') front()
@@ -215,7 +220,9 @@ export function windows({ data, offscreen, wayland, main, make, load, front, cha
   function handle(me: One | Own, args: unknown) {
     const what = command(args)
     const own = 'chat' in me ? me : undefined
-    if (ending || me.win.isDestroyed()) throw unavailable
+    if (me.win.isDestroyed()) throw unavailable
+    // A page can still change its title while Jetto ends. Nobody there waits for the refusal, so it would be an error.
+    if (ending) return new Promise<never>(() => {})
     switch (what.do) {
       case 'list': return chats.list(!wayland)
       case 'title': return me.win.setTitle(what.text)

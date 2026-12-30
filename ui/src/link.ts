@@ -90,7 +90,18 @@ export interface Link {
 function electron(b: Bridge): Link {
   void b.call('data_folder').then(home)
   // Quit can arrive before the first screen has loaded the update controls.
-  b.on('updates-typed', probe => void import('./updates').then(m => b.call('updates', m.typed(probe))).catch(() => {}))
+  const typed = (probe: number) => void import('./updates').then(m => b.call('updates', m.typed(probe))).catch(() => {})
+  b.on('updates-typed', typed)
+  // A letter on the screen is a letter that is kept, so this page takes no more of them. Leaving the box ends a composition.
+  // Nothing else may hear that the box was left: a half typed name would become the name of a file.
+  b.on('updates-last', probe => {
+    for (const left of ['blur', 'focusout']) addEventListener(left, e => e.stopImmediatePropagation(), true)
+    document.documentElement.inert = true;
+    (document.activeElement as HTMLElement | null)?.blur()
+    // The program ends without closing its pages, and this is where the interface writes what it still holds back.
+    dispatchEvent(new PageTransitionEvent('pagehide'))
+    typed(probe)
+  })
   const unavailable = () => say('This is not available in this version of Jetto', { bad: true })
   const action = (what: Calls['window']['args']) => void b.call('window', what).catch(unavailable)
   return {

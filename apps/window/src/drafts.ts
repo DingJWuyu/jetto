@@ -21,7 +21,8 @@ export class Drafts {
     return !saved ? 'unknown' : saved.saving ? 'saving' : 'saved'
   }
 
-  ask(timeout = 3000): Promise<Result> {
+  // `last`: the page takes no more input, so nothing can be typed after its answer.
+  ask(timeout = 3000, last = false): Promise<Result> {
     const all = [...this.windows()]
     const result = { any: false, now: false, saving: false }
     if (!all.length) return Promise.resolve(result)
@@ -35,7 +36,7 @@ export class Drafts {
         resolve(current.length === all.length && all.every(p => current.includes(p)) ? saved : undefined)
       }
       this.pending.set(probe, { pages: new Set(all), result, finish })
-      try { for (const page of all) tell(page, 'updates-typed', probe) }
+      try { for (const page of all) tell(page, last ? 'updates-last' : 'updates-typed', probe) }
       catch { finish(undefined) }
     })
   }

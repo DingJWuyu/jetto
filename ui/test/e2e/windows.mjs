@@ -7,7 +7,7 @@ import { makePdf } from '../see-files.mjs'
 import { withWindow } from '../window/kit.mjs'
 import { drop } from './attachments.mjs'
 import { crash } from './crash.mjs'
-import { assert, helpers, str } from './lib.mjs'
+import { assert, helpers, sleep, str } from './lib.mjs'
 import { chat, drawn, makePng, open, sees } from './things.mjs'
 
 const ownKey = t => t.key('n', { ctrl: true, shift: true })
@@ -125,6 +125,38 @@ export default [
     assert.equal(t.events().filter(e => e.type === 'message.user').length, 1)
   }, { env: { JETTO_FAKE_COMMAND_GATE: '1' } }],
 
+  // Chromium keeps what a page writes to itself for about a second. A window that closed has promised more than that.
+  ['A closed chat keeps its draft, or its empty box after a message, when Jetto is killed right after', async t => {
+    const id = await start(t, 'Apple.')
+    const words = () => t.run(id => JSON.parse(localStorage.getItem('draft:' + id)), id)
+    const leave = async (by, chat, text) => {
+      await by(chat).catch(closing)
+      await closed(t, chat, id)
+      assert.equal(await words(), text)
+      await sleep(300)
+      await t.w.again()
+      await t.click(row(id))
+      await t.until(`${box} === ${str(text ?? '')}`, 'the box as the chat left it')
+      assert.equal(await words(), text)
+    }
+    let text = ''
+    for (const by of [close, ownKey]) {
+      const a = await detach(t, id)
+      text += 'Not sent. '
+      await a.say('Not sent. ', { send: false })
+      await leave(by, a, text)
+    }
+    for (const by of [close, ownKey]) {
+      const a = await detach(t, id), sent = t.events().filter(e => e.type === 'message.user').length
+      await a.say(by === close ? 'Now.' : 'say: A pear.', { send: false })
+      await sleep(2000) // The words are on the disk. The empty box has to replace them there.
+      await a.key('Enter')
+      await t.wait(() => t.events().filter(e => e.type === 'message.user').length === sent + 1, 'the message')
+      await a.until(box + ' === ""', 'the empty box')
+      await leave(by, a, null)
+    }
+  }],
+
   ['A chat can come back while its window is still opening', async t => {
     const id = await start(t, 'Apple.')
     await t.say('Remember this', { send: false })
@@ -173,14 +205,13 @@ export default [
   ['A missing save asks after fifteen seconds and its late answer cannot close the chat', async t => {
     const id = await start(t, 'Still here.'), a = await detach(t, id)
     await a.say('Half a sentence', { send: false })
-    await a.main.send('Debugger.enable')
-    await a.main.send('Debugger.pause')
+    await a.main.hold()
     try {
       const began = performance.now()
       await windows(t, { do: 'leave', task: id, then: 'open' })
       await t.wait(() => t.w.outside().includes('Question ["Close this chat window?","Close anyway","Keep open"]'), 'the choice after a missing save', 40_000)
       assert.ok(performance.now() - began >= 14900, 'Jetto allowed fifteen seconds to save')
-    } finally { await a.main.send('Debugger.resume') }
+    } finally { await a.main.release() }
     await a.until(box + ' === "Half a sentence"', 'the draft after Keep open')
     // The first request reaches the page as soon as it can run again.
     await a.run('new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => r(true))))')
@@ -421,5 +452,36 @@ export default [
     assert.deepEqual(t.events().filter(e => e.type === 'message.user').map(e => e.data.text).sort(),
       ['No reload here', 'say: Apples.', 'say: Pears.'])
     assert.deepEqual(await a.main.wrong(), [])
+  }],
+
+  ['While one chat waits for its page, another gets one window and keeps its last letters', async t => {
+    const first = await start(t, 'Apples.'), second = await start(t, 'Pears.')
+    const a = await detach(t, second)
+    const loads = () => [...t.w.outside().matchAll(new RegExp('^Chat ' + second + ' loaded in (\\d+)\\.$', 'gm'))].map(m => Number(m[1]))
+    const stop = async n => {
+      const pid = await t.wait(() => loads()[n - 1], 'the renderer of the second chat')
+      assert.ok(pid > 1 && ![t.w.pid, ...t.w.engines(), Number(t.w.outside().match(/Interface loaded in (\d+)\./)[1])].includes(pid))
+      process.kill(pid, 'SIGKILL')
+    }
+    for (let n = 1; n <= 2; n++) {
+      await stop(n)
+      await t.wait(() => loads()[n], 'the new renderer of the second chat')
+      await a.until(`${box} !== undefined`, 'the chat after the crash')
+    }
+    // The third time Jetto waits four seconds, and meanwhile this window has no page that can hear anything.
+    await stop(3)
+    await t.wait(() => t.w.outside().includes('Page stopped. Trying again after 4000 ms.'), 'the wait after the third crash')
+    await t.click(row(first))
+    await t.until(`!!document.querySelector('${row(first)}.on')`, 'the first chat')
+    const b = await detach(t, first)
+    assert.notEqual(await t.task(), first, 'the main window gave the chat away')
+    await b.say('The last plum', { send: false })
+    if (process.platform === 'win32') t.w.control('quit')
+    else process.kill(t.w.pid, 'SIGTERM')
+    await t.wait(() => t.w.exitCode === 0, 'the end of Jetto')
+    assert.equal(loads().length, 3, 'the page of the second chat was still away')
+    await t.w.again()
+    const again = await own(t, first)
+    await again.until(`${box} === 'The last plum'`, 'every letter')
   }],
 ]
