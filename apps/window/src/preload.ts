@@ -3,7 +3,23 @@ import { contextBridge, ipcRenderer } from 'electron'
 import type { Answer, Bridge, Calls, Events } from '../../../ui/src/bridge.ts'
 import { fromPage, isCall, isEvent, origin, unavailable } from './contract.ts'
 
+// Chromium's first paint can be just the background. The interface then draws the bar while the engine
+// answers, and an empty body while the first screen loads. Wait for that screen, including a backup or error.
+function firstScreen() {
+  const watch = new MutationObserver(check)
+  function check() {
+    const app = document.querySelector('#root > .app')
+    if (!app?.firstElementChild || app.querySelector(':scope > main > .body:empty')) return
+    if (app.classList.contains('first-app') && !app.querySelector('[data-backup], [role=alert]')) return
+    watch.disconnect()
+    ipcRenderer.send('screen')
+  }
+  watch.observe(document, { childList: true, subtree: true })
+  check()
+}
+
 function expose() {
+  firstScreen()
   let full = false
   ipcRenderer.on('full_screen', (_, value: boolean) => { full = value })
   const bridge: Bridge = {

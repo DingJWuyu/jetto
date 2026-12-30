@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test, type TestContext } from 'node:test'
 import { dataFolder, localSocket, profile } from '../src/data.ts'
+import { logError } from '../src/log.ts'
 
 function temp(t: TestContext) {
   const top = mkdtempSync(join(realpathSync.native(tmpdir()), 'j-'))
@@ -64,6 +65,17 @@ test('a shared folder, an inaccessible one, a file and a final link stay untouch
   writeFileSync(file, 'kept')
   assert.throws(() => check(file))
   assert.equal(readFileSync(file, 'utf8'), 'kept')
+})
+
+test('the data folder must belong to this account', { skip: !unix }, t => {
+  const top = temp(t), data = check(join(top, 'data'))
+  const caller = process.geteuid!()
+  // The same checks have to work on a runner without permission to chown.
+  t.mock.method(process as { geteuid(): number }, 'geteuid', () => caller + 1)
+  assert.throws(() => check(top), /private data folder/)
+  assert.throws(() => check(data), /private data folder/)
+  assert.throws(() => dataFolder({ HOME: top }), /private data folder/)
+  assert.ok(!existsSync(join(top, '.jetto')))
 })
 
 test('only a known old default becomes private and only after checking its contents', { skip: !unix }, t => {
@@ -145,4 +157,21 @@ test('a named pipe is local to this computer', { skip: unix }, () => {
   assert.ok(localSocket('', String.raw`\\.\pipe\jetto-${suffix}`))
   assert.ok(!localSocket('', String.raw`\\elsewhere\pipe\jetto-${suffix}`))
   assert.ok(!localSocket('', String.raw`\\.\pipe\other-${suffix}`))
+})
+
+test('a log stays small and cannot overwrite another file through a link', t => {
+  const top = temp(t), file = join(top, 'window.log'), other = join(top, 'keep')
+  writeFileSync(file, 'a'.repeat(1_000_000))
+  logError(file)
+  assert.match(readFileSync(file, 'utf8'), /^\S+ Unexpected error in the window\.\n$/)
+  rmSync(file)
+  writeFileSync(other, 'kept')
+  linkSync(other, file)
+  logError(file)
+  if (unix) {
+    rmSync(file)
+    symlinkSync(other, file)
+    logError(file)
+  }
+  assert.equal(readFileSync(other, 'utf8'), 'kept')
 })

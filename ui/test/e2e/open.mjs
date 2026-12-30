@@ -1,5 +1,5 @@
 // The unpacked Electron window, its own profile and the unmodified engine.
-import { chmodSync, closeSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import { chmodSync, closeSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { engineLives, windowLock } from '../../../apps/window/src/locks.ts'
 import { withWindow } from '../window/kit.mjs'
@@ -11,7 +11,7 @@ const ready = async t => {
   await t.until(`document.activeElement === document.querySelector('${box}') && document.activeElement?.checkVisibility() && !document.activeElement.disabled`, 'the box ready for typing')
   await t.until(`!!document.querySelector('.fr') && !!document.querySelector('button[data-folder]')`, 'the agents and folder choice')
   await t.wait(() => t.w.outside().includes('Window shown.'), 'the window on screen')
-  assert.match(t.w.outside(), /Page painted\.\nWindow shown\./)
+  assert.match(t.w.outside(), /First paint\.\nPage painted\.\nWindow shown\./)
 }
 
 async function answer(t, word) {
@@ -51,7 +51,15 @@ export default [
     await t.run(() => localStorage.setItem('restart', 'first'))
     assert.equal(t.w.tryStart(), 0, 'a simultaneous second window ends')
     assert.equal(await t.w.pages(), 1)
-    await t.w.again()
+    // The engine already holds its lock, but a starting window may have to wait for its address.
+    const address = join(t.data, 'engine.address'), held = join(t.data, 'held')
+    renameSync(address, held)
+    await Promise.all([
+      t.w.again(),
+      t.wait(() => t.w.outside().split('First paint.').length === 3, 'the second window while the address is missing')
+        .then(() => assert.equal(t.w.outside().split('Window shown.').length, 2, 'the second window is still hidden'))
+        .finally(() => renameSync(held, address)),
+    ])
     await ready(t)
     assert.equal(await t.run('localStorage.getItem("restart")'), 'first')
     await answer(t, 'bluebells')
