@@ -470,11 +470,11 @@ FunctionEnd
 !include "${LIST}"
 
 ; Check the parents as well as the file itself. A folder may have become a junction since installation.
-!macro RemoveFile un
+!macro RemoveFile un root
   Function ${un}RemoveFile
     ${GetParent} "$R0" $R1
     ${DoWhile} $R1 != ""
-      System::Call 'kernel32::GetFileAttributesW(w "$INSTDIR\$R1") i .r0'
+      System::Call 'kernel32::GetFileAttributesW(w "${root}\$R1") i .r0'
       IntOp $0 $0 & 0x410
       ${If} $0 <> 0x10
         Return
@@ -482,18 +482,18 @@ FunctionEnd
       ${GetParent} "$R1" $R1
     ${Loop}
     ; DeleteFile takes a literal name, even when a list on disk was changed.
-    System::Call 'kernel32::DeleteFileW(w "$INSTDIR\$R0") i .r0'
+    System::Call 'kernel32::DeleteFileW(w "${root}\$R0") i .r0'
     ${GetParent} "$R0" $R1
     ${DoWhile} $R1 != ""
-      RMDir "$INSTDIR\$R1"
+      RMDir "${root}\$R1"
       ${GetParent} "$R1" $R1
     ${Loop}
   FunctionEnd
 !macroend
-!insertmacro RemoveFile "un."
+!insertmacro RemoveFile "un." "$INSTDIR"
 
 !ifdef ELECTRON
-  !insertmacro RemoveFile ""
+  !insertmacro RemoveFile "" "$Base"
 
   ; Only a regular file with the exact heading identifies an inventory. Missing is normal for Tauri.
   ; When present but unreadable or foreign, it blocks setup before a single file can change.
@@ -562,7 +562,18 @@ FunctionEnd
 
   ; Only names the packer can write are eligible. In particular a line cannot name another
   ; drive, a parent, a stream, a wildcard, or either staging folder.
-  Function Obsolete
+  Function VisitName
+    ${If} $R0 == "${INVENTORY}"
+    ${OrIf} $R0 == "installing"
+    ${OrIf} $R0 == "copy"
+      Return
+    ${EndIf}
+    StrLen $0 "$R0"
+    StrLen $1 "${NEW}\"
+    IntOp $0 $0 + $1
+    ${If} $0 >= ${NSIS_MAX_STRLEN}
+      Return
+    ${EndIf}
     ${StrStr} $0 "$R0" ".."
     ${If} $0 != ""
       Return
@@ -597,6 +608,10 @@ FunctionEnd
     ${OrIf} $1 == "."
       Return
     ${EndIf}
+    Call $R3
+  FunctionEnd
+
+  Function Obsolete
     !insertmacro IfCurrent keep
     ; A different version can finish the previous swap. Keep files its installed list still uses.
     ${If} $Retry = 1
@@ -606,12 +621,18 @@ FunctionEnd
         Return
       ${EndIf}
     ${EndIf}
+    StrCpy $Base "$INSTDIR"
     Call RemoveFile
     keep:
   FunctionEnd
 
-  Function RemoveObsolete
-    StrCpy $Manifest "${OLD}\${INVENTORY}"
+  ; Keep the handle in $R2. A visitor can look up another list with Listed.
+  !macro Visit folder how
+    StrCpy $Manifest "${folder}\${INVENTORY}"
+    GetFunctionAddress $R3 ${how}
+    Call VisitList
+  !macroend
+  Function VisitList
     Call OpenList
     ${If} $List == ""
       Return
@@ -630,7 +651,7 @@ FunctionEnd
         ${ExitDo}
       ${EndIf}
       ${TrimNewLines} $R0 $R0
-      Call Obsolete
+      Call VisitName
     ${Loop}
     FileClose $R2
   FunctionEnd
@@ -697,6 +718,24 @@ FunctionEnd
     ${EndIf}
   ${EndIf}
 !macroend
+
+!ifdef ELECTRON
+  ; A name that was dropped from this release can have parents missing from Folders.
+  Function CheckEarlierName
+    !insertmacro IfCurrent done
+    ${GetParent} "$R0" $R1
+    ${DoWhile} $R1 != ""
+      !insertmacro CheckDirectory "$INSTDIR\$R1"
+      !insertmacro CheckDirectory "${NEW}\$R1"
+      !insertmacro CheckDirectory "${OLD}\$R1"
+      ${GetParent} "$R1" $R1
+    ${Loop}
+    Return
+    conflict:
+      StrCpy $Conflict 1
+    done:
+  FunctionEnd
+!endif
 
 !macro CheckFolder dir
   !insertmacro CheckDirectory "$INSTDIR\${dir}"
@@ -769,6 +808,11 @@ Function CheckDestination
     ${If} $Retry = 1
       !insertmacro CheckList "${NEW}"
       !insertmacro CheckList "${OLD}"
+      !insertmacro Visit "${NEW}" CheckEarlierName
+      !insertmacro Visit "${OLD}" CheckEarlierName
+      ${If} $Conflict = 1
+        Goto conflict
+      ${EndIf}
     ${EndIf}
   !endif
   ; A marker only identifies the staging folders. Establish ownership of the
@@ -1030,7 +1074,7 @@ Function PutBack
     ${EndIf}
   ${EndIf}
 FunctionEnd
-; After a setup that was cut off, nobody knows what had no old one.
+; A backup can still be waiting next to its original if the swap did not reach that file.
 Function Mend
   ${IfNot} ${FileExists} "${NEW}\$R0"
   ${AndIf} ${FileExists} "${OLD}\$R0"
@@ -1048,22 +1092,49 @@ Function ReturnMoved
     Call CheckRestored
   ${EndIf}
 FunctionEnd
-Function CleanOld
-  Delete "${OLD}\$R0"
-FunctionEnd
-Function CleanNew
-  ClearErrors
-  Delete "${NEW}\$R0"
-  ${If} ${Errors}
-    StrCpy $Left 1
-  ${EndIf}
+!ifdef ELECTRON
+  ; The last backup, jetto.exe, exists only after all original files have a second name.
+  ; A file missing from both staging folders was introduced by that swap.
+  Function ReturnAdded
+    ${IfNot} ${FileExists} "${OLD}\$R0"
+    ${AndIfNot} ${FileExists} "${NEW}\$R0"
+    ${AndIf} ${FileExists} "$INSTDIR\$R0"
+      StrCpy $WasHere "+"
+      Call ReturnMoved
+    ${EndIf}
+  FunctionEnd
+
+  Function UndoUpgrade
+    ${If} ${FileExists} "${OLD}\jetto.exe"
+    ${AndIf} ${FileExists} "$INSTDIR\jetto.exe"
+      ${If} ${FileExists} "${NEW}\${INVENTORY}"
+        !insertmacro Visit "${NEW}" ReturnAdded
+      ${ElseIf} ${FileExists} "$INSTDIR\${INVENTORY}"
+        ; The list moved next to last. Return it too if the previous version was Tauri.
+        !insertmacro Visit "$INSTDIR" ReturnAdded
+        StrCpy $R0 "${INVENTORY}"
+        Call ReturnAdded
+      ${EndIf}
+      ; The window itself hasn't moved. Drop its backup before restoring anything else.
+      ; A retry must not mistake a restored original for an addition.
+      ClearErrors
+      Delete "${OLD}\jetto.exe"
+      !insertmacro Failure
+      Call CheckRestored
+    ${EndIf}
+    ; A different installer might no longer carry a file that needs restoring.
+    !insertmacro Visit "${OLD}" Mend
+    !insertmacro Each Mend
+    Call CheckRestored
+  FunctionEnd
+!endif
+
+Function CleanStaged
+  Delete "$Base\$R0"
 FunctionEnd
 
-!macro OldFolder dir
-  RMDir "${OLD}\${dir}"
-!macroend
-!macro NewFolder dir
-  RMDir "${NEW}\${dir}"
+!macro StageFolder dir
+  RMDir "$Base\${dir}"
 !macroend
 !macro EmptyFolder dir
   RMDir "$INSTDIR\${dir}"
@@ -1079,23 +1150,62 @@ FunctionEnd
   ${EndIf}
 !macroend
 
-; First the old ones: without those there is nothing to put back.
+; A retry may carry fewer files. Use the interrupted installer's names where available.
+Function CleanStage
+  !ifdef ELECTRON
+    ${If} ${FileExists} "$Base\${INVENTORY}"
+      !insertmacro Visit "$Base" RemoveFile
+    ${Else}
+  !endif
+      !insertmacro Each CleanStaged
+  !ifdef ELECTRON
+    ${EndIf}
+  !endif
+  !insertmacro Folders StageFolder
+  ${If} $Base == "${OLD}"
+    Delete "$Base\copy"
+  ${EndIf}
+
+  ; A locked or unexpected file keeps the inventory and the marker for a later attempt.
+  FindFirst $0 $1 "$Base\*.*"
+  ${DoWhile} $1 != ""
+    ${If} $1 != "."
+    ${AndIf} $1 != ".."
+    !ifdef ELECTRON
+    ${AndIf} $1 != "${INVENTORY}"
+    !endif
+      ${If} $Base != "${NEW}"
+      ${OrIf} $1 != "installing"
+        FindClose $0
+        Return
+      ${EndIf}
+    ${EndIf}
+    FindNext $0 $1
+  ${Loop}
+  FindClose $0
+  !ifdef ELECTRON
+    ClearErrors
+    Delete "$Base\${INVENTORY}"
+    ${If} ${Errors}
+      Return
+    ${EndIf}
+  !endif
+  ${If} $Base == "${NEW}"
+    Delete "$Base\installing"
+  ${EndIf}
+  RMDir "$Base"
+FunctionEnd
+
+; Keep the marker until the backup folder is gone as well.
 Function CleanAll
-  !insertmacro Each CleanOld
-  !insertmacro Folders OldFolder
-  Delete "${OLD}\copy"
-  RMDir "${OLD}"
+  StrCpy $Base "${OLD}"
+  Call CleanStage
   System::Call 'kernel32::GetFileAttributesW(w "${OLD}") i .r0 ?e'
   Pop $1
   ${If} $0 = -1
   ${AndIf} $1 = 2
-    StrCpy $Left 0
-    !insertmacro Each CleanNew
-    !insertmacro Folders NewFolder
-    ${If} $Left = 0
-      Delete "${NEW}\installing"
-      RMDir "${NEW}"
-    ${EndIf}
+    StrCpy $Base "${NEW}"
+    Call CleanStage
   ${EndIf}
 FunctionEnd
 
@@ -1148,13 +1258,19 @@ Section
     !insertmacro Each ReturnMoved
     StrCpy $Accepted ""
   ${ElseIf} ${FileExists} "${NEW}\jetto.exe"
-    !insertmacro Each Mend
-    Call CheckRestored
+    !ifdef ELECTRON
+      Call UndoUpgrade
+      ; The restored installation can have fewer names than the interrupted one.
+      Call CheckDestination
+    !else
+      !insertmacro Each Mend
+      Call CheckRestored
+    !endif
   !ifdef ELECTRON
   ${ElseIf} $Retry = 1
   ${AndIf} ${FileExists} "$INSTDIR\${INVENTORY}"
     ; The window moved last. Finish cleanup before CleanAll discards the previous list.
-    Call RemoveObsolete
+    !insertmacro Visit "${OLD}" Obsolete
   !endif
   ${EndIf}
   Call CleanAll
@@ -1204,14 +1320,22 @@ Section
     !insertmacro Each Swap
     ${If} $Failed = 1
       StrCpy $Failed 0
-      !insertmacro Each PutBack
-      Call CheckRestored
+      !ifdef ELECTRON
+        ${If} $9 = 1
+          Call UndoUpgrade
+        ${Else}
+      !endif
+          !insertmacro Each PutBack
+          Call CheckRestored
+      !ifdef ELECTRON
+        ${EndIf}
+      !endif
       StrCpy $Failed 1
     ${EndIf}
   ${EndIf}
   !ifdef ELECTRON
     ${If} $Failed = 0
-      Call RemoveObsolete
+      !insertmacro Visit "${OLD}" Obsolete
     ${EndIf}
   !endif
   Call CleanAll

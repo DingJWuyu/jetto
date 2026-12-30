@@ -43,6 +43,9 @@ export function payload(files, electron) {
     for (let dir = win32.dirname(file); dir !== '.'; dir = win32.dirname(dir)) folders.add(dir)
   }
 
+  // Keep the list available if opening a later file interrupts extraction.
+  const unpack = names.filter(name => name !== 'jetto.exe' && name !== 'uninstall.exe' && name !== inventoryName)
+  if (electron) unpack.unshift(inventoryName)
   // One character per destination, independent of the length of its name.
   const header = [
     ...(electron ? ['!define INVENTORY "' + inventoryName + '"', '!define HEADING "' + heading + '"'] : []),
@@ -64,7 +67,7 @@ export function payload(files, electron) {
     ...[...folders].sort().reverse().map(dir => `  !insertmacro \${how} "${dir}"`),
     '!macroend',
     '!macro UnpackFiles',
-    ...names.filter(name => name !== 'jetto.exe' && name !== 'uninstall.exe').map(name => {
+    ...unpack.map(name => {
       const dir = win32.dirname(name)
       return `  SetOutPath "$Base${dir === '.' ? '' : '\\' + dir}"\n  File "\${FILES}\\${name}"`
     }),
