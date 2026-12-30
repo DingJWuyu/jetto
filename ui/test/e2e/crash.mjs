@@ -1,6 +1,7 @@
 // A real renderer stops. The engine and this WebContents stay alive.
-import { existsSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { gone } from '../window/kit.mjs'
 import { assert, shop, str } from './lib.mjs'
 
 const draft = 'Red apples, 青りんご and a pear 🍐!'
@@ -111,7 +112,7 @@ export default [
     t.w.pause(engine, 'suspend')
     try {
       // Without the kept list, as on the first start with the data of the Tauri version.
-      await t.w.again({ before: () => rmSync(join(t.data, 'webview/chromium'), { recursive: true, force: true }) })
+      await t.w.again({ before: () => gone(join(t.data, 'webview/chromium')) })
       await t.wait(() => t.w.outside().split('Window shown.').length === 3, 'the window beside the message', 30_000)
       assert.match(t.w.outside(), /Jetto's engine doesn't answer\./)
       await t.shot('An engine that never answers')
