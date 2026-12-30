@@ -41,6 +41,10 @@ try {
   await createPackage(app, join(resources, 'app.asar'))
 } finally { rmSync(app, { recursive: true, force: true }) }
 
+if (process.platform === 'win32') {
+  const { windowsProgram } = await import('./windows.ts')
+  windowsProgram(program, join(root, 'apps/desktop/icons/icon.ico'), version)
+}
 await flipFuses(program, {
   version: FuseVersion.V1, [Fuse.RunAsNode]: false, [Fuse.EnableNodeOptionsEnvironmentVariable]: false,
   [Fuse.EnableNodeCliInspectArguments]: false, [Fuse.OnlyLoadAppFromAsar]: true, [Fuse.GrantFileProtocolExtraPrivileges]: false,
