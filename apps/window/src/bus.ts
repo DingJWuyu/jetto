@@ -3,8 +3,9 @@ import { connect } from 'node:net'
 import { posix } from 'node:path'
 
 export function address(env: NodeJS.ProcessEnv) {
-  const list = env.DBUS_SESSION_BUS_ADDRESS, dir = env.XDG_RUNTIME_DIR
-  if (!list) return dir?.startsWith('/') ? posix.join(dir, 'bus') : undefined
+  // systemd puts the bus there for each user, also when a start from elsewhere passed on neither variable.
+  const list = env.DBUS_SESSION_BUS_ADDRESS, dir = env.XDG_RUNTIME_DIR ?? '/run/user/' + process.geteuid?.()
+  if (!list) return dir.startsWith('/') ? posix.join(dir, 'bus') : undefined
   for (const item of list.split(';')) {
     if (!item.startsWith('unix:')) continue
     const match = /(?:^|,)(path|abstract)=([^,]+)/.exec(item.slice(5))

@@ -4,7 +4,8 @@ import { address, greeting } from '../src/bus.ts'
 
 test('the session bus can have a path, an abstract name or the default socket in the runtime folder', () => {
   const dir = { XDG_RUNTIME_DIR: '/run/user/1000' }
-  assert.equal(address({}), undefined)
+  assert.equal(address({}), `/run/user/${process.geteuid?.()}/bus`)
+  assert.equal(address({ XDG_RUNTIME_DIR: '' }), undefined)
   assert.equal(address(dir), '/run/user/1000/bus')
   assert.equal(address({ ...dir, DBUS_SESSION_BUS_ADDRESS: 'tcp:host=localhost' }), undefined)
   assert.equal(address({ DBUS_SESSION_BUS_ADDRESS: 'unix:path=/tmp/a%20b,guid=a' }), '/tmp/a b')
