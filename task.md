@@ -48,12 +48,12 @@ The order is the order of the pull requests. Putting packages together (M12, M13
 - **Evidence:** eight flows in the real window and the unit tests on windows-2025, macos-26 and ubuntu-24.04, [run 52741570368](https://github.com/DingJWuyu/jetto/actions/runs/52741570368) for `7d137417`. The rows name their tests. A first look at the numbers on the owner's Linux computer, five starts each in turn, without a graphics card (Xvfb): ready to type after 553 ms (Tauri 710 ms), 395 MB at rest (Tauri 282 MB, so 1.40 times; the limit is 1.5). The processor at rest is over 0.5 % of a core in both versions there.
 - **Review:** Round 1, `gpt-6.3-astra` high, sent it back: a dead connection when the engine ends during the start, a window that ends without a word when Chromium's profile can't be used, a link with a name that isn't UTF-8. All three were shown, then repaired with tests that failed before. A blank first frame went to M2. Round 2 confirmed the repairs and found one more way to a folder with such a name, through a link. The orchestrator didn't take it for a blocker (it needs a folder whose name isn't text), closed it with one condition and a test, and called no third round.
 
-### [ ] M2. The window behaves like Jetto's
+### [?] M2. The window behaves like Jetto's
 
 - **Goal:** Place, size, title bar, zoom, full screen, keys, icon, colours and times are as before on each system.
 - **Rows:** S2, S11, W1 to W10 (W8 without the tray).
 - **Depends on:** M1.
-- **Evidence:**
+- **Evidence:** 24 flows in the real window on windows-2025, 29 on macos-15-intel, 24 on ubuntu-24.04 with X11 and 2 with Wayland, [run 52774265923](https://github.com/DingJWuyu/jetto/actions/runs/52774265923) for `5f4ecd97`. The title bars stand beside those of the old window, in light and dark, at 100 % and 130 %, and look the same except for the three buttons that Windows draws itself. Five starts each in turn on the owner's Linux computer: ready to type after 393 to 402 ms (M1 635 to 659 ms), 395 to 401 MB at rest (M1 374 to 378 MB in the same turns), so 1.43 times Tauri at most.
 - **Review:**
 
 ### [ ] M3. The engine and the page may fall over
@@ -192,6 +192,9 @@ What was decided during the build, by the orchestrator. The design wins over thi
 | 9 | Old data and an update are two different things to show. M3 opens a folder of the Tauri version (without its drafts, as intent.md says). M15 goes from Electron to Electron, with drafts and looks | The old flow for updates: it needs published releases, and Jetto has none |
 | 10 | Tests move over with the part they test | All of them in M16: then half the suite would still test the old window until the end |
 | 11 | A review and the next milestone run side by side, each in its own checkout. What the review finds is repaired on the branch it belongs to and merged upwards | Waiting for each other: most of the time of M1 after its first version went into waiting, above all for a Mac of GitHub |
+| 12 | On GitHub's Intel Mac the tests of the interface check their results but not their time limits. Windows, Linux and Mac with Apple silicon keep the limits | Making search and the colours of code faster for that one machine, as M2 had begun: the interface isn't part of this move, and such a change needs a review of its own. It was taken back. Waiting for macos-26 each time: 10 to 15 minutes, and often no machine |
+| 13 | A builder hands in after two hours at the latest, with a list of what is open. Speed and memory are measured against the limits of intent.md and made better in M16 only | Working on until nothing can be improved: M2 took three hours, and one of them went into measuring under the limit and into time limits of old tests |
+| 14 | `title_bar` of the bridge also carries the chosen theme. **Adds to the design**: the window needs it to open in the right colour when Jetto and the system disagree | Asking the page: it is there only after the first frame |
 
 ## Open problems
 
