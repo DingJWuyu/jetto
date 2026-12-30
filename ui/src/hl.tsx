@@ -80,8 +80,7 @@ export function line(s: string, l: Lang, inside: Inside): [(number | Kind)[], In
     const ch = s[i]
     // Skip a single separator without trying each token pattern. SPACE handles longer runs.
     if (ch === ' ' || ch === '\t') {
-      space.lastIndex = i
-      i = s[i + 1] === ch && space.test(s) ? space.lastIndex : i + 1
+      i += s[i + 1] === ch ? at(space, s, i)![0].length : 1
       continue
     }
     if (l.tags && ch === '<') {
@@ -119,10 +118,10 @@ export function line(s: string, l: Lang, inside: Inside): [(number | Kind)[], In
       const to = Math.min(s.length, e + q.length)
       out.push(i, (i = to), l.keys === 'json' && at(COLON, s, to) ? 'p' : 's'); continue
     }
-    // Sticky tests leave the end in lastIndex. Thousands of separators need no match arrays.
-    WORD.lastIndex = i
-    if (WORD.test(s)) {
-      const e = WORD.lastIndex, w = s.slice(i, e)
+    WORD.lastIndex = NUM.lastIndex = space.lastIndex = i
+    let m = WORD.exec(s)
+    if (m) {
+      const w = m[0], e = i + w.length
       const dash = l === langs.ps && s[i - 1] === '-' ? 1 : 0, key = (dash ? '-' : '') + (l.nocase ? w.toLowerCase() : w)
       // A command of PowerShell: Verb-Noun.
       const cmd = l === langs.ps && !dash ? at(CMD, s, e) : null
@@ -133,10 +132,9 @@ export function line(s: string, l: Lang, inside: Inside): [(number | Kind)[], In
       else if (l.types && (builtin.has(w) || (/^[A-Z][a-z0-9]/.test(w) && /[a-z]/.test(w)))) out.push(i, e, 't')
       i = e; continue
     }
-    NUM.lastIndex = i
-    if (NUM.test(s)) { out.push(i, (i = NUM.lastIndex), 'n'); continue }
-    space.lastIndex = i
-    i = space.test(s) ? space.lastIndex : i + 1
+    m = NUM.exec(s)
+    if (m) { out.push(i, (i += m[0].length), 'n'); continue }
+    i += space.exec(s)?.[0].length ?? 1
   }
   return [out, inside]
 }
