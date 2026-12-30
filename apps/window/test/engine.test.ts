@@ -7,9 +7,11 @@ import { fromPage, ours, pageAck } from '../src/contract.ts'
 import { findEngine } from '../src/engine.ts'
 import { frame, maxFrame, messages } from '../src/frames.ts'
 import { Link } from '../src/link.ts'
+import { News, type Notice } from '../src/news.ts'
 import { open, replyId } from '../src/pipe.ts'
 import { start } from '../src/process.ts'
 import { hold, listen } from './listen.ts'
+import { automation, change, changes, done, task, update, world } from './news-data.ts'
 
 const greet = '{"t":"reply","id":0,"result":{"ok":{"is":"done"}}}'
 const snapshot = '{"t":"snapshot","snapshot":{"projects":[],"tasks":[]}}'
@@ -371,5 +373,80 @@ test('the first list and project or task changes teach the window where files ar
     ])
     assert.equal(folders.task('T2'), join(data, 'copies', 'T2'))
     assert.equal(folders.task('../T1'), undefined)
+  } finally { link.close() }
+})
+
+test('automation changes reach desktop notifications without a task', { timeout: 5000 }, async t => {
+  const pushes = [world(), changes({ is: 'agents', agents: [] }), changes({ is: 'auto', auto: automation([]) }),
+    changes({ is: 'auto', auto: automation([], 'Paused') }), changes({ is: 'auto_gone', id: 'x' })]
+  const lines = pushes.map(push => JSON.stringify(push))
+  const { data } = await listen(t, socket => socket.once('data', () => socket.write(Buffer.concat([greet, ...lines].map(frame)))))
+  const link = new Link(data, '0.2.0', assert.fail)
+  const news = new News(), observed: unknown[] = [], said: Notice[] = [], page: string[] = []
+  try {
+    link.observe = push => { observed.push(push); said.push(...news.announcements(push)) }
+    link.attach(text => page.push(text))
+    while (page.length < lines.length) await wait(5, undefined, { signal: t.signal })
+    assert.deepEqual(page, lines)
+    assert.deepEqual(observed, pushes)
+    assert.deepEqual(said, [{ kind: 'automation', task: 'auto:x', title: 'Look <here>', text: 'Paused', first: true }])
+  } finally { link.close() }
+})
+
+test('only the main pipe announces quick answers after reconnect', { timeout: 5000 }, async t => {
+  const answered = (id: string, seq: number) => ({ ...task(id, 'answered'), chat: id, seq })
+  const list = world(answered('a', 1), answered('b', 1)), a = answered('a', 4), b = answered('b', 4)
+  const both = changes(done(a), update(a))
+  // The first receipt crosses alone. After a reconnect B has exactly the same sequence as the replay of A.
+  const lines = [list, changes(done(a)), change(a), both, list, both, changes(done(b), update(b))].map(p => JSON.stringify(p))
+  const { data } = await listen(t, socket => socket.once('data', () => socket.write(Buffer.concat([greet, ...lines].map(frame)))))
+  const main = new Link(data, '0.2.0', assert.fail), chat = main.other()
+  const news = new News(), said: Notice[] = [], page: string[] = []
+  try {
+    main.observe = push => said.push(...news.announcements(push))
+    chat.attach(text => page.push(text))
+    while (page.length < lines.length) await wait(5, undefined, { signal: t.signal })
+    assert.deepEqual(page.splice(0), lines)
+    assert.equal(said.length, 0)
+    for (const first of [true, false]) {
+      main.attach(text => page.push(text))
+      while (page.length < lines.length) await wait(5, undefined, { signal: t.signal })
+      assert.deepEqual(page.splice(0), lines)
+      assert.deepEqual(said.splice(0).map(n => [n.task, n.kind, n.kind !== 'over' && n.first]),
+        [['a', 'done', first], ['a', 'done', false], ['b', 'done', first]])
+    }
+  } finally { chat.close(); main.close() }
+})
+
+test('answering uses private numbers and the same pipe keeps reading without a page', { timeout: 5000 }, async t => {
+  const sent: unknown[] = [], page: string[] = [], observed: unknown[] = []
+  let connections = 0
+  const { data } = await listen(t, async socket => {
+    connections++
+    for await (const request of messages(socket)) {
+      const call = JSON.parse(request)
+      if (call.cmd === 'hello') socket.write(Buffer.concat([greet, snapshot].map(frame)))
+      else {
+        sent.push(call)
+        socket.write(Buffer.concat([reply(call.id), JSON.stringify(change(task('a', 'answered')))].map(frame)))
+      }
+    }
+  })
+  const link = new Link(data, '0.2.0', assert.fail)
+  try {
+    link.observe = push => observed.push(push)
+    link.attach(text => page.push(text))
+    link.answer('a', 'old', 'allow')
+    while (observed.length < 2) await wait(5, undefined, { signal: t.signal })
+    link.withoutPage()
+    link.send(JSON.stringify({ id: 7, cmd: 'git.check', args: {} }))
+    link.answer('a', 'new', 'deny')
+    while (observed.length < 3) await wait(5, undefined, { signal: t.signal })
+    assert.equal(connections, 1)
+    assert.deepEqual(sent, [
+      { cmd: 'task.answer', id: ours, args: { task: 'a', question: 'old', given: [{ answers: ['allow'], text: null }] } },
+      { cmd: 'task.answer', id: ours + 1, args: { task: 'a', question: 'new', given: [{ answers: ['deny'], text: null }] } },
+    ])
+    assert.deepEqual(page, [snapshot, JSON.stringify(change(task('a', 'answered')))])
   } finally { link.close() }
 })

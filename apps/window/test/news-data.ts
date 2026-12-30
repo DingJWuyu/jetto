@@ -1,5 +1,5 @@
 // These are the tasks, questions and receipts from the tests of news.rs.
-import type { Change, Push, Question, Task, TaskState, World } from '../../../ui/src/protocol.ts'
+import type { Automation, AutoRun, Change, Push, Question, Task, TaskState, World } from '../../../ui/src/protocol.ts'
 
 export function task(id: string, state: TaskState): Task {
   const since = '2026-12-15T00:00:00.000Z'
@@ -43,3 +43,11 @@ export function scheduled() {
 }
 
 export const finished = () => ({ ...scheduled(), queue: [], seq: 5, since: '2026-12-15T12:00:02.000Z' })
+
+export function automation(runs: AutoRun[], paused: string | null = null): Automation {
+  return {
+    id: 'x', on: true, created: '', next: null, running: null, waiting: 0, fails: 0, paused, deleted: null, runs, github: null,
+    plan: { name: 'Look <here>', project: 'p', text: 't', agent: 'fake', model: null, effort: null, setting: 'ask_me',
+      starts: { on: 'hand' }, first: null, catch_up: true, limit: { minutes: null, percent: null }, pause_after: null, posts: false },
+  }
+}

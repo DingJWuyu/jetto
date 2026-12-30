@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import type { AgentInfo, AgentKind, Automation, AutoRun, Push } from '../../../ui/src/protocol.ts'
+import type { AgentInfo, AgentKind, AutoRun, Push } from '../../../ui/src/protocol.ts'
 import { News, type Notice } from '../src/news.ts'
 import { waiting } from '../src/waiting.ts'
 import { toast, words } from '../src/words.ts'
-import { asking, change, changes, done, finished, scheduled, task, update, world } from './news-data.ts'
+import { asking, automation, change, changes, done, finished, scheduled, task, update, world } from './news-data.ts'
 
 const spoken = (said: Notice[]) => said.filter(n => n.kind !== 'over').map(n => [n.task, n.kind, n.first])
 const quiet = (n: News, push: Push) => assert.deepEqual(n.announcements(push), [])
@@ -178,14 +178,6 @@ test('only news is told', () => {
 function run(id: string, state: AutoRun['state'], task: string | null, text: string): AutoRun {
   return { id, auto: 'x', task, began: '', ended: '', why: { is: 'time' }, late: null, state, text, detail: null,
     lines: { files: 0, added: 0, removed: 0 }, ms: 0, used: null, used_of: null, tokens: 0, skipped: 0, left: [], decided: 0, comments: [] }
-}
-
-function automation(runs: AutoRun[], paused: string | null = null): Automation {
-  return {
-    id: 'x', on: true, created: '', next: null, running: null, waiting: 0, fails: 0, paused, deleted: null, runs, github: null,
-    plan: { name: 'Look <here>', project: 'p', text: 't', agent: 'fake', model: null, effort: null, setting: 'ask_me',
-      starts: { on: 'hand' }, first: null, catch_up: true, limit: { minutes: null, percent: null }, pause_after: null, posts: false },
-  }
 }
 
 test('an automation says what no task says', () => {
