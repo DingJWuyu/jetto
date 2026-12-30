@@ -12,14 +12,16 @@ async function ready(t) {
   await t.until('!!document.querySelector(".start textarea")', 'the new chat')
 }
 
-// Locate a genuinely free part of whatever title the page has now.
+// Locate a genuinely free part of whatever title the page has now, with room to the right. On Windows Chromium starts a drag at
+// the first move over the title, and a step of a test could already land on the button beside it.
 async function point(t) {
   const [left, top] = await area(t)
   const spot = await t.run(() => {
     const title = document.querySelector('.title'), box = title.getBoundingClientRect()
+    const y = Math.round(box.height / 2)
+    const free = x => document.elementFromPoint(x, y)?.matches('header.title, .title-l')
     for (let x = Math.round(box.right - 180); x > box.left + 100; x -= 5) {
-      const y = Math.round(box.height / 2), el = document.elementFromPoint(x, y)
-      if (el?.matches('header.title, .title-l')) return [x * devicePixelRatio, y * devicePixelRatio]
+      if (free(x) && free(x + 20)) return [x * devicePixelRatio, y * devicePixelRatio]
     }
   })
   assert.ok(spot, 'part of the title can be dragged')
