@@ -1,6 +1,6 @@
 // Two installers share the same programs. Only one includes the German translation.
 import assert from 'node:assert/strict'
-import { cpSync, existsSync, readFileSync, readdirSync, renameSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync, renameSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 export async function recovery({ top, data, setup, smaller, previous, contents, start, step }) {
@@ -101,8 +101,6 @@ export async function recovery({ top, data, setup, smaller, previous, contents, 
     assert(!existsSync(join(folder, 'locales/de.pak')))
   })
   const cuts = ['before', 'LICENSE', 'locales\\en-GB.pak', 'jetto-files.txt', 'jetto.exe']
-  const six = join(top, 'six files')
-  assert.equal(await install(previous, six), 0)
   let n = 0
   for (const retry of [setup, smaller]) {
     const reference = join(top, retry === setup ? 'complete' : 'one less')
@@ -113,7 +111,7 @@ export async function recovery({ top, data, setup, smaller, previous, contents, 
       await check('every pair of cuts during ' + label, async () => {
         for (const first of cuts) for (const second of cuts) {
           const folder = join(top, 'pair ' + ++n), what = label + ', cuts at ' + first + ' and ' + second
-          if (upgrade) cpSync(six, folder, { recursive: true })
+          if (upgrade) assert.equal(await install(previous, folder), 0, 'initial Tauri setup: ' + what)
           assert.equal(await install(setup, folder, first), 88, 'first cut: ' + what)
           assert.equal(await install(retry, folder, second), 88, 'second cut: ' + what)
           assert.equal(await install(retry, folder), 0, 'final setup: ' + what)
