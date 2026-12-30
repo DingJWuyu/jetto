@@ -79,6 +79,10 @@ if __name__ == '__main__':
     elif command == 'key':
         chord(args[0], int(args[1]))
         print('true')
+    elif command == 'side':
+        for flag in (0x80, 0x100):  # X button down and up
+            user.mouse_event(flag, 0, 0, int(args[0]), 0)
+        print('true')
     elif command == 'hit':
         x, y = map(int, args)
         print(user.SendMessageW(hwnd, 0x84, 0, (y << 16) | (x & 65535)))

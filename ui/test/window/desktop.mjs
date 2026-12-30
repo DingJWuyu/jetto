@@ -46,6 +46,20 @@ export function click(t, x, y, twice = false) {
   return hand(t, ['move', x, y], ['down', x, y], ['up', x, y], ...(twice ? [['down', x, y, 2], ['up', x, y, 2]] : []))
 }
 
+export async function sideButton(t, forward) {
+  const [x, y, width, height] = await area(t)
+  const at = [x + Math.floor(width / 2), y + Math.floor(height / 2)]
+  await hand(t, ['move', ...at])
+  if (windows) return win32(t, 'side', forward ? 2 : 1)
+  if (!mac) return desktop('xdotool', 'click', forward ? 9 : 8)
+  const factor = await scale(t)
+  script(`for (const kind of [25, 26]) {
+    const e = $.CGEventCreateMouseEvent($(), kind, {x: ${at[0] / factor}, y: ${at[1] / factor}}, ${forward ? 4 : 3})
+    $.CGEventPost(0, e)
+    delay(0.04)
+  }`)
+}
+
 export function chord(t, key, shift = false) {
   if (windows) return win32(t, 'key', key, Number(shift))
   if (mac) {

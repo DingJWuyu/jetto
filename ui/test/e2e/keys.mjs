@@ -1,7 +1,7 @@
 // Use real system shortcuts for editing. CDP's synthetic Cmd+C misses the role of the Mac menu.
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { chord, scale } from '../window/desktop.mjs'
+import { chord, scale, sideButton } from '../window/desktop.mjs'
 import { assert, str } from './lib.mjs'
 
 const box = '.start textarea'
@@ -62,7 +62,9 @@ export default [
     await t.run(() => {
       history.pushState({ here: true }, '', '#here')
       window.prints = 0
+      window.pops = 0
       addEventListener('beforeprint', () => { prints++ })
+      addEventListener('popstate', () => { pops++ })
       window.original = performance.timeOrigin
     })
     chord(t, 'r')
@@ -72,10 +74,17 @@ export default [
     for (const button of ['forward', 'back']) for (const type of ['mousePressed', 'mouseReleased']) {
       await t.main.send('Input.dispatchMouseEvent', { type, button, x: 470, y: 80, clickCount: 1 })
     }
+    await t.key(',', { ctrl: true })
+    await t.until('!!document.querySelector(".skin")', 'Settings')
+    for (const forward of [false, true, false]) {
+      await sideButton(t, forward)
+      if (forward) await t.until('!!document.querySelector(".skin")', 'Forward in Jetto')
+      else await t.until('!!document.querySelector(".start textarea")', 'Back in Jetto')
+    }
     await t.main.send('Input.dispatchMouseEvent', { type: 'mouseWheel', x: 460, y: 85, deltaX: 1200, deltaY: 0 })
     await t.main.send('Input.synthesizePinchGesture', { x: 470, y: 280, scaleFactor: 1.25, gestureSourceType: 'touch' })
     assert.equal(await t.run('visualViewport.scale'), 1)
-    assert.equal(await t.run('window.original === performance.timeOrigin && history.state?.here && prints === 0'), true)
+    assert.equal(await t.run('window.original === performance.timeOrigin && history.state?.here && pops === 0 && prints === 0'), true)
     assert.equal(await t.w.pages(), 1)
     assert.equal(await t.run('localStorage.getItem("zoom")'), null)
     await t.say('say: still here')
