@@ -170,6 +170,11 @@ export function lifetime(win: BrowserWindow, data: string, link: Link, offscreen
   Menu.setApplicationMenu(mac ? Menu.buildFromTemplate(macMenu(front, () => app.quit())) : null)
   if (drive) {
     win.on('hide', () => trace('Window hidden.'))
+    if (mac) {
+      win.on('show', () => trace('Window visible.'))
+      win.on('focus', () => trace('Window focused.'))
+      win.on('blur', () => trace('Window lost focus.'))
+    }
     commands(command => {
       if (command === 'quit') app.quit()
       if (command === 'end') end()

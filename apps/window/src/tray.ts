@@ -37,7 +37,14 @@ export function tray(open: Parameters<typeof trayMenu>[0], quit: () => void, off
       host = place
       if (drive) {
         trace('Tray on ' + place + '.')
-        if (mac) icon.on('mouse-enter', () => trace('Pointer over tray.'))
+        if (mac) {
+          icon.on('mouse-enter', () => trace('Pointer over tray.'))
+          icon.on('mouse-leave', () => trace('Pointer left tray.'))
+          icon.on('mouse-down', () => trace('Tray button down.'))
+          icon.on('mouse-up', () => trace('Tray button up.'))
+          icon.on('click', () => trace('Tray clicked.'))
+          icon.on('right-click', () => trace('Tray right-clicked.'))
+        }
         menu.on('menu-will-show', () => trace('Tray menu ' + JSON.stringify(menu.items.map(item => item.label)) + '.'))
       }
       return true

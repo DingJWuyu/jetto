@@ -142,7 +142,9 @@ async function neither(t) {
 const apple = body => desktop('/usr/bin/osascript', '-l', 'JavaScript', '-e',
   "ObjC.import('AppKit'); ObjC.import('CoreGraphics'); " + body)
 const keys = (...codes) => apple(`for (const code of ${str(codes)}) for (const down of [true, false]) {
-  $.CGEventPost(0, $.CGEventCreateKeyboardEvent($(), code, down))
+  const event = $.CGEventCreateKeyboardEvent($(), code, down)
+  $.CGEventSetFlags(event, 0)
+  $.CGEventPost(0, event)
   delay(0.06)
 }`)
 
@@ -156,37 +158,43 @@ function picture(name, rect) {
 
 async function touch(t, action) {
   if (windows) return win32(t, 'tray', action)
-  // The menu bar can move its items while Jetto is hiding. Ask again until AppKit sees the pointer on our icon.
-  let first = true
-  const { x, y, width, height } = await t.wait(async () => {
+  const bounds = async () => {
     const from = t.w.outside().length
     t.w.control('tray')
     const rect = JSON.parse(await t.wait(() => /^Tray bounds (.+)$/m.exec(t.w.outside().slice(from))?.[1], 'the Mac status item'))
     assert.ok(rect.width > 0 && rect.height > 0)
-    if (first) picture('Status item', [rect.x - 100, rect.y, rect.width + 200, rect.height])
-    first = false
-    apple(`for (const y of [${rect.y + rect.height + 8}, 0, ${rect.y + rect.height / 2}]) {
+    return rect
+  }
+  // Hiding a window and taking a screenshot can both move the items in the menu bar.
+  const { x, y, width, height } = await t.wait(async () => {
+    const rect = await bounds(), from = t.w.outside().length
+    apple(`for (const y of [${rect.y + rect.height + 8}, ${rect.y + rect.height / 2}]) {
       $.CGEventPost(0, $.CGEventCreateMouseEvent($(), 5, {x: ${rect.x + rect.width / 2}, y}, 0))
       delay(0.08)
     }`)
-    if (t.w.outside().slice(from).includes('Pointer over tray.')) return rect
+    const now = await bounds(), events = t.w.outside().slice(from)
+    if (str(rect) === str(now) && events.lastIndexOf('Pointer over tray.') > events.lastIndexOf('Pointer left tray.')) return now
   }, 'the pointer over the Jetto status item')
   const right = action === 'menu'
-  apple(`for (const kind of [${right ? '3, 4' : '1, 2'}]) {
+  apple(`for (const kind of [5, ${right ? '3, 4' : '1, 2'}]) {
     const event = $.CGEventCreateMouseEvent($(), kind, { x: ${x + width / 2}, y: ${y + height / 2} }, ${right ? 1 : 0})
+    $.CGEventSetFlags(event, 0)
     $.CGEventSetIntegerValueField(event, 1, 1)
     $.CGEventPost(0, event)
     delay(0.07)
   }`)
   if (right) picture('Tray menu', [x - 150, y, 330, 165])
+  else picture('Status item', [x - 100, y, width + 200, height])
 }
 
 async function system(t) {
   await chat(t)
   await t.main.send('Emulation.setFocusEmulationEnabled', { enabled: false })
+  if (mac) await t.until('document.hasFocus()', 'Jetto in front before Close')
   await hide(t)
   await t.until('document.hidden', 'the closed window left the screen')
   await touch(t, 'open')
+  if (mac) await seen(t, 'Tray clicked.')
   await t.until('!document.hidden && document.hasFocus()', 'the icon brought the chat to the front')
   assert.ok(await t.task())
   await hide(t, 2)
@@ -208,6 +216,31 @@ async function system(t) {
   await restored(t)
 }
 
+// Focus leaves the page as soon as the animation starts. Wait for the actual Cancel button.
+async function cancelSheet(t, n, trusted) {
+  await t.until('!document.hasFocus()', 'the sheet is in front')
+  const [x, y, width] = await area(t), k = await scale(t)
+  picture('Quit sheet ' + n, [Math.round((x + width / 2) / k) - 250, Math.round(y / k), 500, 450])
+  if (trusted) {
+    await t.wait(() => desktop('/usr/bin/osascript', '-e', `tell application "System Events"
+      tell (first application process whose unix id is ${t.w.pid})
+        repeat with w in (get windows)
+          repeat with s in (get sheets of w)
+            repeat with b in (entire contents of s)
+              if role of b is "AXButton" and name of b is "Cancel" and enabled of b then
+                perform action "AXPress" of b
+                return "pressed"
+              end if
+            end repeat
+          end repeat
+        end repeat
+      end tell
+    end tell`) === 'pressed', 'the Cancel button in the native sheet')
+    fact('System Events pressed Cancel in sheet ' + n + '.')
+  } else keys(53)
+  await seen(t, 'Quit cancelled.', n)
+}
+
 async function menus(t) {
   const focus = () => t.until('document.hasFocus()', 'the Mac has focused Jetto')
   await chat(t)
@@ -227,7 +260,8 @@ async function menus(t) {
   await click(t, x + 20 * k, y + 20 * k)
   await t.wait(() => t.w.outside().slice(before.length).includes('Window hidden.'), 'the red close button')
   const current = t.w.outside()
-  if (apple("ObjC.import('ApplicationServices'); $.AXIsProcessTrusted()") === 'true') {
+  const trusted = apple("ObjC.import('ApplicationServices'); $.AXIsProcessTrusted()") === 'true'
+  if (trusted) {
     desktop('/usr/bin/osascript', '-e', 'tell application "System Events" to tell process "Dock" to click UI element "Jetto" of list 1')
     fact('The Dock accepted a click on Jetto.')
   } else {
@@ -245,15 +279,11 @@ async function menus(t) {
   chord(t, 'q')
   const question = 'Question ' + str(['Jetto', 'Quit the window', 'Cancel'])
   await seen(t, question)
-  await t.until('!document.hasFocus()', 'the sheet is in front')
-  keys(53)
-  await seen(t, 'Quit cancelled.')
+  await cancelSheet(t, 1, trusted)
   await focus()
   apple(`$.NSRunningApplication.runningApplicationWithProcessIdentifier(${t.w.pid}).terminate`)
   await seen(t, question, 2)
-  await t.until('!document.hasFocus()', 'a second sheet for Quit in the Dock')
-  keys(53)
-  await seen(t, 'Quit cancelled.', 2)
+  await cancelSheet(t, 2, trusted)
   assert.ok(engineLives(t.data))
   rmSync(gate)
   await t.wait(() => t.events().filter(e => e.type === 'turn.done').length === 2, 'the agent finished after cancellation')
