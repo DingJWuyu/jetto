@@ -67,25 +67,31 @@ test('an unreadable Run key is left alone, a missing one is made, and no export 
       else process.env[name] = value
     }
   })
-  function fails(query: number, partly: boolean) {
+  function fails(query: number | 'late', partly: boolean) {
     writeFileSync(log, '')
     writeFileSync(reg, `#!/bin/sh
 printf '%s\\n' "$1 $2" >> '${log}'
 case "$1" in
   export) ${partly ? 'printf half > "$3";' : ''} exit 1 ;;
-  query) exit ${query} ;;
+  query) ${query === 'late' ? 'kill -9 $$' : 'exit ' + query} ;;
 esac
 echo done
 `, { mode: 0o755 })
   }
   const login = runKey('C:\\jetto.exe'), changes = () => readFileSync(log, 'utf8').split('\n').filter(line => /^(add|delete)/.test(line))
-  for (const partly of [false, true]) {
-    fails(0, partly)
+  // Windows stops a program without an exit code when it takes too long.
+  for (const [query, partly] of [[0, false], [0, true], ['late', false]] as const) {
+    fails(query, partly)
     await assert.rejects(login.set(true))
     await assert.rejects(login.set(false))
     login.follow()
-    login.uninstall()
-    assert.equal(await login.on(), false)
+    if (query === 'late') {
+      assert.throws(() => login.uninstall())
+      await assert.rejects(login.on())
+    } else {
+      login.uninstall()
+      assert.equal(await login.on(), false)
+    }
     assert.deepEqual(changes(), [])
   }
   fails(1, false)

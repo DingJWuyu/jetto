@@ -40,6 +40,8 @@ export const regExe = () => join(process.env.SystemRoot!, 'System32', 'reg.exe')
 
 export function regNow(args: string[]) {
   const out = spawnSync(regExe(), args, { windowsHide: true, stdio: 'ignore', timeout: 3000 })
+  // No answer in time says nothing about what is there.
+  if (out.status === null) throw out.error ?? new Error('The registry program was stopped.')
   return out.status === 0
 }
 
