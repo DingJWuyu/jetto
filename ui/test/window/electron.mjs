@@ -1,7 +1,7 @@
 // The real, unpacked program. The test archive alone writes a DevTools port into its own Chromium profile.
 import { execFileSync, spawn, spawnSync } from 'node:child_process'
 import { once } from 'node:events'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -53,10 +53,9 @@ export async function withElectron(web, use, env, seed, { programs, lost }) {
   async function begin(args = []) {
     rmSync(portFile, { force: true })
     // On Windows STARTF_USESHOWWINDOW with SW_HIDE also hides the first GUI window.
-    child = spawn(program, ['--fake', ...args], { env: all, windowsHide: !hosted || !!all.JETTO_POS, stdio: ['pipe', 'ignore', 'ignore'] })
+    child = spawn(program, ['--fake', ...args], { env: all, windowsHide: !hosted || !!all.JETTO_POS, stdio: 'ignore' })
     let error
     child.once('error', e => { error = e })
-    child.stdin.on('error', e => { if (e.code !== 'EPIPE') throw e })
     for (const t = Date.now(); ; await sleep(25)) {
       if (error) throw error
       if (child.exitCode !== null || child.signalCode || Date.now() - t > 40_000) {
@@ -104,7 +103,7 @@ export async function withElectron(web, use, env, seed, { programs, lost }) {
         execFileSync('python', ['-I', '-c', 'import psutil, sys\np = psutil.Process(int(sys.argv[1]))\np.suspend() if sys.argv[2] == "suspend" else p.resume()', String(pid), how], { windowsHide: true })
       },
       // The test archive takes commands from its parent even while the renderer hangs.
-      control: command => child.stdin.write(command + '\n'),
+      control: command => appendFileSync(log + '.commands', command + '\n'),
       // A normal Quit can stop the engine too. A session end saves the window and leaves the engine alone.
       again: async ({ close = false, end = false, folder, before, args } = {}) => {
         if (child.exitCode === null && !child.signalCode) {

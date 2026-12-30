@@ -1,7 +1,7 @@
 // The normal archive is built without this switch. A test keeps only its own process ids and milestones, never a message.
 import type { NativeImage } from 'electron'
 import { dirname, join } from 'node:path'
-import { appendFileSync, writeFileSync } from 'node:fs'
+import { appendFileSync, readFileSync, watch, writeFileSync } from 'node:fs'
 
 declare const TEST_BUILD: boolean
 export const drive = typeof TEST_BUILD !== 'undefined' && TEST_BUILD && !!process.env.JETTO_DATA && process.argv.includes('--fake')
@@ -17,10 +17,15 @@ export function dockPicture(image: NativeImage) {
 // The test driver can use Quit even when the renderer is hung. There is no command channel on the page.
 export function commands(take: (command: string) => void) {
   if (!drive || !process.env.JETTO_TEST_LOG) return
-  let pending = ''
-  process.stdin.setEncoding('utf8').on('data', part => {
-    const lines = (pending + part).split('\n')
-    pending = lines.pop()!
+  // A Windows GUI process can lose its standard input. A single write notice may cover several commands.
+  const path = process.env.JETTO_TEST_LOG + '.commands'
+  writeFileSync(path, '', { mode: 0o600 })
+  let read = 0
+  watch(path, () => {
+    const text = readFileSync(path, 'utf8'), end = text.lastIndexOf('\n') + 1
+    if (end <= read) return
+    const lines = text.slice(read, end - 1).split('\n')
+    read = end
     for (const line of lines) take(line)
   })
 }
