@@ -11,6 +11,7 @@ import { frame } from './frames.ts'
 import { engineLives } from './locks.ts'
 import { ask, open, type Pipe, replyId } from './pipe.ts'
 import { Pending } from './quitting.ts'
+import type { Stop } from './restart.ts'
 import { drive, trace } from './test.ts'
 
 function answerPage(pipe: Pipe, json: string) {
@@ -31,7 +32,7 @@ function restarted(id: number) {
 
 // The page can be between connections just as Quit puts reconnect on hold. Ask the running
 // engine on its own pipe. The lock can appear before the address, but the stop is sent only once.
-async function stopRunning(data: string, id: number, timeout: number): Promise<Outcome | undefined> {
+async function stopRunning(data: string, id: number, cmd: Stop, timeout: number): Promise<Outcome | undefined> {
   const until = performance.now() + timeout
   try {
     if (!engineLives(data)) return
@@ -42,7 +43,7 @@ async function stopRunning(data: string, id: number, timeout: number): Promise<O
       if (pipe) {
         const clock = setTimeout(() => pipe.socket.destroy(), until - performance.now())
         try {
-          if (performance.now() < until) return await ask(pipe, id, 'engine.stopForUpdate')
+          if (performance.now() < until) return await ask(pipe, id, cmd)
         } finally { clearTimeout(clock); pipe.socket.destroy() }
         return
       }
@@ -206,16 +207,16 @@ export class Link {
     if (answer && 'ok' in answer && answer.ok?.is === 'calm') return answer.ok.calm
   }
 
-  async stopEngine(timeout = 5000) {
+  async stopEngine(cmd: Stop = 'engine.stopForUpdate', timeout = 5000) {
     if (this.stopping) return
     this.stopping = true
     try {
-      if (!this.write) return await stopRunning(this.data, this.next++, timeout)
-      return await this.askEngine('engine.stopForUpdate', timeout)
+      if (!this.write) return await stopRunning(this.data, this.next++, cmd, timeout)
+      return await this.askEngine(cmd, timeout)
     } finally { this.stopping = false }
   }
 
-  private askEngine(cmd: 'engine.calm' | 'engine.stopForUpdate', timeout: number): Promise<Outcome | undefined> {
+  private askEngine(cmd: 'engine.calm' | Stop, timeout: number): Promise<Outcome | undefined> {
     const write = this.write
     if (!write) return Promise.resolve(undefined)
     const request: Request = { id: this.next++, cmd, args: {} }

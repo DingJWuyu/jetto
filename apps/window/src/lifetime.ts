@@ -18,8 +18,8 @@ const mac = process.platform === 'darwin', linux = process.platform === 'linux'
 export function lifetime(win: BrowserWindow, data: string, link: Link, chats: ReturnType<typeof windows>, offscreen: boolean, visible: boolean,
     firstShow: () => () => void, over: () => void) {
   const page = win.webContents, session = page.session
-  const updates = updatesFor(page, data, link)
   const drafts = new Drafts(() => [...chats.all.values()].filter(w => !w.page.isDestroyed()).map(w => w.page))
+  const updates = updatesFor(page, data, link, drafts, end)
   const { note, firstClose } = outside(data, offscreen)
   const icon = tray(() => [...chats.all.values()].map(w => w.win), where => chats.go(where?.task ?? null, where), () => app.quit(), offscreen)
   link.observe = waiting(tasks => offscreen ? note('waiting ' + tasks.length) : icon.waiting(tasks))
@@ -80,6 +80,7 @@ export function lifetime(win: BrowserWindow, data: string, link: Link, chats: Re
   function end(now = false) {
     if (ending) return
     ending = true
+    updates.close()
     over()
     chats.end()
     save?.()

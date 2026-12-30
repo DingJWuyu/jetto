@@ -2,6 +2,7 @@
 import type { NativeImage } from 'electron'
 import { dirname, join } from 'node:path'
 import { appendFileSync, readFileSync, watch, writeFileSync } from 'node:fs'
+import { start } from './process.ts'
 
 declare const TEST_BUILD: boolean
 // The hosted sign-in test needs the system's entry, so its private data is under a disposable home instead.
@@ -38,4 +39,10 @@ export function commands(take: (command: string) => void) {
   }
   // A Mac can keep quiet about a command that is written while it still tells of the one before.
   watch(path, () => { next(); setTimeout(next, 200) })
+}
+
+// The script is a stand-in for the helper. The download is an argument, never a program that this test runs.
+export function testHelper(file: string, how: string[]) {
+  const script = drive && process.env.JETTO_POS && process.env.JETTO_DATA && process.env.JETTO_TEST_HELPER
+  if (script) return start('node', [script, file, ...how], { detached: true, stdio: ['pipe', 'pipe', 'ignore'] })
 }
