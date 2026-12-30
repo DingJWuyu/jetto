@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { bitmap, bytes, ico, picture, saved, sizes } from '../src/icon.ts'
+import { bitmap, bytes, fit, ico, picture, saved, sizes } from '../src/icon.ts'
 import { replace } from '../src/save.ts'
 
 const both = Buffer.concat([0, 100].flatMap(first => [16, 20, 24, 32, 48, 64, 256].map((side, i) =>
@@ -64,4 +64,8 @@ test('the Dock has an empty margin, and Chromium gets colours multiplied by alph
       assert.deepEqual([...pixels.subarray(i, i + 4)], inside ? [0, 50, 100, 128] : [0, 0, 0, 0])
     }
   }
+})
+
+test('the tray takes the first size large enough for the display scale', () => {
+  assert.deepEqual([16, 17, 28, 40, 65, 400].map(fit), [16, 20, 32, 48, 256, 256])
 })

@@ -4,14 +4,22 @@ import { dirname, join } from 'node:path'
 import { appendFileSync, readFileSync, watch, writeFileSync } from 'node:fs'
 
 declare const TEST_BUILD: boolean
-export const drive = typeof TEST_BUILD !== 'undefined' && TEST_BUILD && !!process.env.JETTO_DATA && process.argv.includes('--fake')
+// The hosted sign-in test needs the system's entry, so its private data is under a disposable home instead.
+function loginTest() {
+  const env = process.env
+  if (env.JETTO_TEST_LOGIN !== '1' || env.GITHUB_ACTIONS !== 'true' || env.RUNNER_ENVIRONMENT !== 'github-hosted' || !env.JETTO_TEST_LOG) return false
+  const home = join(dirname(env.JETTO_TEST_LOG), 'home')
+  return env.HOME === home && (process.platform !== 'win32' || env.LOCALAPPDATA === home)
+}
+
+export const drive = typeof TEST_BUILD !== 'undefined' && TEST_BUILD && process.argv.includes('--fake') && (!!process.env.JETTO_DATA || loginTest())
 export function trace(line: string) {
   if (drive && process.env.JETTO_TEST_LOG) appendFileSync(process.env.JETTO_TEST_LOG, line + '\n')
 }
 
-// The Dock has no API for reading a custom icon back. Keep the very image passed to it.
-export function dockPicture(image: NativeImage) {
-  if (drive && process.env.JETTO_TEST_LOG) writeFileSync(join(dirname(process.env.JETTO_TEST_LOG), 'dock.png'), image.toPNG())
+// The Dock and taskbar have no API for reading these icons back. Keep the very images passed to them.
+export function keepPicture(name: 'dock' | 'tray' | 'overlay', image: NativeImage | null) {
+  if (drive && process.env.JETTO_TEST_LOG) writeFileSync(join(dirname(process.env.JETTO_TEST_LOG), name + '.png'), image?.toPNG() ?? '')
 }
 
 // The test driver can use Quit even when the renderer is hung. There is no command channel on the page.

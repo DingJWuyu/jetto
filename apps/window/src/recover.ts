@@ -43,7 +43,11 @@ export function recover(win: BrowserWindow, link: Link, present: () => Promise<v
       if (finished !== current) return stop ? ask() : failed("Jetto can't open its page.")
     }
     if (current !== attempt || page.isDestroyed()) return
-    if (stop) await present()
+    if (stop) {
+      // Agents go on behind the plain page, and the tray has to say when one of them waits.
+      link.attach(() => {})
+      await present()
+    }
     if (drive) trace(stop ? 'Plain page loaded.' : `Interface loaded in ${page.getOSProcessId()}.`)
   }
 

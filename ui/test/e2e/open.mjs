@@ -240,7 +240,7 @@ export default [
     assert.deepEqual(await t.run('Object.keys(window.jetto).sort()'), ['call', 'can', 'drop', 'on', 'send'])
     assert.deepEqual(await t.run('[typeof require, typeof process, typeof window.ipcRenderer, typeof window.__TAURI_INTERNALS__]'), Array(4).fill('undefined'))
     assert.equal(await t.run('origin'), 'jetto://app')
-    assert.equal(await t.run('window.jetto.call("startup")'), null)
+    assert.equal(await t.run('window.jetto.call("startup")'), false)
     const refused = await t.run(async () => {
       const b = window.jetto, no = []
       for (const f of [() => b.call('constructor'), () => b.call('pick_files'), () => b.on('other', () => {}),

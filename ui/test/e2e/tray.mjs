@@ -8,7 +8,7 @@ import { area, chord, click, desktop, mac, scale, win32 } from '../window/deskto
 import { assert, fact, sleep, str, windows } from './lib.mjs'
 
 const options = { env: { JETTO_POS: undefined } }
-const panel = join(import.meta.dirname, '../window/panel.py')
+export const panel = join(import.meta.dirname, '../window/panel.py')
 const labels = ['Open Jetto', 'New task', '', 'Quit Jetto']
 const seen = (t, text, n = 1) => t.wait(() => t.w.outside().split('\n').filter(s => s === text).length === n, text)
 const start = t => t.until('!!document.querySelector(".start textarea")', 'the box in New task')
@@ -31,16 +31,20 @@ async function stop(child) {
   await once(child, 'exit')
 }
 
-async function withPanel(t, use) {
+export async function withPanel(t, use) {
   const host = spawn('/usr/bin/python3', ['-I', panel], { stdio: ['ignore', 'pipe', 'inherit'] })
   let lines = ''
   host.stdout.on('data', b => { lines += b })
   try {
     await t.wait(() => lines.startsWith('ready\n'), 'our panel on the session bus')
-    const address = JSON.parse(await t.wait(() => lines.split('\n')[1], 'an icon registered with the panel'))
-    const choose = action => assert.deepEqual(JSON.parse(desktop('/usr/bin/python3', '-I', panel, ...address, action)), labels)
-    await use(choose)
+    const registered = async () => JSON.parse(await t.wait(() => lines.split('\n').find(line => line.startsWith('[') && line.endsWith(']')), 'an icon registered with the panel'))
+    await use(registered, () => [...lines.matchAll(/^count (\d+)$/gm)].map(m => Number(m[1])))
   } finally { await stop(host) }
+}
+
+const chooser = async registered => {
+  const address = await registered()
+  return action => assert.deepEqual(JSON.parse(desktop('/usr/bin/python3', '-I', panel, ...address, action)), labels)
 }
 
 // The question itself is on the screen, not just asked for.
@@ -98,7 +102,8 @@ async function leave(t) {
 async function ordinary(t) {
   await seen(t, 'Window shown.')
   await sleep(1500)
-  await withPanel(t, async choose => {
+  await withPanel(t, async registered => {
+    const choose = await chooser(registered)
     choose('Open Jetto')
     await start(t)
     assert.ok(!t.w.outside().includes('Window hidden.'))
@@ -109,7 +114,8 @@ async function dbus(t) {
   await seen(t, 'Window shown.')
   await t.w.again({ end: true, args: ['--tray'] })
   await seen(t, 'Quiet start.')
-  await withPanel(t, async choose => {
+  await withPanel(t, async registered => {
+    const choose = await chooser(registered)
     await seen(t, 'Window shown.')
     choose('Open Jetto')
     await seen(t, 'Window shown.', 2)
@@ -188,7 +194,7 @@ async function neither(t) {
 
 const apple = body => desktop('/usr/bin/osascript', '-l', 'JavaScript', '-e',
   "ObjC.import('AppKit'); ObjC.import('CoreGraphics'); " + body)
-const keys = (...codes) => apple(`for (const code of ${str(codes)}) for (const down of [true, false]) {
+export const keys = (...codes) => apple(`for (const code of ${str(codes)}) for (const down of [true, false]) {
   const event = $.CGEventCreateKeyboardEvent($(), code, down)
   $.CGEventSetFlags(event, 0)
   $.CGEventPost(0, event)
@@ -203,7 +209,7 @@ function picture(name, rect) {
   desktop('screencapture', '-x', '-R' + rect.join(','), join(out, name + '.png'))
 }
 
-async function touch(t, action) {
+export async function touch(t, action, name = '') {
   if (windows) return win32(t, 'tray', action)
   const bounds = async () => {
     const from = t.w.outside().length
@@ -230,8 +236,8 @@ async function touch(t, action) {
     $.CGEventPost(0, event)
     delay(0.07)
   }`)
-  if (right) picture('Tray menu', [x - 150, y, 330, 165])
-  else picture('Status item', [x - 100, y, width + 200, height])
+  if (right) picture('Tray menu' + name, [x - 150, y, 330, name ? 260 : 165])
+  else picture('Status item' + name, [x - 100, y, width + 200, height])
 }
 
 async function system(t) {

@@ -24,14 +24,19 @@ On Windows the system draws the three buttons. On a Mac the window places the re
 
 Close hides Jetto where the tray or Dock can bring it back. On Linux the window checks for a panel with `gdbus` or `busctl`, then for the owner of the X11 tray. With neither available, Close quits. `--tray` starts quietly and a second normal start shows the original window. Quit checks the drafts and asks before leaving an agent or a website running.
 
+Settings, General can start Jetto quietly at sign-in. The Run value, XDG desktop file and Mac launch agent are shared with the Tauri window. `--uninstall` removes Jetto's entry and exits before the window starts. With either `JETTO_DATA` or `JETTO_POS` the choice stays in `startup.txt` in that data folder.
+
+The tray lists waiting tasks by name under **Needs you**. Windows and Linux take the tray image from the same set of colours as the taskbar. On a Mac the number sits beside a template image. Linux keeps a session bus connection open for docks that understand Unity launcher counts.
+
 ## Check a change
 
 ```
 npm --prefix apps/window run check
 npm --prefix apps/window test
-node apps/window/ledger.ts 3
+node apps/window/ledger.ts 4
 npm --prefix apps/window run pack -- --test
 node ui/test/e2e/run.mjs target/window-test --electron --only open,recovery,backup,tauri,crash,lifetime
+node ui/test/e2e/run.mjs target/window-test --electron --only startup,waiting 'sign-in switch' 'Two waiting tasks survive'
 ```
 
 Both forms of `pack` use the existing `ui/dist` and `target/release/jetto-engine`. The test pack has its own output folder. Only that archive, started with `--fake` and a data folder of its own, enables DevTools and requests a local debugging port. The ordinary build compiles this choice to false, disables DevTools in the window and removes the remote debugging switches at startup. Setting test variables or passing `--fake` to the ordinary build leaves it closed. See [the driver and the flows](../../ui/test/e2e/README.md).
@@ -40,4 +45,4 @@ Both forms of `pack` use the existing `ui/dist` and `target/release/jetto-engine
 
 `node apps/window/ledger.ts --list` reads the old files and tests from commit `c2d56bd0` and adds the paths listed in the script. A shallow checkout needs `git fetch --no-tags --depth=1 origin c2d56bd0d28440b67ece840a04eb07231da2ff84` first.
 
-For every source, [ledger.tsv](../../docs/ledger.tsv) gives its milestone, replacement and evidence, or a reason for retiring it. A dash marks an unused field. Only later milestones may leave all three fields open. Keep the check at 3 through M4a. The sign-in and task count rows stay open until M4b. At 16 the whole list must be complete.
+For every source, [ledger.tsv](../../docs/ledger.tsv) gives its milestone, replacement and evidence, or a reason for retiring it. A dash marks an unused field. Only later milestones may leave all three fields open. The check now goes through M4. At 16 the whole list must be complete.

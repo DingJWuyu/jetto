@@ -23,8 +23,11 @@ export async function withElectron(web, use, env, seed, { programs, lost }) {
     for (const file of [program, engine]) if (!existsSync(file)) throw new Error('Program missing: ' + file)
   }
   select(programs)
+  const login = env.JETTO_TEST_LOGIN === '1'
+  if (login && !hosted) throw new Error('The real sign-in entry needs a disposable GitHub runner.')
   const top = mkdtempSync(join(realpathSync.native(mac ? '/tmp' : tmpdir()), 'jetto-e-'))
-  const data = join(top, 'data'), home = join(top, 'home'), log = join(top, 'test.log')
+  const home = join(top, 'home'), log = join(top, 'test.log')
+  const data = login ? join(home, windows ? 'Jetto' : '.jetto') : join(top, 'data')
   const duplicate = join(top, 'second.log')
   const portFile = join(data, 'webview/chromium/DevToolsActivePort')
   const heard = [], server = createServer((request, response) => {
@@ -50,10 +53,11 @@ export async function withElectron(web, use, env, seed, { programs, lost }) {
       if (result.status !== 0) for (const pid of engines()) try { process.kill(pid, 'SIGKILL') } catch { /* It ended meanwhile. */ }
     }
   }
-  async function begin(args = []) {
+  async function begin(args = [], file = program) {
+    if (file !== program) throw new Error('The sign-in entry names another program.')
     rmSync(portFile, { force: true })
     // On Windows STARTF_USESHOWWINDOW with SW_HIDE also hides the first GUI window.
-    child = spawn(program, ['--fake', ...args], { env: all, windowsHide: !hosted || !!all.JETTO_POS, stdio: 'ignore' })
+    child = spawn(file, ['--fake', ...args], { env: all, windowsHide: !hosted || !!all.JETTO_POS, stdio: 'ignore' })
     let error
     child.once('error', e => { error = e })
     for (const t = Date.now(); ; await sleep(25)) {
@@ -74,13 +78,14 @@ export async function withElectron(web, use, env, seed, { programs, lost }) {
   }
 
   try {
-    mkdirSync(data, { mode: 0o700 })
     mkdirSync(home, { mode: 0o700 })
+    mkdirSync(data, { mode: 0o700 })
     const extra = await seed?.({ top, data, bin })
     all = {
       ...process.env, HOME: home, USERPROFILE: home, XDG_CONFIG_HOME: join(home, 'config'), XDG_CACHE_HOME: join(home, 'cache'),
       GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: join(top, 'none'), JETTO_POS: hosted ? '20,40' : '-6000,60',
       JETTO_FAKE_SPEED: '20', ...env, ...extra, JETTO_DATA: data, JETTO_TEST_LOG: log,
+      ...(login && { LOCALAPPDATA: home, JETTO_DATA: undefined, JETTO_POS: undefined }),
     }
     if (!hosted && !all.JETTO_POS) throw new Error('The test needs its own display')
     process.once('exit', stop)
@@ -107,7 +112,7 @@ export async function withElectron(web, use, env, seed, { programs, lost }) {
       // The test archive takes commands from its parent even while the renderer hangs.
       control: command => appendFileSync(log + '.commands', command + '\n'),
       // A normal Quit can stop the engine too. A session end saves the window and leaves the engine alone.
-      again: async ({ close = false, end = false, folder, before, args } = {}) => {
+      again: async ({ close = false, end = false, folder, before, args, file } = {}) => {
         if (child.exitCode === null && !child.signalCode) {
           const exit = once(child, 'exit', { signal: AbortSignal.timeout(15_000) })
           if (close || end) w.control(close ? 'quit' : 'end')
@@ -119,7 +124,7 @@ export async function withElectron(web, use, env, seed, { programs, lost }) {
         w.main.close()
         if (folder) { stop(); select(folder) }
         await before?.()
-        w.main = await begin(args)
+        w.main = await begin(args, file)
         w.main.errors.unshift(...errors)
         return w.main
       },
@@ -148,7 +153,13 @@ export async function withElectron(web, use, env, seed, { programs, lost }) {
       // A second start that should finish without opening a window.
       second: () => read(duplicate),
       tryStart: (folder = data, args = []) => {
-        const env = { ...all, JETTO_DATA: folder, JETTO_TEST_LOG: folder === data ? duplicate : log }
+        const env = { ...all, JETTO_DATA: folder === data ? all.JETTO_DATA : folder, JETTO_TEST_LOG: folder === data ? duplicate : log }
+        // An uninstaller has no need of a display. Starting Chromium here would fail.
+        if (process.platform === 'linux' && args.includes('--uninstall')) {
+          delete env.DISPLAY
+          delete env.WAYLAND_DISPLAY
+          delete env.WAYLAND_SOCKET
+        }
         const result = spawnSync(program, ['--fake', ...args], { env, windowsHide: true, timeout: 20_000, stdio: 'ignore' })
         if (result.error) throw result.error
         return result.status

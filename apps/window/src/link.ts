@@ -53,6 +53,7 @@ async function stopRunning(data: string, id: number, timeout: number): Promise<O
 export class Link {
   private readonly data: string
   readonly quitting = new Pending()
+  observe?: (push: Push) => void
   private next = ours
   private stopping?: { id: number; finish: (result?: Outcome) => void }
   private readonly connect: (signal: AbortSignal) => Promise<Pipe | undefined>
@@ -138,6 +139,13 @@ export class Link {
             waiting.delete(id)
           }
           hear(json)
+          // Most changes are pieces of an answer. Only lists and task changes concern the tray.
+          if (this.observe && (json.startsWith('{"t":"snapshot",') ||
+              (json.startsWith('{"t":"changes",') && json.includes('{"is":"task')))) {
+            // A desktop that refuses an icon must not interrupt the conversation.
+            try { this.observe(JSON.parse(json)) }
+            catch { trace('Could not update waiting tasks.') }
+          }
         }
       } finally {
         if (this.write === write) {
