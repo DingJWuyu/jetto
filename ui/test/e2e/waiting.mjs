@@ -165,9 +165,14 @@ async function behind(t) {
   assert.doesNotMatch(t.w.outside(), /^waiting 1$/m)
   rmSync(gate)
   await t.wait(() => /^waiting 1$/m.test(t.w.outside()), 'the tray counts the question behind the plain page')
+  const alerts = () => t.w.outside().split('\n').filter(line => line.startsWith('tell '))
+  const before = alerts()
+  assert.equal(before.length, 1)
+  assert.match(before[0], /<text>echo apple<\/text>.*arguments="allow\|/)
   await t.w.again()
   await t.click('.nav.task')
   await t.until(`!!${t.find('section.card h2', 'Run this command?')}`, 'the question in the new window')
+  assert.deepEqual(alerts(), before)
 }
 
 export default [
