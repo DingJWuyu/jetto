@@ -64,11 +64,19 @@ The order is the order of the pull requests. Putting packages together (M12, M13
 - **Evidence:**
 - **Review:**
 
-### [ ] M4. It stays, and it comes back
+### [ ] M4a. It stays
 
-- **Goal:** Closing, quitting, signing out, a second start and the start at sign-in work as before, with the tray, the Dock and the menus of a Mac.
-- **Rows:** S3, S5, S8, S9, S10, O6, O7 (without chats in windows), O8, W8 (tray).
+- **Goal:** Closing hides the window and agents go on. It comes back from the tray, the Dock and by a second start. Quitting and signing out ask when agents work, once at a time, and lose no draft. A Mac has its menus.
+- **Rows:** S3, S8, S9, S10, O7 (without chats in windows), O8.
 - **Depends on:** M2, M3.
+- **Evidence:**
+- **Review:**
+
+### [ ] M4b. It comes back by itself
+
+- **Goal:** The start at sign-in works as before, and the tray and the Dock show how many tasks wait, in the user's colour.
+- **Rows:** S5, O6, W8 (tray).
+- **Depends on:** M4a.
 - **Evidence:**
 - **Review:**
 
@@ -76,7 +84,7 @@ The order is the order of the pull requests. Putting packages together (M12, M13
 
 - **Goal:** Picking, dropping, pasting, showing, opening and saving files, and links.
 - **Rows:** F1 to F9.
-- **Depends on:** M4.
+- **Depends on:** M4b.
 - **Evidence:**
 - **Review:**
 
@@ -92,14 +100,14 @@ The order is the order of the pull requests. Putting packages together (M12, M13
 
 - **Goal:** They open, come back, close with their draft kept, and have no right that isn't theirs.
 - **Rows:** C6 (without its browser page), C7, C8, C10 (their windows), O7 (their entries), X2 (without updates).
-- **Depends on:** M4, M6.
+- **Depends on:** M4b, M6.
 - **Evidence:**
 - **Review:**
 
 ### [ ] M8. News
 
 - **Goal:** Notifications with their buttons and sounds, once each, and nothing after a no.
-- **Rows:** O1 to O5, O9.
+- **Rows:** O1 to O5, O9, and the notification "Jetto is still here" of the first close (S3).
 - **Depends on:** M7.
 - **Evidence:**
 - **Review:**
@@ -195,6 +203,9 @@ What was decided during the build, by the orchestrator. The design wins over thi
 | 12 | On GitHub's Intel Mac the tests of the interface check their results but not their time limits. Windows, Linux and Mac with Apple silicon keep the limits | Making search and the colours of code faster for that one machine, as M2 had begun: the interface isn't part of this move, and such a change needs a review of its own. It was taken back. Waiting for macos-26 each time: 10 to 15 minutes, and often no machine |
 | 13 | A builder hands in after two hours at the latest, with a list of what is open. Speed and memory are measured against the limits of intent.md and made better in M16 only | Working on until nothing can be improved: M2 took three hours, and one of them went into measuring under the limit and into time limits of old tests |
 | 14 | `title_bar` of the bridge also carries the chosen theme. **Adds to the design**: the window needs it to open in the right colour when Jetto and the system disagree | Asking the page: it is there only after the first frame |
+| 15 | M4 is cut in two, so there are 19 pull requests. It covers about 3,000 lines of the old window, and one half works without the other. The lines of the ledger keep the name M4 | One milestone of three hours, as M2 was |
+| 16 | The bridge gets `drag` in `window`. **Adds to the design**: a double click on the name of a chat edits it, so the system can't have that press, and without `drag` the name would no longer move the window as it did. It doesn't snap to an edge and can't work under Wayland | Giving the name to the system: then its double click enlarges the window. Leaving it out: the name is the largest thing in the title of a chat |
+| 17 | When the engine can't start, the first start ends with the reason at once. A window that is already open goes on trying, as the old one does | Waiting 20 seconds at the first start too, as the old window does, with nothing to see |
 
 ## Open problems
 
