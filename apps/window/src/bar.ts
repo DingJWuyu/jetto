@@ -45,8 +45,10 @@ function follow(bridge: Bridge) {
     const back = hex(rgb(getComputedStyle(document.body).backgroundColor))
     let ink = rgb(getComputedStyle(document.querySelector('.win') ?? bar).color)
     count = shades.length
-    if (windows && count) {
-      const shade = rgb(getComputedStyle(shades[count - 1]).backgroundColor)
+    // A panel begins below the title. Only a veil over the buttons should dim them.
+    const cover = windows && count ? document.elementFromPoint(innerWidth - 1, height / 2)?.closest('.scrim') : null
+    if (cover) {
+      const shade = rgb(getComputedStyle(cover).backgroundColor)
       const alpha = shade[3] ?? 1
       ink = ink.map((v, i) => shade[i] * alpha + v * (1 - alpha))
     }
