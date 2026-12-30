@@ -21,7 +21,7 @@ We accept the price: a larger download, more memory, and security fixes of Chrom
 - opening files in the user's editor or file manager, picking and saving files, pasted pictures
 - speaking a message
 
-**The browser tab works on Windows, macOS and Linux.** On each, the user opens a local page, uses it and points at an element for the agent. An agent opens a page, reads it, clicks, types and takes a picture. Links go to the tab as they do on Windows today.
+**The browser tab works on Windows, macOS and Linux.** The one exception is a portable copy on a Linux that blocks the sandbox, whose user didn't allow it ([design.md](design.md#only-here)). On each system, the user opens a local page, uses it and points at an element for the agent. An agent opens a page, reads it, clicks, types and takes a picture. Links go to the tab as they do on Windows today.
 
 **It survives trouble.** Evidence for each case:
 
@@ -34,7 +34,7 @@ We accept the price: a larger download, more memory, and security fixes of Chrom
 
 **Foreign pages stay out.** A hostile page in the browser tab, a web page or PDF beside the chat, and a visual in an answer each try to reach the commands of the app, Node, and files of the user outside the folder that the page was opened from. Each attempt fails.
 
-**It installs and updates.** Every package that exists today (`setup.exe`, `.dmg`, AppImage, `.deb`, `.rpm`, `.tar.gz`) installs on a clean system, opens and answers with the pretend agent. Every kind that updates itself today goes from one Electron build to a higher one with a test key. That update waits for working agents, refuses a wrong signature, and leaves the old version working when it fails.
+**It installs and updates.** Every package that exists today (`setup.exe`, `.dmg`, AppImage, `.deb`, `.rpm`, the archive for Linux) installs on a clean system, opens and answers with the pretend agent. Every kind that updates itself today goes from one Electron build to a higher one with a test key. That update waits for working agents, refuses a wrong signature, and leaves the old version working when it fails.
 
 **It stays fast.** Both versions are measured in the same way on the same computer, and the numbers are written down:
 
@@ -51,8 +51,8 @@ We accept the price: a larger download, more memory, and security fixes of Chrom
 
 ## Constraints
 
-- The Rust engine, the messages between window and engine, and the format of the data folder stay as they are. The speech program stays too.
-- The interface keeps its looks, words and shortcuts.
+- The Rust engine, the messages between window and engine, and the format of the data folder stay as they are. The speech program stays too. One line of the engine is the exception: it gives the tool for the browser tab, and with it the reading of the user's own terminals under the same questions, to agents on every system instead of on Windows only.
+- The interface keeps its looks, words and shortcuts. What a user can see change stands in [design.md](design.md#interface).
 - At the end there is one window program. The Tauri one is gone, and no Rust is left in the window.
 - The app makes no network connection that the Tauri version doesn't make. On Windows and Linux, for example, Electron fetches its lists of words for the spelling check from Google unless told otherwise.
 - It runs on the same systems: Windows 10 1809, macOS 13.3, and Linux with glibc 2.35, or newer. One loss is accepted: on macOS 11 and 12 the message that the system is too old disappears, because Electron doesn't start there.
@@ -63,5 +63,5 @@ We accept the price: a larger download, more memory, and security fixes of Chrom
 - Moving unsent drafts and interface settings out of the old web views. Jetto has had no release.
 - Working with the update keys, update lists or installed copies of Savrion.
 - Cleaning up the workarounds for WebKit in `ui/`, refactoring the React code or redesigning a screen.
-- New features, apart from the browser tab on macOS and Linux.
+- New features, apart from what only Windows had and now works on macOS and Linux too: the browser tab, **Run scripts** for a web page beside the chat, and the right-click menu of a text box.
 - A release for users, turning updates on, or paid signing certificates.
