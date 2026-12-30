@@ -85,7 +85,7 @@ export function lifetime(win: BrowserWindow, data: string, link: Link, offscreen
       app.exit(0)
     }
     // A signal can arrive while the last word is still in the composer's delayed save.
-    if (flushDrafts) {
+    if (flushDrafts && painted) {
       session.flushStorageData()
       void drafts.ask(1000).then(leave)
     } else leave()
@@ -93,7 +93,8 @@ export function lifetime(win: BrowserWindow, data: string, link: Link, offscreen
 
   async function ask({ title, message, buttons, line }: Question) {
     if (ending) return false
-    if (title !== 'Quit without checking drafts?') front()
+    // Without a window on the screen a Mac shows a question that holds the whole program, also when the session ends.
+    if (mac || title !== 'Quit without checking drafts?') front()
     if (drive) trace('Question ' + JSON.stringify([title, ...buttons]))
     if (offscreen) {
       note(line)
@@ -108,6 +109,8 @@ export function lifetime(win: BrowserWindow, data: string, link: Link, offscreen
   }
 
   async function request(signingOut = false) {
+    // Before the first picture there is nothing to lose. Electron can hand us a signal from then as Quit.
+    if (!painted) return end()
     // Quit can still wait for an answer. The end of the session asks something else, after it.
     if (signingOut && link.quitting.taken) await link.quitting.wait()
     const cancel = link.quitting.claim()
