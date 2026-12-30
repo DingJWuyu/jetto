@@ -48,7 +48,7 @@ async function dialog(t) {
   await t.wait(() => {
     if (windows) return win32(t, 'dialog')
     // Layer 8 is a dialog of its own. A sheet takes the focus from the page instead.
-    if (mac) return apple(`const all = ObjC.deepUnwrap($.CFBridgingRelease($.CGWindowListCopyWindowInfo(1, 0)))
+    if (mac) return apple(`const all = ObjC.deepUnwrap(ObjC.castRefToObject($.CGWindowListCopyWindowInfo(1, 0)))
       all.some(one => one.kCGWindowOwnerPID === ${t.w.pid} && one.kCGWindowLayer === 8)`) === 'true'
     const id = desktop('xprop', '-root', '_NET_ACTIVE_WINDOW').match(/0x[1-9a-f][a-f0-9]*/i)?.[0]
     if (!id) return false
