@@ -187,9 +187,10 @@ function begin() {
     const restore = theme.gtk()
     if (restore) app.once('ready', restore)
   }
+  // After this nothing looks for the engine anymore, so the window ends too. A draft typed a moment ago is kept.
   const link = new Link(data, app.getVersion(), report, error => {
+    if (shown) session.defaultSession.flushStorageData()
     if (error instanceof FolderError) void offerFolder(data, error.message)
-    else if (shown) report(error.message)
     else failed(error.message)
   })
   app.once('will-quit', () => { link.close(); closeSync(lock); trace('Window quitting.') })

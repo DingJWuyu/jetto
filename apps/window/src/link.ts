@@ -30,6 +30,7 @@ export class Link {
   private controller = new AbortController()
   private ready: Promise<Pipe | undefined>
   private attached = false
+  private met = false
   private backup?: BackingUp
   private show?: (state: BackingUp) => void
   private write?: (request: PageRequest) => void
@@ -41,7 +42,7 @@ export class Link {
       this.backup = state.on ? state : undefined
       this.show?.(state)
     }
-    this.connect = signal => findEngine(data, signal, { version, problem, show }).catch(e => {
+    this.connect = signal => findEngine(data, signal, { version, again: this.met, problem, show }).catch(e => {
       if (!signal.aborted) failed(e instanceof StartupError ? e : new StartupError("Jetto can't connect to its engine."))
       return undefined
     })
@@ -83,6 +84,7 @@ export class Link {
           if (!this.write) {
             if (!json.startsWith('{"t":"snapshot",') || !pipe.socket.writable || pipe.socket.readableEnded) break
             this.write = write
+            this.met = true
             // Only requests that have not gone to any engine may cross to this one.
             for (const request of this.unsent.splice(0)) write(request)
           }

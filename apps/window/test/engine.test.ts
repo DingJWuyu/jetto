@@ -8,6 +8,7 @@ import { findEngine } from '../src/engine.ts'
 import { frame, maxFrame, messages } from '../src/frames.ts'
 import { Link } from '../src/link.ts'
 import { open, replyId } from '../src/pipe.ts'
+import { start } from '../src/process.ts'
 import { listen } from './listen.ts'
 
 const greet = '{"t":"reply","id":0,"result":{"ok":{"is":"done"}}}'
@@ -60,6 +61,27 @@ test('a missing engine, a stalled hello and a refusal are distinct', { timeout: 
   assert.equal(reason, 'Different versions.')
   rmSync(join(data, 'engine.address'))
   assert.equal(await open(data), null)
+})
+
+test('an engine that fails to start is the end of a start, but an open window tries again', { timeout: 10_000 }, async t => {
+  const { data, address } = await listen(t, socket => socket.once('data', () => socket.write(frame(greet))))
+  rmSync(join(data, 'engine.address'))
+  const { signal } = new AbortController(), problems: string[] = []
+  let starts = 0
+  const options = {
+    version: '0.2.0', problem: (text: string) => problems.push(text),
+    begin: () => {
+      if (++starts === 3) address('second')
+      return start(process.execPath, ['-e', `process.exit(${starts === 3 ? 0 : 1})`], { stdio: 'ignore' })
+    },
+  }
+  await assert.rejects(findEngine(data, signal, options), /couldn't start/)
+  assert.equal(starts, 1)
+  const pipe = await findEngine(data, signal, { ...options, again: true })
+  assert.ok(pipe)
+  pipe.socket.destroy()
+  assert.equal(starts, 3)
+  assert.deepEqual(problems, [])
 })
 
 test('hello uses version two and reads the secret again for each connection', { timeout: 5000 }, async t => {

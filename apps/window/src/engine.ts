@@ -24,12 +24,14 @@ export function launch(data: string) {
 
 type Options = {
   version: string
+  // An open window goes on trying when the engine can't start, as after a full disk. Before that the reason is final.
+  again?: boolean
   problem: (text: string) => void
   show?: (state: BackingUp) => void
   begin?: typeof launch
 }
 
-export async function findEngine(data: string, signal: AbortSignal, { version, problem, show, begin = launch }: Options) {
+export async function findEngine(data: string, signal: AbortSignal, { version, again, problem, show, begin = launch }: Options) {
   checkFormat(data, version)
   let backup = new Backup(performance.now()), asked = false
   let why: ReturnType<typeof watchFailure> | undefined
@@ -68,7 +70,7 @@ export async function findEngine(data: string, signal: AbortSignal, { version, p
     const reason = why?.()
     if (reason) throw new FolderError(reason + '\n\nDetails are in ' + join(data, 'engine.log'))
     if (found !== null) tell(found)
-    else if (failure) throw new StartupError(failure)
+    else if (failure && !again) throw new StartupError(failure)
     else if (!child && performance.now() - last > 3000 && !engineLives(data)) {
       last = performance.now()
       why ??= watchFailure(data)
@@ -80,7 +82,7 @@ export async function findEngine(data: string, signal: AbortSignal, { version, p
         if (code !== 0) failure ??= "Jetto's engine couldn't start. Check the data folder and its engine.log file."
       })
     }
-    if (backup.slow(now)) tell(slow)
+    if (backup.slow(now)) tell(failure ?? slow)
     if (!signal.aborted) await wait(told || busy ? 500 : 5)
   }
 }

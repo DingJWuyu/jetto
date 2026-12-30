@@ -12,7 +12,7 @@ The engine starts while the page loads. The reader stops just after the version 
 
 Each pipe keeps the numbers of the page's unanswered requests. Once a write begins it may have arrived. A broken connection gives each remaining number one `engine_restarted` reply before the next snapshot. Only the user can retry. In the test a suspended parent could leave the dead engine's process id visible. The lock showed when it was safe to change the format marker.
 
-The window checks both format markers. Only the engine changes them. While it copies the chats, `backing-up.txt` gives the counts and starts the 20 second wait over. A new `backup-needed.txt` ends the attempts with the reason and **Open data folder**. The copy in `fixtures/tauri` came from the old window at `c2d56bd0`. The test reads its chats through the same bridge as the page.
+The window checks both format markers. Only the engine changes them. While it copies the chats, `backing-up.txt` gives the counts and starts the 20 second wait over. A new `backup-needed.txt` ends the attempts with the reason and **Open data folder**. An engine that can't start at all ends the first start with its reason. Once the window has had an engine it tries again every three seconds and says so after 20. The copy in `fixtures/tauri` came from the old window at `c2d56bd0`. The test reads its chats through the same bridge as the page.
 
 When `format.json` names an older engine, the window asks it on a separate connection whether work, running programs or an automation due soon need it. Even when calm it must agree to `engine.stopForUpdate` and release its lock. A busy engine serves the page and gets another question after a minute. Closing that connection cancels the wait.
 
