@@ -122,7 +122,8 @@ export default [
   ...(windows ? [['Notepad opens in sight and stays when Jetto ends', async t => {
     await chat(t, { 'run.bat': '@echo off' })
     const task = await t.task(), file = join(t.list().get(task).folder || join(t.data, 'copies', task), 'run.bat')
-    await call(t, 'open_in_editor', { task, path: 'run.bat', own: true })
+    // A machine of GitHub has Visual Studio too.
+    await call(t, 'open_in_editor', { task, path: 'run.bat', with: 'windows' })
     let pid
     try {
       await t.wait(() => {
