@@ -51,32 +51,32 @@ apps/desktop/src/dictation.rs::the_microphone_opens_only_right_after_a_press	M9	
 apps/desktop/src/dictation.rs::a_yes_for_the_microphone_is_not_kept	M9	-	-	-
 apps/desktop/src/dictation.rs::a_language_is_a_few_letters	M9	-	-	-
 apps/desktop/src/dictation.rs::the_page_says_what_it_wants	M9	-	-	-
-apps/desktop/src/editors.rs	M5	-	-	-
-apps/desktop/src/editors.rs::editors_are_found_without_path	M5	-	-	-
-apps/desktop/src/editors.rs::a_relative_folder_in_path_never_counts	M5	-	-	-
-apps/desktop/src/editors.rs::a_project_never_opens_in_a_program_that_runs_it	M5	-	-	-
-apps/desktop/src/editors.rs::each_editor_opens_at_the_line_its_own_way	M5	-	-	-
-apps/desktop/src/editors.rs::a_line_starts_at_one	M5	-	-	-
-apps/desktop/src/editors_unix.rs	M5	-	-	-
-apps/desktop/src/editors_unix.rs::the_apps_of_a_mac_are_found_without_path	M5	-	-	-
-apps/desktop/src/editors_unix.rs::the_places_of_linux_are_found_without_path	M5	-	-	-
-apps/desktop/src/editors_unix.rs::the_editor_gets_the_file_as_one_word	M5	-	-	-
-apps/desktop/src/editors_unix.rs::what_this_computer_has_can_run	M5	-	-	-
-apps/desktop/src/files.rs	M5	-	-	-
-apps/desktop/src/files.rs::a_new_file_gets_only_a_name	M5	-	-	-
-apps/desktop/src/files.rs::a_link_that_is_swapped_in_after_opening_changes_nothing	M5	-	-	-
-apps/desktop/src/files.rs::a_web_page_opens_in_the_browser_and_nothing_that_runs	M5	-	-	-
-apps/desktop/src/files.rs::a_letter_opens_in_its_own_program	M5	-	-	-
-apps/desktop/src/files.rs::sound_and_film_play_and_nothing_else_starts	M5	-	-	-
-apps/desktop/src/files.rs::git_by_other_names_stays_closed	M5	-	-	-
-apps/desktop/src/files.rs::editor_settings_go_to_notepad	M5	-	-	-
-apps/desktop/src/files.rs::a_huge_picture_is_not_read	M5	-	-	-
-apps/desktop/src/files.rs::only_pictures_of_our_own_folders	M5	-	-	-
-apps/desktop/src/files.rs::a_picture_behind_a_link_stays_closed	M5	-	-	-
-apps/desktop/src/files.rs::a_chosen_picture_is_kept_and_can_be_shown	M5	-	-	-
-apps/desktop/src/files.rs::a_path_without_the_marks_of_windows	M5	-	-	-
-apps/desktop/src/files.rs::a_picture_is_saved_whole_or_not_at_all	M5	-	-	-
-apps/desktop/src/files.rs::only_plain_kinds_open_with_their_own_program	M5	-	-	-
+apps/desktop/src/editors.rs	M5	apps/window/src/editor-places.ts, editors.ts and file-actions.ts	Window on WML, editors.test.ts and file-actions.mjs check the selected program and arguments	-
+apps/desktop/src/editors.rs::editors_are_found_without_path	M5	apps/window/test/editors.test.ts	Window on WML, Windows locations and the newest versions with an empty PATH	-
+apps/desktop/src/editors.rs::a_relative_folder_in_path_never_counts	M5	apps/window/test/editors.test.ts	Window on WML, only absolute PATH entries	-
+apps/desktop/src/editors.rs::a_project_never_opens_in_a_program_that_runs_it	M5	apps/window/test/editors.test.ts	Window on WML, an IDE refuses project files	-
+apps/desktop/src/editors.rs::each_editor_opens_at_the_line_its_own_way	M5	apps/window/test/editors.test.ts	Window on WML, the command for each editor with and without a line or column	-
+apps/desktop/src/editors.rs::a_line_starts_at_one	M5	apps/window/test/editors.test.ts	Window on WML, zero and a column without a line are ignored	-
+apps/desktop/src/editors_unix.rs	M5	apps/window/src/editor-places.ts and editors.ts	Window on WML, editors.test.ts checks applications, commands, versions, Toolbox and Flatpak on Mac and Linux	-
+apps/desktop/src/editors_unix.rs::the_apps_of_a_mac_are_found_without_path	M5	apps/window/test/editors.test.ts	Window on Mac and Linux, a Mac app, edition, newest version and arguments through open	-
+apps/desktop/src/editors_unix.rs::the_places_of_linux_are_found_without_path	M5	apps/window/test/editors.test.ts	Window on Mac and Linux, Snap, Flatpak, Zed, Toolbox and unpacked versions	-
+apps/desktop/src/editors_unix.rs::the_editor_gets_the_file_as_one_word	M5	apps/window/test/editors.test.ts	Window on WML, a real start of a pretend editor with shell characters and line 12, column 3	-
+apps/desktop/src/editors_unix.rs::what_this_computer_has_can_run	M5	apps/window/test/editors.test.ts	Window on WML, report only the ids of installed editors and check their paths	-
+apps/desktop/src/files.rs	M5	apps/window/src/files.ts, pictures.ts, opening.ts, save-file.ts, dialogs.ts and file-actions.ts	Window on WML, files.test.ts, opening.test.ts, save-file.test.ts, attachments.mjs, dialogs.mjs and file-actions.mjs	-
+apps/desktop/src/files.rs::a_new_file_gets_only_a_name	M5	apps/window/test/save-file.test.ts	Window on WML, the last name, reserved characters and length	-
+apps/desktop/src/files.rs::a_link_that_is_swapped_in_after_opening_changes_nothing	M5	apps/window/test/files.test.ts	Window on WML, an open handle and the replaced path have different file numbers	-
+apps/desktop/src/files.rs::a_web_page_opens_in_the_browser_and_nothing_that_runs	M5	apps/window/test/opening.test.ts	Window on WML, only plain kinds and a text HTML page in their own program	-
+apps/desktop/src/files.rs::a_letter_opens_in_its_own_program	M5	apps/window/test/opening.test.ts	Window on WML, Office files, pictures and PDF stay out of the code editor	-
+apps/desktop/src/files.rs::sound_and_film_play_and_nothing_else_starts	M5	apps/window/test/opening.test.ts	Window on WML, program signatures, playlists, shortcuts, SVG and archives	-
+apps/desktop/src/files.rs::git_by_other_names_stays_closed	M5	apps/window/test/files.test.ts	Window on WML, Git names, including Windows aliases, for showing and reading	-
+apps/desktop/src/files.rs::editor_settings_go_to_notepad	M5	apps/window/test/opening.test.ts	Window on WML, the real name of an editor setting counts, also through a directory link	-
+apps/desktop/src/files.rs::a_huge_picture_is_not_read	M5	apps/window/test/files.test.ts	Window on WML, 25 MB is accepted and one more byte is refused	-
+apps/desktop/src/files.rs::only_pictures_of_our_own_folders	M5	apps/window/test/files.test.ts	Window on WML, the two roots, encoded components, limits on names and picture types	-
+apps/desktop/src/files.rs::a_picture_behind_a_link_stays_closed	M5	apps/window/test/files.test.ts	Window on WML, links inside and outside, Windows junctions and a remote link where permitted	-
+apps/desktop/src/files.rs::a_chosen_picture_is_kept_and_can_be_shown	M5	apps/window/test/files.test.ts	Window on WML, changing the chosen file leaves its copy untouched	-
+apps/desktop/src/files.rs::a_path_without_the_marks_of_windows	M5	apps/window/test/files.test.ts	Window on WML, the drive prefix and the separate rule for a share	-
+apps/desktop/src/files.rs::a_picture_is_saved_whole_or_not_at_all	M5	apps/window/test/save-file.test.ts	Window on WML, replacement, an occupied directory and cleanup. files.test.ts checks decoded names	-
+apps/desktop/src/files.rs::only_plain_kinds_open_with_their_own_program	M5	apps/window/test/opening.test.ts	Window on WML, scripts, shortcuts, links, missing files and plain kinds	-
 apps/desktop/src/icon.rs	M2	apps/window/src/icon.ts, src/icons.ts and src/tray.ts, both sets of colours and the native images	Window on WML, icon.mjs and waiting.mjs check changes of colour, reopening and the tray	-
 apps/desktop/src/icon.rs::every_size_is_found_for_both_taskbars	M2	apps/window/src/icon.ts, picture	Window on WML, icon.test.ts, each size has the right pixels for each taskbar	-
 apps/desktop/src/icon.rs::only_a_whole_one_is_taken_from_the_last_time	M2	apps/window/src/icon.ts, saved	Window on WML, icon.test.ts, only a whole icon comes back from the last time	-
@@ -89,7 +89,7 @@ apps/desktop/src/link.rs::quit_timeout_cannot_stop_a_new_engine	M4	apps/window/s
 apps/desktop/src/link.rs::stalled_handshake_retries_without_starting_another_engine	M1	apps/window/src/engine.ts, findEngine	Window on WML, engine.test.ts, a missing engine, a stalled hello and a refusal are distinct	-
 apps/desktop/src/link.rs::handshake_accepts_an_answer_but_distinguishes_a_missing_engine	M1	apps/window/src/engine.ts, open	Window on WML, engine.test.ts, hello uses version two and reads the secret again for each connection	-
 apps/desktop/src/link.rs::automation_changes_reach_desktop_notifications_without_a_task	M8	-	-	-
-apps/desktop/src/link.rs::one_reading_of_the_first_list_learns_projects_and_task_folders	M5	-	-	-
+apps/desktop/src/link.rs::one_reading_of_the_first_list_learns_projects_and_task_folders	M5	apps/window/src/folders.ts and link.ts	Window on WML, engine.test.ts changes projects and tasks on the same pipe	-
 apps/desktop/src/link.rs::only_the_main_pipe_announces_quick_answers_after_reconnect	M8	-	-	-
 apps/desktop/src/link.rs::a_detached_page_uses_the_folder_on_its_own_pipe	M11	-	-	-
 apps/desktop/src/link.rs::a_disconnected_page_stays_closed_after_reconnect	M11	-	-	-
@@ -389,7 +389,7 @@ ui/test/first-size.mjs	M1	Same check on the shared interface with both bridges	W
 ui/test/frame.mjs	M6	-	-	-
 ui/test/frame-scripts.mjs	M6	-	-	-
 ui/test/idle.mjs	M16	-	-	-
-ui/test/mac-browser.mjs	M5	-	-	-
+ui/test/mac-browser.mjs	M5	ui/test/mac-browser.mjs and apps/window/test/bridge.test.ts	Window on WML, the picture handler, folder choice, editor id and link errors. Frames and the browser follow in M6 and M10	-
 ui/test/mac-profile.mjs	M1	ui/test/e2e/open.mjs, profile before navigation (Dock in tray.mjs, detached in M7)	Window on macOS, two folders and a restart, Dock reopen	-
 ui/test/mac-quit.mjs	M4	ui/test/e2e/tray.mjs, lifetime.mjs and apps/window/test/quitting.test.ts	Window on Mac, actual keys, Dock Quit, cancellation and a shutdown event with a deadline	-
 ui/test/see-files.mjs	M6	-	-	-
@@ -412,7 +412,7 @@ ui/test/e2e/asks.mjs	M8	-	-	-
 ui/test/e2e/autos.mjs	M8	-	-	-
 ui/test/e2e/basics.mjs	M1	ui/test/e2e/open.mjs, first start and the visible answer	Window on WML, open.mjs	-
 ui/test/e2e/edits.mjs	M16	-	-	-
-ui/test/e2e/files.mjs	M5	-	-	-
+ui/test/e2e/files.mjs	M5	ui/test/e2e/file-actions.mjs, attachments.mjs and dialogs.mjs	Window on WML, the task picture, file actions and attachments. The other previews in files.mjs belong to M6	-
 ui/test/e2e/frames.mjs	M6	-	-	-
 ui/test/e2e/lib.mjs	M1	ui/test/e2e/lib.mjs, evidence in every successful flow	Window on WML, open.mjs	-
 ui/test/e2e/mac-linux-desktop.mjs	M1	ui/test/e2e/open.mjs, bars.mjs, controls.mjs, drag.mjs crash.mjs, lifetime.mjs and tray.mjs	Window on ML for a denied folder and a crashed page, on Mac for the three buttons and double click, the application menu and Dock Quit	-

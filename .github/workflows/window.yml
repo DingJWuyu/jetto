@@ -44,7 +44,7 @@ jobs:
       - name: Check the ledger against the Tauri sources on every system
         run: |
           git fetch --no-tags --depth=1 origin c2d56bd0d28440b67ece840a04eb07231da2ff84
-          node apps/window/ledger.ts 4
+          node apps/window/ledger.ts 5
       - name: Check types and build the interface
         run: |
           npm --prefix ui ci --no-audit --no-fund
