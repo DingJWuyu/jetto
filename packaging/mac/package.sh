@@ -3,23 +3,21 @@
 # Runs on macOS only. Signs with no Apple certificate, no notarization and no hardened runtime.
 # Uploads and publishes nothing.
 #
-#   bash packaging/mac/package.sh <path/to/Jetto.app> <arm64|x64> <empty output folder>
+#   bash packaging/mac/package.sh <path/to/Jetto.app> <arm64|x64> <empty output folder> [--signed]
 #
 # Makes in the output folder:
 #   Jetto-macos-<arch>.tar.gz   the app, for install.sh and the updater
 #   Jetto-macos-<arch>.dmg      the app with an Applications link, for browser downloads
 #   SHA256SUMS-<arch>.txt         "<sha256>  <file>" for both
 #
-# Signing order: the nested engine and speech program first, then the bundle (which signs the main program and seals
-# Info.plist and Resources). No --deep for signing, as Apple advises; --deep is used only to verify.
-# The app has no frameworks or other nested code. The script stops if it finds any.
+# sign.sh signs nested code first. Nothing in the bundle changes after that.
 
 set -euo pipefail
 
 say() { printf 'package: %s\n' "$*"; }
 fail() { printf 'package: error: %s\n' "$*" >&2; exit 1; }
 
-[[ $# -eq 3 ]] || fail "use: package.sh <Jetto.app> <arm64|x64> <empty output folder>"
+[[ $# -eq 3 || ( $# -eq 4 && $4 == --signed ) ]] || fail "use: package.sh <Jetto.app> <arm64|x64> <empty output folder> [--signed]"
 app=$1 arch=$2 out=$3
 [[ $(uname -s) == Darwin ]] || fail "this runs on macOS only"
 case $arch in
@@ -29,7 +27,7 @@ case $arch in
 esac
 [[ $(basename "$app") == Jetto.app && -d $app && ! -L $app ]] || fail "$app is not a Jetto.app folder"
 [[ -d $out && ! -L $out ]] || fail "$out is not a folder"
-[[ -z $(find "$out" -mindepth 1 -print -quit) ]] || fail "$out is not empty"
+[[ -z $(find "$out" -mindepth 1 -print) ]] || fail "$out is not empty"
 for tool in codesign spctl hdiutil ditto lipo shasum tar xattr plutil; do
   command -v "$tool" >/dev/null || fail "missing $tool"
 done
@@ -50,9 +48,6 @@ cleanup() {
 }
 trap cleanup EXIT
 
-# Only the three programs may hold code. Anything else would need its own signature first.
-extra=$(find "$app/Contents" -mindepth 1 \( -name '*.framework' -o -name '*.dylib' -o -name '*.bundle' -o -name '*.app' -o -name '*.xpc' \) -print)
-[[ -z $extra ]] || fail "unexpected nested code, sign it before the bundle: $extra"
 [[ $(find "$macos" -mindepth 1 | sort) == "$main"$'\n'"$speech"$'\n'"$engine" ]] ||
   fail "Contents/MacOS must hold exactly jetto, jetto-dictation and jetto-engine"
 for bin in "$main" "$engine" "$speech"; do
@@ -60,17 +55,22 @@ for bin in "$main" "$engine" "$speech"; do
 done
 plutil -lint "$app/Contents/Info.plist" >/dev/null
 
-say "signing ad-hoc ($arch), hardened runtime off"
-# Leftover extended attributes make codesign refuse with "detritus not allowed".
-xattr -cr "$app"
-codesign --force --sign - --timestamp=none --identifier dev.jetto.desktop.engine "$engine"
-codesign --force --sign - --timestamp=none --identifier dev.jetto.desktop.dictation "$speech"
-codesign --force --sign - --timestamp=none "$app"
+if [[ $# -eq 3 ]]; then
+  say "signing ad-hoc ($arch), hardened runtime off"
+  bash "$(dirname "$0")/sign.sh" "$app"
+fi
 
 # Checks one signed app: valid, strict, ad-hoc and without the hardened runtime.
 check_app() {
-  local target=$1 where=$2 details
+  local target=$1 where=$2 details link copy
   codesign --verify --deep --strict --verbose=2 "$target" || fail "signature check failed ($where)"
+  if [[ -f "$app/Contents/Resources/app.asar" ]]; then
+    [[ -L "$target/Contents/Frameworks/Electron Framework.framework/Versions/Current" ]] || fail "missing framework link ($where)"
+    while IFS= read -r -d '' link; do
+      copy=$target/${link#"$app/"}
+      [[ -L $copy && -e $copy && $(readlink "$copy") == "$(readlink "$link")" ]] || fail "changed link ($where): $copy"
+    done < <(find "$app/Contents/Frameworks" -type l -print0)
+  fi
   for bin in "$target/Contents/MacOS/"{jetto,jetto-engine,jetto-dictation} "$target"; do
     details=$(codesign --display --verbose=4 "$bin" 2>&1)
     grep -q '^Signature=adhoc$' <<<"$details" || fail "not ad-hoc signed: $bin ($where)"
@@ -119,6 +119,13 @@ check_app "$mounted/Jetto.app" "inside $name.dmg"
 [[ -L $mounted/Applications ]] || fail "the image has no Applications link"
 hdiutil detach "$mounted" -quiet
 mounted=""
+
+if [[ -f "$app/Contents/Resources/app.asar" ]]; then
+  for file in "$out/$name.tar.gz" "$out/$name.dmg"; do
+    size=$(wc -c < "$file")
+    (( size > 0 && size <= 160000000 )) || fail "$(basename "$file") has $size bytes (limit 160000000)"
+  done
+fi
 
 (cd "$out" && shasum -a 256 "$name.tar.gz" "$name.dmg") >"$out/SHA256SUMS-$arch.txt"
 (cd "$out" && shasum -a 256 --check --strict "SHA256SUMS-$arch.txt")

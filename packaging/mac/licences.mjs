@@ -85,11 +85,12 @@ function objc2Texts(root, label) {
   ]
 }
 
-function collect(graph, add) {
+function collect(graph, add, electron) {
   const packages = new Map(graph.packages.map(p => [p.id, p]))
   const nodes = new Map(graph.resolve.nodes.map(n => [n.id, n]))
   const local = new Set(graph.workspace_members)
-  const todo = ['engine','jetto','dictation'].map(name => graph.workspace_members.find(id => packages.get(id)?.name === name))
+  const programs = electron ? ['engine', 'dictation'] : ['engine', 'jetto', 'dictation']
+  const todo = programs.map(name => graph.workspace_members.find(id => packages.get(id)?.name === name))
   const seen = new Set(), found = new Set()
   while (todo.length) {
     const id = todo.pop()
@@ -105,12 +106,13 @@ function collect(graph, add) {
     found.add(p.name)
     add('Rust', p, dirname(p.manifest_path))
   }
-  if (!found.has('objc2-web-kit') || found.has('webkit2gtk') || found.has('webview2-com'))
+  const wrongWindow = electron ? found.has('tauri') || found.has('objc2-web-kit') : !found.has('objc2-web-kit')
+  if (wrongWindow || found.has('webkit2gtk') || found.has('webview2-com'))
     throw Error('Expected a Mac dependency graph.')
   if (!found.has('transcribe-cpp-sys')) throw Error('Expected the recogniser in the dependency graph.')
 }
 
-export function macNotices(root, architectures, readGraph = metadata) {
+export function macNotices(root, architectures, readGraph = metadata, electron = false) {
   const groups = inventory(root), entries = new Map(), missing = []
   function add(kind, {name, version, license}, folder) {
     const label = [name, version, license].join(' ')
@@ -122,7 +124,7 @@ export function macNotices(root, architectures, readGraph = metadata) {
   if (!architectures.length) throw Error('Missing Mac architecture.')
   for (const arch of architectures) {
     if (!Object.hasOwn(targets, arch)) throw Error('Unknown Mac architecture.')
-    collect(readGraph(targets[arch], root), add)
+    collect(readGraph(targets[arch], root), add, electron)
   }
   const lock = JSON.parse(text(join(root, 'ui/package-lock.json')))
   const ui = new Set()
