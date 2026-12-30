@@ -136,5 +136,7 @@ export default [
       process.kill(pid, 0)
       fact('Notepad showed run.bat and was still there after Jetto ended.')
     } finally { if (pid) process.kill(pid) }
+    await t.w.again()
+    await t.until('!!document.querySelector(".nav.task")', 'the chat after the next start')
   }, { env: { JETTO_POS: undefined } }]] : []),
 ]
