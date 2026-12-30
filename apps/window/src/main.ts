@@ -21,6 +21,7 @@ import { serve } from './page.ts'
 import { servePicture } from './pictures.ts'
 import { recover } from './recover.ts'
 import { place, smallest } from './screen.ts'
+import { previews } from './see.ts'
 import { startup } from './startup.ts'
 import { drive, trace } from './test.ts'
 
@@ -42,7 +43,7 @@ app.enableSandbox()
 const privileges = { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true }
 protocol.registerSchemesAsPrivileged([
   { scheme: 'jetto', privileges },
-  { scheme: 'pic', privileges: { ...privileges, stream: true } },
+  ...['pic', 'doc', 'run'].map(scheme => ({ scheme, privileges: { ...privileges, stream: true } })),
 ])
 
 function report(text: string) {
@@ -101,9 +102,17 @@ function show(data: string, link: Link, theme: ReturnType<typeof appearance>, lo
   const ses = session.defaultSession
   ses.setSpellCheckerEnabled(false)
   ses.on('will-download', event => event.preventDefault())
-  ses.webRequest.onBeforeRequest({ urls: ['http://*/*', 'https://*/*', 'ws://*/*', 'wss://*/*'] }, (_, done) => done({ cancel: true }))
+  const see = previews(link.folders, app.getAppPath(), !app.commandLine.hasSwitch('no-sandbox'))
+  // Only a web page with permission can ask for parts from the internet. It cannot go there itself.
+  ses.webRequest.onBeforeRequest({ urls: ['http://*/*', 'https://*/*', 'ws://*/*', 'wss://*/*'] }, (request, done) => {
+    const allowed = request.resourceType !== 'mainFrame' && request.resourceType !== 'subFrame' &&
+      /^(https|wss):/.test(request.url) && see.internet(request.frame?.url ?? '')
+    done({ cancel: !allowed })
+  })
   const root = join(app.getAppPath(), 'ui')
   ses.protocol.handle('pic', request => servePicture(link.folders, request))
+  ses.protocol.handle('doc', see.serve)
+  ses.protocol.handle('run', see.serve)
   ses.protocol.handle('jetto', request => {
     if (drive) {
       // Chromium leaves local protocol requests out of the page's resource timing entries.
@@ -138,6 +147,9 @@ function show(data: string, link: Link, theme: ReturnType<typeof appearance>, lo
   ses.setPermissionRequestHandler((page, permission, answer, details) => answer(copy(page, permission, details.isMainFrame)))
   ses.setPermissionCheckHandler((page, permission, _, details) => copy(page, permission, details.isMainFrame))
   win.webContents.on('will-attach-webview', event => event.preventDefault())
+  win.webContents.on('will-frame-navigate', event => {
+    if (!event.isMainFrame && !see.frame(event.url, event.initiator?.url ?? '')) event.preventDefault()
+  })
   const life = lifetime(win, data, link, !!position, visible, () => {
     const save = atStart.remember(win)
     if (atStart.large) win.maximize()
@@ -156,6 +168,7 @@ function show(data: string, link: Link, theme: ReturnType<typeof appearance>, lo
     },
     ...dialogs(win, link.folders, !!position),
     ...fileActions(win.webContents, link.folders, !!position),
+    see_file: see.see_file, see_page: see.see_page,
     ...controls(win, remember, () => screen.getCursorScreenPoint(), atStart.size),
     clock_hours: () => clock(systemPreferences), app_icon: icons(win, data, pale, life.colour),
   })

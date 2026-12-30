@@ -87,10 +87,12 @@ test('only local interface files are served, with the same policy on the page an
     assert.equal(page.headers.get('content-type'), type)
     assert.equal(page.headers.get('x-content-type-options'), 'nosniff')
     const policy = page.headers.get('content-security-policy')!.split('; ')
-    for (const name of ['frame-src', 'connect-src', 'object-src', 'base-uri', 'form-action', 'frame-ancestors']) {
+    for (const name of ['connect-src', 'object-src', 'base-uri', 'form-action', 'frame-ancestors']) {
       assert.ok(policy.includes(name + " 'none'"), name)
     }
-    assert.deepEqual(policy.filter(rule => rule.includes('pic:')), ["img-src 'self' data: blob: pic://localhost", 'media-src blob: pic://localhost'])
+    assert.deepEqual(policy.filter(rule => /pic:|doc:|run:/.test(rule)), [
+      "img-src 'self' data: blob: pic://localhost", 'media-src blob: pic://localhost doc:', 'frame-src doc: run:',
+    ])
     assert.equal(new Set(policy.map(rule => rule.split(' ')[0])).size, policy.length)
     for (const name of ['default-src', 'script-src']) assert.ok(policy.includes(name + " 'self'"))
     assert.doesNotMatch(policy.join(' '), /https?:|unsafe-eval|\*/)

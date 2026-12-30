@@ -39,7 +39,7 @@ export interface Link {
   /// Files of a task that aren't text or a picture (`see.rs`). Not there: this window can't show them. `bytes` and `page` refuse with a
   /// Problem. `play`: where a player gets sound and film. `page`: a new address for the frame of a web page, with what the user allows it.
   /// `frame`: the page that draws a PDF. `alone`: a frame has a program of its own, so scripts in one can't hold up the window.
-  see?: { bytes(task: string, path: string): Promise<ArrayBuffer>; page(task: string, path: string, scripts: boolean, net: boolean): Promise<string>; play(task: string, path: string): string; frame: string; alone: boolean }
+  see?: { bytes(task: string, path: string): Promise<ArrayBuffer>; page(task: string, path: string, scripts: boolean, net: boolean): Promise<string>; play(task: string, path: string): string; frame: string; alone: boolean; streams?: boolean }
   /// `onFullScreen` says whether the window is really full screen (F11), at once and after each change. It gives back
   /// what ends the listening.
   window: { minimise(): void; maximise(): void; close(): void; fullScreen(): void; drag(): void; zoom(by: number): void; onFullScreen(f: (full: boolean) => void): () => void }
@@ -108,6 +108,12 @@ function electron(b: Bridge): Link {
     openEditor: at => b.call('open_in_editor', { ...at, with: keep.get<string | null>('editor', null) }),
     editors: () => b.call('editors'),
     picture: (file, task) => address(file, task)?.replace('http://pic.localhost/', at.pictures) ?? null,
+    see: {
+      bytes: (task, path) => b.call('see_file', { task, path }),
+      page: (task, path, scripts, net) => b.call('see_page', { task, path, scripts, net }),
+      play: (task, path) => at.files + 'play/' + [task, ...path.split('/')].map(encodeURIComponent).join('/'),
+      frame: at.files + 'pdf/frame.html', alone: b.can.scripts, streams: true,
+    },
     window: {
       minimise: () => action({ do: 'minimise' }), maximise: () => action({ do: 'maximise' }), close: () => action({ do: 'close' }),
       fullScreen: () => action({ do: 'full_screen' }), zoom: to => action({ do: 'zoom', to }), drag: unavailable,

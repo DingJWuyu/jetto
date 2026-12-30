@@ -6,7 +6,7 @@ import { origin } from './contract.ts'
 // The page uses IPC, never fetch, to talk to the window. Spelling and permissions stay off until they are available locally.
 export const policy = [
   "default-src 'self'", "script-src 'self'", "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob: pic://localhost",
-  "media-src blob: pic://localhost", "worker-src 'self' blob:", "connect-src 'none'", "frame-src 'none'",
+  "media-src blob: pic://localhost doc:", "worker-src 'self' blob:", "connect-src 'none'", "frame-src doc: run:",
   "frame-ancestors 'none'", "object-src 'none'", "base-uri 'none'", "form-action 'none'",
 ].join('; ')
 

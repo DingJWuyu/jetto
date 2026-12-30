@@ -12,7 +12,7 @@ const routing = (source('browse.ts') + source('browse-open.ts')).replace(/^(impo
 const load = (code, args, result) => new Function(...Object.keys(args),
   stripTypeScriptTypes(code.replace(/^export /gm, '')) + '\nreturn ' + result)(...Object.values(args))
 
-async function desktop(platform, reply = () => undefined, electron = false) {
+async function desktop(platform, reply = () => undefined, electron = false, scripts = true) {
   const calls = [], events = [], tabs = [], messages = []
   const pictures = load(source('pics.ts'), {}, '{ address, home }')
   const api = {
@@ -31,7 +31,7 @@ async function desktop(platform, reply = () => undefined, electron = false) {
   }
   const link = await load(bridge, {
     navigator: { platform }, ...pictures, say: text => messages.push(text), mockImport: name => api[name.split('/').at(-1)],
-    at, keep: { get: () => 'zed' }, b: { call: api.core.invoke, on: api.window.getCurrentWindow().listen },
+    at, keep: { get: () => 'zed' }, b: { can: { scripts }, call: api.core.invoke, on: api.window.getCurrentWindow().listen },
   }, electron ? 'electron(b)' : 'tauri()')
   const routes = load(routing, {
     shell: () => link, view: () => ({ task:'t' }), openTab: tab => tabs.push(tab),
@@ -41,6 +41,18 @@ async function desktop(platform, reply = () => undefined, electron = false) {
 }
 
 for (const platform of ['Linux x86_64', 'MacIntel', 'Win32']) {
+  test(platform + ' in Electron streams media and offers scripts only with permission', async () => {
+    for (const scripts of [true, false]) {
+      const { link: { see }, calls } = await desktop(platform, undefined, true, scripts)
+      assert.equal(see.frame, 'doc://localhost/pdf/frame.html')
+      assert.equal(see.play('t1', 'my film/a b#1.mp4'), 'doc://localhost/play/t1/my%20film/a%20b%231.mp4')
+      assert.equal(see.streams, true)
+      assert.equal(see.alone, scripts)
+      await see.bytes('t1', 'copy.pdf')
+      await see.page('t1', 'copy.html', scripts, false)
+      assert.deepEqual(calls, [['see_file', { task: 't1', path: 'copy.pdf' }], ['see_page', { task: 't1', path: 'copy.html', scripts, net: false }]])
+    }
+  })
   test(platform + ' in Electron uses the same local image addresses and hides private failure details', async () => {
     const d = await desktop(platform, () => { throw new Error('private reason') }, true)
     const data = platform === 'Win32' ? 'C:\\Fixture' : '/fixture'
