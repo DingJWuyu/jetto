@@ -219,14 +219,16 @@ async function system(t) {
 // Focus leaves the page as soon as the animation starts. Wait for the actual Cancel button.
 async function cancelSheet(t, n, trusted) {
   await t.until('!document.hasFocus()', 'the sheet is in front')
-  const [x, y, width] = await area(t), k = await scale(t)
-  picture('Quit sheet ' + n, [Math.round((x + width / 2) / k) - 250, Math.round(y / k), 500, 450])
+  const [x, y, width, height] = await area(t), k = await scale(t)
+  picture('Quit sheet ' + n, [Math.round((x + width / 2) / k) - 200, Math.round((y + height / 2) / k) - 220, 400, 440])
   if (trusted) {
     await t.wait(() => desktop('/usr/bin/osascript', '-e', `tell application "System Events"
       tell (first application process whose unix id is ${t.w.pid})
         repeat with w in (get windows)
           repeat with s in (get sheets of w)
-            repeat with b in (entire contents of s)
+            set sheetItems to get entire contents of s
+            repeat with itemRef in sheetItems
+              set b to contents of itemRef
               if role of b is "AXButton" and name of b is "Cancel" and enabled of b then
                 perform action "AXPress" of b
                 return "pressed"
