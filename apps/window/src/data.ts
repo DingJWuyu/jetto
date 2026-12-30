@@ -75,10 +75,11 @@ function checkEntries(data: string, migrate: boolean) {
 function privateData(given: string | undefined, home: string | undefined) {
   if (!given && (!home || !isAbsolute(home))) throw new StartupError(privateFolder + 'Set HOME or JETTO_DATA.')
   const path = given || home + '/.jetto'
-  if (/[\r\n\0\uFFFD]/.test(path) || path.split('/').includes('..')) {
-    throw new StartupError(privateFolder + 'Choose a folder with a single-line UTF-8 path and no .. components.')
-  }
+  const refused = () => new StartupError(privateFolder + 'Choose a folder with a single-line UTF-8 path and no .. components.')
+  if (/[\r\n\0\uFFFD]/.test(path) || path.split('/').includes('..')) throw refused()
   const absolute = resolve(path), parent = realParent(dirname(absolute)), data = join(parent, basename(absolute))
+  // A link can lead to a name that isn't UTF-8. Decoded, it would be the name of another folder.
+  if (parent.includes('\uFFFD')) throw refused()
   // sockaddr_un reserves a byte for the terminator. The first line of engine.address must fit before anything is made.
   if (data === '/' || /[\r\n]/.test(data) || Buffer.byteLength(join(data, 'engine.sock')) >= (process.platform === 'darwin' ? 104 : 108)) {
     throw new StartupError(privateFolder + 'Choose a shorter folder name on one line.')
