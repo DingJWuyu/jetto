@@ -29,6 +29,7 @@ export class Updater {
   private readonly first: Promise<void>
   private clock?: NodeJS.Timeout
   private notBefore: number
+  private retryAt?: number
   private asking = false
   private active?: AbortController
   private ready?: Ready
@@ -46,7 +47,11 @@ export class Updater {
     }
     this.notBefore = performance.now() + 3 * (this.source?.every ?? 0)
     this.first = this.source ? this.restore(this.source) : Promise.resolve()
-    if (this.source) window.power?.on('resume', () => this.schedule())
+    if (this.source) window.power?.on('resume', () => {
+      // The running clock can stand still while the computer sleeps.
+      if (this.retryAt !== undefined && Date.now() >= this.retryAt) this.notBefore = 0
+      this.schedule()
+    })
     this.schedule()
   }
 
@@ -101,6 +106,7 @@ export class Updater {
 
   private async whenCalm() {
     if (this.wait() > 0) return this.schedule()
+    this.retryAt = undefined
     this.asking = true
     const calm = await this.window.calm().catch(() => undefined)
     this.asking = false
@@ -132,7 +138,9 @@ export class Updater {
       tidy(this.folder, this.ready?.release.file)
     }
     this.active = undefined
-    const { why, retry } = checked(this.kept, result, asked, active.signal.aborted, Date.now())
+    const now = Date.now()
+    const { why, retry } = checked(this.kept, result, asked, active.signal.aborted, now)
+    this.retryAt = retry ? now + hour : undefined
     this.notBefore = retry ? performance.now() + hour : 0
     if (!retry) this.save()
     this.say({ doing: null, looked: this.kept.seen, ...why })

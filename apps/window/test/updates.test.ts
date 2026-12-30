@@ -230,7 +230,7 @@ for (const jump of [-31 * day, -hour, 31 * day]) {
     assert.ok(timers.mock.calls.every(call => Number(call.arguments[1]) <= 0x7fffffff))
     assert.equal(checks, 1)
     moveDate(jump)
-    power.emit('resume')
+    if (jump < 0) power.emit('resume')
     await advance(hour - 1)
     assert.equal(asks, 1)
     await advance(1)
@@ -240,6 +240,27 @@ for (const jump of [-31 * day, -hour, 31 * day]) {
     u.answer(off)
   })
 }
+
+test('ten resumes after a long sleep bring an offline retry forward just once', async t => {
+  const { root, copy } = data(t)
+  const { advance, moveDate } = clocks(t)
+  const power = new EventEmitter()
+  let checks = 0
+  const u = new Updater(root, '0.2.0', copy, place, {
+    ...window, power, async get() { checks++; throw new Miss('offline') },
+  })
+  await advance(3 * place.every)
+  assert.equal(checks, 1)
+  moveDate(25 * hour)
+  await advance(1)
+  assert.equal(checks, 1)
+  for (let i = 0; i < 10; i++) {
+    power.emit('resume')
+    await advance(1)
+    assert.equal(checks, 2)
+  }
+  u.answer(off)
+})
 
 test('a wait beyond the timer limit gets another timer before it asks the engine', async t => {
   const { root, copy } = data(t)
