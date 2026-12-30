@@ -37,11 +37,11 @@ apps/desktop/src/chats.rs::a_window_hands_over_only_its_own_message_box	M7	-	-	-
 apps/desktop/src/chats.rs::the_page_speaks_this	M7	-	-	-
 apps/desktop/src/clock.rs	M2	apps/window/src/clock.ts, clock	Window on WML, controls.mjs checks the full screen clock against the system	-
 apps/desktop/src/clock.rs::the_short_time_of_windows_says_12_or_24	M2	apps/window/src/clock.ts, hours	Window on WML, clock.test.ts, the short time of Windows says 12 or 24	-
-apps/desktop/src/crash.rs	M3	-	-	-
-apps/desktop/src/crash.rs::the_plain_page_has_what_the_script_changes	M3	-	-	-
-apps/desktop/src/crash.rs::the_plain_page_is_found_without_an_address	M3	-	-	-
-apps/desktop/src/crash.rs::waits_longer_each_time_and_then_stops	M3	-	-	-
-apps/desktop/src/crash.rs::an_old_crash_does_not_count	M3	-	-	-
+apps/desktop/src/crash.rs	M3	apps/window/src/crash.ts and src/recover.ts (main window, other chats in M7)	Window on WML, crash.test.ts and crash.mjs	-
+apps/desktop/src/crash.rs::the_plain_page_has_what_the_script_changes	M3	apps/window/test/crash.test.ts	Window on WML, the words and buttons on each system	-
+apps/desktop/src/crash.rs::the_plain_page_is_found_without_an_address	M3	apps/window/test/crash.test.ts	Window on WML, a fixed address without the lost URL	-
+apps/desktop/src/crash.rs::waits_longer_each_time_and_then_stops	M3	apps/window/test/crash.test.ts	Window on WML, waits and the manual try	-
+apps/desktop/src/crash.rs::an_old_crash_does_not_count	M3	apps/window/test/crash.test.ts	Window on WML, the two minute boundary	-
 apps/desktop/src/dictation.rs	M9	-	-	-
 apps/desktop/src/dictation.rs::a_whole_model_is_kept_and_nothing_else	M9	-	-	-
 apps/desktop/src/dictation.rs::both_models_are_named_fully	M9	-	-	-
@@ -81,10 +81,10 @@ apps/desktop/src/icon.rs	M2	apps/window/src/icon.ts and src/icons.ts, both sets 
 apps/desktop/src/icon.rs::every_size_is_found_for_both_taskbars	M2	apps/window/src/icon.ts, picture	Window on WML, icon.test.ts, each size has the right pixels for each taskbar	-
 apps/desktop/src/icon.rs::only_a_whole_one_is_taken_from_the_last_time	M2	apps/window/src/icon.ts, saved	Window on WML, icon.test.ts, only a whole icon comes back from the last time	-
 apps/desktop/src/icon.rs::windows_takes_every_size	M2	apps/window/src/icon.ts, ico	Window on Windows, icon.mjs and win32.py ask LoadImageW for every size and WM_GETICON for both system sizes	-
-apps/desktop/src/link.rs	M1	apps/window/src/engine.ts, src/frames.ts and src/link.ts (healthy engine, recovery in M3)	Window on WML, engine.test.ts and open.mjs	-
-apps/desktop/src/link.rs::the_silence_counts_from_the_end_of_the_backup	M3	-	-	-
-apps/desktop/src/link.rs::the_page_hears_how_far_the_backup_is_and_when_it_ends	M3	-	-	-
-apps/desktop/src/link.rs::a_backup_is_waited_for_and_its_failure_is_the_last_word	M3	-	-	-
+apps/desktop/src/link.rs	M1	apps/window/src/pipe.ts, src/engine.ts, src/frames.ts and src/link.ts	Window on WML, engine.test.ts, open.mjs, recovery.mjs and tauri.mjs	-
+apps/desktop/src/link.rs::the_silence_counts_from_the_end_of_the_backup	M3	apps/window/test/backup.test.ts	Window on WML, silence after a long copy	-
+apps/desktop/src/link.rs::the_page_hears_how_far_the_backup_is_and_when_it_ends	M3	apps/window/test/backup.test.ts	Window on WML, progress and the last event	-
+apps/desktop/src/link.rs::a_backup_is_waited_for_and_its_failure_is_the_last_word	M3	apps/window/test/backup.test.ts	Window on WML, the reason wins over a failed start	-
 apps/desktop/src/link.rs::quit_timeout_cannot_stop_a_new_engine	M4	-	-	-
 apps/desktop/src/link.rs::stalled_handshake_retries_without_starting_another_engine	M1	apps/window/src/engine.ts, findEngine	Window on WML, engine.test.ts, a missing engine, a stalled hello and a refusal are distinct	-
 apps/desktop/src/link.rs::handshake_accepts_an_answer_but_distinguishes_a_missing_engine	M1	apps/window/src/engine.ts, open	Window on WML, engine.test.ts, hello uses version two and reads the secret again for each connection	-
@@ -167,15 +167,15 @@ apps/desktop/src/news.rs::allow_only_for_what_can_be_read_whole	M8	-	-	-
 apps/desktop/src/news/history.rs	M8	-	-	-
 apps/desktop/src/news/history.rs::reconnects_suppress_only_the_exact_occurrence	M8	-	-	-
 apps/desktop/src/news/history.rs::completed_task_ids_can_be_retired_without_scanning_the_rest	M8	-	-	-
-apps/desktop/src/old_engine.rs	M3	-	-	-
-apps/desktop/src/old_engine.rs::an_older_engine_with_nothing_to_do_makes_room	M3	-	-	-
-apps/desktop/src/old_engine.rs::one_that_works_is_used_and_ends_when_it_is_done	M3	-	-	-
-apps/desktop/src/old_engine.rs::its_no_counts_also_when_it_seemed_calm	M3	-	-	-
-apps/desktop/src/old_engine.rs::one_that_said_yes_but_goes_on_is_used	M3	-	-	-
-apps/desktop/src/old_engine.rs::an_automation_that_starts_soon_finds_the_engine_there	M3	-	-	-
-apps/desktop/src/old_engine.rs::the_same_a_newer_and_an_unknown_one_are_left_alone	M3	-	-	-
-apps/desktop/src/old_engine.rs::without_an_engine_there_is_nothing_to_ask	M3	-	-	-
-apps/desktop/src/old_engine.rs::the_version_of_this_window_can_be_compared	M3	-	-	-
+apps/desktop/src/old_engine.rs	M3	apps/window/src/old-engine.ts and src/pipe.ts	Window on WML, old-engine.test.ts with a real pipe and lock	-
+apps/desktop/src/old_engine.rs::an_older_engine_with_nothing_to_do_makes_room	M3	apps/window/test/old-engine.test.ts	Window on WML, idle and the lock released	-
+apps/desktop/src/old_engine.rs::one_that_works_is_used_and_ends_when_it_is_done	M3	apps/window/test/old-engine.test.ts	Window on WML, busy and available until a later yes	-
+apps/desktop/src/old_engine.rs::its_no_counts_also_when_it_seemed_calm	M3	apps/window/test/old-engine.test.ts	Window on WML, a refusal after calm	-
+apps/desktop/src/old_engine.rs::one_that_said_yes_but_goes_on_is_used	M3	apps/window/test/old-engine.test.ts	Window on WML, a yes followed by more work	-
+apps/desktop/src/old_engine.rs::an_automation_that_starts_soon_finds_the_engine_there	M3	apps/window/test/old-engine.test.ts	Window on WML, a program running or an automation due soon	-
+apps/desktop/src/old_engine.rs::the_same_a_newer_and_an_unknown_one_are_left_alone	M3	apps/window/test/old-engine.test.ts	Window on WML, the same, newer and unknown versions	-
+apps/desktop/src/old_engine.rs::without_an_engine_there_is_nothing_to_ask	M3	apps/window/test/old-engine.test.ts	Window on WML, no running engine	-
+apps/desktop/src/old_engine.rs::the_version_of_this_window_can_be_compared	M3	apps/window/test/old-engine.test.ts	Window on WML, the packaged version	-
 apps/desktop/src/older_mac.rs	M12	-	-	-
 apps/desktop/src/older_mac.rs::an_older_macos_asks_once_for_each_version_of_jetto	M12	-	-	-
 apps/desktop/src/older_mac.rs::another_version_counts_only_in_a_test	M12	-	-	-
@@ -376,12 +376,12 @@ packaging/mac/test-manifest.mjs	M12	-	-	-
 packaging/mac/test-notices.mjs	M12	-	-	-
 packaging/mac/test-runner.mjs	M12	-	-	-
 packaging/mac/test.mjs	M12	-	-	-
-ui/public/stopped.html	M3	-	-	-
+ui/public/stopped.html	M3	ui/public/stopped.html served by apps/window/src/page.ts without scripts or the bridge	Window on WML, crash.mjs, crash.test.ts and bridge.test.ts	-
 ui/src/link.ts	M1	electron() alongside tauri(), with window commands, events, clock and icon	Window on WML, open.mjs, controls.mjs, keys.mjs and icon.mjs	-
 ui/vite.config.ts	M16	-	-	-
 ui/test/agentpage.mjs	M11	-	-	-
 ui/test/as-webkit.mjs	M16	-	-	-
-ui/test/backing-up.mjs	M3	-	-	-
+ui/test/backing-up.mjs	M3	ui/test/backing-up.mjs stays shared by both windows	Window on WML, the interface unit suite and backup.mjs	-
 ui/test/click-groups.mjs	M16	-	-	-
 ui/test/detached-save.mjs	M7	-	-	-
 ui/test/edge.mjs	M16	-	-	-
@@ -396,7 +396,7 @@ ui/test/see-files.mjs	M6	-	-	-
 ui/test/see.mjs	M6	-	-	-
 ui/test/sizes.mjs	M16	-	-	-
 ui/test/startup-ready.mjs	M2	ui/test/e2e/open.mjs and apps/window/src/preload.ts	Window on WML, the composer is ready before show, the first task starts once and heavy pages stay unloaded	-
-ui/test/startup-stall.mjs	M3	-	-	-
+ui/test/startup-stall.mjs	M3	ui/test/startup-stall.mjs stays with the shared interface	Local Linux demo click test holds back the history script, Window on WML checks the first send in open.mjs	-
 ui/test/unit.mjs	M6	-	-	-
 ui/test/visual-safe.mjs	M6	-	-	-
 ui/test/visuals.mjs	M6	-	-	-
@@ -415,11 +415,11 @@ ui/test/e2e/edits.mjs	M16	-	-	-
 ui/test/e2e/files.mjs	M5	-	-	-
 ui/test/e2e/frames.mjs	M6	-	-	-
 ui/test/e2e/lib.mjs	M1	ui/test/e2e/lib.mjs, evidence in every successful flow	Window on WML, open.mjs	-
-ui/test/e2e/mac-linux-desktop.mjs	M1	ui/test/e2e/open.mjs, bars.mjs, controls.mjs and drag.mjs (lifetime in M4)	Window on ML for a denied folder and on Mac for the three buttons and double click	-
-ui/test/e2e/mac-linux-engine.mjs	M3	-	-	-
-ui/test/e2e/mac-linux-page.mjs	M3	-	-	-
+ui/test/e2e/mac-linux-desktop.mjs	M1	ui/test/e2e/open.mjs, bars.mjs, controls.mjs, drag.mjs and crash.mjs (lifetime in M4)	Window on ML for a denied folder and a crashed page, on Mac for the three buttons and double click	-
+ui/test/e2e/mac-linux-engine.mjs	M3	ui/test/e2e/mac-linux-engine.mjs uses the shared driver and the unchanged engine	Electron on local Linux and Real window systems on ML for the shell and sleep inhibitor	-
+ui/test/e2e/mac-linux-page.mjs	M3	ui/test/e2e/mac-linux-page.mjs, first flow shared by both windows (the WebKit text menu changes in M9)	Electron on local Linux, field sizing, selection, copy menu and Settings wording. Window on WML, keys.mjs	-
 ui/test/e2e/paid.mjs	M16	-	-	-
-ui/test/e2e/recovery.mjs	M3	-	-	-
+ui/test/e2e/recovery.mjs	M3	ui/test/e2e/recovery.mjs runs against both windows, backup.mjs checks the error and progress	Window on WML, recovery.mjs and backup.mjs	-
 ui/test/e2e/review.mjs	M16	-	-	-
 ui/test/e2e/run.mjs	M1	ui/test/e2e/run.mjs, strict file and flow selection	Window on WML, open.mjs	-
 ui/test/e2e/speak.mjs	M9	-	-	-

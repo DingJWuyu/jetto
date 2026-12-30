@@ -60,4 +60,4 @@ function expose() {
   contextBridge.exposeInMainWorld('jetto', bridge)
 }
 
-if (process.isMainFrame && location.origin === origin) expose()
+if (process.isMainFrame && location.origin === origin && location.pathname === '/') expose()

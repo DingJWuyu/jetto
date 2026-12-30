@@ -1,9 +1,10 @@
-import { app, BrowserWindow, dialog, Menu, nativeTheme, protocol, screen, session, systemPreferences } from 'electron'
+import { app, BrowserWindow, dialog, Menu, nativeTheme, protocol, screen, session, shell, systemPreferences } from 'electron'
 import { once } from 'node:events'
 import { closeSync, writeSync } from 'node:fs'
 import { join } from 'node:path'
-import { at } from '../../../ui/src/bridge.ts'
+import { setTimeout as wait } from 'node:timers/promises'
 import { appearance } from './appearance.ts'
+import { FolderError } from './backup.ts'
 import { bridge, ours } from './bridge.ts'
 import { clock } from './clock.ts'
 import { controls } from './controls.ts'
@@ -13,6 +14,7 @@ import { Link } from './link.ts'
 import { WindowInUse, windowLock } from './locks.ts'
 import { logError } from './log.ts'
 import { serve } from './page.ts'
+import { recover } from './recover.ts'
 import { place, smallest } from './screen.ts'
 import { drive, trace } from './test.ts'
 
@@ -31,6 +33,20 @@ function report(text: string) {
   } else dialog.showErrorBox('Jetto', text)
 }
 
+// Before the first list there is only the bar to draw. With a message that is enough, or nothing would be there to close.
+let appear: (() => Promise<void>) | undefined
+// The engine can still answer while this is open, so the window goes on meanwhile. On a Mac that takes a window to hang it on.
+function problem(text: string) {
+  void appear?.()
+  if (position) return report(text)
+  trace(text)
+  const message = { type: 'error', title: 'Jetto', message: text } as const
+  void app.whenReady().then(() => {
+    const [win] = BrowserWindow.getAllWindows()
+    return process.platform === 'darwin' && win?.isVisible() ? dialog.showMessageBox(win, message) : dialog.showMessageBox(message)
+  })
+}
+
 let shown = false, ending = false, log: string | undefined
 function failed(text: string) {
   if (ending) return
@@ -39,6 +55,20 @@ function failed(text: string) {
   const stop = () => { report(text); app.exit(1) }
   if (process.platform === 'linux' && !position && !app.isReady()) void app.whenReady().then(stop)
   else stop()
+}
+
+async function offerFolder(data: string, text: string) {
+  if (ending) return
+  ending = true
+  const buttons = ['Open data folder', 'Close']
+  try {
+    if (position) report([text.replaceAll(data, '<data>'), ...buttons].join('\n'))
+    else {
+      await app.whenReady()
+      const { response } = await dialog.showMessageBox({ type: 'error', title: 'Jetto', message: text, buttons, cancelId: 1 })
+      if (response === 0) await shell.openPath(data)
+    }
+  } finally { app.exit(1) }
 }
 
 function unexpected() {
@@ -90,15 +120,16 @@ function show(data: string, link: Link, theme: ReturnType<typeof appearance>, pa
     if (bounds.width !== wanted.width || bounds.height !== wanted.height) win.setBounds(wanted)
   }
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
-  win.webContents.on('will-navigate', event => event.preventDefault())
   win.webContents.on('will-attach-webview', event => event.preventDefault())
   // A quick close can beat Chromium's first write of local storage, even on a normal exit.
   win.on('close', () => ses.flushStorageData())
+  const page = recover(win, link, present, failed, !!position)
   function remember(choice: Parameters<typeof theme.remember>[0]) {
     const system = theme.remember(choice)
     if (system && nativeTheme.shouldUseDarkColors !== (system === 'dark')) nativeTheme.themeSource = system
   }
   bridge(win, data, link, {
+    came_back: page.came_back,
     ...controls(win, remember, () => screen.getCursorScreenPoint(), atStart.size), clock_hours: () => clock(systemPreferences), app_icon: icons(win, data, pale),
   })
   const firstPaint = once(win, 'ready-to-show').then(() => trace('First paint.'))
@@ -107,12 +138,31 @@ function show(data: string, link: Link, theme: ReturnType<typeof appearance>, pa
     if (drive && typeof composer === 'number') trace('Composer ready at ' + composer + ' ms.')
     atStart.align(win, corner)
     if (drive && corner) trace('Outer corner ' + JSON.stringify(corner) + ', aligned ' + JSON.stringify(win.getBounds()) + '.')
+    await present()
+  })
+  let crashed = false
+  appear = present
+  async function present() {
+    if (shown || ending || win.isDestroyed()) return
     // Ask the compositor for a frame after the first screen has arrived. Animation frames can take
     // a second each in a hidden window. One pixel is enough and nothing from the picture is kept.
     // On Wayland there is no surface to capture until the compositor configures the shown window.
     if (!wayland) {
       await firstPaint
-      await win.webContents.capturePage({ x: 0, y: 0, width: 1, height: 1 })
+      const page = win.webContents, pid = page.getOSProcessId()
+      try {
+        // Chromium rejects the picture of a page that stops only now and then, so the test does both.
+        if (drive && process.env.JETTO_TEST_CRASH === 'paint' && !crashed) {
+          crashed = true
+          process.kill(pid, 'SIGKILL')
+          throw new Error('The page stopped.')
+        }
+        await page.capturePage({ x: 0, y: 0, width: 1, height: 1 })
+      } catch {
+        // The page can stop while it is drawn. Then the next one shows the window, and it needs a moment to be heard of.
+        await wait(1000)
+        if (win.isDestroyed() || page.isCrashed() || page.getOSProcessId() !== pid) return
+      }
     }
     if (shown || ending || win.isDestroyed()) return
     trace(wayland ? 'Page ready for Wayland.' : 'Page painted.')
@@ -121,9 +171,8 @@ function show(data: string, link: Link, theme: ReturnType<typeof appearance>, pa
     if (position) win.showInactive()
     else win.show()
     shown = true
-  })
+  }
   win.webContents.on('preload-error', () => failed("Jetto can't open its page."))
-  win.webContents.on('render-process-gone', () => { if (!shown) failed("Jetto can't open its page.") })
   if (drive) {
     win.on('minimize', () => trace('Minimised.'))
     win.on('restore', () => trace('Restored.'))
@@ -135,13 +184,14 @@ function show(data: string, link: Link, theme: ReturnType<typeof appearance>, pa
   if (drive) win.once('show', () => {
     if (process.platform === 'win32') trace('Window handle ' + win.getNativeWindowHandle().readBigUInt64LE() + '.')
     trace('Window shown.')
+    if (process.env.JETTO_TEST_ERROR === '1') setImmediate(() => { throw new Error('Test after show') })
   })
   app.on('second-instance', (_, args) => {
     if (!shown || position || args.includes('--tray')) return
     win.show()
     win.focus()
   })
-  void win.loadURL(at.page).catch(() => failed("Jetto can't open its page."))
+  void page.start()
 }
 
 function begin() {
@@ -171,7 +221,12 @@ function begin() {
     const restore = theme.gtk()
     if (restore) app.once('ready', restore)
   }
-  const link = new Link(data, report, text => shown ? report(text) : failed(text))
+  // After this nothing looks for the engine anymore, so the window ends too. A draft typed a moment ago is kept.
+  const link = new Link(data, app.getVersion(), problem, error => {
+    if (shown) session.defaultSession.flushStorageData()
+    if (error instanceof FolderError) void offerFolder(data, error.message)
+    else failed(error.message)
+  })
   app.once('will-quit', () => { link.close(); closeSync(lock); trace('Window quitting.') })
   app.on('window-all-closed', () => app.quit())
   // Windows needs its taskbar colour for the saved icon. Ask while Electron is starting.

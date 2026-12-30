@@ -1,38 +1,19 @@
 import assert from 'node:assert/strict'
-import { randomBytes } from 'node:crypto'
-import { once } from 'node:events'
-import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
-import { createServer, type Socket } from 'node:net'
-import { tmpdir } from 'node:os'
+import { rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { test, type TestContext } from 'node:test'
+import { test } from 'node:test'
 import { setTimeout as wait } from 'node:timers/promises'
 import { fromPage, ours, pageAck } from '../src/contract.ts'
-import { findEngine, open } from '../src/engine.ts'
+import { findEngine } from '../src/engine.ts'
 import { frame, maxFrame, messages } from '../src/frames.ts'
-import { Link, replyId } from '../src/link.ts'
+import { Link } from '../src/link.ts'
+import { open, replyId } from '../src/pipe.ts'
+import { start } from '../src/process.ts'
+import { hold, listen } from './listen.ts'
 
 const greet = '{"t":"reply","id":0,"result":{"ok":{"is":"done"}}}'
 const snapshot = '{"t":"snapshot","snapshot":{"tasks":[]}}'
 const reply = (id: number) => `{"t":"reply","id":${id},"result":{"ok":{"is":"done"}}}`
-
-async function listen(t: TestContext, answer: (s: Socket) => void) {
-  const data = mkdtempSync(join(realpathSync.native(tmpdir()), 'j-'))
-  const name = process.platform === 'win32' ? '\\\\.\\pipe\\jetto-' + randomBytes(16).toString('hex') : join(data, 'engine.sock')
-  const server = createServer(socket => {
-    socket.on('error', () => {})
-    answer(socket)
-  })
-  t.after(async () => {
-    await new Promise<void>(done => server.close(() => done()))
-    rmSync(data, { recursive: true, force: true })
-  })
-  server.listen(name)
-  await once(server, 'listening')
-  const address = (key: string) => writeFileSync(join(data, 'engine.address'), name + '\n' + key + '\n')
-  address('first')
-  return { data, address }
-}
 
 test('messages cross every boundary, including a split UTF-8 character', async () => {
   const expected = [greet, snapshot, '文字', 'This is the last one.']
@@ -74,10 +55,73 @@ test('a missing engine, a stalled hello and a refusal are distinct', { timeout: 
   assert.equal(await open(data), 'Different versions.')
   const cancel = new AbortController()
   let reason: string | undefined
-  await findEngine(data, cancel.signal, text => { reason = text; cancel.abort() }, () => assert.fail('An engine answered.'))
+  await findEngine(data, cancel.signal, {
+    version: '0.2.0', problem: text => { reason = text; cancel.abort() }, begin: () => assert.fail('An engine answered.'),
+  })
   assert.equal(reason, 'Different versions.')
   rmSync(join(data, 'engine.address'))
   assert.equal(await open(data), null)
+})
+
+test('an engine that fails to start is the end of a start, but an open window tries again', { timeout: 10_000 }, async t => {
+  const { data, address } = await listen(t, socket => socket.once('data', () => socket.write(frame(greet))))
+  rmSync(join(data, 'engine.address'))
+  const { signal } = new AbortController(), problems: string[] = []
+  let starts = 0
+  const options = {
+    version: '0.2.0', problem: (text: string) => problems.push(text),
+    begin: () => {
+      if (++starts === 3) address('second')
+      return start(process.execPath, ['-e', `process.exit(${starts === 3 ? 0 : 1})`], { stdio: 'ignore' })
+    },
+  }
+  await assert.rejects(findEngine(data, signal, options), /couldn't start/)
+  assert.equal(starts, 1)
+  const pipe = await findEngine(data, signal, { ...options, again: true })
+  assert.ok(pipe)
+  pipe.socket.destroy()
+  assert.equal(starts, 3)
+  assert.deepEqual(problems, [])
+})
+
+test('after the last word another page does not look for the engine again', { timeout: 5000 }, async t => {
+  const { data } = await listen(t, () => assert.fail('This data is not for this version.'))
+  writeFileSync(join(data, 'format.json'), '{"format":3}')
+  const said: string[] = []
+  const link = new Link(data, '0.2.0', assert.fail, e => said.push(e.message))
+  link.attach(assert.fail)
+  while (!said.length) await wait(5, undefined, { signal: t.signal })
+  assert.ok(link.over)
+  link.close()
+  link.attach(assert.fail)
+  await wait(100)
+  assert.equal(said.length, 1)
+  link.close()
+})
+
+test('a page that stops during a backup does not take the reason along, and no second engine tries', { timeout: 10_000 }, async t => {
+  const { data } = await listen(t, () => assert.fail('No engine answers here.'))
+  rmSync(join(data, 'engine.address'))
+  const note = join(data, 'backup-needed.txt'), said: string[] = []
+  writeFileSync(note, 'From an earlier day.')
+  let starts = 0
+  const link = new Link(data, '0.2.0', assert.fail, e => said.push(e.message), () => {
+    starts++
+    return start(process.execPath, ['-e', ''], { stdio: 'ignore' })
+  })
+  while (!starts) await wait(5, undefined, { signal: t.signal })
+  // The engine is at work when the page stops and the next one attaches.
+  const release = await hold(data)
+  link.close()
+  link.attach(assert.fail)
+  await wait(100)
+  writeFileSync(note, 'The disk is full.')
+  await release()
+  while (!said.length && starts < 2) await wait(5, undefined, { signal: t.signal })
+  link.close()
+  assert.equal(starts, 1)
+  assert.equal(said.length, 1)
+  assert.match(said[0], /^The disk is full\./)
 })
 
 test('hello uses version two and reads the secret again for each connection', { timeout: 5000 }, async t => {
@@ -118,7 +162,7 @@ test('an engine that ends after hello hands unsent requests to the next one afte
     }
   })
   const received: string[] = [], problems: string[] = []
-  const link = new Link(data, text => problems.push(text))
+  const link = new Link(data, '0.2.0', text => problems.push(text))
   try {
     link.attach(text => received.push(text))
     link.send(JSON.stringify({ id: 3, cmd: 'git.check', args: {} }))
@@ -147,7 +191,7 @@ test('an early snapshot comes first, in order, also after another attach. Privat
     }
   })
   const received: string[] = [], problems: string[] = []
-  const link = new Link(data, text => problems.push(text))
+  const link = new Link(data, '0.2.0', text => problems.push(text))
   try {
     while (!calls) await wait(5, undefined, { signal: t.signal })
     assert.equal(received.length, 0)
@@ -163,5 +207,45 @@ test('an early snapshot comes first, in order, also after another attach. Privat
     }
     assert.equal(calls, 2)
     assert.deepEqual(problems, [])
+  } finally { link.close() }
+})
+
+test('each lost request gets one reply before the next snapshot and none is sent again', { timeout: 5000 }, async t => {
+  let connections = 0
+  const sent: number[][] = []
+  const { data } = await listen(t, async socket => {
+    const calls: number[] = []
+    sent.push(calls)
+    for await (const json of messages(socket)) {
+      const { cmd, id } = JSON.parse(json)
+      if (cmd === 'hello') {
+        connections++
+        socket.write(Buffer.concat([greet, snapshot].map(frame)))
+      } else {
+        calls.push(id)
+        if (id === 42 || id === 44) socket.write(frame(reply(id)))
+        if (id === 43) socket.end(frame(reply(ours)))
+      }
+    }
+  })
+  const received: string[] = []
+  const link = new Link(data, '0.2.0', assert.fail)
+  const send = (id: number) => link.send(JSON.stringify({ cmd: 'git.check', args: {}, id }))
+  try {
+    link.attach(json => received.push(json))
+    send(41)
+    while (!received.length) await wait(5, undefined, { signal: t.signal })
+    send(42)
+    send(43)
+    while (connections < 2 || received.at(-1) !== snapshot) await wait(5, undefined, { signal: t.signal })
+    send(44)
+    while (received.at(-1) !== reply(44)) await wait(5, undefined, { signal: t.signal })
+    const restarted = (id: number) => ({ t: 'reply', id, result: { err: {
+      kind: 'engine_restarted', text: "Jetto's engine was restarted before this was done. Try it again.", detail: null,
+    } } })
+    assert.deepEqual(received.map(s => JSON.parse(s)), [
+      JSON.parse(snapshot), JSON.parse(reply(42)), restarted(41), restarted(43), JSON.parse(snapshot), JSON.parse(reply(44)),
+    ])
+    assert.deepEqual(sent, [[41, 42, 43], [44]])
   } finally { link.close() }
 })

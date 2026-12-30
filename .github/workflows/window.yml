@@ -8,7 +8,7 @@ on:
       flows:
         description: Flow files in ui/test/e2e, separated by commas
         required: true
-        default: open,place,controls,icon,drag,keys,paint,bars
+        default: open,place,controls,icon,drag,keys,paint,bars,recovery,backup,tauri,crash,return
 
 permissions:
   contents: read
@@ -44,11 +44,13 @@ jobs:
       - name: Check the ledger against the Tauri sources on every system
         run: |
           git fetch --no-tags --depth=1 origin c2d56bd0d28440b67ece840a04eb07231da2ff84
-          node apps/window/ledger.ts 2
+          node apps/window/ledger.ts 3
       - name: Check types and build the interface
         run: |
           npm --prefix ui ci --no-audit --no-fund
           npm --prefix apps/window ci --no-audit --no-fund
+          # Electron comes from GitHub's own releases, and that connection sometimes breaks off.
+          for n in 1 2 3; do node apps/window/node_modules/electron/install.js && break; sleep 10; done
           npm --prefix ui run build
           npm --prefix apps/window run check
       - name: Find the engine and pretend programs for these sources
@@ -95,6 +97,7 @@ jobs:
             python -m venv .pictures
             bin="$PWD/.pictures/Scripts"
             cygpath -w "$bin" >> "$GITHUB_PATH"
+            "$bin/python" -m pip install --disable-pip-version-check --quiet psutil==7.2.2
           else
             python3 -m venv .pictures
             bin="$PWD/.pictures/bin"
@@ -103,7 +106,7 @@ jobs:
           "$bin/python" -m pip install --disable-pip-version-check --quiet Pillow==13.0.0
       - name: Run the real window with a fresh data folder for each flow
         env:
-          FLOWS: ${{ inputs.flows || 'open,place,controls,icon,drag,keys,paint,bars' }}
+          FLOWS: ${{ inputs.flows || 'open,place,controls,icon,drag,keys,paint,bars,recovery,backup,tauri,crash,return' }}
           E2E_KEEP: '1'
           E2E_OUT: window-results
         run: |

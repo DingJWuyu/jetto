@@ -1,6 +1,7 @@
 // The engine dies: while the agent works, and while a message is on its way. And a 0.1.0 data folder is backed up first.
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { electron } from '../window/kit.mjs'
 import { assert, shop, sleep, str } from './lib.mjs'
 
 /// The one engine of this test, by its id. Never another one.
@@ -39,7 +40,7 @@ export default [
     await sleep(700); await t.click('.ns button', 'Retry')
     await t.wait(() => t.events().some((e) => e.type === 'message.user' && e.data.text === 'append src/cart.js'), 'the message arrived', 30_000)
     await t.until(`!document.querySelector('.ns')`, 'the card is gone')
-    await sleep(2000)
+    await t.until(`[...document.querySelectorAll('[data-chat] .md')].some(e => e.checkVisibility() && e.innerText.includes('I added a line to src/cart.js.'))`, 'the answer to Retry', 30_000)
     assert.equal(t.events().filter((e) => e.type === 'message.user' && e.data.text === 'append src/cart.js').length, 1, 'sent once')
   }, { env: { JETTO_FAKE_SPEED: '1' } }],
 
@@ -47,11 +48,17 @@ export default [
     // A chat made the usual way, so the data is real.
     await t.say('hello from the old version')
     await t.wait(() => t.events().some((e) => e.type === 'turn.done'), 'the answer', 40_000)
-    const id = await t.task(), ev = t.events().length
+    const id = await t.wait(() => t.task(), 'the task in the sidebar'), ev = t.events().length
     // Now it is as 0.1.0 left it: the window is held, the engine ends, the marker says format 1.
     await t.w.pause(t.w.pid, 'suspend')
     try {
-      await kill(t, await engine(t))
+      if (electron) {
+        // While the parent is suspended a dead child can still have a pid. The lock is released at death.
+        const { engineLives } = await import('../../../apps/window/src/locks.ts')
+        assert.ok(engineLives(t.data))
+        process.kill(await engine(t), 'SIGKILL')
+        await t.wait(() => !engineLives(t.data), 'the engine released the data')
+      } else await kill(t, await engine(t))
       for (const s = Date.now(); ; await sleep(100)) { try { writeFileSync(join(t.data, 'format.json'), str({ format: 1, by: '0.1.0' })); break } catch (e) { if (Date.now() - s > 5000) throw e } }
     } finally { t.w.pause(t.w.pid, 'resume') }
     // The window starts the engine again, and that backs it up first.
@@ -72,5 +79,6 @@ export default [
     await t.until(`!!document.querySelector(${str(`.nav.task[data-key="${id}"]`)})`, 'the old task in the sidebar', 30_000)
     await t.say('and after the update')
     await t.wait(() => t.events().filter((e) => e.type === 'turn.done').length >= 2, 'it answers after the update', 40_000)
+    await t.until(`[...document.querySelectorAll('[data-chat] .md p')].some(e => e.checkVisibility() && e.innerText.startsWith('I looked at it again.'))`, 'the answer after the update')
   }],
 ]

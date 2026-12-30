@@ -32,7 +32,7 @@ Status: `[ ]` open, `[~]` in work, `[?]` in review, `[x]` done, `[!]` done with 
 
 ## Milestones
 
-The order is the order of the pull requests. Putting packages together (M12, M13) can begin after M1 in a worktree of its own, and is finished in its turn.
+The order is the order of the pull requests. Putting packages together (M12a, M12b, M13a) can begin after M4a in a worktree of its own, and is finished in its turn.
 
 ### [x] M0. The design is settled
 
@@ -56,13 +56,13 @@ The order is the order of the pull requests. Putting packages together (M12, M13
 - **Evidence:** 29 flows in the real window on windows-2025, 31 on macos-15-intel, 30 on ubuntu-24.04 with X11 and 2 with Wayland, [run 52792449063](https://github.com/DingJWuyu/jetto/actions/runs/52792449063) for `439c0321`. The title bars stand beside those of the old window, in light and dark, at 100 % and 130 %, and look the same except for the three buttons that Windows draws itself. Five starts each in turn on the owner's Linux computer: ready to type after 393 to 402 ms (M1 635 to 659 ms), 395 to 401 MB at rest (M1 374 to 378 MB in the same turns), so 1.43 times Tauri at most.
 - **Review:** Three rounds, the most there are. Round 1, `gpt-6.3-astra` high: with a scale that isn't whole the window moved a little at every start, and the name of a chat didn't drag the window. Round 2, the same model afresh: with such a scale dragging the name made the window grow, and a quick drag did nothing. Round 3, `gpt-6.3-astra` and `claude-opus-5-6`, both high and apart from each other: Search's Clear lay under Windows' Minimise in a low window, a dark desktop that only the portal knows was shown light, a still press on the name moved the window, "Match system" without a portal needed a new start (astra), and full screen on Windows had no buttons (Opus). All were shown, then repaired with tests in the real window. One wasn't taken over: after the release the window follows the pointer for a few more pixels. Only a pointer that jumps shows it, and coordinates of the page would be wrong on Windows while the window moves. The repairs of round 3 (`ebfc961a`, `439c0321`) weren't reviewed again.
 
-### [ ] M3. The engine and the page may fall over
+### [x] M3. The engine and the page may fall over
 
 - **Goal:** A killed engine, a page that crashes, a backup, an older engine and a data folder of the Tauri version lose nothing. The folder is made once by the old window at `c2d56bd0`, with made-up content, and its projects, tasks, chats and engine settings are compared one by one.
 - **Rows:** C2, C3, C4, C5, C9, C10 (main window).
 - **Depends on:** M1.
-- **Evidence:**
-- **Review:**
+- **Evidence:** Unit tests for the engine, the backup, an older engine and crashes, and flows in the real window on each system (`crash`, `recovery`, `backup`, `tauri` and `return`): a killed engine while an agent works and during a send, a real backup and a failed one, four crashes of the page in a row with the plain page and the way back, a crash at three moments of the first start, an interface that can't be drawn, an engine that never answers, a draft after a crash and after quitting at once, and the folder in `fixtures/tauri` that the old window made at `c2d56bd0` (three projects, six tasks with 101 events, two attachments, two settings, an automation). [Run 52801417116](https://github.com/DingJWuyu/jetto/actions/runs/52801417116) at `3dca2204` is green on three systems: 43 flows on Windows, 45 on a Mac, 44 on Linux under X11 and 2 under Wayland. An engine of an older version is a pretend one with real pipes and locks: no earlier release runs in that test. Five starts each in turn on the owner's Linux computer: ready to type after 375 ms, 414.64 MB at rest, Tauri 349.89 MB in the same turns. That is under the limit of 423 MB from the first measuring by 8 MB only, so M16 has to look at memory.
+- **Review:** Three rounds, the most there are. Round 1, `gpt-6.3-astra` high: a crash during the first load ended Jetto, a marker with broken bytes was read in another way than before, and a crash behind the message about a failed backup started another engine. Round 2, the same model afresh: a crash during the first picture ended Jetto, and a crash during a backup took the reason of its failure along, so a second engine tried again without a word. Round 3, apart from each other: `gpt-6.3-astra` high passed it. `claude-opus-5-6` high sent it back: a crash right at the start could still end Jetto a second later (the late word about the first load), the button of an interface that can't be drawn did nothing, and beside an engine that never answers there was a message but no window. All were shown, then repaired with tests that fail without the repair. The repairs of round 3 (`50a1fbc2`) weren't reviewed again.
 
 ### [ ] M4a. It stays
 
@@ -128,11 +128,19 @@ The order is the order of the pull requests. Putting packages together (M12, M13
 - **Evidence:**
 - **Review:**
 
-### [ ] M10. The browser tab, for the user
+### [ ] M10a. A page stands in the tab
 
-- **Goal:** The user opens a page on Windows, macOS and Linux, uses it, points at an element, and no page gets out of the tab.
-- **Rows:** B1, B2, B4 to B9, X1 (tab), C6 (its browser page).
-- **Depends on:** M6, M7.
+- **Goal:** The user opens a page on Windows, macOS and Linux, steers it, finds words in it and sees it in its place, and no page gets out of the tab.
+- **Rows:** B1, B4, B6, B7, B8, X1 (tab).
+- **Depends on:** M6.
+- **Evidence:**
+- **Review:**
+
+### [ ] M10b. The page asks, and the user points at it
+
+- **Goal:** What a page wishes waits for the user, an element that is pointed at goes into the message with its file and line, a page that crashes or never ends says so, and a page goes along when its chat moves to another window.
+- **Rows:** B2, B5, B9, C6 (its browser page).
+- **Depends on:** M7, M10a.
 - **Evidence:**
 - **Review:**
 
@@ -140,39 +148,71 @@ The order is the order of the pull requests. Putting packages together (M12, M13
 
 - **Goal:** A real agent is offered the tool on every system and uses it. The condition in the engine changes here, with the check of an engine without `--fake`.
 - **Rows:** B3.
-- **Depends on:** M10.
+- **Depends on:** M10b.
 - **Evidence:**
 - **Review:**
 
-### [ ] M12. Packages for Windows and Mac
+### [ ] M12a. The Windows setup
 
-- **Goal:** `setup.exe` and `.dmg` are built from the Electron window on GitHub, are at most 160 MB, and install, open, answer and go away on a clean system. The switches of Electron are off, and the licences of what is inside are named.
-- **Rows:** U6, U8, S5 (installed).
+- **Goal:** `setup.exe` is built from the Electron window on GitHub, is at most 160 MB, and installs, opens, answers, goes over an older one and goes away on a clean system. The switches of Electron are off, and the licences of what is inside are named.
+- **Rows:** U6, S5 (installed, Windows).
 - **Depends on:** M9, M11.
 - **Evidence:**
 - **Review:**
 
-### [ ] M13. Packages for Linux, and the sandbox
+### [ ] M12b. The app for the Mac
 
-- **Goal:** AppImage, `.deb`, `.rpm` and `.tar.xz`, with the same demands. On an Ubuntu that blocks the sandbox a yes, a no, asking again in Settings and a moved file do what design.md says.
-- **Rows:** S5 (installed).
-- **Depends on:** M12.
+- **Goal:** `Jetto.app`, its `.dmg` and its archive for both processors, with the same demands. An older macOS says itself that Jetto needs 13.3.
+- **Rows:** U8, S5 (installed, Mac).
+- **Depends on:** M12a.
 - **Evidence:**
 - **Review:**
 
-### [ ] M14. Updates are found, trusted and agreed on
+### [ ] M13a. The Linux packages
 
-- **Goal:** The tools that make and sign a release know the new packages. The window finds a release, checks it, asks agents and every window, and can still be called off at the last draft. Ordinary builds keep their empty addresses and keys.
-- **Rows:** U1, U2, U3, U7, X2 (updates).
-- **Depends on:** M7, M12, M13.
+- **Goal:** AppImage, `.deb`, `.rpm` and `.tar.xz`, with the same demands. The `.deb` and the `.rpm` bring their sandbox along.
+- **Rows:** S5 (installed, Linux).
+- **Depends on:** M12b.
 - **Evidence:**
 - **Review:**
 
-### [ ] M15. Updates are put in
+### [ ] M13b. The question for the sandbox
 
-- **Goal:** Two really different Electron versions with a test key inside: each kind that updates itself today goes from one to the other, keeps drafts and looks, and is stopped at each step without leaving a mix.
-- **Rows:** S4, S6 (failed restore), U4, U5.
-- **Depends on:** M14.
+- **Goal:** On an Ubuntu that blocks the sandbox the AppImage and the archive ask once. A yes, a no, asking again in Settings and a moved file do what design.md says.
+- **Rows:** `can` and `allow_sandbox` of the bridge.
+- **Depends on:** M13a.
+- **Evidence:**
+- **Review:**
+
+### [ ] M14a. A new version is found and trusted
+
+- **Goal:** The tools that make and sign a release know the new packages. The window finds a release, checks its signature, version and sum, fetches it and offers it. Whatever is wrong leaves nothing behind and says what kind of problem it is. Ordinary builds keep their empty addresses and keys.
+- **Rows:** U1, U2, U7.
+- **Depends on:** M7, M12a, M12b, M13b.
+- **Evidence:**
+- **Review:**
+
+### [ ] M14b. A new version is agreed on
+
+- **Goal:** Jetto asks agents, websites and every window before it restarts for a new version, waits when something works, and can be called off up to the last draft. Every way back leaves it as it was, with its engine.
+- **Rows:** U3, X2 (updates).
+- **Depends on:** M14a.
+- **Evidence:**
+- **Review:**
+
+### [ ] M15a. An update is put in, on a Mac and Linux
+
+- **Goal:** Two real builds of different versions with a test key inside: the app of the Mac, the AppImage, the folder of the archive and the `.deb` go from one to the other, keep chats, drafts and looks, and are stopped at each step without leaving a mix.
+- **Rows:** S4 (all but Windows), U4, U5.
+- **Depends on:** M14b.
+- **Evidence:**
+- **Review:**
+
+### [ ] M15b. An update is put in, on Windows
+
+- **Goal:** The same for the installed copy on Windows, where setup is the helper. A setup that was cut off is finished, also when `jetto.exe` can't start in between.
+- **Rows:** S4, S6 (failed restore), U4, U5 (Windows).
+- **Depends on:** M14b.
 - **Evidence:**
 - **Review:**
 
@@ -180,7 +220,7 @@ The order is the order of the pull requests. Putting packages together (M12, M13
 
 - **Goal:** Both windows are compared on copies of the same data, the old one as built from `c2d56bd0`. The whole suite runs with the new window, click tests in the Chromium of this Electron, the ledger has no open line, and the numbers of intent.md under "It stays fast" are measured in the same way for both, over all their processes, with 5 and with 5,000 tasks. What is slower or missing is repaired here.
 - **Rows:** I1, I2, and every row that is still empty.
-- **Depends on:** M15.
+- **Depends on:** M15a, M15b.
 - **Evidence:**
 - **Review:**
 
@@ -216,6 +256,15 @@ What was decided during the build, by the orchestrator. The design wins over thi
 | 17 | When the engine can't start, the first start ends with the reason at once. A window that is already open goes on trying, as the old one does | Waiting 20 seconds at the first start too, as the old window does, with nothing to see |
 | 18 | M8 is cut in two as well, so there are 20 pull requests. Its lines of the ledger keep the name M8. On Linux the window speaks to the notification service itself, in TypeScript, as the old one did in Rust: Electron's own notifications there can't be silent and don't escape what a stranger wrote | One milestone of three hours. Electron's notifications on Linux: a title from GitHub with markup in it would be shown as markup |
 | 19 | In full screen on Windows the page draws its three buttons, as before, because Windows shows none there. Maximise then leads back to the window | Leaving the corner empty: then only the keyboard leaves full screen |
+| 20 | M10 is cut in two, so there are 21 pull requests. Its lines of the ledger keep the name M10 | One milestone of three hours: about 1,900 lines of the old window, and on a Mac and Linux it is new |
+| 21 | What WebView2 brought along in the browser tab and Electron doesn't have is built: a bar to find words, a menu for the right click, the keys for reload, zoom and back, and the question for a name and password of a website. **Adds to the design**: `find` of the bridge takes the words, and `found` answers. `prompt()` of a page can't be had in Electron and gives nothing | Leaving them out: the tab of the old window has them on Windows |
+| 22 | A project's own files reach the browser tab through the `Fetch` part of the DevTools protocol, which touches only their address | `protocol.handle` for all of `http`: tried, and it breaks redirects, `Origin` and the errors of other websites on this computer |
+| 23 | M12 is cut in two, so there are 22 pull requests: the setup of Windows and the app of the Mac have no file in common. Its lines of the ledger keep the name M12. Setup takes the names of its files from a list, because Electron has about 130 of them where the old window had six, and keeps today's rule for each file | Changing whole folders in one step, as design.md says: uninstalling and a folder that holds something of the user need the names all the same, and then there would be two rules |
+| 24 | M13 is cut in two, so there are 23 pull requests. In the `.tar.xz` the program moves to `Jetto/app`, and `Jetto/jetto` becomes a short script that starts it. Electron ends before any script of ours runs when it has no sandbox, so what starts it has to decide. The AppImage has `AppRun` for that already | Starting the program a second time after it failed: that is a crash report of the system each time, and a wait |
+| 25 | M14 and M15 are cut in two, so there are 25 pull requests. Their lines of the ledger keep the names M14 and M15 | Two milestones of three hours each: 2,900 lines of the old updater and 1,900 of its tests and tools |
+| 26 | The part of a `.deb` update that runs as root starts the installed Jetto with `--no-sandbox`, because Electron ends at once as root without it. It runs before Chromium, draws nothing, opens no page and takes only signed bytes | A program of its own for root: one more to build, sign and keep safe. A shell script: it can't check the signature |
+| 27 | Two folders are swapped in one step through `perl`, which can call the system for it, and with two renames where that isn't possible. The old window called the system itself | Native code in the window, which ADR 0002 leaves out. Only two renames: a power cut between them leaves no Jetto in its place |
+| 28 | The tools for releases change over to the packages of the new window in M14a, before the old window goes in M17 | Knowing both: no release of the old window was made or will be |
 
 ## Open problems
 

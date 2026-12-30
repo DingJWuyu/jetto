@@ -1,16 +1,13 @@
 // One reader for each page. Keep the original JSON unchanged on the way to the page.
+import type { BackingUp } from '../../../ui/src/backing-up.ts'
 import type { Push, Request } from '../../../ui/src/protocol.ts'
-import { fromPage, ours, pageAck, unavailable } from './contract.ts'
+import type { Failure } from './backup.ts'
+import { fromPage, ours, pageAck, type PageRequest, unavailable } from './contract.ts'
 import { StartupError } from './data.ts'
-import { findEngine, type Pipe } from './engine.ts'
+import { findEngine, type launch } from './engine.ts'
 import { frame } from './frames.ts'
+import { type Pipe, replyId } from './pipe.ts'
 import { drive, trace } from './test.ts'
-
-// The engine writes the tag and id first. A long reply need not be read twice.
-export function replyId(text: string) {
-  const id = /^\{"t":"reply","id":(\d+),/.exec(text)
-  return id ? Number(id[1]) : undefined
-}
 
 function answerPage(pipe: Pipe, json: string) {
   const request: Extract<Push, { t: 'page' }> = JSON.parse(json)
@@ -21,32 +18,54 @@ function answerPage(pipe: Pipe, json: string) {
   pipe.socket.write(frame(JSON.stringify(reply)))
 }
 
+function restarted(id: number) {
+  const reply: Push = { t: 'reply', id, result: { err: {
+    kind: 'engine_restarted', text: "Jetto's engine was restarted before this was done. Try it again.", detail: null,
+  } } }
+  return JSON.stringify(reply)
+}
+
 export class Link {
   private readonly connect: (signal: AbortSignal) => Promise<Pipe | undefined>
   private readonly problem: (text: string) => void
   private controller = new AbortController()
   private ready: Promise<Pipe | undefined>
   private attached = false
-  private current?: Pipe
-  private readonly unsent: string[] = []
+  // Nothing looks for the engine anymore, whatever the page does while the reason is on the screen.
+  over = false
+  private met = false
+  private backup?: BackingUp
+  private show?: (state: BackingUp) => void
+  private write?: (request: PageRequest) => void
+  private readonly unsent: PageRequest[] = []
 
-  constructor(data: string, problem: (text: string) => void, failed = problem) {
+  constructor(data: string, version: string, problem: (text: string) => void, failed = (e: StartupError) => problem(e.message), begin?: typeof launch) {
     this.problem = problem
-    this.connect = signal => findEngine(data, signal, problem).catch(e => {
-      if (!signal.aborted) failed(e instanceof StartupError ? e.message : "Jetto can't connect to its engine.")
+    const watch: { failure?: Failure } = {}
+    const show = (state: BackingUp) => {
+      this.backup = state.on ? state : undefined
+      this.show?.(state)
+    }
+    this.connect = signal => findEngine(data, signal, { version, again: this.met, problem, show, begin, watch }).catch(e => {
+      if (signal.aborted) return undefined
+      this.over = true
+      failed(e instanceof StartupError ? e : new StartupError("Jetto can't connect to its engine."))
       return undefined
     })
     // Start beside the page. The iterator is paused just after hello, even if the snapshot came in the same read.
     this.ready = this.connect(this.controller.signal)
   }
 
-  attach(hear: (text: string) => void) {
-    if (this.attached) {
+  attach(hear: (text: string) => void, show?: (state: BackingUp) => void) {
+    if (this.over) return
+    if (this.attached || this.controller.signal.aborted) {
       this.close()
       this.controller = new AbortController()
       this.ready = this.connect(this.controller.signal)
     }
     this.attached = true
+    this.show = show
+    if (this.backup) show?.(this.backup)
     const { signal } = this.controller
     void this.listen(signal, hear).catch(() => {
       if (!signal.aborted) this.problem("Jetto lost its connection to the engine.")
@@ -57,40 +76,56 @@ export class Link {
     while (!signal.aborted) {
       const pipe = await this.ready
       if (!pipe || signal.aborted) return
+      // Once a write begins it may have reached the engine. Keep only its number, on this pipe.
+      const waiting = new Set<number>()
+      const write = ({ id, text }: PageRequest) => {
+        waiting.add(id)
+        pipe.socket.write(frame(text))
+      }
       try {
         for (;;) {
           // A normal stop and a broken pipe both end the conversation, even before the first list.
           const message = await pipe.incoming.next().catch(() => null)
           if (!message || message.done || signal.aborted) break
           const json = message.value
-          if (!this.current) {
+          if (!this.write) {
             if (!json.startsWith('{"t":"snapshot",') || !pipe.socket.writable || pipe.socket.readableEnded) break
-            this.current = pipe
+            this.write = write
+            this.met = true
             // Only requests that have not gone to any engine may cross to this one.
-            for (const text of this.unsent.splice(0)) pipe.socket.write(frame(text))
+            for (const request of this.unsent.splice(0)) write(request)
           }
-          if (json.startsWith('{"t":"page"')) answerPage(pipe, json)
-          else if ((replyId(json) ?? 0) < ours) hear(json)
+          if (json.startsWith('{"t":"page"')) { answerPage(pipe, json); continue }
+          const id = replyId(json)
+          if (id !== undefined) {
+            if (id >= ours) continue
+            waiting.delete(id)
+          }
+          hear(json)
         }
       } finally {
-        if (this.current === pipe) this.current = undefined
+        if (this.write === write) this.write = undefined
         pipe.socket.destroy()
+        if (!signal.aborted) for (const id of waiting) hear(restarted(id))
       }
       if (!signal.aborted) this.ready = this.connect(signal)
     }
   }
 
   send(text: unknown) {
-    if (!this.attached || this.controller.signal.aborted || !fromPage(text)) return
-    if (drive && JSON.parse(text).cmd === 'task.start') trace('Start a task.')
-    const socket = this.current?.socket
-    if (socket?.writable && !socket.readableEnded) socket.write(frame(text))
-    else this.unsent.push(text)
+    if (!this.attached || this.controller.signal.aborted) return
+    const request = fromPage(text)
+    if (!request) return
+    if (drive && request.cmd === 'task.start') trace('Start a task.')
+    if (this.write) this.write(request)
+    else this.unsent.push(request)
   }
 
   close() {
     this.controller.abort()
-    this.current = undefined
+    this.show = undefined
+    this.backup = undefined
+    this.write = undefined
     this.unsent.length = 0
     void this.ready.then(pipe => pipe?.socket.destroy())
   }

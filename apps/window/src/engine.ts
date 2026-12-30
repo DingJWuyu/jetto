@@ -1,44 +1,14 @@
-import { readFileSync } from 'node:fs'
-import { connect, type Socket } from 'node:net'
 import { dirname, join } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
-import type { Push, Request } from '../../../ui/src/protocol.ts'
-import { localSocket, StartupError } from './data.ts'
-import { frame, messages } from './frames.ts'
+import type { BackingUp } from '../../../ui/src/backing-up.ts'
+import { Backup, backingUp, type Failure, FolderError, progress, watchFailure } from './backup.ts'
+import { StartupError } from './data.ts'
+import { checkFormat } from './format.ts'
 import { engineLives } from './locks.ts'
+import { madeRoom, whileOlder } from './old-engine.ts'
+import { open, slow } from './pipe.ts'
 import { start } from './process.ts'
 import { trace } from './test.ts'
-
-export type Pipe = { socket: Socket; incoming: AsyncGenerator<string> }
-const slow = "Jetto's engine doesn't answer."
-
-// An unanswered or refused hello is different from a missing engine. Neither is a reason to start a second one.
-export async function open(data: string, timeout = 5000): Promise<Pipe | string | null> {
-  let socket: Socket | undefined, clock: NodeJS.Timeout | undefined, stalled = false
-  try {
-    const [name, secret] = readFileSync(join(data, 'engine.address'), 'utf8').split(/\r?\n/)
-    if (!secret || !localSocket(data, name)) return null
-    const pipe = socket = connect(name)
-    const incoming = messages(pipe)
-    clock = setTimeout(() => { stalled = true; pipe.destroy() }, timeout)
-    const hello: Request = { id: 0, cmd: 'hello', args: { v: 2, secret } }
-    pipe.write(frame(JSON.stringify(hello)))
-    const first = await incoming.next()
-    if (!first.done) {
-      const reply: Push = JSON.parse(first.value)
-      if (reply.t === 'reply' && reply.id === 0) {
-        if ('ok' in reply.result && reply.result.ok.is === 'done') return { socket, incoming }
-        if ('err' in reply.result) {
-          socket.destroy()
-          return reply.result.err.text
-        }
-      }
-    }
-  } catch { /* The address may have changed during the attempt. */ }
-  finally { clearTimeout(clock) }
-  socket?.destroy()
-  return stalled ? slow : null
-}
 
 export function launch(data: string) {
   const engine = join(dirname(process.execPath), process.platform === 'win32' ? 'jetto-engine.exe' : 'jetto-engine')
@@ -52,8 +22,20 @@ export function launch(data: string) {
   return child
 }
 
-export async function findEngine(data: string, signal: AbortSignal, problem: (text: string) => void, begin = launch) {
-  const since = performance.now()
+type Options = {
+  version: string
+  // An open window goes on trying when the engine can't start, as after a full disk. Before that the reason is final.
+  again?: boolean
+  problem: (text: string) => void
+  show?: (state: BackingUp) => void
+  begin?: typeof launch
+  // What the engine that this window started says about its backup. A page can crash meanwhile, and the next one looks too.
+  watch?: { failure?: Failure }
+}
+
+export async function findEngine(data: string, signal: AbortSignal, { version, again, problem, show, begin = launch, watch = {} }: Options) {
+  checkFormat(data, version)
+  let backup = new Backup(performance.now()), asked = false
   let told = false, last = -Infinity, child: ReturnType<typeof launch> | undefined
   let failure: string | undefined
   const tell = (text: string) => {
@@ -62,19 +44,38 @@ export async function findEngine(data: string, signal: AbortSignal, problem: (te
   }
   while (!signal.aborted) {
     const found = await open(data)
-    if (found && typeof found !== 'string') {
-      if (!signal.aborted) {
-        trace('Engine connected.')
-        return found
-      }
-      found.socket.destroy()
+    const connected = found && typeof found !== 'string'
+    if (signal.aborted) {
+      if (connected) found.socket.destroy()
       return
     }
-    if (signal.aborted) return
+    const now = performance.now(), busy = !connected && backingUp(data)
+    const state = backup.next(now, busy, () => progress(data))
+    if (state) show?.(state)
+    if (connected) {
+      if (!asked) {
+        asked = true
+        if (await madeRoom(data, version, signal)) {
+          found.socket.destroy()
+          last = -Infinity
+          backup = new Backup(performance.now())
+          continue
+        }
+      }
+      if (signal.aborted) { found.socket.destroy(); return }
+      whileOlder(data, version, found.socket, signal)
+      watch.failure = undefined
+      trace('Engine connected.')
+      return found
+    }
+    // This is final even if the user already heard that the engine was slow, or the child has exited.
+    const reason = watch.failure?.()
+    if (reason) throw new FolderError(reason + '\n\nDetails are in ' + join(data, 'engine.log'))
     if (found !== null) tell(found)
-    else if (failure) throw new StartupError(failure)
+    else if (failure && !again) throw new StartupError(failure)
     else if (!child && performance.now() - last > 3000 && !engineLives(data)) {
       last = performance.now()
+      watch.failure ??= watchFailure(data)
       child = begin(data)
       child.once('error', () => { failure = "Jetto's engine can't be started. Check that it is installed beside Jetto." })
       child.once('close', code => {
@@ -83,7 +84,7 @@ export async function findEngine(data: string, signal: AbortSignal, problem: (te
         if (code !== 0) failure ??= "Jetto's engine couldn't start. Check the data folder and its engine.log file."
       })
     }
-    if (performance.now() - since > 20_000) tell(slow)
-    if (!signal.aborted) await wait(told ? 500 : 5)
+    if (backup.slow(now)) tell(failure ?? slow)
+    if (!signal.aborted) await wait(told || busy ? 500 : 5)
   }
 }

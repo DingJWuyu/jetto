@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync 
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { cdp, exe, hosted, screen, sleep, windows } from './kit.mjs'
+import { cdp, exe, gone, hosted, screen, sleep, windows } from './kit.mjs'
 
 const mac = process.platform === 'darwin'
 const read = file => {
@@ -62,7 +62,9 @@ export async function withElectron(web, use, env, seed, { programs, lost }) {
         throw new Error(`No DevTools port. Window status ${child.exitCode ?? child.signalCode ?? 'running'}. ${read(log)}`)
       }
       const lines = read(portFile).split('\n')
-      if (/^\d+$/.test(lines[0]) && lines[1]) { port = +lines[0]; break }
+      // A command to a page that is about to crash never gets an answer.
+      const there = !all.JETTO_TEST_CRASH || read(log).includes('Window shown.')
+      if (/^\d+$/.test(lines[0]) && lines[1] && there) { port = +lines[0]; break }
     }
     const page = await cdp(port, target => target.url === 'jetto://app/')
     await page.send('Emulation.setFocusEmulationEnabled', { enabled: true })
@@ -137,6 +139,6 @@ export async function withElectron(web, use, env, seed, { programs, lost }) {
     process.off('exit', stop)
     stop()
     if (child?.pid && child.exitCode === null && !child.signalCode) await once(child, 'exit')
-    rmSync(top, { recursive: true, force: true, maxRetries: 20, retryDelay: 50 })
+    await gone(top)
   }
 }

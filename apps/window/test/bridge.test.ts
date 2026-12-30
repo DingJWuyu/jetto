@@ -27,14 +27,15 @@ test('the main process ignores a child frame, another window, a foreign origin a
   let call!: (...args: unknown[]) => unknown, hear!: (text: string) => void
   const sent: unknown[] = [], calls: unknown[] = []
   const page = {
-    mainFrame: { origin }, ipc, isDestroyed: () => false,
+    mainFrame: { origin, url: origin + '/' }, ipc, isDestroyed: () => false,
     send: (name: string, value: unknown) => sent.push([name, value]),
   }
   const link = { attach: (f: typeof hear) => { hear = f }, send: (text: string) => calls.push(text) }
-  const win = Object.assign(new EventEmitter(), { webContents: page })
+  let full = false
+  const win = Object.assign(new EventEmitter(), { webContents: page, isFullScreen: () => full })
   const frame = win as unknown as BrowserWindow
   bridge(frame, 'here', link as unknown as Link, {
-    ...controls(frame, () => {}, () => ({ x: 0, y: 0 }), () => ({ width: 880, height: 510 })), clock_hours: async () => '24' as const, app_icon: () => {},
+    came_back: () => null, ...controls(frame, () => {}, () => ({ x: 0, y: 0 }), () => ({ width: 880, height: 510 })), clock_hours: async () => '24' as const, app_icon: () => {},
   })
   const own = { sender: page, senderFrame: page.mainFrame }
   assert.deepEqual(await call(own, 'clock_hours'), { yes: '24' })
@@ -54,11 +55,22 @@ test('the main process ignores a child frame, another window, a foreign origin a
   for (const event of [{ ...own, sender: {} }, { ...own, senderFrame: { origin } }, { ...own, senderFrame: null }]) {
     assert.equal(await denied(event), 'no reply')
   }
+  page.mainFrame.url = origin + '/#here'
+  assert.deepEqual(call(own, 'data_folder'), { yes: 'here' })
+  hear('after pushState')
+  page.mainFrame.url = origin + '/stopped.html'
+  assert.equal(await denied(own), 'no reply')
+  hear('on the plain page')
+  page.mainFrame.url = origin + '/'
   page.mainFrame.origin = 'https://app'
   assert.equal(await denied(own), 'no reply')
   hear('after navigation')
   assert.deepEqual(calls, ['from the page'])
-  assert.deepEqual(sent, [['engine', 'snapshot']])
+  assert.deepEqual(sent.splice(0), [['engine', 'snapshot'], ['engine', 'after pushState']])
+  page.mainFrame.origin = origin
+  full = true
+  assert.deepEqual(call(own, 'attach'), { yes: undefined })
+  assert.deepEqual(sent, [['full_screen', true]], 'a page that comes back in full screen hears so')
 })
 
 test('only local interface files are served, with the same policy on the page and its scripts', async t => {

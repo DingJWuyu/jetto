@@ -24,12 +24,15 @@ export const zoom = (n: unknown): n is number => typeof n === 'number' && n >= 0
 
 // Zero is the hello. The window counts from here, leaving the last number for page.done.
 export const ours = 2 ** 50, pageAck = Number.MAX_SAFE_INTEGER
-export function fromPage(text: unknown): text is string {
-  if (typeof text !== 'string' || text.length > maxFrame) return false
+export type PageRequest = { id: number; cmd: string; text: string }
+export function fromPage(text: unknown): PageRequest | undefined {
+  if (typeof text !== 'string' || text.length > maxFrame) return
   // At most three UTF-8 bytes per UTF-16 unit. The sandbox has TextEncoder but no Node Buffer.
-  if (text.length > maxFrame / 3 && new TextEncoder().encode(text).length > maxFrame) return false
+  if (text.length > maxFrame / 3 && new TextEncoder().encode(text).length > maxFrame) return
   try {
     const { id, cmd } = JSON.parse(text)
-    return Number.isSafeInteger(id) && id > 0 && id < ours && typeof cmd === 'string' && cmd !== 'hello' && cmd !== 'page.done'
-  } catch { return false }
+    if (Number.isSafeInteger(id) && id > 0 && id < ours && typeof cmd === 'string' && cmd !== 'hello' && cmd !== 'page.done') {
+      return { id, cmd, text }
+    }
+  } catch { /* Only JSON requests can go to the engine. */ }
 }

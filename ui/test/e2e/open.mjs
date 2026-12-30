@@ -1,7 +1,7 @@
 // The unpacked Electron window, its own profile and the unmodified engine.
 import { chmodSync, closeSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { open } from '../../../apps/window/src/engine.ts'
+import { open } from '../../../apps/window/src/pipe.ts'
 import { frame } from '../../../apps/window/src/frames.ts'
 import { engineLives, windowLock } from '../../../apps/window/src/locks.ts'
 import { withWindow } from '../window/kit.mjs'
@@ -215,9 +215,17 @@ export default [
     writeFileSync(marker, future)
     const before = t.w.outside().length
     assert.equal(t.w.tryStart(folder), 1)
-    assert.match(t.w.outside().slice(before), /Jetto's engine couldn't start/)
-    assert.equal(t.w.started().length, 2, 'one failed start, without a loop')
+    assert.match(t.w.outside().slice(before), /Your chats were last used by Jetto 99.0.0, and this is the older version/)
+    assert.equal(t.w.started().length, 1, 'the window checks before starting any engine')
     assert.equal(readFileSync(marker, 'utf8'), future)
+
+    // A different refusal from the engine itself. The store needs to create a file here.
+    const blocked = join(t.top, 'blocked'), offset = t.w.outside().length
+    mkdirSync(blocked, { mode: 0o700 })
+    mkdirSync(join(blocked, 'lock'))
+    assert.equal(t.w.tryStart(blocked), 1)
+    assert.match(t.w.outside().slice(offset), /Jetto's engine couldn't start/)
+    assert.equal(t.w.started().length, 2, 'one failed start, without a loop')
   }],
 
   ['Electron gives the bridge only to its own page', async t => {
