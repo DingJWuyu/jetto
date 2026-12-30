@@ -24,7 +24,7 @@ On Windows the system draws the three buttons. On a Mac the window places the re
 
 Closing the main window hides Jetto where the tray or Dock can bring it back. On Linux the window checks for a panel with `gdbus` or `busctl`, then for the owner of the X11 tray. With neither available, Close quits. `--tray` starts quietly and a second normal start shows the original window. Quit checks the drafts and asks before leaving an agent or a website running.
 
-Use Ctrl+Shift+N in a chat to give it a window of its own. The same shortcut there puts it back. Closing that window keeps the draft. Each chat has its own connection to the engine. Quit checks all the windows and keeps their places for the next start. The tray and the Mac Window menu can bring them all forward or put all the chats back.
+Use Ctrl+Shift+N (Cmd+Shift+N on a Mac) in a chat to give it a window of its own. The same shortcut there puts it back. Closing that window keeps the draft. Each chat has its own connection to the engine. Quit checks all the windows and keeps their places for the next start. The tray and the Mac Window menu can bring them all forward or put all the chats back.
 
 Settings, General can start Jetto quietly at sign-in. The Run value, XDG desktop file and Mac launch agent are shared with the Tauri window. `--uninstall` removes Jetto's entry and exits before the window starts. With either `JETTO_DATA` or `JETTO_POS` the choice stays in `startup.txt` in that data folder.
 
