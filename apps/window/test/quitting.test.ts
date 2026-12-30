@@ -84,3 +84,13 @@ test('signing out of a Mac asks only about work. An ordinary Dock quit still ask
   }
   assert.equal(await quit(steps(done, ['unknown'])), 'discard')
 })
+
+test('after a turn a running website still gets a question. A Mac sign-out asks only about active work', async () => {
+  const site: Outcome = { ok: { is: 'calm', calm: { works: [], waits: [], runs: ['localhost:8080'], soon: false } } }
+  const s = steps(site)
+  assert.equal(await quit(s), 'leave')
+  assert.match(s.questions[0].message, /localhost:8080/)
+  const signingOut = steps(site)
+  assert.equal(await quit(signingOut, true), 'leave')
+  assert.deepEqual(signingOut.questions, [])
+})

@@ -220,7 +220,7 @@ test('a timed out quit cannot stop the next engine. Reconnecting waits for Cance
       if (cmd === 'hello') socket.write(Buffer.concat([frame(greet), frame(snapshot)]))
       else {
         commands.push(cmd)
-        if (cmd === 'engine.stop') assert.ok(id >= ours)
+        if (cmd === 'engine.stopForUpdate') assert.ok(id >= ours)
         if (commands.length === 2) socket.end(frame(reply(ours)))
         if (commands.length === 3) socket.write(frame(reply(id)))
       }
@@ -240,7 +240,7 @@ test('a timed out quit cannot stop the next engine. Reconnecting waits for Cance
     assert.equal(connections, 1)
     cancel()
     while (received.length < 3) await wait(5, undefined, { signal: t.signal })
-    assert.deepEqual(commands, ['engine.stop', 'git.check'])
+    assert.deepEqual(commands, ['engine.stopForUpdate', 'git.check'])
     assert.deepEqual(await link.stopEngine(), { ok: { is: 'done' } })
     assert.equal(connections, 2)
     assert.equal(received.length, 3, 'the page heard neither private reply')

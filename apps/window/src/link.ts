@@ -131,7 +131,8 @@ export class Link {
   stopEngine(timeout = 5000): Promise<Outcome | undefined> {
     const write = this.write
     if (!write || this.stopping) return Promise.resolve(undefined)
-    const request: Request = { id: this.next++, cmd: 'engine.stop', args: {} }
+    // The ordinary stop also ends websites. This form asks the engine to leave them running and name them instead.
+    const request: Request = { id: this.next++, cmd: 'engine.stopForUpdate', args: {} }
     return new Promise(resolve => {
       const clock = setTimeout(() => finish(), timeout)
       const finish = (reply?: Outcome) => {

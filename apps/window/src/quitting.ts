@@ -54,13 +54,16 @@ export async function quit(steps: Steps, signingOut = false) {
     if (blocked) return blocked
   }
   const reply = await steps.stop()
-  if (reply && 'err' in reply) {
+  const runs = reply && 'ok' in reply && reply.ok.is === 'calm' ? reply.ok.calm.runs : []
+  const busy = reply && 'err' in reply ? reply.err.text
+    : !signingOut && runs.length ? `“${runs[0]}” is still working. Stop it first, or wait until it's done.` : undefined
+  if (busy) {
     const yes = await steps.ask(signingOut ? {
       line: 'the end of the session waits for active work', title: 'Jetto', buttons: ['Stop them', 'Stay signed in'],
-      message: reply.err.text + '\n\nThis Mac is about to sign out or turn off, and that stops them. Without an answer it goes on in a moment.',
+      message: busy + '\n\nThis Mac is about to sign out or turn off, and that stops them. Without an answer it goes on in a moment.',
     } : {
       line: 'quit blocked by active work', title: 'Jetto', buttons: ['Quit the window', 'Cancel'],
-      message: reply.err.text + '\n\nQuit anyway? Agents go on without the window, and you can open it again.',
+      message: busy + '\n\nQuit anyway? Agents go on without the window, and you can open it again.',
     })
     if (!yes) return 'cancel'
   }
