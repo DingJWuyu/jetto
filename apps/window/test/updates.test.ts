@@ -45,7 +45,10 @@ test('a missing version list never says the copy is current', () => {
   assert.match(asked.why.problem!, /couldn’t check for updates/)
   assert.deepEqual(kept, { ...empty(), looked: 1 })
   assert.deepEqual(checked(kept, 'unlisted', false, false, 2).why, clear)
-  assert.deepEqual(checked(kept, 'unlisted', true, true, 3).why, clear)
+  for (const result of ['current', 'unlisted', 'broken'] as const) {
+    assert.deepEqual(checked(kept, result, true, true, 3), { why: clear, retry: false })
+    assert.deepEqual(kept, { ...empty(), looked: 2 }, 'a check that was called off says nothing about this copy')
+  }
   assert.deepEqual(checked(kept, 'current', true, false, 4).why, clear)
   assert.deepEqual(kept, { ...empty(), looked: 4, seen: 4 })
   checked(kept, 'unlisted', false, false, 5)
@@ -65,7 +68,7 @@ test('each failure sends a kind beside the words an older page reads', () => {
     assert.equal(retry, kind === 'pending' || kind === 'offline')
     assert.equal(kept.looked, retry ? null : 10)
     assert.deepEqual(checked(kept, result, false, false, 20).why, retry || kind === 'unlisted' ? clear : why)
-    if (kind !== 'manual') assert.deepEqual(checked(kept, result, true, true, 30).why, clear)
+    assert.deepEqual(checked(kept, result, true, true, 30).why, clear)
     assert.deepEqual(checked(kept, 'current', true, false, 40).why, clear)
   }
 })
@@ -254,12 +257,57 @@ test('ten resumes after a long sleep bring an offline retry forward just once', 
   moveDate(25 * hour)
   await advance(1)
   assert.equal(checks, 1)
-  for (let i = 0; i < 10; i++) {
-    power.emit('resume')
-    await advance(1)
-    assert.equal(checks, 2)
-  }
+  for (let i = 0; i < 10; i++) power.emit('resume')
+  await advance(place.every - 1)
+  assert.equal(checks, 1, 'the network gets a moment to come back')
+  await advance(1)
+  assert.equal(checks, 2)
+  for (let i = 0; i < 10; i++) power.emit('resume')
+  await advance(hour - 1)
+  assert.equal(checks, 2)
   u.answer(off)
+})
+
+test('a sleep that ends within the hour counts toward the retry', async t => {
+  const { root, copy } = data(t)
+  const { advance, moveDate } = clocks(t)
+  const power = new EventEmitter()
+  let checks = 0
+  const u = new Updater(root, '0.2.0', copy, place, {
+    ...window, power, async get() { checks++; throw new Miss('offline') },
+  })
+  await advance(3 * place.every)
+  await advance(hour / 6)
+  moveDate(hour / 2)
+  power.emit('resume')
+  await advance(hour / 3 - 1)
+  assert.equal(checks, 1)
+  await advance(1)
+  assert.equal(checks, 2)
+  u.answer(off)
+})
+
+test('checks that were switched off and on again start over', async t => {
+  const { root, folder, copy } = data(t)
+  const { advance } = clocks(t)
+  const answers = [Promise.withResolvers<void>(), Promise.withResolvers<void>()]
+  let checks = 0
+  const u = new Updater(root, '0.2.0', copy, place, {
+    ...window, async get() { await answers[checks++].promise; throw new Miss('missing') },
+  })
+  await advance(3 * place.every)
+  assert.equal(checks, 1)
+  u.answer(off)
+  u.answer({ do: 'on', on: true })
+  answers[0].resolve()
+  await turn()
+  assert.equal(u.answer(state).looked, null)
+  assert.equal(load(folder).looked, null)
+  await advance(1)
+  assert.equal(checks, 2)
+  u.answer(off)
+  answers[1].resolve()
+  await turn()
 })
 
 test('a wait beyond the timer limit gets another timer before it asks the engine', async t => {
@@ -279,7 +327,7 @@ test('a wait beyond the timer limit gets another timer before it asks the engine
   u.answer(off)
 })
 
-test('resume after a day checks immediately if the engine is quiet', async t => {
+test('resume after a day checks a minute later if the engine is quiet', async t => {
   const { root, folder, copy } = data(t)
   const { advance, moveDate } = clocks(t)
   const power = new EventEmitter()
@@ -295,6 +343,8 @@ test('resume after a day checks immediately if the engine is quiet', async t => 
   assert.equal(asks, 0)
   moveDate(25 * hour)
   power.emit('resume')
+  await advance(place.every - 1)
+  assert.equal(asks, 0)
   await advance(1)
   assert.equal(asks, 1)
   assert.equal(checks, 1)

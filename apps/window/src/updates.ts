@@ -47,11 +47,17 @@ export class Updater {
     }
     this.notBefore = performance.now() + 3 * (this.source?.every ?? 0)
     this.first = this.source ? this.restore(this.source) : Promise.resolve()
-    if (this.source) window.power?.on('resume', () => {
-      // The running clock can stand still while the computer sleeps.
-      if (this.retryAt !== undefined && Date.now() >= this.retryAt) this.notBefore = 0
-      this.schedule()
-    })
+    if (this.source) {
+      const { every } = this.source
+      window.power?.on('resume', () => {
+        const now = performance.now()
+        // The running clock can stand still while the computer sleeps, so here the hour of a retry goes by the date.
+        if (this.retryAt !== undefined) this.notBefore = Math.min(this.notBefore, now + Math.max(0, this.retryAt - Date.now()))
+        // Wi-Fi comes back some seconds after the computer. A check without it would cost another hour.
+        this.notBefore = Math.max(this.notBefore, now + every)
+        this.schedule()
+      })
+    }
     this.schedule()
   }
 
@@ -63,7 +69,8 @@ export class Updater {
   private save() {
     try {
       folderAt(this.folder)
-      if (replace(join(this.folder, 'state.json'), JSON.stringify(this.kept))) this.state.unsaved = false
+      // Flushed, so that a power cut cannot turn the checks on again.
+      if (replace(join(this.folder, 'state.json'), JSON.stringify(this.kept), true)) this.state.unsaved = false
     } catch { /* The switch stays as requested. The page offers Retry. */ }
   }
 

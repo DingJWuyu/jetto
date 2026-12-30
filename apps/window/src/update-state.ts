@@ -62,6 +62,8 @@ export const clear: Problem = { kind: null, problem: null }
 
 // Looking without finding a list counts for the daily limit, but it cannot say this copy is current.
 export function checked(kept: Kept, result: Result, asked: boolean, stopped: boolean, now: number) {
+  // Called off, it has found out nothing. The next one is due when it was before.
+  if (stopped) return { why: clear, retry: false }
   const retry = result === 'offline' || result === 'pending'
   if (!retry) {
     kept.looked = now
@@ -70,7 +72,7 @@ export function checked(kept: Kept, result: Result, asked: boolean, stopped: boo
   let why: Problem = clear
   if (typeof result === 'object') {
     why = { kind: 'manual', problem: `Jetto ${result.manual} is out. This copy can’t replace itself, so download the new version from GitHub and install it.` }
-  } else if (!stopped && result !== 'current' && (asked || (!retry && result !== 'unlisted'))) {
+  } else if (result !== 'current' && (asked || (!retry && result !== 'unlisted'))) {
     why = { kind: result, problem: reasons[result] }
   }
   return { why, retry }
