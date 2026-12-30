@@ -61,7 +61,14 @@ function show(data: string, link: Link, theme: ReturnType<typeof appearance>) {
   ses.on('will-download', event => event.preventDefault())
   ses.webRequest.onBeforeRequest({ urls: ['http://*/*', 'https://*/*', 'ws://*/*', 'wss://*/*'] }, (_, done) => done({ cancel: true }))
   const root = join(app.getAppPath(), 'ui')
-  ses.protocol.handle('jetto', request => serve(root, request))
+  ses.protocol.handle('jetto', request => {
+    if (drive) {
+      // Chromium leaves local protocol requests out of the page's resource timing entries.
+      const part = /^jetto:\/\/app\/assets\/(overview|pulls|issues|task-title)-[a-z0-9_-]+\.js$/i.exec(request.url)
+      if (part) trace('Read ' + part[1] + '.')
+    }
+    return serve(root, request)
+  })
   const wayland = process.platform === 'linux' && app.commandLine.getSwitchValue('ozone-platform') === 'wayland'
   const atStart = place(data, screen, wayland, position ? { x: +position[1], y: +position[2] } : undefined)
   const win = new BrowserWindow({
@@ -82,8 +89,9 @@ function show(data: string, link: Link, theme: ReturnType<typeof appearance>) {
     ...controls(win, theme.remember), clock_hours: () => clock(systemPreferences), app_icon: icons(win, data),
   })
   const firstPaint = once(win, 'ready-to-show').then(() => trace('First paint.'))
-  win.webContents.ipc.on('screen', async event => {
+  win.webContents.ipc.on('screen', async (event, composer: unknown) => {
     if (shown || !ours(win.webContents, event)) return
+    if (drive && typeof composer === 'number') trace('Composer ready at ' + composer + ' ms.')
     // Ask the compositor for a frame after the first screen has arrived. Animation frames can take
     // a second each in a hidden window. One pixel is enough and nothing from the picture is kept.
     // On Wayland there is no surface to capture until the compositor configures the shown window.

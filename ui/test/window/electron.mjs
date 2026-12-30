@@ -25,6 +25,7 @@ export async function withElectron(web, use, env, seed, { programs, lost }) {
   select(programs)
   const top = mkdtempSync(join(realpathSync.native(mac ? '/tmp' : tmpdir()), 'jetto-e-'))
   const data = join(top, 'data'), home = join(top, 'home'), log = join(top, 'test.log')
+  const duplicate = join(top, 'second.log')
   const portFile = join(data, 'webview/chromium/DevToolsActivePort')
   const heard = [], server = createServer((request, response) => {
     const url = new URL(request.url, 'http://localhost')
@@ -121,8 +122,10 @@ export async function withElectron(web, use, env, seed, { programs, lost }) {
       },
       swap: folder => w.again({ close: true, folder }),
       // A second start that should finish without opening a window.
+      second: () => read(duplicate),
       tryStart: (folder = data) => {
-        const result = spawnSync(program, ['--fake'], { env: { ...all, JETTO_DATA: folder }, windowsHide: true, timeout: 20_000, stdio: 'ignore' })
+        const env = { ...all, JETTO_DATA: folder, JETTO_TEST_LOG: folder === data ? duplicate : log }
+        const result = spawnSync(program, ['--fake'], { env, windowsHide: true, timeout: 20_000, stdio: 'ignore' })
         if (result.error) throw result.error
         return result.status
       },

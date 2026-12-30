@@ -4,16 +4,24 @@ import type { Answer, Bridge, Calls, Events } from '../../../ui/src/bridge.ts'
 import { beforeDrawing } from './bar.ts'
 import { fromPage, isCall, isEvent, origin, unavailable } from './contract.ts'
 
+declare const TEST_BUILD: boolean
+
 // Chromium's first paint can be just the background. The interface then draws the bar while the engine
-// answers, and an empty body while the first screen loads. Wait for that screen, including a backup or error.
+// answers, an empty body while loading and an empty welcome while looking for chats to import.
+// Wait for the first actual screen, including a backup, the import progress message or an error.
 function firstScreen() {
   const watch = new MutationObserver(check)
   function check() {
     const app = document.querySelector('#root > .app')
-    if (!app?.firstElementChild || app.querySelector(':scope > main > .body:empty')) return
+    if (!app?.firstElementChild || app.querySelector(':scope > main > .body:empty, .hello:empty')) return
     if (app.classList.contains('first-app') && !app.querySelector('[data-backup], [role=alert]')) return
     watch.disconnect()
-    ipcRenderer.send('screen')
+    let composer
+    if (TEST_BUILD) {
+      const box = app.querySelector<HTMLTextAreaElement>('.start .box textarea')
+      if (box?.checkVisibility() && !box.disabled && !box.readOnly) composer = Math.round(performance.now())
+    }
+    ipcRenderer.send('screen', composer)
   }
   watch.observe(document, { childList: true, subtree: true })
   check()

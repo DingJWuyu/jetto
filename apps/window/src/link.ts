@@ -4,6 +4,7 @@ import { fromPage, ours, pageAck, unavailable } from './contract.ts'
 import { StartupError } from './data.ts'
 import { findEngine, type Pipe } from './engine.ts'
 import { frame } from './frames.ts'
+import { drive, trace } from './test.ts'
 
 // The engine writes the tag and id first. A long reply need not be read twice.
 export function replyId(text: string) {
@@ -81,6 +82,7 @@ export class Link {
 
   send(text: unknown) {
     if (!this.attached || this.controller.signal.aborted || !fromPage(text)) return
+    if (drive && JSON.parse(text).cmd === 'task.start') trace('Start a task.')
     const socket = this.current?.socket
     if (socket?.writable && !socket.readableEnded) socket.write(frame(text))
     else this.unsent.push(text)
