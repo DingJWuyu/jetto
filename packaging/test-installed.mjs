@@ -14,7 +14,8 @@ const run = (file, args, env = process.env) => execFileSync(file, args, { env, e
 
 export function installedFiles(dir) {
   const program = join(dir, 'jetto.exe')
-  const names = readFileSync(join(dir, 'files.txt'), 'utf8').trimEnd().split(/\r?\n/)
+  const names = readFileSync(join(dir, 'jetto-files.txt'), 'utf8').trimEnd().split(/\r?\n/)
+  assert.equal(names.shift(), 'Jetto files 1')
   assert.equal(names.at(-1), 'jetto.exe')
   assert.deepEqual(names.sort(), filesIn(dir))
   for (const file of ['locales\\en-US.pak', 'resources\\app.asar', 'jetto-engine.exe', 'jetto-dictation.exe', 'uninstall.exe'])

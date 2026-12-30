@@ -28,15 +28,16 @@ test('setup, its uninstaller and the repair after a power cut know the same file
 
 test('the Electron list includes every payload file, itself and the uninstaller, with the window last', () => {
   const extra = ['LICENSE', 'LICENSES.chromium.html', 'resources\\app.asar', 'resources\\dictionaries\\LICENSE', 'locales\\de.pak']
-  const { header, names } = payload([...tauri, ...extra], true)
+  const { header, names, inventory } = payload([...tauri, ...extra], true)
+  assert.equal(inventory, ['Jetto files 1', ...names, ''].join('\r\n'))
   assert.equal(names.at(-1), 'jetto.exe')
-  assert.deepEqual([...names].sort(), [...tauri, ...extra, 'files.txt', 'uninstall.exe'].sort())
-  for (const file of [...extra, 'files.txt']) assert(header.includes('File "${FILES}\\' + file + '"'))
+  assert.deepEqual([...names].sort(), [...tauri, ...extra, 'jetto-files.txt', 'uninstall.exe'].sort())
+  for (const file of [...extra, 'jetto-files.txt']) assert(header.includes('File "${FILES}\\' + file + '"'))
   const child = header.indexOf('${how} "resources\\dictionaries"')
   assert(child >= 0 && child < header.indexOf('${how} "resources"'))
   for (const missing of [...tauri, 'resources\\app.asar', 'LICENSE', 'LICENSES.chromium.html'])
     assert.throws(() => payload([...tauri, ...extra].filter(f => f !== missing), true), /Missing/)
-  assert.throws(() => payload([...tauri, 'files.txt'], false), /reserved/)
+  assert.throws(() => payload([...tauri, 'jetto-files.txt'], false), /reserved/)
 })
 
 test('every installer and its hashes have all three programs', () => {

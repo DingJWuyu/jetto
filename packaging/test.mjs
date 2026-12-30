@@ -92,7 +92,7 @@ try {
   const same = (a, b) => readFileSync(a).equals(readFileSync(b))
   const put = (from) => { for (const f of programs) copyFileSync(join(from, f), join(dir, f)) }
   const is = (from) => programs.every((f) => same(join(from, f), join(dir, f)))
-  const order = ['jetto-engine.exe', 'uninstall.exe', 'LICENSE.txt', 'third-party.txt', 'jetto-dictation.exe', ...extra, ...(electron ? ['files.txt'] : []), 'jetto.exe']
+  const order = ['jetto-engine.exe', 'uninstall.exe', 'LICENSE.txt', 'third-party.txt', 'jetto-dictation.exe', ...extra, ...(electron ? ['jetto-files.txt'] : []), 'jetto.exe']
   const all = [...order].sort()
   // The stand-in works until `busy` is gone.
   const work = async (name, file = join(dir, name === 'window' ? 'jetto.exe' : 'jetto-engine.exe'), where = data) => {
@@ -120,7 +120,7 @@ try {
     assert(!existsSync(data) && !existsSync(fresh))
     assert.equal(await start(setup, ['/S', `/D=${fresh}`]).end, 0)
     assert.deepEqual(contents(fresh), all)
-    if (electron) assert.deepEqual(readFileSync(join(fresh, 'files.txt'), 'utf8').trimEnd().split(/\r?\n/), order)
+    if (electron) assert.deepEqual(readFileSync(join(fresh, 'jetto-files.txt'), 'utf8').trimEnd().split(/\r?\n/), ['Jetto files 1', ...order])
   })
   writeFileSync(join(project, 'mine.txt'), 'mine'); makeData()
 
@@ -144,7 +144,7 @@ try {
       for (const name of all) assert(same(join(top, 'Programs', 'Jetto', name), join(folder, name)), name)
     })
     await step('only earlier files absent from the new list go, and only after a successful swap', async () => {
-      const folder = join(top, 'earlier files'), list = join(folder, 'files.txt'), retired = join(folder, 'resources/retired/old.pak')
+      const folder = join(top, 'earlier files'), list = join(folder, 'jetto-files.txt'), retired = join(folder, 'resources/retired/old.pak')
       const update = () => start(setup, ['/S', '/D=' + folder]).end
       assert.equal(await update(), 0)
       mkdirSync(dirname(retired))
@@ -181,7 +181,7 @@ try {
       // jetto.exe has moved. The previous list still names a file that this version left out.
       const retired = join(folder, 'locales/retired.pak')
       writeFileSync(retired, 'old')
-      writeFileSync(join(old, 'files.txt'), readFileSync(join(folder, 'files.txt'), 'utf8') + 'locales\\retired.pak\r\n')
+      writeFileSync(join(old, 'jetto-files.txt'), readFileSync(join(folder, 'jetto-files.txt'), 'utf8') + 'locales\\retired.pak\r\n')
       assert.equal(await update(), 0)
       assert(!existsSync(retired))
       assert.deepEqual(contents(folder), all)
@@ -193,7 +193,7 @@ try {
       const mine = join(folder, 'locales/mine.txt')
       writeFileSync(mine, 'mine')
       // An edited installed list must not control the uninstaller.
-      writeFileSync(join(folder, 'files.txt'), 'locales\\mine.txt\r\n')
+      writeFileSync(join(folder, 'jetto-files.txt'), 'locales\\mine.txt\r\n')
       renameSync(join(folder, 'resources'), join(top, 'replaced-resources'))
       symlinkSync(project, join(folder, 'resources'), 'junction')
       start(join(folder, 'uninstall.exe'), ['/S'])
@@ -209,7 +209,7 @@ try {
     const folder = join(top, 'blocked-' + blocked), fresh = join(folder, '.jetto-new')
     const began = join(data, 'began'), held = join(top, 'held')
     mkdirSync(folder)
-    for (const f of all) copy(join(f.startsWith('jetto') ? before : join(top, 'Programs', 'Jetto'), f), join(folder, f))
+    for (const f of all) copy(join(programs.includes(f) ? before : join(top, 'Programs', 'Jetto'), f), join(folder, f))
     const originals = all.map(f => readFileSync(join(folder, f)))
     let hold
     if (blocked === 'folder') writeFileSync(fresh, 'mine')
@@ -340,7 +340,7 @@ try {
   await step('a different setup leaves an interrupted first install intact and can update it once complete', async () => {
     const folder = join(top, 'earlier setup'), fresh = join(folder, '.jetto-new'), old = join(folder, '.jetto-old')
     const engine = 'jetto-engine.exe', pending = order.slice(1)
-    const source = (f) => f.startsWith('jetto') ? join(before, f) : join(top, 'Programs', 'Jetto', f)
+    const source = (f) => programs.includes(f) ? join(before, f) : join(top, 'Programs', 'Jetto', f)
     mkdirSync(fresh, { recursive: true }); mkdirSync(old)
     writeFileSync(join(fresh, 'installing'), 'Jetto setup')
     copy(source(engine), join(folder, engine))

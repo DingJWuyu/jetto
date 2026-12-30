@@ -92,6 +92,7 @@ Var Base
   Var FromTauri
   Var Found
   Var Manifest
+  Var List
 !endif
 Var Tries       ; how often setup looked; every fifth time it asks the engine to stop
 Var Reason      ; what the engine said when it didn't stop
@@ -494,18 +495,59 @@ FunctionEnd
 !ifdef ELECTRON
   !insertmacro RemoveFile ""
 
-  ; A Tauri setup owns its six original names. An extra file in an installed folder must belong
-  ; to the previous list before setup can replace it. An interrupted swap can have moved the list too.
+  ; Only a regular file with the exact heading identifies an inventory. Missing is normal for Tauri.
+  ; When present but unreadable or foreign, it blocks setup before a single file can change.
+  Function OpenList
+    StrCpy $List ""
+    System::Call 'kernel32::GetFileAttributesW(w "$Manifest") i .r0 ?e'
+    Pop $1
+    ${If} $0 = -1
+      ${If} $1 = 2
+      ${OrIf} $1 = 3
+        Return
+      ${EndIf}
+      Goto bad
+    ${EndIf}
+    IntOp $0 $0 & 0x410
+    ${If} $0 <> 0
+      Goto bad
+    ${EndIf}
+    ClearErrors
+    FileOpen $List "$Manifest" r
+    ${If} ${Errors}
+      Goto bad
+    ${EndIf}
+    FileRead $List $0
+    ${TrimNewLines} $0 $0
+    StrCmpS $0 "${HEADING}" good
+    FileClose $List
+    bad:
+      StrCpy $List ""
+      StrCpy $Conflict 1
+    good:
+  FunctionEnd
+
+  !macro CheckList folder
+    StrCpy $Manifest "${folder}\${INVENTORY}"
+    Call OpenList
+    ${If} $Conflict = 1
+      Goto conflict
+    ${EndIf}
+    ${If} $List != ""
+      FileClose $List
+    ${EndIf}
+  !macroend
+
+  ; A Tauri setup owns its six original names. Extra files belong to an installed or interrupted list.
   Function Listed
     StrCpy $Found 0
-    ClearErrors
-    FileOpen $0 "$Manifest" r
-    ${If} ${Errors}
+    Call OpenList
+    ${If} $List == ""
       Return
     ${EndIf}
     ${Do}
       ClearErrors
-      FileRead $0 $1
+      FileRead $List $1
       ${If} ${Errors}
         ${ExitDo}
       ${EndIf}
@@ -515,7 +557,7 @@ FunctionEnd
         ${ExitDo}
       ${EndIf}
     ${Loop}
-    FileClose $0
+    FileClose $List
   FunctionEnd
 
   ; Only names the packer can write are eligible. In particular a line cannot name another
@@ -558,7 +600,7 @@ FunctionEnd
     !insertmacro IfCurrent keep
     ; A different version can finish the previous swap. Keep files its installed list still uses.
     ${If} $Retry = 1
-      StrCpy $Manifest "$INSTDIR\files.txt"
+      StrCpy $Manifest "$INSTDIR\${INVENTORY}"
       Call Listed
       ${If} $Found = 1
         Return
@@ -569,16 +611,12 @@ FunctionEnd
   FunctionEnd
 
   Function RemoveObsolete
-    System::Call 'kernel32::GetFileAttributesW(w "${OLD}\files.txt") i .r0'
-    IntOp $0 $0 & 0x410
-    ${If} $0 <> 0
+    StrCpy $Manifest "${OLD}\${INVENTORY}"
+    Call OpenList
+    ${If} $List == ""
       Return
     ${EndIf}
-    ClearErrors
-    FileOpen $R2 "${OLD}\files.txt" r
-    ${If} ${Errors}
-      Return
-    ${EndIf}
+    StrCpy $R2 $List
     ${Do}
       ClearErrors
       FileRead $R2 $R0
@@ -618,13 +656,13 @@ Function CheckName
       ${EndIf}
     !ifdef ELECTRON
     ${ElseIf} $FromTauri = 0
-      StrCpy $Manifest "$INSTDIR\files.txt"
+      StrCpy $Manifest "$INSTDIR\${INVENTORY}"
       Call Listed
       ${If} $Found = 0
       ${AndIf} $Retry = 1
       ${AndIf} ${FileExists} "${NEW}\jetto.exe"
       ${AndIfNot} ${FileExists} "${NEW}\$R0"
-        StrCpy $Manifest "${NEW}\files.txt"
+        StrCpy $Manifest "${NEW}\${INVENTORY}"
         Call Listed
       ${EndIf}
       ${If} $Found = 0
@@ -725,6 +763,14 @@ Function CheckDestination
   StrCpy $StageCheck ""
   identify:
   !insertmacro Folders CheckFolder
+  !ifdef ELECTRON
+    StrCpy $Conflict 0
+    !insertmacro CheckList "$INSTDIR"
+    ${If} $Retry = 1
+      !insertmacro CheckList "${NEW}"
+      !insertmacro CheckList "${OLD}"
+    ${EndIf}
+  !endif
   ; A marker only identifies the staging folders. Establish ownership of the
   ; destination independently, even on a retry.
   StrCpy $9 0
@@ -1106,7 +1152,7 @@ Section
     Call CheckRestored
   !ifdef ELECTRON
   ${ElseIf} $Retry = 1
-  ${AndIf} ${FileExists} "$INSTDIR\files.txt"
+  ${AndIf} ${FileExists} "$INSTDIR\${INVENTORY}"
     ; The window moved last. Finish cleanup before CleanAll discards the previous list.
     Call RemoveObsolete
   !endif

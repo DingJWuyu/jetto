@@ -15,7 +15,7 @@ import { basename, dirname, join, resolve } from 'node:path'
 import { buildPrivacy } from './build-privacy.mjs'
 import { answers } from './speech.mjs'
 import { buildRust } from './windows-rust.mjs'
-import { filesIn, needsVisualCpp, payload } from './windows-files.mjs'
+import { filesIn, inventoryName, needsVisualCpp, payload } from './windows-files.mjs'
 
 const electron = process.argv.includes('--electron'), trying = givenFolder('--try')
 const LIMIT = electron ? 160e6 : 40e6
@@ -90,10 +90,10 @@ const notices = join(app, 'third-party.txt')
 if (trying && existsSync(join(from, 'third-party.txt'))) copyFileSync(join(from, 'third-party.txt'), notices)
 else run('Licence texts', process.execPath, [join(import.meta.dirname, 'licences.mjs'), '--texts', notices, ...(electron ? ['--electron'] : [])])
 
-const { header, names } = payload(filesIn(app), electron)
+const { header, names, inventory } = payload(filesIn(app), electron)
 const list = app + '.nsh'
 writeFileSync(list, header)
-if (electron) writeFileSync(join(app, 'files.txt'), names.join('\r\n') + '\r\n')
+if (electron) writeFileSync(join(app, inventoryName), inventory)
 
 // NSIS keeps the time of each file it packs, and a checkout or copy gets a new one.
 const epoch = process.env.SOURCE_DATE_EPOCH
