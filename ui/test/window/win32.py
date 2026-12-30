@@ -118,6 +118,21 @@ def menu(keys):
         time.sleep(.06)
 
 
+def dialog(hwnd):
+    user.GetForegroundWindow.restype = user.GetWindow.restype = user.GetDlgItem.restype = w.HWND
+    child = w.HWND(user.GetForegroundWindow())
+    name = c.create_unicode_buffer(50)
+    user.GetClassNameW(child, name, len(name))
+    if (name.value != '#32770' or user.GetWindow(child, 4) != hwnd.value
+            or user.IsWindowEnabled(hwnd) or not user.IsWindowVisible(child)):
+        return False
+    # The frame can already be in front while the shell is still filling it.
+    # Wait for the Cancel button and for the dialog's thread to take messages.
+    cancel = w.HWND(user.GetDlgItem(child, 2))
+    return bool(cancel.value and user.IsWindowVisible(cancel) and user.IsWindowEnabled(cancel)
+                and user.SendMessageTimeoutW(child, 0, 0, 0, 3, 250, None))
+
+
 if __name__ == '__main__':
     command, pid, handle, *args = sys.argv[1:]
     hwnd = w.HWND(int(handle))
@@ -131,12 +146,7 @@ if __name__ == '__main__':
         menu(args)
         print('true')
     elif command == 'dialog':
-        user.GetForegroundWindow.restype = user.GetWindow.restype = w.HWND
-        child = w.HWND(user.GetForegroundWindow())
-        name = c.create_unicode_buffer(50)
-        user.GetClassNameW(child, name, len(name))
-        print(json.dumps(name.value == '#32770' and user.GetWindow(child, 4) == hwnd.value
-                         and not user.IsWindowEnabled(hwnd) and bool(user.IsWindowVisible(child))))
+        print(json.dumps(dialog(hwnd)))
     elif command == 'session':
         # WM_QUERYENDSESSION, WM_ENDSESSION. Address only this test window.
         assert user.SendMessageW(hwnd, 0x11, 0, 0x80000000), 'Jetto allowed Windows to sign out'

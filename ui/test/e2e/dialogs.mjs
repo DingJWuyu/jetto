@@ -49,8 +49,10 @@ export default [
         result.then(v => { window.chosen = v }, () => { window.chosen = 'failed' })
       }, name, args)
       await t.wait(() => dialog(t, parent, from), 'the system dialog on this window for ' + name)
-      // A Mac reports the sheet when the opening animation starts, before it can take keys.
-      if (mac) await sleep(450)
+      // The Mac reports the sheet at the start of its animation. On Windows the shell can still
+      // be moving focus into the file list after showing Cancel. An early Escape can be lost.
+      if (mac || windows) await sleep(450)
+      if (windows) assert.ok(win32(t, 'dialog'), 'the dialog still owns the keyboard')
       escape(t)
       await t.until('window.chosen !== "waiting"', 'Escape closes ' + name)
       assert.deepEqual(await t.run('window.chosen'), expected)
