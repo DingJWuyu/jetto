@@ -26,7 +26,8 @@ export function progress(data: string): BackingUp['done'] {
 
 // A failure left from a previous launch is not a reason to refuse another try.
 // Compare with the file before starting. The file system and Date.now() need not round the same way.
-export function watchFailure(data: string) {
+export type Failure = () => string | undefined
+export function watchFailure(data: string): Failure {
   const file = join(data, 'backup-needed.txt')
   const stamp = () => {
     try {

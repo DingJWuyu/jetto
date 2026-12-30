@@ -9,7 +9,7 @@ import { frame, maxFrame, messages } from '../src/frames.ts'
 import { Link } from '../src/link.ts'
 import { open, replyId } from '../src/pipe.ts'
 import { start } from '../src/process.ts'
-import { listen } from './listen.ts'
+import { hold, listen } from './listen.ts'
 
 const greet = '{"t":"reply","id":0,"result":{"ok":{"is":"done"}}}'
 const snapshot = '{"t":"snapshot","snapshot":{"tasks":[]}}'
@@ -97,6 +97,31 @@ test('after the last word another page does not look for the engine again', { ti
   await wait(100)
   assert.equal(said.length, 1)
   link.close()
+})
+
+test('a page that stops during a backup does not take the reason along, and no second engine tries', { timeout: 10_000 }, async t => {
+  const { data } = await listen(t, () => assert.fail('No engine answers here.'))
+  rmSync(join(data, 'engine.address'))
+  const note = join(data, 'backup-needed.txt'), said: string[] = []
+  writeFileSync(note, 'From an earlier day.')
+  let starts = 0
+  const link = new Link(data, '0.2.0', assert.fail, e => said.push(e.message), () => {
+    starts++
+    return start(process.execPath, ['-e', ''], { stdio: 'ignore' })
+  })
+  while (!starts) await wait(5, undefined, { signal: t.signal })
+  // The engine is at work when the page stops and the next one attaches.
+  const release = await hold(data)
+  link.close()
+  link.attach(assert.fail)
+  await wait(100)
+  writeFileSync(note, 'The disk is full.')
+  await release()
+  while (!said.length && starts < 2) await wait(5, undefined, { signal: t.signal })
+  link.close()
+  assert.equal(starts, 1)
+  assert.equal(said.length, 1)
+  assert.match(said[0], /^The disk is full\./)
 })
 
 test('hello uses version two and reads the secret again for each connection', { timeout: 5000 }, async t => {

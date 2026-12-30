@@ -1,9 +1,10 @@
 // One reader for each page. Keep the original JSON unchanged on the way to the page.
 import type { BackingUp } from '../../../ui/src/backing-up.ts'
 import type { Push, Request } from '../../../ui/src/protocol.ts'
+import type { Failure } from './backup.ts'
 import { fromPage, ours, pageAck, type PageRequest, unavailable } from './contract.ts'
 import { StartupError } from './data.ts'
-import { findEngine } from './engine.ts'
+import { findEngine, type launch } from './engine.ts'
 import { frame } from './frames.ts'
 import { type Pipe, replyId } from './pipe.ts'
 import { drive, trace } from './test.ts'
@@ -38,13 +39,14 @@ export class Link {
   private write?: (request: PageRequest) => void
   private readonly unsent: PageRequest[] = []
 
-  constructor(data: string, version: string, problem: (text: string) => void, failed = (e: StartupError) => problem(e.message)) {
+  constructor(data: string, version: string, problem: (text: string) => void, failed = (e: StartupError) => problem(e.message), begin?: typeof launch) {
     this.problem = problem
+    const watch: { failure?: Failure } = {}
     const show = (state: BackingUp) => {
       this.backup = state.on ? state : undefined
       this.show?.(state)
     }
-    this.connect = signal => findEngine(data, signal, { version, again: this.met, problem, show }).catch(e => {
+    this.connect = signal => findEngine(data, signal, { version, again: this.met, problem, show, begin, watch }).catch(e => {
       if (signal.aborted) return undefined
       this.over = true
       failed(e instanceof StartupError ? e : new StartupError("Jetto can't connect to its engine."))
