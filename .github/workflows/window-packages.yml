@@ -83,9 +83,16 @@ jobs:
         with:
           path: *programs
           key: ${{ steps.rust.outputs.cache-primary-key }}
+      - &electron
+        name: Get the pinned Electron distribution
+        run: |
+          for attempt in 1 2 3; do
+            node apps/window/node_modules/electron/install.js && break
+            if [[ $attempt == 3 ]]; then exit 1; fi
+            sleep 10
+          done
       - name: Put the programs together
         run: |
-          for n in 1 2 3; do node apps/window/node_modules/electron/install.js && break; sleep 10; done
           npm --prefix apps/window run pack
           cp target/release/jetto-dictation.exe target/window/
           node packaging/speech.mjs check target/window/jetto-dictation.exe
@@ -110,6 +117,124 @@ jobs:
         with:
           name: jetto-windows-x64-electron
           path: target/packaging/Jetto-*-setup.exe
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+
+  mac:
+    name: Mac downloads and installed window (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-26
+            arch: arm64
+            triple: aarch64-apple-darwin
+          - os: macos-15-intel
+            arch: x64
+            triple: x86_64-apple-darwin
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    env:
+      ARCH: ${{ matrix.arch }}
+      TRIPLE: ${{ matrix.triple }}
+      MACOSX_DEPLOYMENT_TARGET: '13.3'
+      CARGO_INCREMENTAL: '0'
+    steps:
+      - *checkout
+      - *node
+      - name: Check this Mac, both bundle layouts and the interface
+        run: |
+          sw_vers
+          test "$(node -p process.arch)" = "$ARCH"
+          test "$(sysctl -in sysctl.proc_translated || true)" != 1
+          node --test packaging/mac/test*.mjs
+          npm --prefix ui ci --no-audit --no-fund
+          npm --prefix apps/window ci --no-audit --no-fund
+          npm --prefix ui run build
+          rustup toolchain install "$(grep '^channel =' rust-toolchain.toml | cut -d '"' -f 2)" --profile minimal
+          test "$(rustc -vV | awk '/^host:/ {print $2}')" = "$TRIPLE"
+      - *electron
+      - name: Find the engine and speech program for this processor
+        id: rust
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: &mac-programs |
+            target/release/jetto-engine
+            target/release/jetto-dictation
+          key: mac-window-v1-${{ matrix.os }}-${{ env.MACOSX_DEPLOYMENT_TARGET }}-${{ hashFiles('crates/**', 'Cargo.lock', 'Cargo.toml', 'rust-toolchain.toml', '.cargo/config.toml', 'fixtures/**', 'catalogue/**', 'packaging/speech.mjs') }}
+      - name: Build the two Rust programs with the local paths removed
+        if: steps.rust.outputs.cache-hit != 'true'
+        run: |
+          export RUSTFLAGS="--remap-path-prefix=$HOME=~ --remap-path-prefix=$GITHUB_WORKSPACE=/workspace"
+          cargo build --release --locked -j 4 -p engine
+          node packaging/speech.mjs build
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: steps.rust.outputs.cache-hit != 'true'
+        with:
+          path: *mac-programs
+          key: ${{ steps.rust.outputs.cache-primary-key }}
+      - name: Assemble, compare with the inputs and sign from the inside out
+        id: bundle
+        run: |
+          # --reviewed reads licence files offline, also when the two binaries came from the cache.
+          cargo fetch --locked --target "$TRIPLE"
+          node apps/window/build.ts --unsigned
+          node apps/window/build.ts --unsigned --test
+          for build in window window-test; do
+            mkdir -p "target/mac/$build/downloads"
+            app="target/mac/$build/Jetto.app"
+            cp target/release/jetto-dictation "target/$build/"
+            args=(--electron --reviewed --applications --with "target/$build" --out "$app")
+            node packaging/mac/bundle.mjs build "${args[@]}"
+            node packaging/mac/bundle.mjs check "${args[@]}"
+            bash packaging/mac/sign.sh "$app"
+          done
+      - name: Start the signed window before making the downloads
+        run: node ui/test/e2e/run.mjs target/mac/window-test --electron --only open 'opens ready to type and answers'
+      - name: Check the three programs against the oldest macOS and run speech
+        if: ${{ !cancelled() && steps.bundle.outcome == 'success' }}
+        run: |
+          node packaging/mac/oldest.mjs target/mac/window/Jetto.app
+          node packaging/speech.mjs check target/mac/window/Jetto.app/Contents/MacOS/jetto-dictation
+      - name: Make and verify both downloads and the unsigned list
+        if: ${{ !cancelled() && steps.bundle.outcome == 'success' }}
+        id: downloads
+        run: |
+          app=target/mac/window/Jetto.app
+          out=target/mac/window/downloads
+          bash packaging/mac/package.sh "$app" "$ARCH" "$out" --signed
+          cp "$out/SHA256SUMS-$ARCH.txt" "$out/SHA256SUMS.txt"
+          for file in "$out"/*.dmg "$out"/*.tar.gz; do
+            echo "$(basename "$file") has $(wc -c < "$file" | tr -d ' ') bytes (limit 160000000)." | tee -a "$GITHUB_STEP_SUMMARY"
+          done
+          echo 'Test build from GitHub Actions. Not a release.' > target/mac/news.txt
+          node packaging/mac/manifest.mjs --arch "$ARCH" --archive "$out/Jetto-macos-$ARCH.tar.gz" \
+            --app "$app" --news target/mac/news.txt --out "$out/macos-$ARCH.unsigned.json"
+      - name: Install, replace, open and quit the normal app from the image and the archive
+        if: ${{ !cancelled() && steps.downloads.outcome == 'success' }}
+        run: node packaging/mac/installed.mjs target/mac/window/downloads
+      - name: Answer and check start at sign-in from the installed test build
+        if: ${{ !cancelled() && steps.bundle.outcome == 'success' }}
+        env:
+          E2E_KEEP: '1'
+        run: |
+          out=target/mac/window-test/downloads
+          bash packaging/mac/package.sh target/mac/window-test/Jetto.app "$ARCH" "$out" --signed
+          cp "$out/SHA256SUMS-$ARCH.txt" "$out/SHA256SUMS.txt"
+          node packaging/mac/installed.mjs "$out" --test
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() && steps.bundle.outcome == 'success' }}
+        with:
+          name: mac-install-${{ matrix.arch }}-${{ github.run_attempt }}
+          path: window-results/
+          if-no-files-found: error
+          retention-days: 7
+      - name: Keep only the normal downloads for seven days
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: jetto-macos-${{ matrix.arch }}-electron
+          path: target/mac/window/downloads/
           if-no-files-found: error
           retention-days: 7
           compression-level: 0
