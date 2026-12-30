@@ -8,6 +8,7 @@ import { engineLives } from './locks.ts'
 import { madeRoom, whileOlder } from './old-engine.ts'
 import { open, slow } from './pipe.ts'
 import { start } from './process.ts'
+import type { Pending } from './quitting.ts'
 import { trace } from './test.ts'
 
 export function launch(data: string) {
@@ -24,6 +25,7 @@ export function launch(data: string) {
 
 type Options = {
   version: string
+  quitting?: Pending
   // An open window goes on trying when the engine can't start, as after a full disk. Before that the reason is final.
   again?: boolean
   problem: (text: string) => void
@@ -31,7 +33,7 @@ type Options = {
   begin?: typeof launch
 }
 
-export async function findEngine(data: string, signal: AbortSignal, { version, again, problem, show, begin = launch }: Options) {
+export async function findEngine(data: string, signal: AbortSignal, { version, again, problem, show, quitting, begin = launch }: Options) {
   checkFormat(data, version)
   let backup = new Backup(performance.now()), asked = false
   let why: ReturnType<typeof watchFailure> | undefined
@@ -42,11 +44,12 @@ export async function findEngine(data: string, signal: AbortSignal, { version, a
     told = true
   }
   while (!signal.aborted) {
+    if (quitting?.taken) { await quitting.wait(); continue }
     const found = await open(data)
     const connected = found && typeof found !== 'string'
-    if (signal.aborted) {
+    if (signal.aborted || quitting?.taken) {
       if (connected) found.socket.destroy()
-      return
+      continue
     }
     const now = performance.now(), busy = !connected && backingUp(data)
     const state = backup.next(now, busy, () => progress(data))
@@ -54,7 +57,7 @@ export async function findEngine(data: string, signal: AbortSignal, { version, a
     if (connected) {
       if (!asked) {
         asked = true
-        if (await madeRoom(data, version, signal)) {
+        if (await madeRoom(data, version, signal, quitting)) {
           found.socket.destroy()
           last = -Infinity
           backup = new Backup(performance.now())
@@ -62,7 +65,7 @@ export async function findEngine(data: string, signal: AbortSignal, { version, a
         }
       }
       if (signal.aborted) { found.socket.destroy(); return }
-      whileOlder(data, version, found.socket, signal)
+      whileOlder(data, version, found.socket, signal, quitting)
       trace('Engine connected.')
       return found
     }

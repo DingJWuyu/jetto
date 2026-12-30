@@ -209,3 +209,40 @@ test('each lost request gets one reply before the next snapshot and none is sent
     assert.deepEqual(sent, [[41, 42, 43], [44]])
   } finally { link.close() }
 })
+
+test('a timed out quit cannot stop the next engine. Reconnecting waits for Cancel', { timeout: 5000 }, async t => {
+  const commands: string[] = []
+  let connections = 0
+  const { data } = await listen(t, async socket => {
+    connections++
+    for await (const json of messages(socket)) {
+      const { cmd, id } = JSON.parse(json)
+      if (cmd === 'hello') socket.write(Buffer.concat([frame(greet), frame(snapshot)]))
+      else {
+        commands.push(cmd)
+        if (cmd === 'engine.stop') assert.ok(id >= ours)
+        if (commands.length === 2) socket.end(frame(reply(ours)))
+        if (commands.length === 3) socket.write(frame(reply(id)))
+      }
+    }
+  })
+  const received: string[] = []
+  const link = new Link(data, '0.2.0', assert.fail)
+  try {
+    link.attach(text => received.push(text))
+    while (!received.length) await wait(5, undefined, { signal: t.signal })
+    const cancel = link.quitting.claim()!
+    assert.equal(await link.stopEngine(15), undefined)
+    link.send(JSON.stringify({ cmd: 'git.check', args: {}, id: 1 }))
+    while (received.length < 2) await wait(5, undefined, { signal: t.signal })
+    assert.equal(await link.stopEngine(15), undefined)
+    assert.equal(JSON.parse(received[1]).result.err.kind, 'engine_restarted')
+    assert.equal(connections, 1)
+    cancel()
+    while (received.length < 3) await wait(5, undefined, { signal: t.signal })
+    assert.deepEqual(commands, ['engine.stop', 'git.check'])
+    assert.deepEqual(await link.stopEngine(), { ok: { is: 'done' } })
+    assert.equal(connections, 2)
+    assert.equal(received.length, 3, 'the page heard neither private reply')
+  } finally { link.close() }
+})

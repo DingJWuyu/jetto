@@ -1,11 +1,12 @@
 // One reader for each page. Keep the original JSON unchanged on the way to the page.
 import type { BackingUp } from '../../../ui/src/backing-up.ts'
-import type { Push, Request } from '../../../ui/src/protocol.ts'
+import type { Outcome, Push, Request } from '../../../ui/src/protocol.ts'
 import { fromPage, ours, pageAck, type PageRequest, unavailable } from './contract.ts'
 import { StartupError } from './data.ts'
 import { findEngine } from './engine.ts'
 import { frame } from './frames.ts'
 import { type Pipe, replyId } from './pipe.ts'
+import { Pending } from './quitting.ts'
 import { drive, trace } from './test.ts'
 
 function answerPage(pipe: Pipe, json: string) {
@@ -25,6 +26,9 @@ function restarted(id: number) {
 }
 
 export class Link {
+  readonly quitting = new Pending()
+  private next = ours
+  private stopping?: { id: number; finish: (result?: Outcome) => void }
   private readonly connect: (signal: AbortSignal) => Promise<Pipe | undefined>
   private readonly problem: (text: string) => void
   private controller = new AbortController()
@@ -42,7 +46,7 @@ export class Link {
       this.backup = state.on ? state : undefined
       this.show?.(state)
     }
-    this.connect = signal => findEngine(data, signal, { version, again: this.met, problem, show }).catch(e => {
+    this.connect = signal => findEngine(data, signal, { version, again: this.met, problem, show, quitting: this.quitting }).catch(e => {
       if (!signal.aborted) failed(e instanceof StartupError ? e : new StartupError("Jetto can't connect to its engine."))
       return undefined
     })
@@ -72,7 +76,7 @@ export class Link {
       // Once a write begins it may have reached the engine. Keep only its number, on this pipe.
       const waiting = new Set<number>()
       const write = ({ id, text }: PageRequest) => {
-        waiting.add(id)
+        if (id < ours) waiting.add(id)
         pipe.socket.write(frame(text))
       }
       try {
@@ -91,13 +95,22 @@ export class Link {
           if (json.startsWith('{"t":"page"')) { answerPage(pipe, json); continue }
           const id = replyId(json)
           if (id !== undefined) {
-            if (id >= ours) continue
+            if (id >= ours) {
+              if (this.stopping?.id === id) {
+                const reply: Push = JSON.parse(json)
+                if (reply.t === 'reply') this.stopping.finish(reply.result)
+              }
+              continue
+            }
             waiting.delete(id)
           }
           hear(json)
         }
       } finally {
-        if (this.write === write) this.write = undefined
+        if (this.write === write) {
+          this.write = undefined
+          this.stopping?.finish()
+        }
         pipe.socket.destroy()
         if (!signal.aborted) for (const id of waiting) hear(restarted(id))
       }
@@ -114,8 +127,26 @@ export class Link {
     else this.unsent.push(request)
   }
 
+  // Only the engine of this connection may hear a stop. Never queue it for a replacement.
+  stopEngine(timeout = 5000): Promise<Outcome | undefined> {
+    const write = this.write
+    if (!write || this.stopping) return Promise.resolve(undefined)
+    const request: Request = { id: this.next++, cmd: 'engine.stop', args: {} }
+    return new Promise(resolve => {
+      const clock = setTimeout(() => finish(), timeout)
+      const finish = (reply?: Outcome) => {
+        clearTimeout(clock)
+        this.stopping = undefined
+        resolve(reply)
+      }
+      this.stopping = { id: request.id, finish }
+      write({ id: request.id, cmd: request.cmd, text: JSON.stringify(request) })
+    })
+  }
+
   close() {
     this.controller.abort()
+    this.stopping?.finish()
     this.show = undefined
     this.backup = undefined
     this.write = undefined

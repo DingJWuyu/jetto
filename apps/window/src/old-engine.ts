@@ -7,6 +7,7 @@ import { savedBy } from './format.ts'
 import { frame } from './frames.ts'
 import { engineLives } from './locks.ts'
 import { open, type Pipe, replyId } from './pipe.ts'
+import type { Pending } from './quitting.ts'
 
 export function version(text: string | undefined) {
   if (text && /^\d{1,6}\.\d{1,6}\.\d{1,6}$/.test(text)) return text.split('.').map(Number)
@@ -33,7 +34,7 @@ async function ask(pipe: Pipe, id: number, cmd: 'engine.calm' | 'engine.stopForU
 }
 
 // Ask on a separate pipe. The page keeps its snapshot and all its own replies.
-async function agrees(data: string, mine: string, signal: AbortSignal) {
+async function agrees(data: string, mine: string, signal: AbortSignal, quitting?: Pending) {
   const until = performance.now() + 5000
   const pipe = await open(data)
   if (!pipe || typeof pipe === 'string') return false
@@ -42,13 +43,13 @@ async function agrees(data: string, mine: string, signal: AbortSignal) {
   signal.addEventListener('abort', close, { once: true })
   try {
     // The address could have changed during hello.
-    if (signal.aborted || !older(data, mine)) return false
+    if (signal.aborted || quitting?.taken || !older(data, mine)) return false
     const reply = await ask(pipe, ours, 'engine.calm')
     if (reply?.is !== 'calm') return false
     const { works, runs, waits, soon } = reply.calm
     if (!Array.isArray(works) || works.length || !Array.isArray(runs) || runs.length || soon !== false ||
         !Array.isArray(waits) || !waits.every(w => typeof w === 'string')) return false
-    if (signal.aborted || performance.now() >= until) return false
+    if (signal.aborted || quitting?.taken || performance.now() >= until) return false
     return (await ask(pipe, ours + 1, 'engine.stopForUpdate'))?.is === 'done'
   } catch { return false }
   finally {
@@ -58,8 +59,8 @@ async function agrees(data: string, mine: string, signal: AbortSignal) {
   }
 }
 
-export async function madeRoom(data: string, mine: string, signal: AbortSignal) {
-  if (signal.aborted || !older(data, mine) || !await agrees(data, mine, signal)) return false
+export async function madeRoom(data: string, mine: string, signal: AbortSignal, quitting?: Pending) {
+  if (signal.aborted || quitting?.taken || !older(data, mine) || !await agrees(data, mine, signal, quitting)) return false
   const began = performance.now()
   while (!signal.aborted && engineLives(data)) {
     const elapsed = performance.now() - began
@@ -75,7 +76,7 @@ export async function madeRoom(data: string, mine: string, signal: AbortSignal) 
 }
 
 // Only an older engine needs another question. Closing the page or the pipe cancels the wait.
-export function whileOlder(data: string, mine: string, socket: Socket, quit: AbortSignal, every = 60_000) {
+export function whileOlder(data: string, mine: string, socket: Socket, quit: AbortSignal, quitting?: Pending, every = 60_000) {
   if (quit.aborted || socket.destroyed || !older(data, mine)) return
   const gone = new AbortController()
   socket.once('close', () => gone.abort())
@@ -83,7 +84,7 @@ export function whileOlder(data: string, mine: string, socket: Socket, quit: Abo
   async function later() {
     while (!signal.aborted && older(data, mine)) {
       await wait(every, undefined, { signal }).catch(() => {})
-      if (signal.aborted || await madeRoom(data, mine, signal)) return
+      if (signal.aborted || await madeRoom(data, mine, signal, quitting)) return
     }
   }
   void later()

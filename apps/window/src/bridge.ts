@@ -13,7 +13,7 @@ export function ours(page: WebContents, event: IpcMainEvent | IpcMainInvokeEvent
   return event.sender === page && !!frame && frame === page.mainFrame && isInterface(frame)
 }
 
-function tell<K extends keyof Events>(page: WebContents, name: K, value: Events[K]) {
+export function tell<K extends keyof Events>(page: WebContents, name: K, value: Events[K]) {
   if (isEvent(name) && !page.isDestroyed() && isInterface(page.mainFrame)) page.send(name, value)
 }
 
