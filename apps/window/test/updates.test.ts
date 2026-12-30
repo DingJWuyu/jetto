@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
-import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { linkSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test, type TestContext } from 'node:test'
@@ -93,6 +93,22 @@ test('the first answer distinguishes uninstalled, manual and administrator copie
     assert.equal(answer.kind, source ? 'uninstalled' : null)
     for (const bad of [null, 'state', {}, { do: 'install' }, { do: 'on', on: 1 }, { do: 'other' }]) assert.throws(() => u.answer(bad))
   }
+})
+
+test('a backup link to state.json leaves automatic checks off', async t => {
+  const { root, folder, copy } = data(t)
+  const { advance } = clocks(t)
+  mkdirSync(folder)
+  const file = join(folder, 'state.json')
+  writeFileSync(file, JSON.stringify({ off: true }))
+  linkSync(file, join(root, 'backup.json'))
+  let asks = 0
+  const u = new Updater(root, '0.2.0', copy, place, {
+    ...window, async calm() { asks++; return quiet },
+  })
+  assert.equal(u.answer(state).on, false)
+  await advance(day)
+  assert.equal(asks, 0)
 })
 
 test('a failed save can be retried with automatic checks still off', async t => {

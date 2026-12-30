@@ -67,7 +67,9 @@ export async function onDisk(folder: string, source: Source, mine: string) {
   const path = join(folder, 'ready.txt')
   let list: Buffer | undefined
   try {
-    if (lstatSync(folder).isDirectory() && lstatSync(path).size <= longestList) list = read(path)
+    if (!lstatSync(folder).isDirectory()) return
+    const entry = lstatSync(path)
+    if (entry.isFile() && entry.nlink === 1 && entry.size <= longestList) list = read(path, entry.size)
   } catch { return }
   const release = list && readRelease(list, source.platform, source.keys)
   if (!release || !newer(release.version, mine)) return
