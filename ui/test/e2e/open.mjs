@@ -10,8 +10,10 @@ const ready = async t => {
   await t.until(`document.querySelector('.start h1')?.innerText === 'What do you want to work on?'`, 'the start screen')
   await t.until(`document.activeElement === document.querySelector('${box}') && document.activeElement?.checkVisibility() && !document.activeElement.disabled`, 'the box ready for typing')
   await t.until(`!!document.querySelector('.fr') && !!document.querySelector('button[data-folder]')`, 'the agents and folder choice')
-  await t.wait(() => t.w.outside().includes('Window shown.'), 'the window on screen')
-  assert.match(t.w.outside(), /First paint\.\nPage painted\.\nWindow shown\./)
+  await t.wait(() => {
+    const log = t.w.outside()
+    return log.slice(log.lastIndexOf('First paint.')).startsWith('First paint.\nPage painted.\nWindow shown.')
+  }, 'the current window shown after the first screen was painted')
 }
 
 async function answer(t, word) {
@@ -36,7 +38,7 @@ export default [
     assert.deepEqual(readdirSync(t.top).filter(f => f.startsWith('data-backup')), [])
     for (const file of ['engine.address', 'engine.lock', 'window.lock', 'webview/chromium']) assert.ok(existsSync(join(t.data, file)), file)
     assert.ok(engineLives(t.data))
-    if (process.platform !== 'linux') assert.throws(() => closeSync(windowLock(t.data)), 'another process cannot take the window lock')
+    assert.throws(() => closeSync(windowLock(t.data)), 'another process cannot take the window lock')
     assert.doesNotMatch(t.w.outside(), /doesn't answer|backup/i)
     await t.shot('Ready to type')
     await answer(t, 'snowdrops')
@@ -54,12 +56,11 @@ export default [
     // The engine already holds its lock, but a starting window may have to wait for its address.
     const address = join(t.data, 'engine.address'), held = join(t.data, 'held')
     renameSync(address, held)
-    await Promise.all([
-      t.w.again(),
-      t.wait(() => t.w.outside().split('First paint.').length === 3, 'the second window while the address is missing')
-        .then(() => assert.equal(t.w.outside().split('Window shown.').length, 2, 'the second window is still hidden'))
-        .finally(() => renameSync(held, address)),
-    ])
+    try {
+      await t.w.again({ close: true })
+      await t.wait(() => t.w.outside().split('First paint.').length === 3, 'the second window while the address is missing')
+      assert.equal(t.w.outside().split('Window shown.').length, 2, 'the second window is still hidden')
+    } finally { renameSync(held, address) }
     await ready(t)
     assert.equal(await t.run('localStorage.getItem("restart")'), 'first')
     await answer(t, 'bluebells')
@@ -93,6 +94,7 @@ export default [
   }],
 
   ['Electron says why a data folder cannot be opened', async t => {
+    await ready(t)
     const file = join(t.top, 'file')
     writeFileSync(file, 'keep')
     assert.equal(t.w.tryStart(file), 1)
@@ -106,6 +108,12 @@ export default [
         assert.equal(t.w.tryStart(busy), 1)
         assert.match(t.w.outside().slice(before), /Jetto can't open its data folder/)
       } finally { closeSync(lock) }
+      const path = join(busy, 'window.lock'), next = t.w.outside().length
+      chmodSync(path, 0o444)
+      try {
+        assert.equal(t.w.tryStart(busy), 1)
+        assert.match(t.w.outside().slice(next), /Jetto can't open its data folder. Check your permissions/)
+      } finally { chmodSync(path, 0o600) }
     } else {
       const shared = join(t.top, 'shared')
       mkdirSync(shared)
@@ -113,7 +121,9 @@ export default [
         chmodSync(shared, mode)
         const before = t.w.outside().length
         assert.equal(t.w.tryStart(shared), 1)
-        assert.match(t.w.outside().slice(before), /Jetto can't open a private data folder/)
+        const message = t.w.outside().slice(before)
+        assert.match(message, /Jetto can't open a private data folder/)
+        assert.match(message, mode === 0o777 ? /without shared files or links/ : /permission to read and write/)
         assert.deepEqual(readdirSync(shared), [])
       }
     }

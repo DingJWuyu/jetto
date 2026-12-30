@@ -49,7 +49,7 @@ export async function flow(name, body, { env = {}, seed, web, limit = 300, progr
         const missed = [], tries = async (f) => { try { await f() } catch (e) { missed.push(e.message.split('\n')[0]) } }
         await tries(() => w.shot(out('.png')))
         await tries(async () => writeFileSync(out('.txt'), `${await t.main.run('document.body.innerText')}\n\nErrors in the page:\n${(await t.main.wrong()).join('\n') || 'none'}`))
-        if (w.screen) await tries(() => w.screen(out('.screen.png')))
+        if (w.screen && !electron) await tries(() => w.screen(out('.screen.png')))
         return missed
       }
       try {

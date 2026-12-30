@@ -1,11 +1,11 @@
 // The real, unpacked program. The test archive alone writes a DevTools port into its own Chromium profile.
-import { spawn, spawnSync } from 'node:child_process'
+import { execFileSync, spawn, spawnSync } from 'node:child_process'
 import { once } from 'node:events'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { cdp, exe, hosted, sleep, windows } from './kit.mjs'
+import { cdp, exe, hosted, screen, sleep, windows } from './kit.mjs'
 
 const mac = process.platform === 'darwin'
 const read = file => {
@@ -15,9 +15,14 @@ const read = file => {
 const alive = pid => { try { process.kill(pid, 0); return true } catch { return false } }
 
 export async function withElectron(web, use, env, seed, { programs, lost }) {
-  const bin = resolve(programs, mac ? 'Jetto.app/Contents/MacOS' : '.')
-  const program = join(bin, 'jetto' + exe), engine = join(bin, 'jetto-engine' + exe)
-  for (const file of [program, engine]) if (!existsSync(file)) throw new Error('Program missing: ' + file)
+  let bin, program, engine
+  function select(folder) {
+    bin = resolve(folder, mac ? 'Jetto.app/Contents/MacOS' : '.')
+    program = join(bin, 'jetto' + exe)
+    engine = join(bin, 'jetto-engine' + exe)
+    for (const file of [program, engine]) if (!existsSync(file)) throw new Error('Program missing: ' + file)
+  }
+  select(programs)
   const top = mkdtempSync(join(realpathSync.native(mac ? '/tmp' : tmpdir()), 'jetto-e-'))
   const data = join(top, 'data'), home = join(top, 'home'), log = join(top, 'test.log')
   const portFile = join(data, 'webview/chromium/DevToolsActivePort')
@@ -59,7 +64,8 @@ export async function withElectron(web, use, env, seed, { programs, lost }) {
     }
     const page = await cdp(port, target => target.url === 'jetto://app/')
     await page.send('Emulation.setFocusEmulationEnabled', { enabled: true })
-    await page.until('!!document.querySelector("textarea:not(:disabled)")', 'a message box', 40_000)
+    // A backup, Settings and an error screen can all be the first page. The flow knows which one it needs.
+    await page.until('!!document.querySelector("#root > .app")', 'the interface', 40_000)
     return page
   }
 
@@ -79,20 +85,37 @@ export async function withElectron(web, use, env, seed, { programs, lost }) {
     let main
     try { main = await begin() } catch (error) { await lost?.(logs); throw error }
     const w = {
-      top, data, bin, logs, main, outside, engines, started, heard, at: `http://127.0.0.1:${server.address().port}`,
+      top, data, logs, main, outside, engines, started, heard, at: `http://127.0.0.1:${server.address().port}`,
+      get bin() { return bin },
       get pid() { return child.pid },
       shot: file => w.main.shot(file), page: ok => cdp(port, ok), pages: async () => (await pages()).length,
-      again: async () => {
+      screen: file => {
+        if (!hosted || windows) throw new Error('A desktop picture needs a disposable Mac or Linux runner.')
+        screen(file)
+      },
+      pause: (pid, how = 'suspend') => {
+        if ((pid !== child.pid || child.exitCode !== null || child.signalCode) && !engines().includes(pid)) throw new Error('Unknown process')
+        if (!['suspend', 'resume'].includes(how)) throw new Error('Unknown process action')
+        if (!windows) return process.kill(pid, how === 'suspend' ? 'SIGSTOP' : 'SIGCONT')
+        execFileSync('python', ['-I', '-c', 'import psutil, sys\np = psutil.Process(int(sys.argv[1]))\np.suspend() if sys.argv[2] == "suspend" else p.resume()', String(pid), how], { windowsHide: true })
+      },
+      // As with the old driver, again() ends the window abruptly. A normal close lets Chromium flush its store.
+      again: async ({ close = false, folder } = {}) => {
         if (child.exitCode === null && !child.signalCode) {
           const exit = once(child, 'exit', { signal: AbortSignal.timeout(15_000) })
-          await w.main.send('Page.close').catch(() => {}) // A close can end the connection before the answer.
+          if (close) void w.main.send('Page.close').catch(() => {}) // The connection can end before the answer.
+          else child.kill('SIGKILL')
           const [code] = await exit
-          if (code !== 0) throw new Error('The window did not close normally')
+          if (close && code !== 0) throw new Error('The window did not close normally')
         }
+        const errors = await w.main.wrong()
         w.main.close()
+        if (folder) { stop(); select(folder) }
         w.main = await begin()
+        w.main.errors.unshift(...errors)
         return w.main
       },
+      swap: folder => w.again({ close: true, folder }),
       // A second start that should finish without opening a window.
       tryStart: (folder = data) => {
         const result = spawnSync(program, ['--fake'], { env: { ...all, JETTO_DATA: folder }, windowsHide: true, timeout: 20_000, stdio: 'ignore' })
