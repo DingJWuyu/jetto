@@ -165,3 +165,43 @@ test('an early snapshot comes first, in order, also after another attach. Privat
     assert.deepEqual(problems, [])
   } finally { link.close() }
 })
+
+test('each lost request gets one reply before the next snapshot and none is sent again', { timeout: 5000 }, async t => {
+  let connections = 0
+  const sent: number[][] = []
+  const { data } = await listen(t, async socket => {
+    const calls: number[] = []
+    sent.push(calls)
+    for await (const json of messages(socket)) {
+      const { cmd, id } = JSON.parse(json)
+      if (cmd === 'hello') {
+        connections++
+        socket.write(Buffer.concat([greet, snapshot].map(frame)))
+      } else {
+        calls.push(id)
+        if (id === 42 || id === 44) socket.write(frame(reply(id)))
+        if (id === 43) socket.end(frame(reply(ours)))
+      }
+    }
+  })
+  const received: string[] = []
+  const link = new Link(data, assert.fail)
+  const send = (id: number) => link.send(JSON.stringify({ cmd: 'git.check', args: {}, id }))
+  try {
+    link.attach(json => received.push(json))
+    send(41)
+    while (!received.length) await wait(5, undefined, { signal: t.signal })
+    send(42)
+    send(43)
+    while (connections < 2 || received.at(-1) !== snapshot) await wait(5, undefined, { signal: t.signal })
+    send(44)
+    while (received.at(-1) !== reply(44)) await wait(5, undefined, { signal: t.signal })
+    const restarted = (id: number) => ({ t: 'reply', id, result: { err: {
+      kind: 'engine_restarted', text: "Jetto's engine was restarted before this was done. Try it again.", detail: null,
+    } } })
+    assert.deepEqual(received.map(s => JSON.parse(s)), [
+      JSON.parse(snapshot), JSON.parse(reply(42)), restarted(41), restarted(43), JSON.parse(snapshot), JSON.parse(reply(44)),
+    ])
+    assert.deepEqual(sent, [[41, 42, 43], [44]])
+  } finally { link.close() }
+})
