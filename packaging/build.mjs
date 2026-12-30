@@ -12,7 +12,8 @@ import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync,
 import { homedir } from 'node:os'
 import { basename, join, resolve } from 'node:path'
 import { buildPrivacy } from './build-privacy.mjs'
-import { answers, cmake, speechArgs, speechEnv } from './speech.mjs'
+import { answers } from './speech.mjs'
+import { buildRust } from './windows-rust.mjs'
 
 const LIMIT = 40e6
 const PROGRAMS = ['jetto.exe', 'jetto-engine.exe', 'jetto-dictation.exe']
@@ -40,21 +41,11 @@ const checkPaths = (name, bytes) => {
   if (problem) stop(name + ' ' + problem + '. Rebuild with the packaging script.')
 }
 if (!from) {
-  const tool = cmake() ?? stop('CMake is missing. It comes with the C++ tools of Visual Studio, or set CMAKE to cmake.exe.')
   // One line, because npm on Windows only starts through cmd. Nothing in it comes from outside.
   const npm = (what, line) => run(what, process.env.ComSpec ?? 'cmd.exe', ['/d', '/s', '/c', `npm --prefix ui ${line}`])
   if (process.env.CI || !existsSync(join(root, 'ui/node_modules'))) npm('Packages of the interface', 'ci --no-audit --no-fund')
   npm('Interface', 'run build')
-  const flags = [
-    // Otherwise it doesn't start on a computer without Microsoft's Visual C++ files.
-    '-Ctarget-feature=+crt-static',
-    // Rust puts the place of source files in the program, and with that the name of whoever builds it.
-    ...privacy.flags,
-    // The linker writes no build time, so the same source gives the same program. docs/RELEASE.md: compare two builds.
-    '-Clink-arg=/Brepro',
-  ]
-  run('Engine and window', 'cargo', ['build', '--release', '--locked', '-j', '4', '-p', 'engine', '-p', 'jetto'], { CARGO_ENCODED_RUSTFLAGS: flags.join('\x1f') })
-  run('Speech', 'cargo', speechArgs(), { CARGO_ENCODED_RUSTFLAGS: flags.join('\x1f'), ...speechEnv(), CMAKE: tool })
+  buildRust(true)
   from = join(target, 'release')
 }
 
