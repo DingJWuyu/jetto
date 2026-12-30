@@ -485,9 +485,13 @@ test('code gets colours in the common languages, and 10,000 lines of every one a
   assert.equal(hl.line('```ts', hl.langOf('a.md'), '')[1], '```'); assert.deepEqual(kinds('const a', 'a.md', '```'), ['const a:s'])
   const raw = '@@ -1,5000 +1,10000 @@\n' + Array.from({ length: 5000 }, (_, i) => ` const a${i} = "x"; <b c="d"> $e -eq [f] # g\n+  key_${i}: Value(${i}) // y /* z */ \`q\``).join('\n')
   for (const name of ['a.ts', 'a.rs', 'a.py', 'a.go', 'a.cs', 'a.java', 'a.css', 'a.html', 'a.json', 'a.yaml', 'a.toml', 'a.sh', 'a.ps1', 'a.sql', 'a.md']) {
+    // Collect the previous file's tokens before measuring the next file. Each one allocates several MB.
+    globalThis.gc?.({ type: 'minor' })
     const t = performance.now(), d = new Diff(raw, name)
     d.colour(d.length - 1)
-    assert.ok(performance.now() - t < 250, `${name}: ${performance.now() - t} ms`)
+    const ms = performance.now() - t
+    assert.equal(d.length, 10_000)
+    assert.ok(ms < 250, `${name}: ${ms} ms`)
   }
 })
 
@@ -497,6 +501,7 @@ test('a long or hostile line never holds the window: a 2 MB line in 50 ms, and n
   const long = [['minified', big], ['one word', 'a'.repeat(2e6)], ['open text', '"' + 'a\\"'.repeat(5e5)]]
   const nasty = ['{'.repeat(9), '[('.repeat(9), '"\\\\', "'a", '${', '[', '``x', '`a', '/*', '<a ', '"', 'a: ', 'Get-', '$a', '#!', '{ \n', ' ', 'x("', '<!--', '-- ', '[[x](', '\\']
   for (const name of names) {
+    globalThis.gc?.({ type: 'minor' })
     const l = hl.langOf(name)
     for (const [what, s] of long) {
       const t = performance.now(); hl.line(s, l, ''); hl.line(s, l, '*/'); hl.code(s, name)
