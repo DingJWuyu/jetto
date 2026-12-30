@@ -149,8 +149,20 @@ export function lifetime(win: BrowserWindow, data: string, link: Link, offscreen
     if (!any || !win.isVisible() || win.isMinimized()) front()
   })
   if (process.platform === 'win32') {
-    win.on('query-session-end', () => { session.flushStorageData(); void drafts.check() })
-    win.on('session-end', () => end(true))
+    win.on('query-session-end', () => {
+      session.flushStorageData()
+      void drafts.ask().then(() => session.flushStorageData())
+    })
+    win.on('session-end', () => {
+      // Electron can terminate the process as soon as this handler returns. The renderer and
+      // Chromium's storage service run independently, but a promise on this thread cannot finish.
+      const pause = new Int32Array(new SharedArrayBuffer(4))
+      void drafts.ask()
+      Atomics.wait(pause, 0, 0, 500)
+      session.flushStorageData()
+      Atomics.wait(pause, 0, 0, 250)
+      end()
+    })
   } else {
     for (const signal of ['SIGTERM', 'SIGINT', 'SIGHUP'] as const) process.on(signal, () => end(true))
     powerMonitor.on('shutdown', shutdown)

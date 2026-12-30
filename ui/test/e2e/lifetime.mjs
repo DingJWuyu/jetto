@@ -7,7 +7,7 @@ import { engineLives } from '../../../apps/window/src/locks.ts'
 import { crash } from './crash.mjs'
 import { assert, fact, shop, str, windows } from './lib.mjs'
 
-const draft = 'Three pears, 三个苹果 and a plum.'
+const draft = 'Three pears, 三个苹果 and a plum'
 const said = 'The last apple is green.'
 const line = (t, text) => t.w.outside().split('\n').filter(s => s === text).length
 const hear = (t, text, n = 1) => t.wait(() => line(t, text) === n, text)
@@ -276,7 +276,9 @@ export default [
     signal + ' ends within five seconds without a question and keeps the draft', async t => {
       await work(t)
       const [engine] = t.w.engines()
-      await t.say(draft, { send: false })
+      const id = await t.wait(() => t.task(), 'the active task')
+      await t.say(draft.slice(0, -1), { send: false })
+      await t.main.type(draft.at(-1))
       const start = performance.now()
       if (windows) win32(t, 'session')
       else if (signal === 'shutdown') t.w.control('shutdown')
@@ -288,6 +290,8 @@ export default [
       assert.deepEqual(questions(t), [])
       await finish(t)
       await t.w.again()
+      const stored = await t.run(id => JSON.parse(localStorage.getItem('draft:' + id)), id)
+      assert.equal(stored, draft, 'the last letter reached storage before exit')
       await t.click('.nav.task')
       await answer(t)
       await restored(t)
