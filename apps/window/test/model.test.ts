@@ -37,7 +37,7 @@ test('only a whole model reaches its name and a stopped download leaves no part'
   assert.ok(addr && typeof addr !== 'string')
   const model = { id: 'small', at: 'http://127.0.0.1:' + addr.port + '/', file: 'small.gguf', size: 5,
     sha256: createHash('sha256').update(body).digest('hex'), asks: false }
-  const get = requests(opts => request(opts.url!, { headers: { 'User-Agent': 'Jetto' } }) as unknown as ClientRequest, true)
+  const get = requests(opts => request(opts.url!, { headers: opts.headers }) as unknown as ClientRequest, true)
   const active = new AbortController(), progress: number[] = []
   const take = () => download(folder, model, get, active.signal, p => progress.push(p))
   await take()
