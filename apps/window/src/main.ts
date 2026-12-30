@@ -33,8 +33,11 @@ function report(text: string) {
   } else dialog.showErrorBox('Jetto', text)
 }
 
+// Before the first list there is only the bar to draw. With a message that is enough, or nothing would be there to close.
+let appear: (() => Promise<void>) | undefined
 // The engine can still answer while this is open, so the window goes on meanwhile. On a Mac that takes a window to hang it on.
 function problem(text: string) {
+  void appear?.()
   if (position) return report(text)
   trace(text)
   const message = { type: 'error', title: 'Jetto', message: text } as const
@@ -138,6 +141,7 @@ function show(data: string, link: Link, theme: ReturnType<typeof appearance>, pa
     await present()
   })
   let crashed = false
+  appear = present
   async function present() {
     if (shown || ending || win.isDestroyed()) return
     // Ask the compositor for a frame after the first screen has arrived. Animation frames can take
