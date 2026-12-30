@@ -165,8 +165,10 @@ test('Linux opens text in the program the user chose, also when its entry lies i
     put('config/mimeapps.list', '[Default Applications]\ntext/plain=' + id + '\n')
     assert.ok(await asText(file), id)
     const said = editor + '.' + id + '.said'
-    for (let i = 0; i < 100 && !existsSync(said); i++) await wait(20)
-    assert.equal(readFileSync(said, 'utf8'), file)
+    // The shell makes the file before it writes.
+    const heard = () => existsSync(said) ? readFileSync(said, 'utf8') : ''
+    for (let i = 0; i < 100 && !heard(); i++) await wait(20)
+    assert.equal(heard(), file)
   }
   assert.ok(!existsSync(editor + '.ide.said'))
 })
