@@ -1,9 +1,10 @@
-import { app, BrowserWindow, dialog, Menu, protocol, screen, session } from 'electron'
+import { app, BrowserWindow, dialog, Menu, protocol, screen, session, systemPreferences } from 'electron'
 import { once } from 'node:events'
 import { closeSync, writeSync } from 'node:fs'
 import { join } from 'node:path'
 import { at } from '../../../ui/src/bridge.ts'
 import { bridge, ours } from './bridge.ts'
+import { clock } from './clock.ts'
 import { dataFolder, noAccess, profile, StartupError } from './data.ts'
 import { Link } from './link.ts'
 import { WindowInUse, windowLock } from './locks.ts'
@@ -66,7 +67,7 @@ function show(data: string, link: Link) {
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
   win.webContents.on('will-navigate', event => event.preventDefault())
   win.webContents.on('will-attach-webview', event => event.preventDefault())
-  bridge(win, data, link)
+  bridge(win, data, link, { clock_hours: () => clock(systemPreferences) })
   const firstPaint = once(win, 'ready-to-show').then(() => trace('First paint.'))
   win.webContents.ipc.on('screen', async event => {
     if (shown || !ours(win.webContents, event)) return

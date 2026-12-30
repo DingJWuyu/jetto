@@ -31,8 +31,9 @@ test('the main process ignores a child frame, another window, a foreign origin a
   }
   const link = { attach: (f: typeof hear) => { hear = f }, send: (text: string) => calls.push(text) }
   const win = Object.assign(new EventEmitter(), { webContents: page })
-  bridge(win as unknown as BrowserWindow, 'here', link as unknown as Link)
+  bridge(win as unknown as BrowserWindow, 'here', link as unknown as Link, { clock_hours: async () => '24' as const })
   const own = { sender: page, senderFrame: page.mainFrame }
+  assert.deepEqual(await call(own, 'clock_hours'), { yes: '24' })
   assert.deepEqual(call(own, 'data_folder'), { yes: 'here' })
   assert.deepEqual(call(own, 'constructor'), { no: unavailable })
   assert.deepEqual(call(own, 'window', null), { no: unavailable })

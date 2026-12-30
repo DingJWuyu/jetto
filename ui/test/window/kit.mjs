@@ -18,7 +18,7 @@ export const windows = process.platform === 'win32', exe = windows ? '.exe' : ''
 export const hosted = process.env.GITHUB_ACTIONS === 'true' && process.env.RUNNER_ENVIRONMENT === 'github-hosted'
 const here = import.meta.dirname, from = process.argv[2] ?? join(here, '../../../target/debug')
 /// The number of a key as Windows has it.
-const KEYS = { Enter: 13, Escape: 27, Tab: 9, Backspace: 8, PageUp: 33, PageDown: 34, End: 35, Home: 36, ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40 }
+const KEYS = { F5: 116, F7: 118, F11: 122, F12: 123, Enter: 13, Escape: 27, Tab: 9, Backspace: 8, PageUp: 33, PageDown: 34, End: 35, Home: 36, ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40 }
 const py = (...a) => execFileSync('python', ['-I', join(here, 'look.py'), ...a.map(String)], { encoding: 'utf8', windowsHide: true, maxBuffer: 1 << 26 }).trim()
 
 /// One page of WebView2 or Electron, over the debugging port of this test.

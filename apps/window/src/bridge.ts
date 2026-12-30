@@ -15,16 +15,16 @@ function tell<K extends keyof Events>(page: WebContents, name: K, value: Events[
 }
 
 // The types describe what the interface sends. At this end the arguments are untrusted.
-type Handlers = { [K in keyof Calls]?: (args: unknown) => Calls[K]['gives'] }
+type Handlers = { [K in keyof Calls]?: (args: unknown) => Calls[K]['gives'] | Promise<Calls[K]['gives']> }
 const object = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object'
 
-export function bridge(win: BrowserWindow, data: string, link: Link) {
+export function bridge(win: BrowserWindow, data: string, link: Link, desktop: Pick<Required<Handlers>, 'clock_hours'>) {
   const page = win.webContents
   const handlers: Handlers = {
     attach: () => link.attach(text => tell(page, 'engine', text)),
     data_folder: () => data,
     came_back: () => null,
-    clock_hours: () => null,
+    ...desktop,
     startup: () => null,
     editors: () => [],
     windows: what => {
@@ -53,13 +53,15 @@ export function bridge(win: BrowserWindow, data: string, link: Link) {
   const missing: Problem = { kind: 'other', text: unavailable, detail: null }
   win.on('enter-full-screen', () => tell(page, 'full_screen', true))
   win.on('leave-full-screen', () => tell(page, 'full_screen', false))
-  page.ipc.handle('call', (event, name: unknown, args: unknown): Answer<unknown> | Promise<never> => {
+  page.ipc.handle('call', (event, name: unknown, args: unknown): Answer<unknown> | Promise<Answer<unknown>> => {
     if (!ours(page, event)) return new Promise(() => {})
     if (!isCall(name)) return { no: unavailable }
     const handler = handlers[name]
     if (!handler) return { no: missing }
-    try { return { yes: handler(args) } }
-    catch { return { no: unavailable } }
+    try {
+      const result = handler(args)
+      return result instanceof Promise ? result.then(yes => ({ yes }), () => ({ no: unavailable })) : { yes: result }
+    } catch { return { no: unavailable } }
   })
   page.ipc.on('send', (event, text: unknown) => { if (ours(page, event)) link.send(text) })
 }
