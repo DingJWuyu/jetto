@@ -106,6 +106,8 @@ export function lifetime(win: BrowserWindow, data: string, link: Link, offscreen
   }
 
   async function request(signingOut = false) {
+    // Quit can still wait for an answer. The end of the session asks something else, after it.
+    if (signingOut && link.quitting.taken) await link.quitting.wait()
     const cancel = link.quitting.claim()
     if (!cancel || ending) return
     try {
@@ -116,8 +118,10 @@ export function lifetime(win: BrowserWindow, data: string, link: Link, offscreen
       }
     } finally {
       if (!ending) {
-        clearTimeout(deadline)
-        deadline = undefined
+        if (signingOut) {
+          clearTimeout(deadline)
+          deadline = undefined
+        }
         cancel()
         trace('Quit cancelled.')
       }
