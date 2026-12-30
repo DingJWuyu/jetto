@@ -167,6 +167,34 @@ export default [
     assert.equal(t.w.started().length, 1)
   }],
 
+  ['Electron explains an unusable window profile', async t => {
+    await ready(t)
+    const folder = join(t.top, 'another'), store = join(folder, 'webview', 'chromium')
+    mkdirSync(folder, { mode: 0o700 })
+    mkdirSync(join(folder, 'webview'), { mode: 0o700 })
+    const start = reason => {
+      const before = t.w.outside().length
+      assert.equal(t.w.tryStart(folder), 1)
+      const message = t.w.outside().slice(before)
+      assert.match(message, /Jetto can't open its window profile/)
+      assert.match(message, reason)
+    }
+    if (windows) {
+      writeFileSync(store, 'keep')
+      start(/file or link/)
+      assert.equal(readFileSync(store, 'utf8'), 'keep')
+    } else {
+      mkdirSync(store, { mode: 0o700 })
+      chmodSync(store, 0o500)
+      try { start(/permission to read and write/) } finally { chmodSync(store, 0o700) }
+      const lock = join(store, 'SingletonLock')
+      writeFileSync(lock, 'keep')
+      start(/lock file/)
+      assert.equal(readFileSync(lock, 'utf8'), 'keep')
+    }
+    assert.equal(t.w.started().length, 1)
+  }],
+
   ['Electron gives the bridge only to its own page', async t => {
     await ready(t)
     assert.deepEqual(await t.run('Object.keys(window.jetto).sort()'), ['call', 'can', 'drop', 'on', 'send'])

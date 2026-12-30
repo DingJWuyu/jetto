@@ -6,7 +6,7 @@ import { at } from '../../../ui/src/bridge.ts'
 import { bridge, ours } from './bridge.ts'
 import { dataFolder, noAccess, profile, StartupError } from './data.ts'
 import { Link } from './link.ts'
-import { windowLock } from './locks.ts'
+import { WindowInUse, windowLock } from './locks.ts'
 import { logError } from './log.ts'
 import { serve } from './page.ts'
 import { drive, trace } from './test.ts'
@@ -95,8 +95,18 @@ function begin() {
   app.setPath('userData', here)
   app.setPath('sessionData', here)
   app.setAppUserModelId('dev.jetto.desktop')
-  if (!app.requestSingleInstanceLock()) return app.quit()
-  const lock = windowLock(data)
+  // Chromium also says no when it cannot create its own lock. A running Jetto holds both.
+  const primary = app.requestSingleInstanceLock()
+  let lock: number
+  try { lock = windowLock(data) }
+  catch (e) {
+    if (!primary && e instanceof WindowInUse) return app.quit()
+    throw e
+  }
+  if (!primary) {
+    closeSync(lock)
+    throw new StartupError("Jetto can't open its window profile. Check that its lock file can be created.")
+  }
   if (drive) app.commandLine.appendSwitch('remote-debugging-port', '0')
   log = join(data, 'webview', 'window.log')
   const link = new Link(data, report)

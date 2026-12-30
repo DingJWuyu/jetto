@@ -1,21 +1,30 @@
 import { closeSync, constants, openSync, readdirSync, readFileSync, readlinkSync, realpathSync, statSync } from 'node:fs'
 import { join } from 'node:path'
-import { StartupError } from './data.ts'
+import { noAccess, StartupError } from './data.ts'
 import { lockOnLinux } from './process.ts'
 
 // Darwin's O_EXLOCK and libuv's UV_FS_O_EXLOCK (no sharing on Windows).
 const exclusive = process.platform === 'darwin' ? 0x20 | constants.O_NONBLOCK : 0x10000000
 
+export class WindowInUse extends StartupError {}
+
 // Chromium keeps two Electron windows out of one profile. Setup and the Tauri window use window.lock.
 export function windowLock(data: string) {
-  const fd = openSync(join(data, 'window.lock'), constants.O_CREAT | constants.O_RDWR |
-    (process.platform === 'linux' ? constants.O_NOFOLLOW : exclusive), 0o600)
+  let fd: number
+  try {
+    fd = openSync(join(data, 'window.lock'), constants.O_CREAT | constants.O_RDWR |
+      (process.platform === 'linux' ? constants.O_NOFOLLOW : exclusive), 0o600)
+  } catch (e) {
+    const code = (e as NodeJS.ErrnoException).code
+    if (code === 'EBUSY' || code === 'EAGAIN' || code === 'EWOULDBLOCK') throw new WindowInUse(noAccess)
+    throw e
+  }
   if (process.platform === 'linux') {
     const result = lockOnLinux(fd)
     if (result.status !== 0) {
       closeSync(fd)
       if (result.error && 'code' in result.error && result.error.code === 'ENOENT') throw new StartupError('Jetto needs the flock command. Install util-linux and try again.')
-      if (result.status === 1) throw new StartupError('Another program is using this Jetto data folder. Close it and try again.')
+      if (result.status === 1) throw new WindowInUse('Another program is using this Jetto data folder. Close it and try again.')
       throw new StartupError("Jetto can't lock its data folder. Check your permissions and try again.")
     }
   }

@@ -105,10 +105,13 @@ export function dataFolder(env: NodeJS.ProcessEnv) {
 
 export function profile(data: string) {
   const webview = join(data, 'webview'), chromium = join(webview, 'chromium')
+  const blocked = "Jetto can't open its window profile. Give your account permission to read and write in the profile folder."
   for (const path of [webview, chromium]) {
-    create(path)
-    const info = lstatSync(path)
-    if (!info.isDirectory() || (process.platform !== 'win32' && info.uid !== uid())) denied()
+    let info: Stats
+    try { create(path); info = lstatSync(path) }
+    catch { throw new StartupError(blocked) }
+    if (!info.isDirectory()) throw new StartupError("Jetto can't open its window profile. A file or link is in the way.")
+    if (process.platform !== 'win32' && (info.uid !== uid() || (info.mode & 0o700) !== 0o700)) throw new StartupError(blocked)
   }
   return chromium
 }
