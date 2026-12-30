@@ -109,7 +109,11 @@ async function exercise(t, address, counts) {
     }
     let details
     if (linux) {
-      await t.wait(() => counts().at(-1) === n, 'the desktop heard ' + n)
+      if (n === 2) {
+        await t.wait(() => counts().includes(2), 'the dock heard both questions')
+        await sleep(2000)
+        assert.equal(counts().at(-1), 2, 'the dock still shows both questions after two seconds')
+      } else await t.wait(() => counts().at(-1) === n, 'the desktop heard ' + n)
       details = inspect(address)
       assert.deepEqual(details.labels, labels)
       assert.ok(details.tip.includes(text) || details.title === text, JSON.stringify([details.tip, details.title]))

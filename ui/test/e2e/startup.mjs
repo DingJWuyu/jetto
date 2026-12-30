@@ -1,6 +1,6 @@
 // The user's choice belongs to the system. With either test override it lives in the test folder instead.
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { desktop, mac } from '../window/desktop.mjs'
 import { withPanel } from './tray.mjs'
@@ -152,8 +152,33 @@ async function real(t) {
   fact(tool + ' checked the entry. Its command opened Jetto quietly. Uninstall removed it and left a different entry alone.')
 }
 
+async function moved(t) {
+  assert.ok(hosted && windows && !present(t))
+  // Read back the native value independently, even on a runner whose console cannot print the path.
+  const line = () => JSON.parse(desktop('python', '-I', '-c', `
+import json, winreg
+with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r'Software\\Microsoft\\Windows\\CurrentVersion\\Run') as key:
+    print(json.dumps(winreg.QueryValueEx(key, 'Jetto')[0]))`))
+  const here = t.w.bin, old = join(t.top, '软件 路é'), next = join(t.top, '搬家 路é')
+  cpSync(here, old, { recursive: true })
+  await t.w.swap(old)
+  await settings(t, false)
+  await change(t, true)
+  assert.equal(line(), `"${join(old, 'jetto.exe')}" --tray`)
+  await t.w.swap(here)
+  assert.equal(await t.run('window.jetto.call("startup")'), true)
+  assert.equal(line(), `"${join(old, 'jetto.exe')}" --tray`, 'the other copy is still there')
+  renameSync(old, next)
+  await t.w.swap(next)
+  assert.equal(await t.run('window.jetto.call("startup")'), true)
+  assert.equal(line(), `"${join(next, 'jetto.exe')}" --tray`, 'the entry follows the moved copy')
+  assert.equal(t.w.tryStart(t.data, ['--uninstall']), 0)
+  assert.ok(!present(t))
+}
+
+const login = { env: { JETTO_TEST_LOGIN: '1', JETTO_POS: undefined } }
 export default [
   ['The sign-in switch starts off, remembers the choice and removes the entry', choice],
-  ['The system sign-in command starts Jetto quietly and uninstall leaves other entries alone', real,
-    { env: { JETTO_TEST_LOGIN: '1', JETTO_POS: undefined } }],
+  ['The system sign-in command starts Jetto quietly and uninstall leaves other entries alone', real, login],
+  ...windows ? [['Windows keeps a copy at a Unicode path and follows it only after a move', moved, login]] : [],
 ]
