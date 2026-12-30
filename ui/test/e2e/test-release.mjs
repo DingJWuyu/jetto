@@ -3,14 +3,15 @@ import { execFileSync } from 'node:child_process'
 import { generateKeyPairSync } from 'node:crypto'
 import { chmodSync, createReadStream, mkdirSync, readFileSync, truncateSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
+import { LIST } from '../../../apps/window/src/source.ts'
 import { checkout, numbered, releaseFolder } from '../../../packaging/made-up-release.mjs'
 import { root, windows } from './lib.mjs'
 
 const mac = process.platform === 'darwin'
 export const current = /^version = "([^"]+)"/m.exec(readFileSync(join(root, 'Cargo.toml'), 'utf8'))[1]
 export const next = current.replace(/\d+$/, n => String(+n + 1))
-const list = (windows ? 'windows-x64' : mac ? 'macos-' + process.arch : 'linux-x64') + '.txt'
-const other = windows ? 'linux-x64.txt' : 'windows-x64.txt'
+const list = (windows ? 'windows-x64' : mac ? 'macos-' + process.arch : 'linux-x64') + LIST
+const other = (windows ? 'linux-x64' : 'windows-x64') + LIST
 
 export function address(at, every) {
   const { publicKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' })
@@ -39,14 +40,14 @@ export function installed(top, mark = true) {
   return put('Jetto/app/jetto')
 }
 
-function signer(top, name) {
+export function signer(top, name) {
   const folder = join(top, name), privateKey = join(top, name + '.pem')
   const tool = (repo, ...args) => execFileSync(process.execPath, [join(repo, 'packaging/release.mjs'), ...args], {
     windowsHide: true, stdio: 'pipe', env: { ...process.env, JETTO_KEY_PASSWORD: 'a test password only' },
   })
   tool(root, 'key', privateKey)
   const key = readFileSync(join(top, name + '-public.txt'), 'utf8').trim()
-  checkout(folder, current, key)
+  checkout(folder, current, key, undefined, LIST)
   return {
     key,
     release(version, large) {

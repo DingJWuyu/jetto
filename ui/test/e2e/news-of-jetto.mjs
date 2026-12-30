@@ -3,9 +3,10 @@ import { once } from 'node:events'
 import { createServer } from 'node:http'
 import { chmodSync, existsSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { RELEASES } from '../../../apps/window/src/source.ts'
 import { assert, fact, sleep, str, windows } from './lib.mjs'
 import { proxyFlow } from './update-proxy.mjs'
-import { ordinary } from './ordinary-window.mjs'
+import { builtIn, ordinary } from './ordinary-window.mjs'
 import { address, current, installed, next, releases } from './test-release.mjs'
 
 const call = (t, what = { do: 'state' }) => t.run(arg => window.jetto.call('updates', arg), what)
@@ -194,14 +195,18 @@ export default [
   }, { seed: ({ top, at }) => ({ JETTO_TEST_PROGRAM: installed(top, false), JETTO_UPDATES: address(at, 100) }) }],
 
   ['The ordinary build ignores the test address and key', async t => {
-    const state = await call(t, { do: 'look' })
-    assert.equal(state.can, false)
+    const state = await call(t)
+    assert.equal(state.can, !!RELEASES)
     assert.equal(state.kind, null)
     await settings(t)
-    assert.match(await t.text(), /This copy doesn’t look for new versions/)
+    if (RELEASES) assert.equal(state.on, false)
+    else {
+      assert.equal((await call(t, { do: 'look' })).doing, null)
+      assert.match(await t.text(), /This copy doesn’t look for new versions/)
+    }
     await ordinary(t)
     assert.deepEqual(t.w.heard, [])
-  }, { seed: ({ top }) => ({ JETTO_TEST_PROGRAM: installed(top), JETTO_UPDATES: '' }) }],
+  }, { seed: builtIn }],
 
   releases('A manual copy tells about a newer version and leaves it on the server', async (t, release) => {
     const folder = join(t.top, process.platform === 'darwin' ? 'Jetto.app' : 'Jetto')

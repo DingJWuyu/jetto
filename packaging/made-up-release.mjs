@@ -14,15 +14,17 @@ export const git = (root, ...args) => execFileSync('git', ['-C', root, '-c', 'us
 export const commit = (root) => { git(root, 'add', '--all'); git(root, 'commit', '-q', '--allow-empty', '-m', 'A test'); return git(root, 'rev-parse', 'HEAD') }
 
 /// A checkout with only what a release reads: its version, and the real scripts and source.ts with the first key made up.
-export function checkout(root, version, first, releases = 'http://127.0.0.1:9/') {
+export function checkout(root, version, first, releases = 'http://127.0.0.1:9/', list = '.txt') {
   mkdirSync(join(root, 'packaging'), { recursive: true })
   for (const f of ['owner.mjs', 'release-file.mjs', 'pick.ps1', 'NEW-KEY.cmd', 'check-release.mjs']) copyFileSync(join(from, 'packaging', f), join(root, 'packaging', f))
   put(join(root, 'packaging/mac/install.sh'), '#!/bin/sh\necho install\n')
-  put(join(root, 'packaging/release.mjs'), ours('packaging/release.mjs').replace(/const OLD = '(?:[0-9a-f]{128})?'/, () => `const OLD = '${first}'`))
+  // A numbered list can stand on its own once the first key has been retired.
+  const old = list === '.txt' ? first : ''
+  put(join(root, 'packaging/release.mjs'), ours('packaging/release.mjs').replace(/const OLD = '(?:[0-9a-f]{128})?'/, () => `const OLD = '${old}'`))
   numbered(root, version)
   put(join(root, 'apps/window/src/source.ts'), ours('apps/window/src/source.ts')
     .replace(/^(export const KEYS: readonly string\[\] = ).*$/m, `$1['${first}']`)
-    .replace(/^export const LIST = .*$/m, "export const LIST = '.txt'").replace(/^export const RELEASES = .*$/m, `export const RELEASES = '${releases}'`))
+    .replace(/^export const LIST = .*$/m, `export const LIST = '${list}'`).replace(/^export const RELEASES = .*$/m, `export const RELEASES = '${releases}'`))
   git(root, 'init', '-q'); commit(root)
   return root
 }

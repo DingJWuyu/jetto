@@ -1,25 +1,46 @@
 // This build has no driver or debugging port. Start it alongside the test window with data and a home of its own.
 import { spawn, spawnSync } from 'node:child_process'
 import { once } from 'node:events'
-import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { engineLives } from '../../../apps/window/src/locks.ts'
+import { LIST, platform, RELEASES } from '../../../apps/window/src/source.ts'
 import { assert, exe, sleep, windows } from './lib.mjs'
-import { address } from './test-release.mjs'
+import { installed, next, signer } from './test-release.mjs'
+
+// Neither window should contact a release server, even if the test takes a long time.
+function prepare(data) {
+  const folder = join(data, 'update')
+  mkdirSync(folder, { mode: 0o700, recursive: true })
+  if (RELEASES) writeFileSync(join(folder, 'state.json'), JSON.stringify({ off: true }))
+  return folder
+}
+
+export function builtIn({ top, data }) {
+  prepare(data)
+  return { JETTO_TEST_PROGRAM: installed(top), JETTO_UPDATES: '' }
+}
 
 export async function ordinary(t) {
   const folder = resolve(process.argv[2], '../window')
   const home = join(t.top, 'ordinary'), data = join(home, 'data')
   const bin = windows ? join(home, 'Jetto') : process.platform === 'darwin' ? join(folder, 'Jetto.app/Contents/MacOS') : folder
+  const update = prepare(data), owner = signer(home, 'override')
   const env = {
     ...process.env, HOME: home, USERPROFILE: home, XDG_CONFIG_HOME: join(home, 'config'), XDG_CACHE_HOME: join(home, 'cache'),
     GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: join(home, 'none'), JETTO_DATA: data, JETTO_POS: '-6000,60',
-    JETTO_UPDATES: address(t.w.at, 50),
+    JETTO_UPDATES: `${t.w.at}/ ${owner.key} 50`,
   }
-  mkdirSync(join(data, 'update'), { mode: 0o700, recursive: true })
-  // A live updater would clear this unfinished download on startup, even before asking the engine.
-  const part = join(data, 'update/coming.part')
+  // The built-in key must reject an offer signed by the key in JETTO_UPDATES.
+  const part = join(update, 'coming.part'), ready = join(update, 'ready.txt')
   writeFileSync(part, 'unfinished')
+  if (RELEASES) {
+    const signed = owner.release(next)
+    // On Linux the ordinary copy below has the marks of an AppImage.
+    cpSync(join(signed, platform('appimage') + LIST), ready)
+    const { file } = JSON.parse(readFileSync(ready, 'utf8').split('\n')[1])
+    cpSync(join(signed, file), join(update, file))
+  }
   if (windows) {
     cpSync(folder, bin, { recursive: true })
     writeFileSync(join(bin, 'uninstall.exe'), '')
@@ -41,7 +62,8 @@ export async function ordinary(t) {
     await sleep(500)
     assert.equal(child.exitCode ?? child.signalCode, null)
     assert.equal(existsSync(join(profile, 'DevToolsActivePort')), false)
-    assert.equal(readFileSync(part, 'utf8'), 'unfinished')
+    if (RELEASES) assert.deepEqual(readdirSync(update), ['state.json'], 'the test key is refused')
+    else assert.equal(readFileSync(part, 'utf8'), 'unfinished')
     assert.deepEqual(t.w.heard, [])
   } finally {
     child.kill('SIGKILL')
