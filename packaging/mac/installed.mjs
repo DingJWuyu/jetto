@@ -139,7 +139,14 @@ async function trial(dir, testing) {
     assert.match(install(), /code signature ok/)
     if (!testing) {
       const app = join(archive, 'Jetto.app'), first = statSync(app).ino
-      assert.match(install(), /replaced Jetto /)
+      // A browser marks what it downloads, and unpacking passes the mark on to every file and link.
+      const download = join(dir, 'Jetto-macos-' + process.arch + '.tar.gz'), mark = 'com.apple.quarantine'
+      run('xattr', '-w', mark, '0083;65a00000;Safari;11111111-1111-1111-1111-111111111111', download)
+      const said = install()
+      run('xattr', '-d', mark, download)
+      assert.match(said, /replaced Jetto /)
+      assert.match(said, /removed the quarantine flag/)
+      assert.equal(execFileSync('find', [app, '-xattrname', mark], { encoding: 'utf8' }), '')
       assert.notEqual(statSync(app).ino, first, 'the second installation replaced the first')
       assert.deepEqual(readdirSync(archive), ['Jetto.app'])
     }
