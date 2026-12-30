@@ -101,6 +101,38 @@ test('hello uses version two and reads the secret again for each connection', { 
   assert.deepEqual(keys, ['first', 'second'])
 })
 
+test('an engine that ends after hello hands unsent requests to the next one after its snapshot', { timeout: 5000 }, async t => {
+  let connections = 0
+  const sent: number[] = []
+  const { data } = await listen(t, async socket => {
+    const number = ++connections
+    for await (const json of messages(socket)) {
+      const request = JSON.parse(json)
+      if (request.cmd === 'hello') {
+        if (number === 1) socket.end(frame(greet))
+        else socket.write(Buffer.concat([frame(greet), frame(snapshot)]))
+      } else {
+        sent.push(number)
+        if (number > 1) socket.write(frame(reply(request.id)))
+      }
+    }
+  })
+  const received: string[] = [], problems: string[] = []
+  const link = new Link(data, text => problems.push(text))
+  try {
+    link.attach(text => received.push(text))
+    link.send(JSON.stringify({ id: 3, cmd: 'git.check', args: {} }))
+    while (!sent.length) await wait(5, undefined, { signal: t.signal })
+    assert.deepEqual(sent, [2])
+    while (received.length < 2) await wait(5, undefined, { signal: t.signal })
+    link.send(JSON.stringify({ id: 4, cmd: 'git.check', args: {} }))
+    while (received.length < 3) await wait(5, undefined, { signal: t.signal })
+    assert.deepEqual(received, [snapshot, reply(3), reply(4)])
+    assert.deepEqual(sent, [2, 2])
+    assert.deepEqual(problems, [])
+  } finally { link.close() }
+})
+
 test('an early snapshot comes first, in order, also after another attach. Private replies stay on their pipe', { timeout: 5000 }, async t => {
   const page = '{"t":"page","id":"A","task":"a","project":"","what":{"do":"read"}}'
   let calls = 0

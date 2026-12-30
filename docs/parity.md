@@ -60,7 +60,7 @@ Systems: W Windows, M Mac, L Linux. Evidence says the kind that is needed; the r
 
 | | What the user has | Systems | From | Evidence needed | Shown by |
 | --- | --- | --- | --- | --- | --- |
-| C1 | The page is connected with the engine; it starts one when there is none, once, and never two at a time | WML | link.rs | unit, flow | WML, Window, `engine.test.ts` checks hello, framing, early messages and private replies. `open.mjs` checks one start, the same running engine and both answers on screen. |
+| C1 | The page is connected with the engine; it starts one when there is none, once, and never two at a time | WML | link.rs | unit, flow | WML, Window, `engine.test.ts` checks hello, framing, early messages, unsent requests and private replies. `open.mjs` checks one start, reuse and a normal engine stop during startup. Each ends with a visible answer. |
 | C2 | An engine that ends answers every open request with `engine_restarted`; nothing is sent again by itself; the chat offers Continue | WML | link.rs | flow | |
 | C3 | Backup before a change of format: the page shows how far it is; a failed one stops with its reason and Open data folder | WML | link.rs, crates/engine/src/format.rs | unit, flow | |
 | C4 | An engine of an older version ends only by its own yes, and is used until then | WML | old_engine.rs | unit | |

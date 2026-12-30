@@ -1,18 +1,20 @@
 // The unpacked Electron window, its own profile and the unmodified engine.
 import { chmodSync, closeSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { open } from '../../../apps/window/src/engine.ts'
+import { frame } from '../../../apps/window/src/frames.ts'
 import { engineLives, windowLock } from '../../../apps/window/src/locks.ts'
 import { withWindow } from '../window/kit.mjs'
 import { assert, helpers, str, windows } from './lib.mjs'
 
 const box = 'textarea[aria-label="New chat"]'
-const ready = async t => {
+const ready = async (t, openings = 1) => {
   await t.until(`document.querySelector('.start h1')?.innerText === 'What do you want to work on?'`, 'the start screen')
   await t.until(`document.activeElement === document.querySelector('${box}') && document.activeElement?.checkVisibility() && !document.activeElement.disabled`, 'the box ready for typing')
   await t.until(`!!document.querySelector('.fr') && !!document.querySelector('button[data-folder]')`, 'the agents and folder choice')
   await t.wait(() => {
-    const log = t.w.outside()
-    return log.slice(log.lastIndexOf('First paint.')).startsWith('First paint.\nPage painted.\nWindow shown.')
+    const paints = t.w.outside().match(/^(First paint|Page painted|Window shown)\.$/gm)
+    return paints?.join('\n') === Array(openings).fill('First paint.\nPage painted.\nWindow shown.').join('\n')
   }, 'the current window shown after the first screen was painted')
 }
 
@@ -51,7 +53,9 @@ export default [
     const [first] = t.w.engines()
     assert.ok(first)
     await t.run(() => localStorage.setItem('restart', 'first'))
+    const before = t.w.outside()
     assert.equal(t.w.tryStart(), 0, 'a simultaneous second window ends')
+    assert.equal(t.w.outside(), before, 'a second start stays quiet')
     assert.equal(await t.w.pages(), 1)
     // The engine already holds its lock, but a starting window may have to wait for its address.
     const address = join(t.data, 'engine.address'), held = join(t.data, 'held')
@@ -61,11 +65,44 @@ export default [
       await t.wait(() => t.w.outside().split('First paint.').length === 3, 'the second window while the address is missing')
       assert.equal(t.w.outside().split('Window shown.').length, 2, 'the second window is still hidden')
     } finally { renameSync(held, address) }
-    await ready(t)
+    await ready(t, 2)
     assert.equal(await t.run('localStorage.getItem("restart")'), 'first')
     await answer(t, 'bluebells')
     assert.deepEqual(t.w.started(), [first], 'no second start')
     assert.deepEqual(t.w.engines(), [first], 'the same engine still works')
+  }],
+
+  ['Electron reconnects when the engine ends during startup', async t => {
+    await ready(t)
+    const [first] = t.w.engines()
+    assert.ok(first)
+    // Ask for a normal stop after the new window's hello, while it is still loading the page.
+    const control = await open(t.data)
+    assert.ok(control && typeof control !== 'string')
+    try {
+      const stop = async () => {
+        await t.wait(() => t.w.outside().split('Engine connected.').length === 3, 'the early hello in the second window')
+        assert.equal(t.w.outside().split('Window shown.').length, 2, 'the new window is still hidden')
+        control.socket.write(frame(JSON.stringify({ id: 1, cmd: 'engine.stop', args: {} })))
+        for await (const json of control.incoming) {
+          const message = JSON.parse(json)
+          if (message.t === 'reply' && message.id === 1) {
+            assert.equal(message.result.ok?.is, 'done')
+            return
+          }
+        }
+        assert.fail('The engine did not agree to stop.')
+      }
+      await Promise.all([t.w.again({ close: true }), stop()])
+    } finally { control.socket.destroy() }
+    await t.wait(() => t.w.started().length === 2, 'one replacement engine')
+    await ready(t, 2)
+    await answer(t, 'buttercups')
+    const [original, replacement] = t.w.started()
+    assert.equal(original, first)
+    assert.notEqual(replacement, first)
+    assert.deepEqual(t.w.engines(), [replacement])
+    assert.equal(t.w.started().length, 2)
   }],
 
   ['Electron keeps two data folders and their drafts apart', async t => {

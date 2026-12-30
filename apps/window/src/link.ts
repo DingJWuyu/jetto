@@ -1,4 +1,4 @@
-// One connection for each page. Keep the original JSON unchanged on the way to the page.
+// One reader for each page. Keep the original JSON unchanged on the way to the page.
 import type { Push, Request } from '../../../ui/src/protocol.ts'
 import { fromPage, ours, pageAck, unavailable } from './contract.ts'
 import { findEngine, type Pipe } from './engine.ts'
@@ -25,6 +25,8 @@ export class Link {
   private controller = new AbortController()
   private ready: Promise<Pipe | undefined>
   private attached = false
+  private current?: Pipe
+  private readonly unsent: string[] = []
 
   constructor(data: string, problem: (text: string) => void) {
     this.problem = problem
@@ -44,26 +46,49 @@ export class Link {
     }
     this.attached = true
     const { signal } = this.controller
-    void this.ready.then(async pipe => {
+    void this.listen(signal, hear).catch(() => {
+      if (!signal.aborted) this.problem("Jetto lost its connection to the engine.")
+    })
+  }
+
+  private async listen(signal: AbortSignal, hear: (text: string) => void) {
+    while (!signal.aborted) {
+      const pipe = await this.ready
       if (!pipe || signal.aborted) return
-      for await (const json of pipe.incoming) {
-        if (signal.aborted) return
-        if (json.startsWith('{"t":"page"')) answerPage(pipe, json)
-        else if ((replyId(json) ?? 0) < ours) hear(json)
+      try {
+        for (;;) {
+          // A normal stop and a broken pipe both end the conversation, even before the first list.
+          const message = await pipe.incoming.next().catch(() => null)
+          if (!message || message.done || signal.aborted) break
+          const json = message.value
+          if (!this.current) {
+            if (!json.startsWith('{"t":"snapshot",') || !pipe.socket.writable || pipe.socket.readableEnded) break
+            this.current = pipe
+            // Only requests that have not gone to any engine may cross to this one.
+            for (const text of this.unsent.splice(0)) pipe.socket.write(frame(text))
+          }
+          if (json.startsWith('{"t":"page"')) answerPage(pipe, json)
+          else if ((replyId(json) ?? 0) < ours) hear(json)
+        }
+      } finally {
+        if (this.current === pipe) this.current = undefined
+        pipe.socket.destroy()
       }
-    }).catch(() => { if (!signal.aborted) this.problem("Jetto lost its connection to the engine.") })
+      if (!signal.aborted) this.ready = this.connect(signal)
+    }
   }
 
   send(text: unknown) {
-    if (!this.attached || !fromPage(text)) return
-    const { signal } = this.controller
-    void this.ready.then(pipe => {
-      if (pipe && !signal.aborted) pipe.socket.write(frame(text))
-    })
+    if (!this.attached || this.controller.signal.aborted || !fromPage(text)) return
+    const socket = this.current?.socket
+    if (socket?.writable && !socket.readableEnded) socket.write(frame(text))
+    else this.unsent.push(text)
   }
 
   close() {
     this.controller.abort()
+    this.current = undefined
+    this.unsent.length = 0
     void this.ready.then(pipe => pipe?.socket.destroy())
   }
 }

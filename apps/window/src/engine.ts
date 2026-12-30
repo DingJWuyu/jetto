@@ -62,7 +62,10 @@ export async function findEngine(data: string, signal: AbortSignal, problem: (te
   while (!signal.aborted) {
     const found = await open(data)
     if (found && typeof found !== 'string') {
-      if (!signal.aborted) return found
+      if (!signal.aborted) {
+        trace('Engine connected.')
+        return found
+      }
       found.socket.destroy()
       return
     }
