@@ -20,7 +20,9 @@ Electron is pinned. TypeScript checks both ends of the contract. esbuild makes o
 
 Both programs read and write `window.json` and `appicon.bin` in the data folder. The corner is in physical pixels and the size in unscaled units. On Wayland the compositor chooses the corner. In `webview/chromium`, `Jetto.theme` keeps the choice for the first frame and Windows also has a copy of the current taskbar set in `Jetto.ico`. The page keeps zoom and text size in its own store.
 
-On Windows the system draws the three buttons. On a Mac the window places the red, yellow and green buttons, and supplies the Edit menu for text fields. On Linux the page draws the buttons. The desktop moves the window on all three systems. The page keeps control of a press while a menu is waiting for an outside click.
+On Windows the system draws the three buttons. On a Mac the window places the red, yellow and green buttons, and supplies the application, File, Edit, View, Window and Help menus. On Linux the page draws the buttons. The desktop moves the window on all three systems. The page keeps control of a press while a menu is waiting for an outside click.
+
+Close hides Jetto where the tray or Dock can bring it back. On Linux the window checks for a panel with `gdbus` or `busctl`, then for the owner of the X11 tray. With neither available, Close quits. `--tray` starts quietly and a second normal start shows the original window. Quit checks the drafts and asks before leaving an agent or a website running.
 
 ## Check a change
 
@@ -29,7 +31,7 @@ npm --prefix apps/window run check
 npm --prefix apps/window test
 node apps/window/ledger.ts 3
 npm --prefix apps/window run pack -- --test
-node ui/test/e2e/run.mjs target/window-test --electron --only open,recovery,backup,tauri,crash
+node ui/test/e2e/run.mjs target/window-test --electron --only open,recovery,backup,tauri,crash,lifetime
 ```
 
 Both forms of `pack` use the existing `ui/dist` and `target/release/jetto-engine`. The test pack has its own output folder. Only that archive, started with `--fake` and a data folder of its own, enables DevTools and requests a local debugging port. The ordinary build compiles this choice to false, disables DevTools in the window and removes the remote debugging switches at startup. Setting test variables or passing `--fake` to the ordinary build leaves it closed. See [the driver and the flows](../../ui/test/e2e/README.md).
@@ -38,4 +40,4 @@ Both forms of `pack` use the existing `ui/dist` and `target/release/jetto-engine
 
 `node apps/window/ledger.ts --list` reads the old files and tests from commit `c2d56bd0` and adds the paths listed in the script. A shallow checkout needs `git fetch --no-tags --depth=1 origin c2d56bd0d28440b67ece840a04eb07231da2ff84` first.
 
-For every source, [ledger.tsv](../../docs/ledger.tsv) gives its milestone, replacement and evidence, or a reason for retiring it. A dash marks an unused field. Only later milestones may leave all three fields open. Run `node apps/window/ledger.ts 3` for M3 and raise the number in the workflow with each milestone. At 16 the whole list must be complete.
+For every source, [ledger.tsv](../../docs/ledger.tsv) gives its milestone, replacement and evidence, or a reason for retiring it. A dash marks an unused field. Only later milestones may leave all three fields open. Keep the check at 3 through M4a. The sign-in and task count rows stay open until M4b. At 16 the whole list must be complete.
