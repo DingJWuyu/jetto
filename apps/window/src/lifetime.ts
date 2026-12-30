@@ -74,8 +74,8 @@ export function lifetime(win: BrowserWindow, data: string, link: Link, chats: Re
     firstClose()
   }
 
-  // `drafts`: ask the page to save first. `now`: the system ends the program as soon as this returns.
-  function end(first?: 'drafts' | 'now') {
+  // `now`: the system ends the program as soon as this returns.
+  function end(now = false) {
     if (ending) return
     ending = true
     over()
@@ -89,13 +89,11 @@ export function lifetime(win: BrowserWindow, data: string, link: Link, chats: Re
       // A hung page cannot be allowed to stop the choice to discard, or the end of a session.
       app.exit(0)
     }
-    if (!painted || first === 'now') return leave()
+    if (!painted || now) return leave()
     session.flushStorageData()
-    // The answer of the page can overtake what it wrote just before: the two go to Chromium's store by different ways.
-    const written = () => setTimeout(leave, 250)
-    // A signal can arrive while the last word is still in the composer's delayed save.
-    if (first === 'drafts') void drafts.ask(1000).then(written)
-    else written()
+    // The last word can still be in the composer's delayed save, also after the checks of Quit.
+    // The answer of a page can overtake what it wrote just before: the two go to Chromium's store by different ways.
+    void drafts.ask(1000, true).then(() => setTimeout(leave, 250))
   }
 
   async function ask({ title, message, buttons, line }: Question) {
@@ -148,7 +146,7 @@ export function lifetime(win: BrowserWindow, data: string, link: Link, chats: Re
       // Electron routes the following terminate: through before-quit. Let that event wait for this one decision.
       deadline = setTimeout(() => end(), 25_000)
       void request(true)
-    } else end('drafts')
+    } else end()
   }
 
   win.on('close', event => {
@@ -174,14 +172,14 @@ export function lifetime(win: BrowserWindow, data: string, link: Link, chats: Re
       // Electron can terminate the process as soon as this handler returns. The renderer and
       // Chromium's storage service run independently, but a promise on this thread cannot finish.
       const pause = new Int32Array(new SharedArrayBuffer(4))
-      void drafts.ask()
+      void drafts.ask(1000, true)
       Atomics.wait(pause, 0, 0, 500)
       session.flushStorageData()
       Atomics.wait(pause, 0, 0, 250)
-      end('now')
+      end(true)
     })
   } else {
-    for (const signal of ['SIGTERM', 'SIGINT', 'SIGHUP'] as const) process.on(signal, () => end('drafts'))
+    for (const signal of ['SIGTERM', 'SIGINT', 'SIGHUP'] as const) process.on(signal, () => end())
     // Electron counts who listens for `shutdown` just before it adds the first listener of any kind.
     // On Linux that one would hear nothing, so another has to come first. Sleep can end with an empty battery.
     powerMonitor.on('suspend', () => session.flushStorageData())

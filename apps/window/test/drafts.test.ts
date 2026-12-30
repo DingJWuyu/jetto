@@ -5,12 +5,12 @@ import { origin } from '../src/contract.ts'
 import { Drafts } from '../src/drafts.ts'
 
 function page() {
-  const sent: number[] = []
+  const sent: number[] = [], names: string[] = []
   const web = {
     mainFrame: { origin, url: origin + '/' }, isDestroyed: () => false,
-    send: (name: string, n: number) => { assert.equal(name, 'updates-typed'); sent.push(n) },
+    send: (name: string, n: number) => { names.push(name); sent.push(n) },
   } as unknown as WebContents
-  return { web, sent }
+  return { web, sent, names }
 }
 const typed = (probe: number, saving?: boolean) => ({ do: 'typed', probe, any: true, now: true, saving })
 
@@ -34,6 +34,16 @@ test('quit needs a fresh answer from every page, even after the main window has 
   drafts.reply(chat.web, { ...typed(3), any: false, saving: true })
   drafts.reply(main.web, { ...typed(3), now: false })
   assert.deepEqual(await merged, { any: true, now: true, saving: true })
+})
+
+test('only the last question tells a page to take no more input', async () => {
+  const { web, names } = page(), drafts = new Drafts(() => [web])
+  for (const [n, last] of [[1, false], [2, true]] as const) {
+    const answer = drafts.ask(1000, last)
+    drafts.reply(web, typed(n))
+    assert.ok(await answer)
+  }
+  assert.deepEqual(names, ['updates-typed', 'updates-last'])
 })
 
 test('a check that begins later leaves the one before it alone, and each needs its own answer', async () => {

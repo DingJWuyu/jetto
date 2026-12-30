@@ -36,7 +36,7 @@ export function allowed(role: Role, name: keyof Calls, args: unknown) {
 }
 const events = {
   engine: true, full_screen: true, dropped: true, chats: true, 'chats-left': true, 'jetto-close': true, 'jetto-news': true,
-  'jetto-go': true, updates: true, 'updates-typed': true, 'backing-up': true, dictation: true, 'dictation-heard': true,
+  'jetto-go': true, updates: true, 'updates-typed': true, 'updates-last': true, 'backing-up': true, dictation: true, 'dictation-heard': true,
   browser: true, 'jetto-spelling': true,
 } satisfies Record<keyof Events, true>
 
