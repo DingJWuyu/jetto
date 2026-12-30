@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { extname, join } from 'node:path'
+import { plainPage } from './crash.ts'
 import { origin } from './contract.ts'
 
 // The page uses IPC, never fetch, to talk to the window. Spelling and permissions stay off until they are available locally.
@@ -25,8 +26,10 @@ export async function serve(root: string, request: Request) {
   }
   try {
     const bytes = await readFile(join(root, path))
-    return new Response(bytes, { headers: {
-      'Content-Type': type, 'Content-Security-Policy': policy, 'X-Content-Type-Options': 'nosniff',
+    const plain = path === '/stopped.html'
+    return new Response(plain ? plainPage(bytes.toString(), process.platform) : bytes, { headers: {
+      'Content-Type': type, 'X-Content-Type-Options': 'nosniff',
+      'Content-Security-Policy': plain ? policy.replace("script-src 'self'", "script-src 'none'") : policy,
     } })
   } catch { return new Response(null, { status: 404 }) }
 }

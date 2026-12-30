@@ -1,29 +1,30 @@
-import type { BrowserWindow, IpcMainEvent, IpcMainInvokeEvent, WebContents } from 'electron'
-import type { Answer, Calls, Events } from '../../../ui/src/bridge.ts'
+import type { BrowserWindow, IpcMainEvent, IpcMainInvokeEvent, WebContents, WebFrameMain } from 'electron'
+import { at, type Answer, type Calls, type Events } from '../../../ui/src/bridge.ts'
 import type { Problem } from '../../../ui/src/protocol.ts'
 import { isCall, isEvent, origin, unavailable } from './contract.ts'
 import type { Link } from './link.ts'
 
+const isInterface = (frame: WebFrameMain) => frame.origin === origin && frame.url === at.page
+
 // Check the frame which sent the message, including when a navigation is already under way.
 export function ours(page: WebContents, event: IpcMainEvent | IpcMainInvokeEvent) {
   const frame = event.senderFrame
-  return event.sender === page && !!frame && frame === page.mainFrame && frame.origin === origin
+  return event.sender === page && !!frame && frame === page.mainFrame && isInterface(frame)
 }
 
 function tell<K extends keyof Events>(page: WebContents, name: K, value: Events[K]) {
-  if (isEvent(name) && !page.isDestroyed() && page.mainFrame.origin === origin) page.send(name, value)
+  if (isEvent(name) && !page.isDestroyed() && isInterface(page.mainFrame)) page.send(name, value)
 }
 
 // The types describe what the interface sends. At this end the arguments are untrusted.
 type Handlers = { [K in keyof Calls]?: (args: unknown) => Calls[K]['gives'] | Promise<Calls[K]['gives']> }
 const object = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object'
 
-export function bridge(win: BrowserWindow, data: string, link: Link, desktop: Pick<Required<Handlers>, 'clock_hours' | 'app_icon' | 'window' | 'title_bar'>) {
+export function bridge(win: BrowserWindow, data: string, link: Link, desktop: Pick<Required<Handlers>, 'came_back' | 'clock_hours' | 'app_icon' | 'window' | 'title_bar'>) {
   const page = win.webContents
   const handlers: Handlers = {
     attach: () => link.attach(text => tell(page, 'engine', text)),
     data_folder: () => data,
-    came_back: () => null,
     ...desktop,
     startup: () => null,
     editors: () => [],

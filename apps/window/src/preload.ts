@@ -1,6 +1,6 @@
 // This is the whole surface of the isolated world. No IPC object or Electron event crosses it.
 import { contextBridge, ipcRenderer } from 'electron'
-import type { Answer, Bridge, Calls, Events } from '../../../ui/src/bridge.ts'
+import { at, type Answer, type Bridge, type Calls, type Events } from '../../../ui/src/bridge.ts'
 import { beforeDrawing } from './bar.ts'
 import { fromPage, isCall, isEvent, origin, unavailable } from './contract.ts'
 
@@ -57,4 +57,4 @@ function expose() {
   contextBridge.exposeInMainWorld('jetto', bridge)
 }
 
-if (process.isMainFrame && location.origin === origin) expose()
+if (process.isMainFrame && location.origin === origin && location.href === at.page) expose()

@@ -2,7 +2,6 @@ import { app, BrowserWindow, dialog, Menu, nativeTheme, protocol, screen, sessio
 import { once } from 'node:events'
 import { closeSync, writeSync } from 'node:fs'
 import { join } from 'node:path'
-import { at } from '../../../ui/src/bridge.ts'
 import { appearance } from './appearance.ts'
 import { bridge, ours } from './bridge.ts'
 import { clock } from './clock.ts'
@@ -13,6 +12,7 @@ import { Link } from './link.ts'
 import { WindowInUse, windowLock } from './locks.ts'
 import { logError } from './log.ts'
 import { serve } from './page.ts'
+import { recover } from './recover.ts'
 import { place, smallest } from './screen.ts'
 import { drive, trace } from './test.ts'
 
@@ -90,11 +90,12 @@ function show(data: string, link: Link, theme: ReturnType<typeof appearance>, pa
     if (bounds.width !== wanted.width || bounds.height !== wanted.height) win.setBounds(wanted)
   }
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
-  win.webContents.on('will-navigate', event => event.preventDefault())
   win.webContents.on('will-attach-webview', event => event.preventDefault())
   // A quick close can beat Chromium's first write of local storage, even on a normal exit.
   win.on('close', () => ses.flushStorageData())
+  const page = recover(win, link, present, failed, !!position)
   bridge(win, data, link, {
+    came_back: page.came_back,
     ...controls(win, theme.remember), clock_hours: () => clock(systemPreferences), app_icon: icons(win, data, pale),
   })
   const firstPaint = once(win, 'ready-to-show').then(() => trace('First paint.'))
@@ -103,6 +104,10 @@ function show(data: string, link: Link, theme: ReturnType<typeof appearance>, pa
     if (drive && typeof composer === 'number') trace('Composer ready at ' + composer + ' ms.')
     atStart.align(win, corner)
     if (drive && corner) trace('Outer corner ' + JSON.stringify(corner) + ', aligned ' + JSON.stringify(win.getBounds()) + '.')
+    await present()
+  })
+  async function present() {
+    if (shown || ending || win.isDestroyed()) return
     // Ask the compositor for a frame after the first screen has arrived. Animation frames can take
     // a second each in a hidden window. One pixel is enough and nothing from the picture is kept.
     // On Wayland there is no surface to capture until the compositor configures the shown window.
@@ -117,9 +122,8 @@ function show(data: string, link: Link, theme: ReturnType<typeof appearance>, pa
     if (position) win.showInactive()
     else win.show()
     shown = true
-  })
+  }
   win.webContents.on('preload-error', () => failed("Jetto can't open its page."))
-  win.webContents.on('render-process-gone', () => { if (!shown) failed("Jetto can't open its page.") })
   if (drive) {
     win.on('minimize', () => trace('Minimised.'))
     win.on('restore', () => trace('Restored.'))
@@ -131,13 +135,14 @@ function show(data: string, link: Link, theme: ReturnType<typeof appearance>, pa
   if (drive) win.once('show', () => {
     if (process.platform === 'win32') trace('Window handle ' + win.getNativeWindowHandle().readBigUInt64LE() + '.')
     trace('Window shown.')
+    if (process.env.JETTO_TEST_ERROR === '1') setImmediate(() => { throw new Error('Test after show') })
   })
   app.on('second-instance', (_, args) => {
     if (!shown || position || args.includes('--tray')) return
     win.show()
     win.focus()
   })
-  void win.loadURL(at.page).catch(() => failed("Jetto can't open its page."))
+  void page.start()
 }
 
 function begin() {

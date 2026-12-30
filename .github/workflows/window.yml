@@ -8,7 +8,7 @@ on:
       flows:
         description: Flow files in ui/test/e2e, separated by commas
         required: true
-        default: open,place,controls,icon,drag,keys,paint,bars,recovery,tauri
+        default: open,place,controls,icon,drag,keys,paint,bars,recovery,tauri,crash
 
 permissions:
   contents: read
@@ -104,7 +104,7 @@ jobs:
           "$bin/python" -m pip install --disable-pip-version-check --quiet Pillow==13.0.0
       - name: Run the real window with a fresh data folder for each flow
         env:
-          FLOWS: ${{ inputs.flows || 'open,place,controls,icon,drag,keys,paint,bars,recovery,tauri' }}
+          FLOWS: ${{ inputs.flows || 'open,place,controls,icon,drag,keys,paint,bars,recovery,tauri,crash' }}
           E2E_KEEP: '1'
           E2E_OUT: window-results
         run: |

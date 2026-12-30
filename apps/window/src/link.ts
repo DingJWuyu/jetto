@@ -48,7 +48,7 @@ export class Link {
   }
 
   attach(hear: (text: string) => void) {
-    if (this.attached) {
+    if (this.attached || this.controller.signal.aborted) {
       this.close()
       this.controller = new AbortController()
       this.ready = this.connect(this.controller.signal)
