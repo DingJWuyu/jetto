@@ -150,7 +150,7 @@ async function trial(dir, testing) {
       if (testing) {
         const flows = folder === from ? 'open' : 'open,startup'
         execFileSync(process.execPath, ['ui/test/e2e/run.mjs', folder, '--electron', '--only', flows], {
-          cwd: root, stdio: 'inherit', env: { ...process.env, E2E_OUT: join(root, 'window-results', basename(folder)) },
+          cwd: root, stdio: 'inherit', env: { ...process.env, E2E_INSTALLED: '1', E2E_OUT: join(root, 'window-results', basename(folder)) },
         })
       } else await open(app, folder)
       verify(app)
