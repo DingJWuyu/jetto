@@ -4,11 +4,13 @@ import { desktop, mac, win32 } from '../window/desktop.mjs'
 import { keys, panel, touch, withPanel } from './tray.mjs'
 import { assert, fact, sleep, str, windows } from './lib.mjs'
 
-const first = 'Apples and pears', second = 'Bananas'
+// Menus of the system take a single ampersand for a keyboard shortcut and leave it out.
+const first = 'Apples & pears', second = 'Bananas'
+const spoken = title => title.replace('&', 'and')
 async function ask(t, title) {
   await t.until('!!document.querySelector(".start textarea")', 'the next message box')
   await t.mode('Ask me')
-  await t.say(`first: echo ${title}\nsay: Finished with ${title}.`)
+  await t.say(`first: echo ${spoken(title)}\nsay: Finished with ${spoken(title)}.`)
   await t.until(`!!${t.find('section.card h2', 'Run this command?')}`, 'the question about ' + title)
   const task = await t.task()
   assert.ok(task)
@@ -21,7 +23,7 @@ async function answer(t, task, title) {
   await t.until(`document.querySelector('.nav.task.on')?.dataset.key === ${str(task)} && !!${t.find('section.card h2', 'Run this command?')}`, 'the question in ' + title)
   await sleep(700) // A question ignores clicks in its first 600 ms.
   await t.click('section.card .acts button', 'Allow once')
-  await t.until(`[...document.querySelectorAll('[data-chat] .md p')].some(p => p.checkVisibility() && p.innerText.includes(${str('Finished with ' + title + '.')}))`, 'the answer in ' + title)
+  await t.until(`[...document.querySelectorAll('[data-chat] .md p')].some(p => p.checkVisibility() && p.innerText.includes(${str('Finished with ' + spoken(title) + '.')}))`, 'the answer in ' + title)
   await t.until(`!${t.find('section.card h2', 'Run this command?')}`, 'the answered question left the screen')
 }
 
@@ -126,7 +128,8 @@ async function exercise(t, address, counts) {
     } else {
       const at = t.w.outside().length
       await touch(t, 'menu', ' waiting ' + n)
-      await t.wait(() => t.w.outside().slice(at).includes('Tray menu ' + str(labels) + '.'), 'the names in the native tray menu')
+      const given = labels.map(label => label.replace('&', '&&'))
+      await t.wait(() => t.w.outside().slice(at).includes('Tray menu ' + str(given) + '.'), 'the names in the native tray menu')
       // Choose the last waiting task, just above Quit, or dismiss the empty menu.
       if (windows) win32(t, 'menu', ...n ? ['End', 'Up', 'Enter'] : ['Escape'])
       else keys(...n ? [n === 2 ? 0 : 11, 36] : [53])
