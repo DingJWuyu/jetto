@@ -118,9 +118,9 @@ def menu(keys):
         time.sleep(.06)
 
 
-def dialog(hwnd):
-    user.GetForegroundWindow.restype = user.GetWindow.restype = user.GetDlgItem.restype = w.HWND
-    child = w.HWND(user.GetForegroundWindow())
+def escape_dialog(hwnd):
+    user.GetLastActivePopup.restype = user.GetWindow.restype = user.GetDlgItem.restype = w.HWND
+    child = w.HWND(user.GetLastActivePopup(hwnd))
     name = c.create_unicode_buffer(50)
     user.GetClassNameW(child, name, len(name))
     if (name.value != '#32770' or user.GetWindow(child, 4) != hwnd.value
@@ -129,8 +129,14 @@ def dialog(hwnd):
     # The frame can already be in front while the shell is still filling it.
     # Wait for the Cancel button and for the dialog's thread to take messages.
     cancel = w.HWND(user.GetDlgItem(child, 2))
-    return bool(cancel.value and user.IsWindowVisible(cancel) and user.IsWindowEnabled(cancel)
-                and user.SendMessageTimeoutW(child, 0, 0, 0, 3, 250, None))
+    if not (cancel.value and user.IsWindowVisible(cancel) and user.IsWindowEnabled(cancel)
+            and user.SendMessageTimeoutW(child, 0, 0, 0, 3, 250, None)):
+        return False
+    # The runner can move focus between checking the owner and pressing a global key.
+    # Put Escape in the queue of this dialog alone. The dialog manager handles the key.
+    assert user.PostMessageW(child, 0x100, 0x1b, 0x00010001)
+    user.PostMessageW(child, 0x101, 0x1b, 0xc0010001)
+    return True
 
 
 if __name__ == '__main__':
@@ -145,8 +151,8 @@ if __name__ == '__main__':
     elif command == 'menu':
         menu(args)
         print('true')
-    elif command == 'dialog':
-        print(json.dumps(dialog(hwnd)))
+    elif command == 'escape-dialog':
+        print(json.dumps(escape_dialog(hwnd)))
     elif command == 'session':
         # WM_QUERYENDSESSION, WM_ENDSESSION. Address only this test window.
         assert user.SendMessageW(hwnd, 0x11, 0, 0x80000000), 'Jetto allowed Windows to sign out'

@@ -18,7 +18,6 @@ const active = () => Number(desktop('xdotool', 'getactivewindow'))
 
 function dialog(t, parent, from) {
   if (mac) return t.w.outside().slice(from).includes('Sheet on this window.')
-  if (windows) return win32(t, 'dialog')
   try {
     const id = active()
     if (!id || id === parent) return false
@@ -27,8 +26,7 @@ function dialog(t, parent, from) {
   } catch { return false } // Openbox can briefly have no active window.
 }
 
-function escape(t) {
-  if (windows) return win32(t, 'menu', 'Escape')
+function escape() {
   if (!mac) return desktop('xdotool', 'key', 'Escape')
   desktop('/usr/bin/osascript', '-l', 'JavaScript', '-e', `ObjC.import('CoreGraphics')
     for (const down of [true, false]) {
@@ -48,12 +46,14 @@ export default [
         const result = args ? window.jetto.call(name, args) : window.jetto.call(name)
         result.then(v => { window.chosen = v }, () => { window.chosen = 'failed' })
       }, name, args)
-      await t.wait(() => dialog(t, parent, from), 'the system dialog on this window for ' + name)
-      // The Mac reports the sheet at the start of its animation. On Windows the shell can still
-      // be moving focus into the file list after showing Cancel. An early Escape can be lost.
-      if (mac || windows) await sleep(450)
-      if (windows) assert.ok(win32(t, 'dialog'), 'the dialog still owns the keyboard')
-      escape(t)
+      const what = 'the system dialog on this window for ' + name
+      if (windows) await t.wait(() => win32(t, 'escape-dialog'), what)
+      else {
+        await t.wait(() => dialog(t, parent, from), what)
+        // The Mac reports the sheet at the start of its animation, before it takes keys.
+        if (mac) await sleep(450)
+        escape()
+      }
       await t.until('window.chosen !== "waiting"', 'Escape closes ' + name)
       assert.deepEqual(await t.run('window.chosen'), expected)
       await t.until('document.hasFocus()', 'the window has focus again')
