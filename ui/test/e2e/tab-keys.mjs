@@ -7,7 +7,8 @@ import { go, item, loaded, press, shop, tab, visit } from './tab.mjs'
 
 const ctrl = { ctrl: true }, shift = { ...ctrl, shift: true }
 const photo = makePng(40, 40, [28, 107, 120])
-const html = shop + '<p>green leaf, blue leaf, red leaf</p><img src="photo.png">'
+const html = shop + `<p>green leaf, blue leaf, red leaf</p><img src="photo.png">
+  <a id="empty" href="/next" style="display:block;height:20px"></a><div id="plain" style="height:20px"></div>`
 function web(url, _req, res) {
   if (url.pathname === '/photo.png') { res.writeHead(200, { 'content-type': 'image/png' }).end(photo); return }
   return html
@@ -121,8 +122,10 @@ async function browserKeys(t) {
     await chord(t, page, key, ctrl)
     await zoom(z)
   }
-  for (const [keyCode, z] of [['WheelUp', 1.1], ['WheelDown', 1]]) {
-    t.w.control('key ' + str({ url: await page.run('location.href'), keyCode, modifiers: ['control'] }))
+  assert.equal(await page.run('typeof window.turnWheel'), 'undefined')
+  assert.equal(await page.run("dispatchEvent(new WheelEvent('wheel', {ctrlKey:true, deltaY:-120, cancelable:true}))"), true)
+  for (const modifier of mac ? ['control', 'meta'] : ['control']) for (const [keyCode, z] of [['WheelUp', 1.1], ['WheelDown', 1]]) {
+    t.w.control('key ' + str({ url: await page.run('location.href'), keyCode, modifiers: [modifier] }))
     await zoom(z)
   }
   for (const [key, m, line] of [['F12', {}, 'tools'], ['i', shift, 'tools'], ['p', ctrl, 'print']]) {
@@ -154,8 +157,12 @@ async function context(t) {
   await page.run('document.querySelector("#box").select()')
   const edit = await menu('#box')
   assert.deepEqual(edit.slice(-9), ['Cut', 'Copy', 'Paste', 'Select all', ...common])
-  assert.deepEqual(await menu('a'), ['Open link', 'Copy link', ...common])
-  assert.deepEqual(await menu('h1'), common)
+  // A Mac selects the word under a right click. Give each system the same selection first.
+  await page.run(() => { document.querySelector('#box').blur(); getSelection().selectAllChildren(document.querySelector('a')) })
+  assert.deepEqual(await menu('a'), ['Copy', 'Open link', 'Copy link', ...common])
+  await page.run('getSelection().removeAllRanges()')
+  assert.deepEqual(await menu('#empty'), ['Open link', 'Copy link', ...common])
+  assert.deepEqual(await menu('#plain'), common)
   const saved = join(t.data, 'test-picture')
   const picture = async () => {
     await page.until('document.querySelector("img")?.naturalWidth === 40', 'the picture loaded')

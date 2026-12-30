@@ -56,7 +56,7 @@ function make(win: BrowserWindow, folders: Folders, offscreen: boolean, task: st
   }
   win.once('closed', close)
   page.once('destroyed', close)
-  const ready = files.start().catch(() => {
+  const ready = files.start().then(keys.watchWheel).catch(() => {
     close()
     throw new Refusal("The browser can't start.")
   })

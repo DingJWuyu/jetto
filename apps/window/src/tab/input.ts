@@ -5,6 +5,28 @@ import type { Send } from './state.ts'
 
 const mac = process.platform === 'darwin'
 
+// Chromium omits wheel zoom on macOS. Only a trusted wheel in an isolated world can send its direction.
+async function macWheel(page: WebContents, turn: (key: string) => void) {
+  const worldName = 'JettoWheel', name = 'turnWheel'
+  page.debugger.on('message', (_event, method, params) => {
+    if (method === 'Runtime.bindingCalled' && params.name === name && (params.payload === '+' || params.payload === '-')) {
+      turn(params.payload)
+    }
+  })
+  await Promise.all([page.debugger.sendCommand('Runtime.enable'), page.debugger.sendCommand('Page.enable')])
+  if (page.isDestroyed()) return
+  await page.debugger.sendCommand('Runtime.addBinding', { name, executionContextName: worldName })
+  if (page.isDestroyed()) return
+  await page.debugger.sendCommand('Page.addScriptToEvaluateOnNewDocument', {
+    worldName,
+    source: `addEventListener('wheel', event => {
+      if (!event.isTrusted || !(event.ctrlKey || event.metaKey) || !event.deltaY) return
+      event.preventDefault()
+      turnWheel(event.deltaY < 0 ? '+' : '-')
+    }, { capture: true, passive: false })`,
+  })
+}
+
 function ours(key: string, ctrl: boolean, alt: boolean, shift: boolean) {
   if (!ctrl) return !alt && (key === 'F6' || key === 'F11')
   if (key === 'Tab') return true
@@ -29,12 +51,17 @@ export function input(win: BrowserWindow, page: WebContents, send: Send, seen: (
   const zoom = (key: string) => send({ is: 'key', key, ctrl: true, alt: false, shift: false })
   // Chromium can send the wheel and the end of its gesture in the same turn.
   let wheel = false
-  page.on('zoom-changed', (_event, direction) => {
+  function turn(key: string) {
     if (wheel || !visible()) return
     wheel = true
     setImmediate(() => { wheel = false })
-    zoom(direction === 'in' ? '+' : '-')
-  })
+    zoom(key)
+  }
+  function watchWheel() {
+    if (page.isDestroyed()) return
+    if (mac) return macWheel(page, turn)
+    page.on('zoom-changed', (_event, direction) => turn(direction === 'in' ? '+' : '-'))
+  }
   if (drive) driveKeys(page)
   page.on('before-input-event', (event, e) => {
     if (e.type !== 'keyDown' || e.isComposing || page.isDestroyed() || owner.isDestroyed()) return
@@ -80,5 +107,5 @@ export function input(win: BrowserWindow, page: WebContents, send: Send, seen: (
       page.stopFindInPage('clearSelection')
     }
   }
-  return { find, tools, print, step }
+  return { find, tools, print, step, watchWheel }
 }
