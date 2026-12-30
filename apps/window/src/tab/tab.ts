@@ -29,7 +29,7 @@ function make(win: BrowserWindow, folders: Folders, offscreen: boolean, task: st
     if (!owner.isDestroyed() && !owner.isCrashed()) tell(owner, 'browser', { task, ...what })
   }
   const files = new ProjectFiles(folders, task, page)
-  const current = state(page, task, files, send)
+  const current = state(page, task, files.folder, send)
   let timer: NodeJS.Timeout | undefined, closed = false
   const place = display(win, view, out => {
     clearTimeout(timer)

@@ -7,7 +7,24 @@ import type { Push } from '../../../ui/src/protocol.ts'
 import { unavailable } from '../src/contract.ts'
 import { Folders } from '../src/folders.ts'
 import { known, lineOf, site } from '../src/site.ts'
-import { address, fileOf, local, mayGo, PageUses, request } from '../src/tab/rules.ts'
+import { address, fileOf, local, mayGo, PageFolder, PageUses, request } from '../src/tab/rules.ts'
+
+test('the first image takes its folder from the committed page even before the navigation notice', () => {
+  const folder = new PageFolder('T'), one = address('T', 'first/page.html'), two = address('T', 'second/index.html')
+  const site = 'http://localhost:8080/'
+  folder.open(one)
+  assert.equal(folder.forPage(site), undefined)
+  assert.equal(folder.forPage(two.href), undefined)
+  assert.equal(folder.forPage(one.href), 'first/')
+  folder.arrived(one.href)
+  folder.open(two)
+  assert.equal(folder.forPage(one.href), 'first/')
+  assert.equal(folder.forPage(two.href + '#picture'), 'second/')
+  assert.equal(folder.forPage(address('other', 'second/index.html').href), undefined)
+  folder.arrived(two.href)
+  assert.equal(folder.forPage(address('T', 'second/next.html').href), 'second/')
+  assert.equal(folder.forPage(site), undefined)
+})
 
 test('only the last page use can start cleanup, including after reconnecting', () => {
   for (const [first, last] of [['old', 'new'], ['new', 'old']]) {

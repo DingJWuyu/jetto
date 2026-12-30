@@ -164,13 +164,19 @@ async function context(t) {
   assert.deepEqual(await menu('#empty'), ['Open link', 'Copy link', ...common])
   assert.deepEqual(await menu('#plain'), common)
   const saved = join(t.data, 'test-picture')
-  const picture = async () => {
-    await page.until('document.querySelector("img")?.naturalWidth === 40', 'the picture loaded')
+  const picture = async (expected, width) => {
+    await page.until('document.readyState === "complete"', 'the document and its picture')
+    const loaded = await page.run(() => {
+      const image = document.querySelector('img')
+      return [performance.getEntriesByType('navigation')[0].responseStatus,
+        performance.getEntriesByType('resource').find(e => e.name === image?.src)?.responseStatus, image?.naturalWidth]
+    })
+    assert.deepEqual(loaded, [200, 200, width], 'the document, its picture and the decoded width')
     assert.deepEqual(await menu('img'), ['Copy picture', 'Save picture as…', ...common])
-    await t.wait(() => existsSync(saved) && readFileSync(saved).equals(photo), 'the bytes of the picture from Save As')
+    await t.wait(() => existsSync(saved) && readFileSync(saved).equals(expected), 'the bytes of the picture from Save As')
     unlinkSync(saved)
   }
-  await picture()
+  await picture(photo, 40)
   // Saving this picture once gives no permission to the site to save it again.
   await page.run(() => {
     const link = document.createElement('a')
@@ -180,11 +186,13 @@ async function context(t) {
   })
   await t.wait(() => t.w.outside().includes('A download was refused.'), 'a second download is refused')
   assert.ok(!existsSync(saved))
-  writeFileSync(join(top, 'photo.png'), photo)
+  // The same name on another origin must save that origin's bytes.
+  const local = makePng(45, 40, [118, 71, 163])
+  writeFileSync(join(top, 'photo.png'), local)
   writeFileSync(join(top, 'photo.html'), html)
   await go(t, 'photo.html')
   await page.until('location.pathname === "/photo.html"', 'the file in the project')
-  await picture()
+  await picture(local, 45)
   page.close()
 }
 

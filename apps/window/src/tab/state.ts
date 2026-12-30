@@ -1,7 +1,6 @@
 import type { WebContents } from 'electron'
 import type { Heard } from '../../../../ui/src/webpage.ts'
-import type { ProjectFiles } from './project.ts'
-import { fileOf } from './rules.ts'
+import { fileOf, type PageFolder } from './rules.ts'
 
 type WithoutTask<T> = T extends unknown ? Omit<T, 'task'> : never
 export type Send = (message: WithoutTask<Heard>) => void
@@ -17,7 +16,7 @@ function reason(code: number) {
   }
 }
 
-export function state(page: WebContents, task: string, project: ProjectFiles, send: Send) {
+export function state(page: WebContents, task: string, project: PageFolder, send: Send) {
   let zoom = 1, scheme = '', loading = false, left = false
   let error: string | null = null, failed = '', scroll: [number, number] | undefined
   function now() {

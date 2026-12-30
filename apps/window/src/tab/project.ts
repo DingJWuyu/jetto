@@ -5,7 +5,7 @@ import type { Folders } from '../folders.ts'
 import { sameName } from '../save-file.ts'
 import { nothing, site } from '../site.ts'
 import { drive, trace } from '../test.ts'
-import { fileOf, files, local, ownSite } from './rules.ts'
+import { files, local, ownSite, PageFolder } from './rules.ts'
 
 // A choice in the native menu allows a single Save As dialog for that picture, in that document.
 const pictures = new WeakMap<WebContents, { url: string; visible: () => boolean }>()
@@ -64,13 +64,13 @@ export class ProjectFiles {
   private readonly folders: Folders
   private readonly task: string
   private readonly page: WebContents
-  private base?: string
-  private opening?: { url: string; base: string }
+  readonly folder: PageFolder
 
   constructor(folders: Folders, task: string, page: WebContents) {
     this.folders = folders
     this.task = task
     this.page = page
+    this.folder = new PageFolder(task)
     addresses.set(page, ownSite(task))
     page.on('did-start-navigation', event => {
       if (event.isMainFrame && !event.isSameDocument) pictures.delete(page)
@@ -93,26 +93,16 @@ export class ProjectFiles {
     await page.debugger.sendCommand('Fetch.enable', { patterns: [{ urlPattern: ownSite(this.task) + '/*' }] })
   }
 
-  // Only the interface can choose a new folder. The old page may still be making requests while a new one loads.
-  open(url: URL) {
-    const file = fileOf(this.task, url)
-    this.opening = file === null ? undefined : { url: url.href.split('#')[0], base: file.slice(0, file.lastIndexOf('/') + 1) }
-  }
-  arrived(url: string) {
-    if (this.opening?.url === url.split('#')[0]) this.base = this.opening.base
-    this.opening = undefined
-  }
-
   private async serve({ requestId, resourceType, request }: Paused) {
     const page = this.page
     if (page.isDestroyed()) return
     const url = new URL(request.url), document = resourceType === 'Document'
-    const base = document && this.opening?.url === request.url ? this.opening.base : this.base
-    const own = document || URL.parse(page.getURL())?.origin === ownSite(this.task)
+    // A first image can need its folder before the navigation notice. getURL reports the committed document.
+    const base = this.folder.forPage(document ? request.url : page.getURL())
     const top = this.folders.task(this.task)
     const range = new Headers(request.headers).get('range')
     // Fetch.fulfillRequest takes the whole answer in one message. Even an open range must fit in one piece.
-    const response = own && request.method === 'GET' && top && base !== undefined && url.origin === ownSite(this.task)
+    const response = request.method === 'GET' && top && base !== undefined && url.origin === ownSite(this.task)
       ? await site(top, base, url.pathname, range, false) : nothing()
     if (page.isDestroyed()) return
     const { bytes, status, headers } = response

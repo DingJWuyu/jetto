@@ -32,6 +32,27 @@ export function fileOf(task: string, url: URL) {
   return null
 }
 
+// Only Jetto can choose a folder. While the next page opens, the old document still has its old folder.
+export class PageFolder {
+  private readonly task: string
+  private base?: string
+  private opening?: { url: string; base: string }
+
+  constructor(task: string) { this.task = task }
+  open(url: URL) {
+    const file = fileOf(this.task, url)
+    this.opening = file === null ? undefined : { url: url.href.split('#')[0], base: file.slice(0, file.lastIndexOf('/') + 1) }
+  }
+  arrived(url: string) {
+    if (this.opening?.url === url.split('#')[0]) this.base = this.opening.base
+    this.opening = undefined
+  }
+  forPage(url: string) {
+    if (URL.parse(url)?.origin !== ownSite(this.task)) return
+    return this.opening?.url === url.split('#')[0] ? this.opening.base : this.base
+  }
+}
+
 const object = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object'
 const finite = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n)
 function area(a: unknown): a is Area {
