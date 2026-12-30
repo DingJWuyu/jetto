@@ -31,7 +31,8 @@ test('the main process ignores a child frame, another window, a foreign origin a
     send: (name: string, value: unknown) => sent.push([name, value]),
   }
   const link = { attach: (f: typeof hear) => { hear = f }, send: (text: string) => calls.push(text) }
-  const win = Object.assign(new EventEmitter(), { webContents: page })
+  let full = false
+  const win = Object.assign(new EventEmitter(), { webContents: page, isFullScreen: () => full })
   const frame = win as unknown as BrowserWindow
   bridge(frame, 'here', link as unknown as Link, {
     came_back: () => null, ...controls(frame, () => {}, () => ({ x: 0, y: 0 }), () => ({ width: 880, height: 510 })), clock_hours: async () => '24' as const, app_icon: () => {},
@@ -65,7 +66,11 @@ test('the main process ignores a child frame, another window, a foreign origin a
   assert.equal(await denied(own), 'no reply')
   hear('after navigation')
   assert.deepEqual(calls, ['from the page'])
-  assert.deepEqual(sent, [['engine', 'snapshot'], ['engine', 'after pushState']])
+  assert.deepEqual(sent.splice(0), [['engine', 'snapshot'], ['engine', 'after pushState']])
+  page.mainFrame.origin = origin
+  full = true
+  assert.deepEqual(call(own, 'attach'), { yes: undefined })
+  assert.deepEqual(sent, [['full_screen', true]], 'a page that comes back in full screen hears so')
 })
 
 test('only local interface files are served, with the same policy on the page and its scripts', async t => {

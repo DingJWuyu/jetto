@@ -9,7 +9,7 @@ const loaded = (t, n) => t.wait(() => {
   const pages = [...t.w.outside().matchAll(/^Interface loaded in (\d+)\.$/gm)]
   return pages.length === n && Number(pages[n - 1][1])
 }, 'the next interface')
-async function crash(t, n) {
+export async function crash(t, n) {
   // Only the renderer of this test, by its id. Page.crash can keep the process alive for a long core dump.
   const pid = await loaded(t, n)
   assert.ok(pid > 1 && pid !== t.w.pid && !t.w.engines().includes(pid))
@@ -68,6 +68,14 @@ export default [
     assert.equal(await t.run('location.href'), 'jetto://app/')
     assert.equal(t.w.started().length, 1)
   }],
+
+  ['A crash before the first page is there leads to the page all the same', async t => {
+    await loaded(t, 1)
+    await t.until('!!document.querySelector(".start textarea")', 'the new chat')
+    assert.deepEqual(t.w.outside().match(/^Page stopped\..*$/gm), ['Page stopped. Trying again after 0 ms.'])
+    assert.equal(t.w.started().length, 1)
+    assert.equal(t.w.exitCode, null)
+  }, { env: { JETTO_TEST_CRASH: '1' } }],
 
   ['A draft survives quitting as soon as the last letter is typed', async t => {
     await t.say(draft, { send: false })

@@ -30,6 +30,8 @@ export class Link {
   private controller = new AbortController()
   private ready: Promise<Pipe | undefined>
   private attached = false
+  // Nothing looks for the engine anymore, whatever the page does while the reason is on the screen.
+  over = false
   private met = false
   private backup?: BackingUp
   private show?: (state: BackingUp) => void
@@ -43,7 +45,9 @@ export class Link {
       this.show?.(state)
     }
     this.connect = signal => findEngine(data, signal, { version, again: this.met, problem, show }).catch(e => {
-      if (!signal.aborted) failed(e instanceof StartupError ? e : new StartupError("Jetto can't connect to its engine."))
+      if (signal.aborted) return undefined
+      this.over = true
+      failed(e instanceof StartupError ? e : new StartupError("Jetto can't connect to its engine."))
       return undefined
     })
     // Start beside the page. The iterator is paused just after hello, even if the snapshot came in the same read.
@@ -51,6 +55,7 @@ export class Link {
   }
 
   attach(hear: (text: string) => void, show?: (state: BackingUp) => void) {
+    if (this.over) return
     if (this.attached || this.controller.signal.aborted) {
       this.close()
       this.controller = new AbortController()

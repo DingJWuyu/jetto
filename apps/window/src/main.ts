@@ -32,6 +32,17 @@ function report(text: string) {
   } else dialog.showErrorBox('Jetto', text)
 }
 
+// The engine can still answer while this is open, so the window goes on meanwhile. On a Mac that takes a window to hang it on.
+function problem(text: string) {
+  if (position) return report(text)
+  trace(text)
+  const message = { type: 'error', title: 'Jetto', message: text } as const
+  void app.whenReady().then(() => {
+    const [win] = BrowserWindow.getAllWindows()
+    return process.platform === 'darwin' && win?.isVisible() ? dialog.showMessageBox(win, message) : dialog.showMessageBox(message)
+  })
+}
+
 let shown = false, ending = false, log: string | undefined
 function failed(text: string) {
   if (ending) return
@@ -188,7 +199,7 @@ function begin() {
     if (restore) app.once('ready', restore)
   }
   // After this nothing looks for the engine anymore, so the window ends too. A draft typed a moment ago is kept.
-  const link = new Link(data, app.getVersion(), report, error => {
+  const link = new Link(data, app.getVersion(), problem, error => {
     if (shown) session.defaultSession.flushStorageData()
     if (error instanceof FolderError) void offerFolder(data, error.message)
     else failed(error.message)

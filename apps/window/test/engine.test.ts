@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { rmSync } from 'node:fs'
+import { rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { setTimeout as wait } from 'node:timers/promises'
@@ -82,6 +82,21 @@ test('an engine that fails to start is the end of a start, but an open window tr
   pipe.socket.destroy()
   assert.equal(starts, 3)
   assert.deepEqual(problems, [])
+})
+
+test('after the last word another page does not look for the engine again', { timeout: 5000 }, async t => {
+  const { data } = await listen(t, () => assert.fail('This data is not for this version.'))
+  writeFileSync(join(data, 'format.json'), '{"format":3}')
+  const said: string[] = []
+  const link = new Link(data, '0.2.0', assert.fail, e => said.push(e.message))
+  link.attach(assert.fail)
+  while (!said.length) await wait(5, undefined, { signal: t.signal })
+  assert.ok(link.over)
+  link.close()
+  link.attach(assert.fail)
+  await wait(100)
+  assert.equal(said.length, 1)
+  link.close()
 })
 
 test('hello uses version two and reads the secret again for each connection', { timeout: 5000 }, async t => {

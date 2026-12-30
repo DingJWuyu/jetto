@@ -1,4 +1,5 @@
 import { app, dialog, nativeTheme, type BrowserWindow } from 'electron'
+import { setTimeout as wait } from 'node:timers/promises'
 import { at } from '../../../ui/src/bridge.ts'
 import { Crashes, stopped } from './crash.ts'
 import type { Link } from './link.ts'
@@ -32,8 +33,9 @@ export function recover(win: BrowserWindow, link: Link, present: () => Promise<v
     try {
       await win.loadURL(stop ? stopped : at.page)
     } catch {
-      // A crash during the first load also rejects its promise. The next try belongs to render-process-gone.
-      if (current !== attempt || page.isDestroyed() || page.isCrashed()) return
+      // A crash during the load rejects this first. The event that says so comes just after, and has the next try.
+      await wait(1000)
+      if (current !== attempt || page.isDestroyed()) return
       if (stop) return ask()
       return failed("Jetto can't open its page.")
     }
@@ -44,11 +46,13 @@ export function recover(win: BrowserWindow, link: Link, present: () => Promise<v
 
   page.on('render-process-gone', () => {
     ++attempt
+    // The last word is on the screen, and the window ends with it.
+    if (link.over) return
     link.close()
-    const wait = crashes.next(performance.now())
+    const pause = crashes.next(performance.now())
     if (plain) { void ask(); return }
-    trace(wait === undefined ? 'Page stopped.' : `Page stopped. Trying again after ${wait} ms.`)
-    setTimeout(() => void load(wait === undefined), wait ?? 0)
+    trace(pause === undefined ? 'Page stopped.' : `Page stopped. Trying again after ${pause} ms.`)
+    setTimeout(() => void load(pause === undefined), pause ?? 0)
   })
   page.on('will-navigate', event => {
     event.preventDefault()
@@ -57,5 +61,6 @@ export function recover(win: BrowserWindow, link: Link, present: () => Promise<v
     else if (event.url === at.page + 'close') win.close()
     else if (event.url === at.page + 'quit') app.quit()
   })
+  if (drive && process.env.JETTO_TEST_CRASH === '1') page.once('did-navigate', () => process.kill(page.getOSProcessId(), 'SIGKILL'))
   return { start: () => load(false), came_back: () => crashes.cameBack() }
 }
