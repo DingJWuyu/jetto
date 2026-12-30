@@ -21,7 +21,10 @@ async function busy(t) {
   await open(t, 'hangs.html')
   await t.run(() => {
     addEventListener('message', e => {
-      if (e.source === document.querySelector('.fp .see-f')?.contentWindow && e.data === 'starting the loop') window.loop = performance.now()
+      const frame = document.querySelector('.fp .see-f')
+      if (e.source !== frame?.contentWindow || !frame.src.startsWith('run://localhost/page/')) return
+      if (e.data === 'starting the loop') window.loop = performance.now()
+      if (e.data === 'The next script ran') window.again = true
     })
   })
   await t.click('.see-l .b', 'Run scripts')
@@ -41,9 +44,13 @@ async function busy(t) {
   assert.ok(await t.run('!document.querySelector(".fp .see-f")'))
   fact(`The busy page closed after ${Math.round((performance.now() - from) / 1000)} seconds.`)
   await open(t, 'again.html')
+  const next = performance.now()
   await t.click('.see-l .b', 'Run scripts')
+  // The old frame can still be detaching. Ask the new script itself, without attaching a debugger to either one.
+  await t.until('window.again', 'the script in the next page')
   await there(t)
-  assert.equal(await t.main.frame('run://localhost/page/', 'document.body.innerText.trim()'), 'The next script ran')
+  await drawn(t, '.fp .see-f', [BARS[0]], 'the colour set by the next script', 0.5)
+  fact(`The next script ran and painted in ${Math.round(performance.now() - next)} ms.`)
 }
 
 /// Everything a page can do to reach out. `at`: where it would go, which is counted there.
@@ -123,7 +130,7 @@ export default [
       await chat(t, {
         'plain.html': reaches(`http://127.0.0.1:${http.port}`, 'One'), 'safe.html': reaches(`https://127.0.0.1:${https.port}`, 'Two'), 'leaves.html': `<!doctype html><meta http-equiv=refresh content="0;url=https://127.0.0.1:${https.port}/gone"><p>Bye`,
         'hangs.html': `<!doctype html><p>Hangs</p><script>parent.postMessage('starting the loop', '*'); setTimeout(() => { for (;;); }, 50)</script>`,
-        'again.html': `<!doctype html><p>Waiting</p><script>document.querySelector('p').textContent = 'The next script ran'</script>`,
+        'again.html': `<!doctype html><p>Waiting</p><script>document.body.style.background = '#1c6b78'; document.querySelector('p').textContent = 'The next script ran'; parent.postMessage(document.body.innerText.trim(), '*')</script>`,
         'goes.html': `<!doctype html><p>Goes</p><script>setTimeout(() => { location = 'https://127.0.0.1:${https.port}/go' }, 200)</script>`, 'Tides.pdf': makePdf(3),
       })
       // Attach DevTools to subframes only after the busy page is gone. A debugger can keep a renderer alive.
