@@ -121,38 +121,28 @@ jobs:
       - id: finish
         run: echo "passed=yes" >> "$GITHUB_OUTPUT"
 
-  # Take the first kind that answers. Windows and Linux start independently.
-  free:
-    uses: ./.github/workflows/mac-free.yml
-  which:
-    permissions:
-      contents: read
-      actions: read
-    uses: ./.github/workflows/mac-runner.yml
-    with:
-      patience: '0'
-
-  # Even the chosen queue can run out. Only a job that never started gets a second try.
+  # An unassigned probe can fail the whole run even when the chosen Mac passes.
+  # Give the checks themselves the first slot. The second pool has a different architecture and cache.
   mac:
-    needs: which
-    name: Mac (${{ needs.which.outputs.label }})
-    runs-on: ${{ needs.which.outputs.label }}
+    name: Mac (macos-15-intel)
+    runs-on: macos-15-intel
     timeout-minutes: 45
     continue-on-error: true
     outputs:
       started: ${{ steps.machine.outputs.started }}
       passed: ${{ steps.finish.outputs.passed }}
     env:
-      SYSTEM: ${{ needs.which.outputs.label }}
+      SYSTEM: macos-15-intel
     steps: *checks
 
   retry:
-    needs: [which, mac]
+    needs: mac
     if: ${{ !cancelled() && !needs.mac.outputs.started }}
-    runs-on: &other ${{ needs.which.outputs.label == 'macos-15' && 'macos-26' || 'macos-15' }}
+    name: Retry unassigned job (macos-26)
+    runs-on: macos-26
     timeout-minutes: 45
     env:
-      SYSTEM: *other
+      SYSTEM: macos-26
     steps: *checks
 
   # A build, test or artifact failure on the first Mac must still fail the run.
