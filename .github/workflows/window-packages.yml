@@ -239,7 +239,7 @@ jobs:
           stat -c '%n %U:%G %a' /opt
           sudo chmod 755 /opt
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends ./downloads/*.deb openbox xvfb xauth fuse3 desktop-file-utils python3-gi libglib2.0-bin
+          sudo apt-get install -y --no-install-recommends ./downloads/*.deb openbox xvfb xauth xdotool fuse3 desktop-file-utils python3-gi libglib2.0-bin
           test "$(stat -c '%u:%g:%a' /opt/jetto/chrome-sandbox)" = 0:0:4755
           node packaging/speech.mjs check /opt/jetto/jetto-dictation
           xvfb-run -a dbus-run-session -- node packaging/linux/test-installed.mjs

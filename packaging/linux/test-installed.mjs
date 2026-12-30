@@ -1,6 +1,6 @@
 // Run the ordinary .deb on the host while Ubuntu still restricts user namespaces.
 import assert from 'node:assert/strict'
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { setTimeout as wait } from 'node:timers/promises'
 import { normalWindow } from '../test-installed.mjs'
@@ -12,6 +12,12 @@ async function until(ready, what) {
 }
 
 function sandbox(window) {
+  // Chromium can have a renderer and local storage before the window handles a signal to quit.
+  const visible = spawnSync('xdotool', ['search', '--onlyvisible', '--all', '--pid', String(window), '--name', 'Jetto$'])
+  if (visible.error) throw visible.error
+  if (visible.status === 1) return false
+  assert.equal(visible.status, 0, visible.stderr.toString())
+
   // A renderer is usually a child of the zygote, not of the main process.
   const rows = execFileSync('ps', ['-e', '-o', 'pid=,ppid='], { encoding: 'utf8' })
   const family = rows.trim().split('\n').map(line => line.trim().split(/\s+/).map(Number))
@@ -36,5 +42,5 @@ function sandbox(window) {
   return pages > 0
 }
 
-await normalWindow(process.argv[2] ?? '/opt/jetto', until, pid => until(() => sandbox(pid), 'a sandboxed renderer'))
+await normalWindow(process.argv[2] ?? '/opt/jetto', until, pid => until(() => sandbox(pid), 'a visible window with a sandboxed renderer'))
 console.log('The .deb opened with Seccomp: 2, no --no-sandbox, no Node script and no debugging port.')
