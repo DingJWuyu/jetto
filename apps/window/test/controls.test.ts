@@ -12,7 +12,7 @@ test('only a whole colour and a size the interface can ask for reach the title b
     setBackgroundColor: (s: string) => { back = s },
     isFullScreen: () => full,
     on: (event: string, f: () => void) => { if (event === 'leave-full-screen') redraw = f },
-  } as unknown as BrowserWindow, () => {})
+  } as unknown as BrowserWindow, () => {}, () => ({ x: 0, y: 0 }))
   const bar = { height: 40, theme: 'system', back: '#212121', sign: '#F3F3F3' }
   for (const value of [null, {}, { ...bar, theme: 'unknown' }, { ...bar, height: NaN }, { ...bar, height: 2000 }, { ...bar, back: '#fff' }, { ...bar, sign: 'black' }]) {
     assert.throws(() => title_bar(value))
@@ -34,4 +34,24 @@ test('only a whole colour and a size the interface can ask for reach the title b
   full = false
   redraw()
   if (process.platform !== 'linux') assert.equal(height, 78)
+})
+
+test('the window follows the pointer from where it took the name, and keeps its size', () => {
+  let at = { x: 300, y: 120 }, bounds = { x: 100, y: 100, width: 880, height: 510 }, large = false
+  const { window } = controls({
+    webContents: {}, on: () => {}, isFullScreen: () => false, isMaximized: () => large, getBounds: () => bounds,
+    // As on a fractional scale: each answer is a little larger than what was asked for.
+    setBounds: (b: typeof bounds) => { bounds = { ...b, width: b.width + 1 } },
+  } as unknown as BrowserWindow, () => {}, () => at)
+  for (const first of [undefined, 1]) assert.throws(() => window({ do: 'drag', first }))
+  window({ do: 'drag', first: false })
+  assert.equal(bounds.x, 100, 'nothing is held yet')
+  window({ do: 'drag', first: true })
+  for (const x of [310, 330, 350]) { at = { x, y: 140 }; window({ do: 'drag', first: false }) }
+  assert.deepEqual(bounds, { x: 150, y: 120, width: 881, height: 510 })
+  large = true
+  window({ do: 'drag', first: true })
+  at = { x: 0, y: 0 }
+  window({ do: 'drag', first: false })
+  assert.equal(bounds.x, 150, 'a maximised window stays')
 })

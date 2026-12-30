@@ -12,18 +12,31 @@ async function ready(t) {
   await t.until('!!document.querySelector(".start textarea")', 'the new chat')
 }
 
-// Locate a genuinely free part of whatever title the page has now.
+// Locate a genuinely free part of whatever title the page has now, with room to the right. On Windows Chromium starts a drag at
+// the first move over the title, and a step of a test could already land on the button beside it.
 async function point(t) {
   const [left, top] = await area(t)
   const spot = await t.run(() => {
     const title = document.querySelector('.title'), box = title.getBoundingClientRect()
+    const y = Math.round(box.height / 2)
+    const free = x => document.elementFromPoint(x, y)?.matches('header.title, .title-l')
     for (let x = Math.round(box.right - 180); x > box.left + 100; x -= 5) {
-      const y = Math.round(box.height / 2), el = document.elementFromPoint(x, y)
-      if (el?.matches('header.title, .title-l')) return [x * devicePixelRatio, y * devicePixelRatio]
+      if (free(x) && free(x + 20)) return [x * devicePixelRatio, y * devicePixelRatio]
     }
   })
   assert.ok(spot, 'part of the title can be dragged')
   return [left + Math.round(spot[0]), top + Math.round(spot[1])]
+}
+
+// Takes the window there and drags it by hand.
+async function pull(t, x, y, what) {
+  const [left, top, w, h] = await area(t)
+  await hand(t, ['move', x, y], ['down', x, y], ...[8, 18, 38, 58, 78].map(d => ['drag', x + d, y + d / 2]), ['up', x + 78, y + 39])
+  await t.wait(async () => {
+    const [a, b] = await area(t)
+    return a > left + 48 && b > top + 20
+  }, 'the window follows ' + what)
+  assert.deepEqual((await area(t)).slice(2), [w, h])
 }
 
 // The native buttons stay where the desktop puts them. The other three are drawn by the page.
@@ -43,14 +56,9 @@ async function back(t) {
 export default [
   ['The title bar moves the window and double click restores it', async t => {
     await ready(t)
-    const [left, top, w, h] = await area(t), [x, y] = await point(t)
+    const [x, y] = await point(t)
     if (windows) assert.equal(win32(t, 'hit', x, y), 2, 'HTCAPTION')
-    await hand(t, ['move', x, y], ['down', x, y], ...[8, 18, 38, 58, 78].map(d => ['drag', x + d, y + d / 2]), ['up', x + 78, y + 39])
-    await t.wait(async () => {
-      const [a, b] = await area(t)
-      return a > left + 48 && b > top + 20
-    }, 'the window follows the pointer')
-    assert.deepEqual((await area(t)).slice(2), [w, h])
+    await pull(t, x, y, 'the pointer')
     await click(t, ...await point(t), true)
     await t.until('innerHeight > 530', 'the first double click enlarges the window')
     await click(t, ...await point(t), true)
@@ -85,6 +93,22 @@ export default [
     await click(t, left + a * k, top + b * k, true)
     await t.until('document.activeElement.matches("input.rename")', 'double click edits the name')
     assert.equal(await t.run('innerHeight'), 510)
+    await t.key('Escape')
+    await t.until('!!document.querySelector(".title h1")', 'the name again')
+    await pull(t, left + a * k, top + b * k, 'the name of the chat')
+    assert.equal(await t.run('!!document.querySelector("input.rename")'), false)
+
+    // The panel lies over the chat at this width. Its veil and its lists leave the title to the window.
+    const free = 'getComputedStyle(document.querySelector(".title")).getPropertyValue("app-region") === "drag"'
+    await t.key('p', { ctrl: true })
+    await t.until('!!document.querySelector(".panel-scrim")', 'the panel over the chat')
+    await pull(t, ...await point(t), 'the title beside an open panel')
+    await t.key('f', { ctrl: true, shift: true })
+    await t.until('!!document.querySelector(".panel [role=listbox]")', 'the search in all files')
+    assert.ok(await t.run(free), 'the title can be dragged beside the search')
+    await t.click('button', 'More for this task')
+    await t.until('!!document.querySelector(".menu")', 'the task menu')
+    assert.equal(await t.run(free), false, 'a menu gets the press')
     await t.key('Escape')
     assert.equal(await t.run('!!document.querySelector(".lights")'), mac)
   }, options],

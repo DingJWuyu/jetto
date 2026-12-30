@@ -42,6 +42,17 @@ export function open(kept: Kept | undefined, main: Monitor, all: Monitor[]) {
   }
 }
 
+// On a fractional scale Chromium answers with other numbers than it was given. Taken for a move, they would make the window
+// wander and grow with each start. It rounds on the way there and on the way back, so up to two units keep what was there.
+export function noted(kept: Kept, seen: Rectangle, scale: number): Kept {
+  const least = Number.isInteger(scale) ? 0 : 2, corner = Math.ceil(least * scale)
+  const either = (old: number, now: number, most: number) => Math.abs(now - old) <= most ? old : now
+  return {
+    ...kept, x: either(kept.x, seen.x, corner), y: either(kept.y, seen.y, corner),
+    width: either(kept.width, seen.width, least), height: either(kept.height, seen.height, least),
+  }
+}
+
 function monitor(screen: Screen, display: Display): Monitor {
   const { workArea: origin, scaleFactor: scale } = display
   const at = process.platform === 'darwin' ? { x: Math.round(origin.x * scale), y: Math.round(origin.y * scale) }
@@ -89,10 +100,10 @@ export function place(data: string, screen: Screen, wayland: boolean, test?: Poi
       const r = win.getBounds(), here = monitor(screen, screen.getDisplayMatching(r))
       if (maximised) {
         // Keep the size to restore, but move its corner if maximised on another screen.
-        kept = { ...kept, ...corner(open(kept, here, [here]), here), maximised }
+        kept = noted({ ...kept, maximised }, { ...kept, ...corner(open(kept, here, [here]), here) }, here.scale)
       } else {
         const [width, height] = win.getContentSize()
-        kept = { ...corner({ x: r.x - left, y: r.y - top }, here), width, height, maximised }
+        kept = noted({ ...kept, maximised }, { ...corner({ x: r.x - left, y: r.y - top }, here), width, height }, here.scale)
       }
     }
     moved()

@@ -125,6 +125,7 @@ The helper is the program itself, started for this one job: it does it before Ch
 No prototype: the screens stay as they are, and the current version is the reference. What a user can see change:
 
 - Windows draws the three window buttons itself. Same size, place and colours; their hover follows Windows.
+- Dragging the window by the name of a chat moves it, but only the free part of the title snaps to an edge or takes a maximised window along. Under Wayland only the free part moves it.
 - On a Mac and Linux a right click in a text box opens the same menu as on Windows, the browser tab is there, and a web page beside the chat has **Run scripts**.
 - An AppImage or the archive asks once for a permission on a Linux that blocks the sandbox.
 - The archive for Linux is called `.tar.xz`.

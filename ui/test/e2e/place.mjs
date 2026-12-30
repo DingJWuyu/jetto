@@ -7,6 +7,8 @@ import { assert, fact, str, windows } from './lib.mjs'
 const file = t => join(t.data, 'window.json')
 const placement = t => windows ? win32(t, 'placement') : area(t)
 const old = { x: 110, y: 118, width: 760, height: 510, maximised: false }
+// None of these is a whole number of units at 175 %, and it fits on the 1024 by 768 desktop of GitHub's Windows.
+const uneven = { x: 111, y: 7, width: 501, height: 403, maximised: false }
 const scaled = { x: 90, y: 60, width: 520, height: 410, maximised: false }
 const wayland = process.platform === 'linux' && !process.env.DISPLAY && !!process.env.WAYLAND_DISPLAY
 const options = { env: { JETTO_POS: undefined }, seed: t => writeFileSync(file(t), str(old)) }
@@ -45,6 +47,19 @@ export default [
         assert.deepEqual(actual, [scaled.x, scaled.y, pixels(scaled.width, l, r), pixels(scaled.height, u, b)])
       }
     }, { ...options, seed: t => writeFileSync(file(t), str(scaled)) },
+  ], [
+    'Opening again on a fractional scale moves nothing', async t => {
+      await shown(t, 1)
+      let first
+      for (let n = 2; n < 6; n++) {
+        await t.w.again({ close: true, args: ['--force-device-scale-factor=1.75'] })
+        assert.deepEqual(JSON.parse(readFileSync(file(t), 'utf8')), uneven, 'the file before start ' + n)
+        await shown(t, n)
+        first ??= await placement(t)
+        assert.deepEqual(await placement(t), first, 'the window at start ' + n)
+      }
+      fact('Four starts at 175% opened at ' + str(first) + '.')
+    }, { ...options, seed: t => writeFileSync(file(t), str(uneven)) },
   ]] : []),
 
   ['The place survives maximising and full screen', async t => {
