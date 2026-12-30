@@ -98,12 +98,12 @@ Systems: W Windows, M Mac, L Linux. Evidence says the kind that is needed; the r
 
 | | What the user has | Systems | From | Evidence needed | Shown by |
 | --- | --- | --- | --- | --- | --- |
-| B1 | Open an address of this computer or an html file of the project; go back, forward, reload, stop, zoom, light or dark, phone and tablet, find in the page, developer tools, clear cookies, open the page in the own browser | WML, new on ML | browser.rs, browser/view.rs, browser/marks.js, web.tsx | flow | |
+| B1 | Open an address of this computer or an html file of the project; go back, forward, reload, stop, zoom, light or dark, phone and tablet, find in the page, developer tools, clear cookies, open the page in the own browser | WML, new on ML | browser.rs, browser/view.rs, browser/marks.js, web.tsx | flow | WML, Window, `tab.mjs` checks navigation, reload, stop, device sizes, zoom, colours, a worker, cookies, developer tools and an outside handoff. |
 | B2 | Point at an element: picture, name, file and line go into the message | WML, new on ML | webpoint.tsx, browser/view.rs, browser/where.js | flow | |
 | B3 | The agent opens, reads, clicks, types, presses, takes a picture and reads errors, on the same page, also out of sight. **A real agent is offered the tool on each system** | WML, new on ML | browser/agent.rs, agent.js | flow | |
-| B4 | Another site opens in the user's browser: at once after a click of the user, after a question when a file of the project, the agent or the page itself wants it. Pages of other tasks never | WML, new on ML | browser/site.rs, browser/view.rs | unit, flow | |
+| B4 | Another site opens in the user's browser: at once after a click of the user, after a question when a file of the project, the agent or the page itself wants it. Pages of other tasks never | WML, new on ML | browser/site.rs, browser/view.rs | unit, flow | WML, Window, `tab.test.ts` and `tab-guard.mjs` check direct clicks, new windows, a redirect, project files, automatic navigation, other tasks and schemes. |
 | B5 | A page's wish for the camera, a download and the like waits for the user; other rights are refused | WML, new on ML | browser/ask.rs, browser/view.rs | flow | |
-| B6 | One profile for each project, apart from the interface; no saved passwords, no autofill | WML, new on ML | browser/view.rs | flow | |
+| B6 | One profile for each project, apart from the interface; no saved passwords, no autofill | WML, new on ML | browser/view.rs | flow | WML, Window, `tab-guard.mjs` reads the cookies of two project sessions and the interface at one address and clears just one project. Electron has no password manager or autofill. |
 | B7 | A picture stands in its place when something of ours lies above it, after a while out of sight and after a restart | WML, new on ML | browser.rs, web.tsx | flow | |
 | B8 | Our keys work while the page has the focus: Ctrl B, J, K, L, N, W, Tab, F6, F11 | WML, new on ML | browser/view.rs `ours` | flow | |
 | B9 | A page that crashes or never ends says so in its tab and touches nothing else | WML, new on ML | browser/view.rs | flow | |
@@ -112,7 +112,7 @@ Systems: W Windows, M Mac, L Linux. Evidence says the kind that is needed; the r
 
 | | What the user has | Systems | From | Evidence needed | Shown by |
 | --- | --- | --- | --- | --- | --- |
-| X1 | No page but ours can give a command, read a file outside its own folder, or reach Node: browser tab, frame of a PDF or web page, visual | WML | see.rs, see/page.js, see/policy.txt, build.rs | hostile flow | WML, Window, `frames.mjs` checks visuals, PDFs and a hostile web page with scripts and with or without internet. `see.test.ts` checks paths and visits. The browser tab follows in M10. |
+| X1 | No page but ours can give a command, read a file outside its own folder, or reach Node: browser tab, frame of a PDF or web page, visual | WML | see.rs, see/page.js, see/policy.txt, build.rs | hostile flow | WML, Window, `frames.mjs` checks visuals, PDFs and a hostile web page with scripts and with or without internet. `see.test.ts` checks paths and visits. WML, `tab-guard.mjs` checks the bridge, Node, private files, frames, 200 windows, 200 downloads and a response within 50 ms. |
 | X2 | A detached chat has no right that the main window lacks, and can't do what only the main window may | WML | capabilities/ | flow | |
 
 ## Updates and packages

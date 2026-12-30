@@ -58,7 +58,7 @@ function expose() {
     if (['http:', 'https:', 'mailto:'].includes(link.protocol)) link.click()
   })
   const bridge: Bridge = {
-    can: { browser: false, scripts: process.sandboxed },
+    can: { browser: process.sandboxed, scripts: process.sandboxed },
     async call<K extends keyof Calls>(name: K, ...args: Calls[K]['args'] extends void ? [] : [Calls[K]['args']]) {
       if (!isCall(name)) throw unavailable
       const answer: Answer<Calls[K]['gives']> = await ipcRenderer.invoke('call', name, ...args)

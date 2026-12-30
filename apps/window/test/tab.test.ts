@@ -1,0 +1,167 @@
+import assert from 'node:assert/strict'
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, truncateSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { test, type TestContext } from 'node:test'
+import type { Push } from '../../../ui/src/protocol.ts'
+import { unavailable } from '../src/contract.ts'
+import { Folders } from '../src/folders.ts'
+import { known, lineOf, site } from '../src/site.ts'
+import { address, fileOf, local, mayGo, PageUses, request } from '../src/tab/rules.ts'
+
+test('only the last page use can start cleanup, including after reconnecting', () => {
+  for (const [first, last] of [['old', 'new'], ['new', 'old']]) {
+    const uses = new PageUses()
+    assert.ok(!uses.finish('did-not-start'))
+    assert.ok(uses.begin('old'))
+    const since = uses.since
+    assert.ok(!uses.begin('new'))
+    assert.equal(uses.since, since)
+    assert.ok(!uses.finish(first))
+    assert.ok(!uses.finish(first))
+    assert.ok(!uses.finish('did-not-start'))
+    assert.ok(uses.active)
+    assert.ok(uses.finish(last))
+    assert.ok(!uses.active)
+    assert.ok(!uses.finish(last))
+  }
+  const next = new PageUses()
+  assert.ok(next.begin('reconnected'))
+  assert.ok(!next.finish('old'))
+  assert.ok(next.active)
+  assert.ok(next.finish('reconnected'))
+})
+
+test('page use markers are private and each task has the profile the engine gave it', () => {
+  const folders = new Folders('data')
+  const task = 'T1', project = 'P1', call = (what: unknown, id = task, profile = project) =>
+    request(folders, { task: id, project: profile, what })
+  const refused = (f: () => unknown) => assert.throws(f, e => e === unavailable)
+  refused(() => call({ do: 'now' }))
+  folders.learn({ t: 'changes', changes: [{ is: 'task', task: { id: task, project } }, { is: 'task', task: { id: 'T2', project: '' } }] } as Push)
+  for (const action of ['use', 'rest', 'tame', 'errors', 'shot', 'toString']) refused(() => call({ do: action, id: 'test' }))
+  for (const args of [null, {}, { do: 'open', url: 1 }, { do: 'open', path: 'a', scroll: [1, 'x'] },
+    { do: 'place', at: { x: 1, y: 2, width: Infinity, height: 3 } }, { do: 'zoom', to: NaN }, { do: 'reload', fresh: 0 }]) {
+    refused(() => call(args))
+  }
+  const what = { do: 'now' }
+  assert.deepEqual(call(what), { task, project, what })
+  assert.equal(call(what, 'T2', 'T2').project, 'T2')
+  refused(() => call(what, task, 'P2'))
+  refused(() => call(what, '../', project))
+  refused(() => call(what, task, '../'))
+  folders.learn({ t: 'changes', changes: [{ is: 'task_gone', id: task }] })
+  refused(() => call(what))
+})
+
+test('only this computer is local', () => {
+  for (const yes of ['http://localhost:5173/a', 'https://localhost', 'http://127.0.0.1:8000', 'http://127.1/',
+    'http://2130706433/', 'http://127.0.0.9/', 'http://[::1]:3000/', 'http://shop.localhost:5173/', 'http://LOCALHOST/']) {
+    assert.ok(local(new URL(yes)), yes)
+  }
+  for (const no of ['http://example.com/', 'http://localhost.example.com/', 'http://notlocalhost/', 'http://localhost@example.com/',
+    'http://example.com#localhost', 'http://me:pw@localhost/', 'http://127.0.0.1.nip.io/', 'http://192.168.1.5/', 'http://0.0.0.0/',
+    'http://[::ffff:8.8.8.8]/', 'file:///C:/Windows/win.ini', 'file://localhost/C:/a', 'file://server/share', 'javascript:alert(1)',
+    'data:text/html,hi', 'edge://settings', 'tauri://localhost', 'ftp://localhost/', 'about:blank']) {
+    assert.equal(local(new URL(no)), false, no)
+  }
+  assert.ok(mayGo('T1', new URL('about:blank')))
+  for (const no of ['http://t2.files.localhost/', 'http://t1.files.localhost:80@other.test/', 'https://t1.files.localhost/',
+    'http://t1.files.localhost:8888/', 'http://t1.files.localhost./', 'jetto://app/', 'file:///x']) {
+    assert.equal(mayGo('T1', new URL(no)), false, no)
+  }
+})
+
+test('the address of a file keeps punctuation and belongs to only this task', () => {
+  const url = address('01ABC', 'a b/ü.html')
+  assert.equal(url.href, 'http://01abc.files.localhost/a%20b/%C3%BC.html')
+  assert.ok(local(url) && mayGo('01ABC', url) && !mayGo('01ABD', url))
+  assert.equal(fileOf('01ABC', url), 'a b/ü.html')
+  assert.equal(fileOf('01ABD', url), null)
+  assert.equal(fileOf('01ABC', new URL('http://01abc.files.localhost/a%2Fb')), null)
+  assert.ok(!address('T', '../../x').pathname.includes('..'))
+  assert.equal(address('T', 'a b\\page#2.html').pathname, '/a%20b/page%232.html')
+})
+
+function fixture(t: TestContext) {
+  const top = mkdtempSync(join(realpathSync.native(tmpdir()), 'jetto-tab-'))
+  t.after(() => rmSync(top, { recursive: true, force: true }))
+  function put(name: string, text = 'secret') {
+    const path = join(top, name)
+    mkdirSync(dirname(path), { recursive: true })
+    writeFileSync(path, text)
+    return path
+  }
+  put('index.html', '<h1 id="top">Hi</h1>\n<p>One\n<p class="x">Two words')
+  put('a b/index.html', 'deep')
+  put('a b/app.js', '1')
+  put('film.mp4', '0123456789')
+  const get = (path: string, range: string | null = null, base = '') => site(top, base, path, range, false)
+  return { top, put, get }
+}
+
+test('a very large file only comes in parts', async t => {
+  const { put, get } = fixture(t), whole = 64 << 20
+  truncateSync(put('large.wasm'), whole + 1)
+  truncateSync(put('fits.wasm'), whole)
+  for (const range of [null, 'bytes=-5', 'bytes=99999999999-', 'lines=1-2']) assert.equal((await get('/large.wasm', range)).status, 413)
+  const piece = await get('/large.wasm', 'bytes=0-')
+  assert.equal(piece.status, 206)
+  assert.ok(Buffer.isBuffer(piece.bytes) && piece.bytes.length === 4 << 20)
+  const fits = await get('/fits.wasm')
+  assert.equal(fits.status, 200)
+  assert.ok(Buffer.isBuffer(fits.bytes) && fits.bytes.length === whole)
+})
+
+test('a tab serves the project and keeps its secrets private', async t => {
+  const { get, put } = fixture(t)
+  for (const name of ['.env', '.git/config', 'server.pem', 'notes.md', 'main.py', 'a b/.git/config']) put(name)
+  put('a b/page#2.html', 'right page')
+  assert.match((await get('/')).headers.get('Content-Type')!, /text\/html/)
+  assert.equal((await get('/a%20b/')).bytes.toString(), 'deep')
+  assert.equal((await get(address('task', 'a b/page#2.html').pathname)).bytes.toString(), 'right page')
+  assert.match((await get('/a%20b/app.js')).headers.get('Content-Type')!, /javascript/)
+  for (const path of ['/.env', '/%2eenv', '/.ENV', '/a%20b/..%2f.env', '/../x', '/a%20b/%2e%2e/index.html', '/.git/config',
+    '/GIT~1/config', '/server.pem', '/notes.md', '/main.py', '/a%20b/.git/', '/SERVER.PEM', '/.env::$DATA', '/index.html:x',
+    '/C:/Windows/win.ini', '//server/share', '/nothing', '/%ff']) assert.equal((await get(path)).status, 404, path)
+})
+
+test('the preview keeps sign-in JSON private', async t => {
+  const { top, get, put } = fixture(t)
+  for (const name of ['credentials.json', 'auth.json', 'a b/CrEdEnTiAlS.JsOn', 'a b/AUTH.JSON', 'data.json']) put(name, '{}')
+  for (const name of ['/credentials.json', '/auth.json', '/a%20b/CrEdEnTiAlS.JsOn', '/a%20b/%41UTH.JSON']) {
+    for (const range of [null, 'bytes=0-0']) assert.equal((await get(name, range)).status, 404)
+  }
+  assert.equal(await known(top, '/auth.json'), undefined)
+  assert.equal((await get('/data.json')).bytes.toString(), '{}')
+})
+
+test('a page in a folder only gets that folder', async t => {
+  const { get } = fixture(t)
+  for (const yes of ['/a%20b/app.js', '/a%20b/']) assert.equal((await get(yes, null, 'a b')).status, 200)
+  for (const no of ['/index.html', '/film.mp4', '/']) assert.equal((await get(no, null, 'a b')).status, 404)
+  assert.equal((await get('/index.html', null, 'gone')).status, 404)
+})
+
+test('a film comes in pieces even when the end of the range is open', async t => {
+  const { get, put } = fixture(t)
+  const part = await get('/film.mp4', 'bytes=2-4')
+  assert.equal(part.status, 206)
+  assert.equal(part.bytes.toString(), '234')
+  assert.equal(part.headers.get('Content-Range'), 'bytes 2-4/10')
+  assert.equal((await get('/film.mp4', 'bytes=200-')).status, 200)
+  truncateSync(put('long.mp4'), 100 << 20)
+  assert.equal((await get('/long.mp4', 'bytes=0-')).headers.get('Content-Range'), 'bytes 0-4194303/104857600')
+})
+
+test('what a page says about its files is checked', async t => {
+  const { top, put } = fixture(t)
+  assert.equal(await known(top, join(top, 'a b/app.js')), 'a b/app.js')
+  assert.equal(await known(top, '/a b/app.js?t=12'), 'a b/app.js')
+  put('a b/page#2.html')
+  assert.equal(await known(top, '/a b/page#2.html', true), 'a b/page#2.html')
+  for (const name of ['/.env', '../x', 'C:/Windows/win.ini', '//server/share/a.js', 'a b', '']) assert.equal(await known(top, name), undefined)
+  assert.equal(await lineOf(top, 'index.html', '<p class="x">', ''), 3)
+  assert.equal(await lineOf(top, 'index.html', '<p', 'Two words'), 3)
+  assert.equal(await lineOf(top, 'index.html', '<p', 'o'), undefined)
+})

@@ -114,6 +114,10 @@ function electron(b: Bridge): Link {
       play: (task, path) => at.files + 'play/' + [task, ...path.split('/')].map(encodeURIComponent).join('/'),
       frame: at.files + 'pdf/frame.html', alone: b.can.scripts, streams: true,
     },
+    ...(b.can.browser && {
+      browser: (task, project, what) => b.call('browser', { task, project, what }),
+      onBrowser: f => b.on('browser', f),
+    } satisfies Pick<Link, 'browser' | 'onBrowser'>),
     window: {
       minimise: () => action({ do: 'minimise' }), maximise: () => action({ do: 'maximise' }), close: () => action({ do: 'close' }),
       fullScreen: () => action({ do: 'full_screen' }), zoom: to => action({ do: 'zoom', to }), drag: unavailable,

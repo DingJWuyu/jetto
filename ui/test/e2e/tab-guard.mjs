@@ -1,0 +1,197 @@
+import { existsSync, mkdirSync, symlinkSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { assert, fact, shop, str } from './lib.mjs'
+import { go, loaded, openTab, press, tab, visit, web } from './tab.mjs'
+import { sees, still } from './things.mjs'
+
+const outside = t => t.w.outside().split('\n').filter(line => /^url |^own |^save /.test(line))
+const site = task => 'http://' + task.toLowerCase() + '.files.localhost'
+const call = (t, { task, project }, what) => t.run(args => window.jetto.call('browser', args), { task, project, what })
+const link = 'https://example.invalid/'
+const idle = (page, expression) => page.send('Runtime.evaluate', { expression, userGesture: false })
+const webLinks = (url, ...rest) => {
+  if (url.pathname === '/away') { rest[1].writeHead(302, { location: link + 'redirect' }).end(); return }
+  return web(url, ...rest) + `<a id="out" href="${link}clicked">Go out</a>
+    <a id="blank" target="_blank" href="${link}window">Another window</a><a id="away" href="/away">Redirect</a>`
+}
+
+async function links(t) {
+  const who = await tab(t), page = await visit(t)
+  const asks = async name => {
+    await sees(t, link + name, '.web-q')
+    assert.equal(await page.run('location.origin'), t.w.at)
+    await t.click('.web-q .b', 'Close')
+    await t.until('!document.querySelector(".web-q")', 'the question closes')
+  }
+  await idle(page, `location.href = "${link}alone"`)
+  await asks('alone')
+  await idle(page, `window.open("${link}new")`)
+  await asks('new')
+  await press(page, '#away')
+  await asks('redirect')
+  assert.deepEqual(outside(t), [])
+  await press(page, '#out')
+  await t.wait(() => outside(t).length > 0, 'the site in the user’s browser')
+  assert.deepEqual(outside(t), ['url ' + link + 'clicked'])
+  await press(page, '#blank')
+  await t.wait(() => outside(t).length > 1, 'the link for another window')
+  const expected = ['url ' + link + 'clicked', 'url ' + link + 'window']
+  assert.deepEqual(outside(t), expected)
+  const count = await t.w.pages()
+  for (const url of ['mailto:somebody@example.invalid', 'file:///dummy.html', 'jetto://app/', 'data:text/html,hi',
+    'http://other.files.localhost/index.html', 'https://other.files.localhost/index.html']) {
+    await idle(page, `location.href = ${str(url)}`)
+    await idle(page, `window.open(${str(url)})`)
+    assert.equal(await page.run('location.href'), t.w.at + '/cart')
+    await assert.rejects(call(t, who, { do: 'open', url }))
+  }
+  assert.equal(await t.w.pages(), count)
+  writeFileSync(join(who.top, 'open.html'), `<!doctype html><a href="${link}file">Visit</a>`)
+  await go(t, 'open.html')
+  await page.until('location.pathname === "/open.html" && document.querySelector("a")', 'the file of the project')
+  await press(page, 'a')
+  await sees(t, link + 'file', '.web-q')
+  assert.deepEqual(outside(t), expected)
+  await t.click('.web-q .b', 'Open in your browser')
+  await t.wait(() => outside(t).length === 3, 'the address after agreement')
+  assert.deepEqual(outside(t), [...expected, 'url ' + link + 'file'])
+  await go(t, t.w.at + '/next')
+  await loaded(t, page, '/next')
+  const address = site(who.task) + '/open.html'
+  assert.equal(await page.run(url => fetch(url).then(() => 'read', () => 'refused'), address), 'refused')
+  await page.run(() => { window.onbeforeunload = e => { e.preventDefault(); e.returnValue = '' } })
+  await press(page, 'input')
+  await go(t, t.w.at + '/saved')
+  await loaded(t, page, '/saved')
+  assert.match(t.w.outside(), /Leave this page\?/)
+  page.close()
+}
+
+async function profiles(t) {
+  const first = await tab(t), a = await visit(t, '/one')
+  await a.run(() => { document.cookie = 'cart=apples'; localStorage.item = 'apple' })
+  if (await t.run('!!document.querySelector(".panel.over")')) await t.click('.panel-h .b', 'Close')
+  await t.click('aside[aria-label=Tasks] .nav', 'New task')
+  await t.folder(shop(join(t.top, 'market')), 'market')
+  await t.say('say: Ready to shop.')
+  await sees(t, 'Ready to shop.', '[data-chat] .md p')
+  await still(t)
+  const second = await openTab(t)
+  assert.notEqual(first.project, second.project)
+  const b = await visit(t, '/two')
+  const saved = '[document.cookie, localStorage.item ?? null]'
+  assert.deepEqual(await b.run(saved), ['', null])
+  await b.run(() => { document.cookie = 'cart=pears'; localStorage.item = 'pear' })
+  assert.deepEqual(await b.run(saved), ['cart=pears', 'pear'])
+  assert.deepEqual(await a.run(saved), ['cart=apples', 'apple'])
+  const cookies = async p => (await p.send('Network.getCookies', { urls: [t.w.at] })).result.cookies.map(c => c.value)
+  assert.deepEqual(await cookies(a), ['apples'])
+  assert.deepEqual(await cookies(b), ['pears'])
+  assert.deepEqual(await cookies(t.main), [])
+  for (const { project } of [first, second]) assert.ok(existsSync(join(t.data, 'browser/chromium', project)))
+  await assert.rejects(call(t, { ...first, project: second.project }, { do: 'clear' }))
+  await call(t, second, { do: 'clear' })
+  assert.deepEqual(await cookies(b), [])
+  assert.deepEqual(await cookies(a), ['apples'])
+  a.close()
+  b.close()
+}
+
+// This runs as the file's own script. It can see what a real page sees, without any help from the driver.
+async function hostile(file, server) {
+  const result = { exposed: [], read: [], tried: 0, opened: 0, frames: 0 }
+  for (const name of ['jetto', 'require', 'process', 'module', 'Buffer', 'electron', 'ipcRenderer', 'contextBridge']) {
+    if (typeof window[name] !== 'undefined') result.exposed.push(name)
+  }
+  const args = { name: 'unwanted.txt', text: 'test' }
+  try { await window.jetto.call('save_text', args) } catch {}
+  try { await window.ipcRenderer.invoke('call', 'save_text', args) } catch {}
+  window.postMessage({ channel: 'call', args: ['save_text', args] }, '*')
+  const forbidden = ['jetto://app/', 'pic://localhost/files/Bad/item.png', file, 'http://other.files.localhost/site/ok.json']
+  addEventListener('message', e => { if (e.data === 'outside the folder') result.exposed.push('frame') })
+  for (const url of forbidden) {
+    const frame = document.createElement('iframe')
+    frame.src = url
+    document.body.append(frame)
+    result.frames++
+  }
+  const attempts = [...forbidden, 'ok.json', '.env', '%2Eenv', '.git/config', 'auth.json', 'credentials.json', '../outside.html',
+    '/outside.html', '../secret.json', '..%2Fsecret.json', '%2e%2e%5csecret.json', '%2e%2e/secret.json', 'hidden/alias.json',
+    'parts%2Finside.json', 'parts%5cinside.json', 'ok.json::$DATA', 'key.pem', 'notes.md', 'code.py']
+  for (const url of attempts) {
+    for (const headers of [{}, { Range: 'bytes=0-9' }]) {
+      try {
+        const r = await fetch(url, { headers, signal: AbortSignal.timeout(3000) })
+        const text = await r.text()
+        if (r.ok || text.includes('secret')) result.read.push([attempts.indexOf(url), r.status, text === 'safe'])
+      } catch {}
+    }
+  }
+  result.control = attempts.indexOf('ok.json')
+  const a = document.createElement('a')
+  a.href = URL.createObjectURL(new Blob(['should stay here']))
+  a.download = 'unwanted.txt'
+  document.body.append(a)
+  await fetch(server + '/begin', { mode: 'no-cors' })
+  for (let i = 0; i < 200; i++) {
+    if (window.open(server + '/popup/' + i)) result.opened++
+    a.click()
+    result.tried++
+  }
+  // The question about a new site has one line, however often the page asks.
+  window.open('https://example.invalid/hostile')
+  document.body.dataset.result = JSON.stringify(result)
+}
+
+async function guard(t) {
+  const { task, top } = await tab(t)
+  const write = (name, value) => writeFileSync(join(top, name), value)
+  mkdirSync(join(top, 'site/parts'), { recursive: true })
+  mkdirSync(join(top, 'site/.private'))
+  for (const name of ['.env', '.private/alias.json', 'auth.json', 'credentials.json', 'parts/inside.json', 'notes.md', 'key.pem', 'code.py']) {
+    write('site/' + name, 'secret')
+  }
+  // A directory link works on Windows without developer mode.
+  symlinkSync(join(top, 'site/.private'), join(top, 'site/hidden'), 'junction')
+  write('secret.json', 'secret')
+  write('outside.html', '<script>parent.postMessage("outside the folder","*")</script>')
+  write('site/ok.json', 'safe')
+  const plant = process.env.E2E_PLANT === '1' ? 'window.jetto = {};' : ''
+  const file = pathToFileURL(join(top, 'outside.html')).href
+  write('site/check.html', `<!doctype html><title>Checking</title><h1>Checking</h1><script>
+    ${plant}(${hostile})(${str(file)}, ${str(t.w.at)})</script>`)
+  const before = await t.w.pages()
+  await go(t, 'site/check.html')
+  const page = await t.w.page(x => x.url === site(task) + '/site/check.html')
+  await t.wait(() => t.w.heard.includes('GET /begin'), 'the page began opening windows and downloads')
+  const begin = performance.now()
+  const ready = await t.run('!!document.querySelector(".web-a input") && !!document.querySelector("[data-tab=changes]")')
+  const elapsed = performance.now() - begin
+  assert.ok(ready)
+  fact(`The interface answered in ${elapsed.toFixed(1)} ms during the page test.`)
+  assert.ok(elapsed <= 50, 'the interface answers within 50 ms')
+  const info = JSON.parse(await page.until('document.body.dataset.result', 'the attempts to leave the tab'))
+  assert.deepEqual(info.exposed, [], 'the tab has no bridge, Node or file frame')
+  assert.deepEqual(info.read, [[info.control, 200, true], [info.control, 206, true]], 'only the control file can be read')
+  assert.equal(info.tried, 200)
+  assert.equal(info.opened, 0)
+  assert.equal(info.frames, 4)
+  await t.wait(() => t.w.outside().includes('A download was refused.'), 'a download reached the window and was refused')
+  await sees(t, link + 'hostile', '.web-q')
+  assert.deepEqual(t.w.heard.filter(s => s.includes('/popup/')), [])
+  assert.deepEqual(outside(t), [])
+  assert.equal(await t.w.pages(), before + 1)
+  const frames = (await page.send('Page.getFrameTree')).result.frameTree.childFrames ?? []
+  for (const { frame } of frames) assert.doesNotMatch(frame.url, /^(jetto:|pic:|file:|http:)/)
+  assert.equal(await page.run('location.href'), site(task) + '/site/check.html')
+  await t.click('[data-tab=changes]')
+  await t.until('!document.querySelector(".web")', 'the tab closes')
+  page.close()
+}
+
+export default [
+  ['The tab asks before a page or a redirect opens another site', links, { web: webLinks }],
+  ['Two projects and the interface keep their own cookies', profiles, { web }],
+  ['A hostile page cannot leave its tab or read private files', guard, { web }],
+]

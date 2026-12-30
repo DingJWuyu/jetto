@@ -1,0 +1,97 @@
+// A task has one page. It has no preload and shares neither its session nor its renderer with the interface.
+import { type BrowserWindow, WebContentsView } from 'electron'
+import type { Do } from '../../../../ui/src/webpage.ts'
+import { tell } from '../bridge.ts'
+import { Refusal, unavailable } from '../contract.ts'
+import type { Folders } from '../folders.ts'
+import { outside } from '../outside.ts'
+import { display, picture } from './display.ts'
+import { navigation } from './navigation.ts'
+import { profile, ProjectFiles } from './project.ts'
+import { address, mayGo, PageUses, request } from './rules.ts'
+import { type Send, state } from './state.ts'
+
+const tabs = new Map<string, ReturnType<typeof make>>()
+
+function make(win: BrowserWindow, folders: Folders, offscreen: boolean, task: string, project: string) {
+  const owner = win.webContents, { seen } = outside(folders.data, offscreen)
+  const view = new WebContentsView({ webPreferences: {
+    session: profile(folders.data, project), sandbox: true, contextIsolation: true, nodeIntegration: false,
+    safeDialogs: true, backgroundThrottling: false, disableHtmlFullscreenWindowResize: true, plugins: true,
+    devTools: true, spellcheck: false, navigateOnDragDrop: false,
+  } })
+  const page = view.webContents, uses = new PageUses()
+  const send: Send = what => {
+    if (!owner.isDestroyed() && !owner.isCrashed()) tell(owner, 'browser', { task, ...what })
+  }
+  const place = display(win, view)
+  const files = new ProjectFiles(folders, task, page)
+  const current = state(page, task, files, send)
+  navigation({ win, page, task, uses, seen, ask: current.leave, visible: place.visible })
+
+  function close() {
+    if (!win.isDestroyed()) win.off('closed', close)
+    tabs.delete(task)
+    place.close()
+    if (!page.isDestroyed()) page.close({ waitForBeforeUnload: false })
+    send({ is: 'rests' })
+  }
+  win.once('closed', close)
+  const ready = files.start().catch(() => {
+    close()
+    throw new Refusal("The browser can't start.")
+  })
+
+  async function act(what: Do, url?: URL) {
+    await ready
+    if (page.isDestroyed() || win.isDestroyed()) return null
+    const history = page.navigationHistory
+    switch (what.do) {
+      case 'open':
+        if (what.at) place.place(what.at)
+        current.open(url!, what.scroll)
+        break
+      case 'now': return current.now()
+      case 'place': place.place(what.at); break
+      case 'aside': place.aside(); break
+      case 'back': if (history.canGoBack()) history.goBack(); break
+      case 'forward': if (history.canGoForward()) history.goForward(); break
+      case 'stop': page.stop(); break
+      case 'reload': if (what.fresh) page.reloadIgnoringCache(); else page.reload(); break
+      case 'scheme': await current.colour(what.scheme); break
+      case 'zoom': current.zoom(what.to); break
+      case 'scroll':
+        await page.executeJavaScriptInIsolatedWorld(1, [{ code: `scrollBy({left:${what.x},top:${what.y},behavior:'instant'})` }])
+        break
+      case 'tools': if (!seen('tools')) page.openDevTools({ mode: 'detach' }); break
+      case 'picture': return picture(page)
+      case 'clear': await page.session.clearData(); break
+      case 'close': close(); break
+      default: throw unavailable
+    }
+    return null
+  }
+  return { win, project, act }
+}
+
+export async function browser(win: BrowserWindow, folders: Folders, offscreen: boolean, args: unknown) {
+  if (win.isDestroyed()) throw unavailable
+  const { task, project, what } = request(folders, args)
+  let tab = tabs.get(task), url
+  if (tab && (tab.win !== win || tab.project !== project)) throw unavailable
+  if (what.do === 'open') {
+    url = what.url !== undefined ? URL.parse(what.url) : address(task, what.path!)
+    if (!url || !mayGo(task, url)) throw new Refusal("This address isn't on this computer.")
+    if (!tab) {
+      tab = make(win, folders, offscreen, task, project)
+      tabs.set(task, tab)
+    }
+  }
+  if (!tab || what.do === 'last') return null
+  let timeout: NodeJS.Timeout | undefined
+  try {
+    return await Promise.race([tab.act(what, url), new Promise<never>((_, reject) => {
+      timeout = setTimeout(() => reject(new Refusal("The page doesn't answer.")), 20_000)
+    })])
+  } finally { clearTimeout(timeout) }
+}

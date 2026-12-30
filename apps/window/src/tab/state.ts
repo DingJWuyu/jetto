@@ -1,0 +1,90 @@
+import type { WebContents } from 'electron'
+import type { Heard } from '../../../../ui/src/webpage.ts'
+import type { ProjectFiles } from './project.ts'
+import { fileOf } from './rules.ts'
+
+type WithoutTask<T> = T extends unknown ? Omit<T, 'task'> : never
+export type Send = (message: WithoutTask<Heard>) => void
+
+function reason(code: number) {
+  switch (code) {
+    case -102: case -106: case -109: return 'nobody'
+    case -7: case -118: return 'slow'
+    case -100: case -101: case -103: return 'cut'
+    case -105: return 'name'
+    case -320: case -324: return 'answer'
+    default: return 'other'
+  }
+}
+
+export function state(page: WebContents, task: string, project: ProjectFiles, send: Send) {
+  let zoom = 1, scheme = '', loading = false, left = false
+  let error: string | null = null, failed = '', scroll: [number, number] | undefined
+  function now() {
+    const url = failed || page.getURL(), address = URL.parse(url), history = page.navigationHistory
+    return {
+      is: 'page' as const, url, file: address && fileOf(task, address), title: page.getTitle(), loading, error,
+      back: history.canGoBack(), forward: history.canGoForward(), asks: false, left,
+    }
+  }
+  function show() {
+    if (!page.isDestroyed()) send(now())
+  }
+  function colour(value: string) {
+    scheme = value
+    const features = ['dark', 'light'].includes(value) ? [{ name: 'prefers-color-scheme', value }] : []
+    return page.debugger.sendCommand('Emulation.setEmulatedMedia', { features })
+  }
+  page.on('did-start-navigation', event => {
+    if (!event.isMainFrame || event.isSameDocument) return
+    loading = true
+    failed = ''
+    error = null
+    show()
+  })
+  page.on('did-navigate', (_event, url) => {
+    if (page.isDestroyed()) return
+    // The blank document needed to attach the debugger is not a visit.
+    const history = page.navigationHistory
+    if (history.getActiveIndex() === 1 && history.getEntryAtIndex(0)?.url === 'about:blank') history.removeEntryAtIndex(0)
+    project.arrived(url)
+    // Chromium chooses the zoom of the new origin when the document changes.
+    page.setZoomFactor(zoom)
+    if (scheme) void colour(scheme).catch(() => {})
+    show()
+  })
+  page.on('did-navigate-in-page', (_event, _url, main) => { if (main) show() })
+  page.on('page-title-updated', show)
+  page.on('did-fail-load', (_event, code, _description, url, main) => {
+    // Stopping a load or replacing it, including a handoff to a download, leaves the current page there.
+    if (!main || code === -3) return
+    error = reason(code)
+    failed = url
+    loading = false
+    show()
+  })
+  page.on('did-stop-loading', () => {
+    loading = false
+    show()
+  })
+  page.on('did-finish-load', () => {
+    if (page.isDestroyed() || !scroll || error) return
+    const [x, y] = scroll
+    scroll = undefined
+    void page.executeJavaScriptInIsolatedWorld(1, [{ code: `scrollTo({left:${x},top:${y},behavior:'instant'})` }]).catch(() => {})
+  })
+
+  return {
+    now, colour,
+    leave(url: string) { left = true; send({ is: 'leaves', url }) },
+    open(url: URL, to?: [number, number]) {
+      scroll = to
+      project.open(url)
+      void page.loadURL(url.href).catch(() => {})
+    },
+    zoom(to: number) {
+      zoom = Math.max(0.25, Math.min(5, to))
+      page.setZoomFactor(zoom)
+    },
+  }
+}
