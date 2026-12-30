@@ -12,7 +12,7 @@ import { start } from '../src/process.ts'
 import { hold, listen } from './listen.ts'
 
 const greet = '{"t":"reply","id":0,"result":{"ok":{"is":"done"}}}'
-const snapshot = '{"t":"snapshot","snapshot":{"tasks":[]}}'
+const snapshot = '{"t":"snapshot","snapshot":{"projects":[],"tasks":[]}}'
 const reply = (id: number) => `{"t":"reply","id":${id},"result":{"ok":{"is":"done"}}}`
 
 test('messages cross every boundary, including a split UTF-8 character', async () => {
@@ -311,4 +311,32 @@ test('Quit waits for the address of a live engine but never resends a stop on a 
     assert.equal(await link.stopEngine(), undefined)
     assert.equal(calls.length, 2, 'without an engine the stale address is left alone')
   } finally { link.close(); cancel() }
+})
+
+test('the first list and project or task changes teach the window where files are', { timeout: 5000 }, async t => {
+  const list = { t: 'snapshot', snapshot: { projects: [{ id: 'p', folder: 'garden' }], tasks: [{ id: 'T1', folder: 'work' }] } }
+  const change = (...changes: object[]) => JSON.stringify({ t: 'changes', changes })
+  const lines = [
+    JSON.stringify(list),
+    change({ is: 'project_gone', id: 'p' }),
+    change({ is: 'project', project: { id: 'q', folder: 'market' } }),
+    change({ is: 'task', task: { id: 'T1', folder: 'shop' } }),
+    change({ is: 'task_gone', id: 'T1' }),
+    JSON.stringify(list),
+  ]
+  const { data } = await listen(t, socket => socket.once('data', () => {
+    socket.write(Buffer.concat([greet, ...lines].map(frame)))
+  }))
+  const link = new Link(data, '0.2.0', assert.fail)
+  try {
+    const { folders } = link, seen: unknown[] = []
+    link.attach(() => seen.push([folders.project('p'), folders.project('q'), folders.task('T1')]))
+    while (seen.length < lines.length) await wait(5, undefined, { signal: t.signal })
+    assert.deepEqual(seen, [
+      ['garden', undefined, 'work'], [undefined, undefined, 'work'], [undefined, 'market', 'work'],
+      [undefined, 'market', 'shop'], [undefined, 'market', join(data, 'copies', 'T1')], ['garden', undefined, 'work'],
+    ])
+    assert.equal(folders.task('T2'), join(data, 'copies', 'T2'))
+    assert.equal(folders.task('../T1'), undefined)
+  } finally { link.close() }
 })

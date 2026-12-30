@@ -15,6 +15,7 @@ import { Link } from './link.ts'
 import { WindowInUse, windowLock } from './locks.ts'
 import { logError } from './log.ts'
 import { serve } from './page.ts'
+import { servePicture } from './pictures.ts'
 import { recover } from './recover.ts'
 import { place, smallest } from './screen.ts'
 import { startup } from './startup.ts'
@@ -32,7 +33,11 @@ if (process.argv.includes('--uninstall')) {
 // Only a test archive can ask Chromium for a debugging port, even if someone supplies the switches at launch.
 for (const name of ['remote-debugging-port', 'remote-debugging-pipe', 'remote-debugging-address']) app.commandLine.removeSwitch(name)
 app.enableSandbox()
-protocol.registerSchemesAsPrivileged([{ scheme: 'jetto', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } }])
+const privileges = { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true }
+protocol.registerSchemesAsPrivileged([
+  { scheme: 'jetto', privileges },
+  { scheme: 'pic', privileges: { ...privileges, stream: true } },
+])
 
 function report(text: string) {
   // An unsafe folder cannot even be used for outside.txt.
@@ -94,6 +99,7 @@ function show(data: string, link: Link, theme: ReturnType<typeof appearance>, lo
   ses.on('will-download', event => event.preventDefault())
   ses.webRequest.onBeforeRequest({ urls: ['http://*/*', 'https://*/*', 'ws://*/*', 'wss://*/*'] }, (_, done) => done({ cancel: true }))
   const root = join(app.getAppPath(), 'ui')
+  ses.protocol.handle('pic', request => servePicture(link.folders, request))
   ses.protocol.handle('jetto', request => {
     if (drive) {
       // Chromium leaves local protocol requests out of the page's resource timing entries.

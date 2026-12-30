@@ -1,5 +1,5 @@
 import type { BackingUp } from './backing-up'
-import type { Bridge, Calls } from './bridge'
+import { at, type Bridge, type Calls } from './bridge'
 import { address, home } from './pics'
 import type { News } from './news'
 import type { Push, Request } from './protocol'
@@ -177,7 +177,7 @@ function electron(b: Bridge): Link {
     openUrl: (url, error) => b.call('open_url', { url }).then(() => true, () => { if (error !== 'inline') unavailable(); return false }),
     showFolder: at => b.call('show_in_folder', at),
     openEditor: at => b.call('open_in_editor', { ...at, with: keep.get<string | null>('editor', null) }),
-    picture: () => null,
+    picture: (file, task) => address(file, task)?.replace('http://pic.localhost/', at.pictures) ?? null,
     window: {
       minimise: () => action({ do: 'minimise' }), maximise: () => action({ do: 'maximise' }), close: () => action({ do: 'close' }),
       fullScreen: () => action({ do: 'full_screen' }), zoom: to => action({ do: 'zoom', to }), drag: unavailable,
