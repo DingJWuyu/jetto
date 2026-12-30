@@ -43,6 +43,54 @@ async function withPanel(t, use) {
   } finally { await stop(host) }
 }
 
+// The question itself is on the screen, not just asked for.
+async function dialog(t) {
+  await t.wait(() => {
+    if (windows) return win32(t, 'dialog')
+    // Layer 8 is a dialog of its own. A sheet takes the focus from the page instead.
+    if (mac) return apple(`const all = ObjC.deepUnwrap($.CFBridgingRelease($.CGWindowListCopyWindowInfo(1, 0)))
+      all.some(one => one.kCGWindowOwnerPID === ${t.w.pid} && one.kCGWindowLayer === 8)`) === 'true'
+    const id = desktop('xprop', '-root', '_NET_ACTIVE_WINDOW').match(/0x[1-9a-f][a-f0-9]*/i)?.[0]
+    if (!id) return false
+    const props = desktop('xprop', '-id', id, '_NET_WM_PID', '_NET_WM_WINDOW_TYPE')
+    return props.includes('_NET_WM_WINDOW_TYPE_DIALOG') && props.includes('= ' + t.w.pid)
+  }, 'the system dialog of this Jetto')
+}
+
+// Nobody answers a question any more when the session ends.
+async function leave(t) {
+  const draft = 'Three pears and a plum'
+  const ends = async what => {
+    const start = performance.now()
+    if (windows) win32(t, 'session')
+    else process.kill(t.w.pid, 'SIGTERM')
+    await t.wait(() => t.w.exitCode === 0, 'the window ends behind its question', 5000)
+    fact(`The session ended ${Math.round(performance.now() - start)} ms after its signal, ${what}.`)
+  }
+  await start(t)
+  await seen(t, 'Window shown.')
+  await t.say(draft, { send: false })
+  await t.until(`localStorage.getItem('draft:new') === ${str(str(draft))}`, 'the draft in storage before the page hangs')
+  await t.main.send('Emulation.setFocusEmulationEnabled', { enabled: false })
+  await t.main.send('Debugger.enable')
+  await t.main.send('Debugger.pause')
+  t.w.control('quit')
+  await seen(t, 'Question ' + str(['Quit without checking drafts?', 'Quit anyway', 'Keep open']))
+  if (mac) await sleep(1000) // The page can't say that it lost the focus to the sheet.
+  else await dialog(t)
+  await ends('with the question on the window')
+  await t.w.again()
+  await t.until(`document.querySelector('.start textarea')?.value === ${str(draft)}`, 'the draft after the session')
+  if (process.platform === 'linux') return
+  // Without a window on the screen a Mac shows a dialog that holds the whole program.
+  await t.main.send('Debugger.enable')
+  await hide(t)
+  await t.main.send('Debugger.pause')
+  t.w.control('quit')
+  await dialog(t)
+  await ends('with the question alone on the screen')
+}
+
 async function ordinary(t) {
   await seen(t, 'Window shown.')
   await sleep(1500)
@@ -77,12 +125,7 @@ async function dbus(t) {
     await t.wait(() => t.events().filter(e => e.type === 'turn.started').length === 2, 'active work before using the tray')
     choose('Quit Jetto')
     await seen(t, 'Question ' + str(['Jetto', 'Quit the window', 'Cancel']))
-    await t.wait(() => {
-      const id = desktop('xprop', '-root', '_NET_ACTIVE_WINDOW').match(/0x[1-9a-f][a-f0-9]*/i)?.[0]
-      if (!id) return false
-      const props = desktop('xprop', '-id', id, '_NET_WM_PID', '_NET_WM_WINDOW_TYPE')
-      return props.includes('_NET_WM_WINDOW_TYPE_DIALOG') && props.includes('= ' + t.w.pid)
-    }, 'the system dialog of this Jetto')
+    await dialog(t)
     desktop('xdotool', 'key', 'Escape')
     await seen(t, 'Quit cancelled.')
     rmSync(gate)
@@ -292,6 +335,7 @@ async function menus(t) {
 }
 
 export default [
+  ['The end of a session gets through the open question of Quit', leave, options],
   ...(process.platform === 'linux' ? [
     ['A panel arriving after an ordinary start gets the icon before Close', ordinary, options],
     ['A late panel reads the icon and uses its menus over D-Bus', dbus,
