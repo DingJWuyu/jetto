@@ -20,7 +20,11 @@ defaults:
 
 jobs:
   setup:
-    name: Windows setup with stand-ins
+    name: Windows setup with stand-ins (${{ matrix.window }})
+    strategy:
+      fail-fast: false
+      matrix:
+        window: [Tauri, Electron]
     runs-on: windows-2025
     timeout-minutes: 20
     steps:
@@ -46,8 +50,8 @@ jobs:
           "MAKENSIS=$($exe.FullName)" >> $env:GITHUB_ENV
       - name: Install, repair and uninstall
         run: |
-          npm --prefix ui ci --ignore-scripts --no-audit --no-fund
-          node packaging/test.mjs
+          node --test packaging/test-build-privacy.mjs packaging/test-speech.mjs
+          node packaging/test.mjs ${{ matrix.window == 'Electron' && '--electron' || '' }}
 
   windows:
     name: Windows setup with the real programs
