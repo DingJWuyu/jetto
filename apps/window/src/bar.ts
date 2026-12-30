@@ -19,6 +19,23 @@ export function beforeDrawing(bridge: Bridge) {
   addEventListener('mousedown', event => {
     if (event.target instanceof Element && event.target.matches('[data-tauri-drag-region]:not(h1)')) event.preventDefault()
   }, true)
+  // A double click on the name of a chat edits it, so the system can't have that press. A drag moves the window from here.
+  addEventListener('pointerdown', down => {
+    if (down.button || !(down.target instanceof Element) || !down.target.matches('h1[data-tauri-drag-region]')) return
+    let first = true
+    const move = (now: PointerEvent) => {
+      if (!(now.buttons & 1)) return end()
+      if (first && Math.hypot(now.screenX - down.screenX, now.screenY - down.screenY) < 4) return
+      void bridge.call('window', { do: 'drag', first }).catch(() => {})
+      first = false
+    }
+    const end = () => {
+      removeEventListener('pointermove', move, true)
+      for (const over of ['pointerup', 'pointercancel']) removeEventListener(over, end, true)
+    }
+    addEventListener('pointermove', move, true)
+    for (const over of ['pointerup', 'pointercancel']) addEventListener(over, end, true)
+  }, true)
   const ready = new MutationObserver(() => {
     const html = document.documentElement
     if (!html) return

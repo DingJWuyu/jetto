@@ -141,6 +141,25 @@ export default [
     await picture(t, 'Right with larger text 130', 1.3)
   }, options],
 
+  ...(windows ? [[
+    'The button of a right sidebar stays beside the system buttons', async t => {
+      await ready(t)
+      await t.key(',', { ctrl: true })
+      await t.click('[role=tab]', 'Text and layout')
+      await t.click('button', 'Right')
+      await t.key('Escape')
+      await t.until('!!document.querySelector("[data-side=right] .start textarea")', 'sidebar on the right')
+      for (let i = 0; i < 4; i++) await t.key('-', { ctrl: true })
+      await t.until('Number(localStorage.getItem("zoom")) === 0.6 && !!document.querySelector(".side-t button")', 'the smallest zoom')
+      await paint(t)
+      const [x, y] = await area(t), [a, b] = await t.run(() => {
+        const r = document.querySelector('.side-t button').getBoundingClientRect()
+        return [(r.left + r.width / 2) * devicePixelRatio, (r.top + r.height / 2) * devicePixelRatio]
+      })
+      assert.equal(win32(t, 'hit', Math.round(x + a), Math.round(y + b)), 1, 'HTCLIENT: the page gets this press')
+    }, { env: options.env, seed: ({ data }) => writeFileSync(join(data, 'window.json'), str({ x: 32, y: 86, width: 500, height: 475, maximised: false })) },
+  ]] : []),
+
   ['System colours and high contrast reach the bar', async t => {
     await ready(t)
     for (const theme of ['dark', 'light']) {

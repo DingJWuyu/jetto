@@ -1,5 +1,5 @@
 // The page measures the bar in CSS pixels. The window and its buttons use unscaled screen units.
-import type { BrowserWindow } from 'electron'
+import type { BrowserWindow, Point } from 'electron'
 import type { Calls } from '../../../ui/src/bridge.ts'
 import { unavailable, zoom } from './contract.ts'
 import { drive, trace } from './test.ts'
@@ -7,8 +7,8 @@ import { drive, trace } from './test.ts'
 type Bar = Calls['title_bar']['args']
 const colour = (s: unknown) => typeof s === 'string' && /^#[0-9a-f]{6}$/i.test(s)
 
-export function controls(win: BrowserWindow, remember: (theme: Bar['theme']) => void) {
-  let bar: Bar | undefined
+export function controls(win: BrowserWindow, remember: (theme: Bar['theme']) => void, pointer: () => Point) {
+  let bar: Bar | undefined, held: (() => void) | undefined
   const page = win.webContents
   function draw() {
     if (!bar || win.isFullScreen()) return
@@ -41,6 +41,17 @@ export function controls(win: BrowserWindow, remember: (theme: Bar['theme']) => 
         case 'minimise': return win.minimize()
         case 'maximise': return win.isMaximized() ? win.unmaximize() : win.maximize()
         case 'full_screen': return win.setFullScreen(!win.isFullScreen())
+        case 'drag':
+          if (!('first' in what) || typeof what.first !== 'boolean') throw unavailable
+          if (what.first) {
+            const from = pointer(), was = win.getBounds()
+            // Always the size from the start: on a fractional scale asking for it again would let the window grow.
+            held = win.isMaximized() || win.isFullScreen() ? undefined : () => {
+              const now = pointer()
+              win.setBounds({ ...was, x: was.x + now.x - from.x, y: was.y + now.y - from.y })
+            }
+          }
+          return held?.()
         case 'zoom':
           if (!('to' in what) || !zoom(what.to)) throw unavailable
           page.setZoomFactor(what.to)
