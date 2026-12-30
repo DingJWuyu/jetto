@@ -9,6 +9,7 @@ import { outside } from './outside.ts'
 import { type Question, quit } from './quitting.ts'
 import { commands, drive, trace } from './test.ts'
 import { tray } from './tray.ts'
+import { updatesFor } from './update-window.ts'
 import { waiting } from './waiting.ts'
 
 const mac = process.platform === 'darwin', linux = process.platform === 'linux'
@@ -16,6 +17,7 @@ const mac = process.platform === 'darwin', linux = process.platform === 'linux'
 export function lifetime(win: BrowserWindow, data: string, link: Link, offscreen: boolean, visible: boolean,
     firstShow: () => () => void) {
   const session = win.webContents.session
+  const updates = updatesFor(win.webContents, data, link)
   const drafts = new Drafts(() => win.isDestroyed() ? [] : [win.webContents])
   const { note, firstClose } = outside(data, offscreen)
   const icon = tray(win, front, () => app.quit(), offscreen)
@@ -202,8 +204,11 @@ export function lifetime(win: BrowserWindow, data: string, link: Link, offscreen
       else trace('Quiet start.')
     },
     updates(what: unknown) {
-      if (!what || typeof what !== 'object' || !('do' in what) || what.do !== 'state') drafts.reply(win.webContents, what)
-      return { version: app.getVersion(), can: false, on: false, doing: null, part: 0, ready: null, looked: null, problem: null, calm: null, done: null }
+      if (what && typeof what === 'object' && 'do' in what && what.do === 'typed') {
+        drafts.reply(win.webContents, what)
+        return updates.answer({ do: 'state' })
+      }
+      return updates.answer(what)
     },
   }
 }

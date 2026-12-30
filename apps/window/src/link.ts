@@ -55,7 +55,8 @@ export class Link {
   readonly quitting = new Pending()
   observe?: (push: Push) => void
   private next = ours
-  private stopping?: { id: number; finish: (result?: Outcome) => void }
+  private stopping = false
+  private readonly questions = new Map<number, (reply?: Outcome) => void>()
   private readonly connect: (signal: AbortSignal) => Promise<Pipe | undefined>
   private readonly problem: (text: string) => void
   private controller = new AbortController()
@@ -130,9 +131,10 @@ export class Link {
           const id = replyId(json)
           if (id !== undefined) {
             if (id >= ours) {
-              if (this.stopping?.id === id) {
+              const answer = this.questions.get(id)
+              if (answer) {
                 const reply: Push = JSON.parse(json)
-                if (reply.t === 'reply') this.stopping.finish(reply.result)
+                if (reply.t === 'reply') answer(reply.result)
               }
               continue
             }
@@ -150,7 +152,7 @@ export class Link {
       } finally {
         if (this.write === write) {
           this.write = undefined
-          this.stopping?.finish()
+          for (const finish of this.questions.values()) finish()
         }
         pipe.socket.destroy()
         if (!signal.aborted) for (const id of waiting) hear(restarted(id))
@@ -168,28 +170,40 @@ export class Link {
     else this.unsent.push(request)
   }
 
-  // A stop never goes in the queue for the next connection.
-  stopEngine(timeout = 5000): Promise<Outcome | undefined> {
+  // A background check must not block Quit. Neither question goes to the next engine.
+  async calm(timeout = 5000) {
+    const answer = await this.askEngine('engine.calm', timeout)
+    if (answer && 'ok' in answer && answer.ok?.is === 'calm') return answer.ok.calm
+  }
+
+  async stopEngine(timeout = 5000) {
+    if (this.stopping) return
+    this.stopping = true
+    try {
+      if (!this.write) return await stopRunning(this.data, this.next++, timeout)
+      return await this.askEngine('engine.stopForUpdate', timeout)
+    } finally { this.stopping = false }
+  }
+
+  private askEngine(cmd: 'engine.calm' | 'engine.stopForUpdate', timeout: number): Promise<Outcome | undefined> {
     const write = this.write
-    if (this.stopping) return Promise.resolve(undefined)
-    if (!write) return stopRunning(this.data, this.next++, timeout)
-    // The ordinary stop also ends websites. This form asks the engine to leave them running and name them instead.
-    const request: Request = { id: this.next++, cmd: 'engine.stopForUpdate', args: {} }
+    if (!write) return Promise.resolve(undefined)
+    const request: Request = { id: this.next++, cmd, args: {} }
     return new Promise(resolve => {
       const clock = setTimeout(() => finish(), timeout)
       const finish = (reply?: Outcome) => {
         clearTimeout(clock)
-        this.stopping = undefined
+        this.questions.delete(request.id)
         resolve(reply)
       }
-      this.stopping = { id: request.id, finish }
-      write({ id: request.id, cmd: request.cmd, text: JSON.stringify(request) })
+      this.questions.set(request.id, finish)
+      write({ id: request.id, cmd, text: JSON.stringify(request) })
     })
   }
 
   close() {
     this.controller.abort()
-    this.stopping?.finish()
+    for (const finish of this.questions.values()) finish()
     this.show = undefined
     this.backup = undefined
     this.write = undefined

@@ -312,3 +312,32 @@ test('Quit waits for the address of a live engine but never resends a stop on a 
     assert.equal(calls.length, 2, 'without an engine the stale address is left alone')
   } finally { link.close(); cancel() }
 })
+
+test('a check for updates and a stop can be answered in either order and neither reaches the page', { timeout: 5000 }, async t => {
+  const calm = { works: ['Work'], waits: [], runs: [], soon: false }
+  const { data } = await listen(t, async socket => {
+    let checked
+    for await (const json of messages(socket)) {
+      const { cmd, id } = JSON.parse(json)
+      if (cmd === 'hello') socket.write(Buffer.concat([frame(greet), frame(snapshot)]))
+      if (cmd === 'engine.calm') checked = id
+      if (cmd === 'engine.stopForUpdate') {
+        assert.ok(checked >= ours && checked !== id)
+        socket.write(frame(reply(id)))
+        socket.write(frame(JSON.stringify({ t: 'reply', id: checked, result: { ok: { is: 'calm', calm } } })))
+      }
+    }
+  })
+  const link = new Link(data, '0.2.0', assert.fail), heard: string[] = []
+  try {
+    assert.equal(await link.calm(), undefined)
+    link.attach(text => heard.push(text))
+    while (!heard.length) await wait(5, undefined, { signal: t.signal })
+    assert.deepEqual(await Promise.all([link.calm(), link.stopEngine()]), [calm, { ok: { is: 'done' } }])
+    assert.equal(await link.calm(20), undefined)
+    const pending = link.calm()
+    link.close()
+    assert.equal(await pending, undefined)
+    assert.deepEqual(heard, [snapshot])
+  } finally { link.close() }
+})
