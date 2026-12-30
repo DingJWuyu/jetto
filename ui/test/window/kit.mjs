@@ -12,6 +12,7 @@ import { endWebkit, hold, idsOf, screen, startWebkit } from './webkit.mjs'
 
 export { screen }
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+export const electron = process.argv.includes('--electron')
 export const windows = process.platform === 'win32', exe = windows ? '.exe' : ''
 /// A machine of GitHub that is thrown away afterwards, where a window may be seen.
 export const hosted = process.env.GITHUB_ACTIONS === 'true' && process.env.RUNNER_ENVIRONMENT === 'github-hosted'
@@ -20,7 +21,7 @@ const here = import.meta.dirname, from = process.argv[2] ?? join(here, '../../..
 const KEYS = { Enter: 13, Escape: 27, Tab: 9, Backspace: 8, PageUp: 33, PageDown: 34, End: 35, Home: 36, ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40 }
 const py = (...a) => execFileSync('python', ['-I', join(here, 'look.py'), ...a.map(String)], { encoding: 'utf8', windowsHide: true, maxBuffer: 1 << 26 }).trim()
 
-/// One page of WebView2, over its own port.
+/// One page of WebView2 or Electron, over the debugging port of this test.
 export async function cdp(port, ok = () => true) {
   let t
   for (const from = Date.now(); !t; await sleep(30)) {
@@ -36,10 +37,15 @@ export async function cdp(port, ok = () => true) {
   let n = 0, apart = false
   // `apart`: the frames that have a program of their own answer in a session of their own. `worlds`: where the scripts of each frame run.
   const wait = new Map(), errors = [], sessions = new Map(), worlds = new Map()
+  ws.onclose = ws.onerror = () => {
+    for (const reply of wait.values()) reply({ error: { message: 'The page closed' } })
+    wait.clear()
+  }
   ws.onmessage = (m) => {
     const d = JSON.parse(m.data), at = d.sessionId ?? '', p = d.params
     if (d.id) { wait.get(d.id)?.(d); wait.delete(d.id) }
     else if (d.method === 'Runtime.exceptionThrown') { if (!at) errors.push(p.exceptionDetails.exception?.description ?? p.exceptionDetails.text) }
+    else if (electron && !at && d.method === 'Runtime.consoleAPICalled' && p.type === 'error') errors.push(p.args.map(a => a.description ?? a.value).join(' '))
     else if (d.method === 'Runtime.executionContextCreated') { const { id, auxData } = p.context; if (auxData?.isDefault) worlds.set(`${at} ${id}`, { at, id, frame: auxData.frameId }) }
     else if (d.method === 'Runtime.executionContextDestroyed') worlds.delete(`${at} ${p.executionContextId}`)
     else if (d.method === 'Runtime.executionContextsCleared') { for (const [k, w] of worlds) if (w.at === at) worlds.delete(k) }
@@ -47,11 +53,15 @@ export async function cdp(port, ok = () => true) {
     else if (d.method === 'Target.detachedFromTarget') { sessions.delete(p.sessionId); for (const [k, w] of worlds) if (w.at === p.sessionId) worlds.delete(k) }
   }
   // A page that is replaced meanwhile never answers.
-  const send = (method, params = {}, sessionId) => new Promise((r, no) => { const t = setTimeout(() => no(new Error(`No answer to ${method} ${(params.expression ?? '').slice(0, 90)}`)), 30_000); wait.set(++n, (d) => { clearTimeout(t); r(d) }); ws.send(JSON.stringify({ id: n, method, params, sessionId })) })
+  const send = (method, params = {}, sessionId) => new Promise((r, no) => {
+    if (ws.readyState !== WebSocket.OPEN) return no(new Error('The page closed'))
+    const id = ++n, timer = setTimeout(() => { wait.delete(id); no(new Error(`No answer to ${method}`)) }, 30_000)
+    wait.set(id, d => { clearTimeout(timer); if (d.error) no(new Error(d.error.message)); else r(d) })
+    ws.send(JSON.stringify({ id, method, params, sessionId }))
+  })
   await send('Runtime.enable')
   const said = async (where, f, args) => {
     const r = await send('Runtime.evaluate', { expression: typeof f === 'string' ? f : `(${f})(${args.map((a) => JSON.stringify(a)).join(',')})`, awaitPromise: true, returnByValue: true, userGesture: true, ...(where && { contextId: where.id }) }, where?.at || undefined)
-    if (r.error) throw new Error(r.error.message)
     if (r.result?.exceptionDetails) throw new Error(r.result.exceptionDetails.exception?.description ?? JSON.stringify(r.result.exceptionDetails.exception?.value ?? r.result.exceptionDetails.text))
     return r.result?.result?.value
   }
@@ -75,21 +85,26 @@ export async function cdp(port, ok = () => true) {
     throw Object.assign(new Error(there ? `no scripts run in the frame at ${words}` : `no frame at ${words}`), { quiet: there })
   }
   const key = async (key, m = {}) => {
-    const modifiers = (m.alt ? 1 : 0) + (m.ctrl ? 2 : 0) + (m.shift ? 8 : 0), code = KEYS[key] ?? key.toUpperCase().charCodeAt(0)
+    const modifiers = (m.alt ? 1 : 0) + (m.ctrl ? (process.platform === 'darwin' ? 4 : 2) : 0) + (m.shift ? 8 : 0), code = KEYS[key] ?? key.toUpperCase().charCodeAt(0)
     const k = { key, modifiers, windowsVirtualKeyCode: code, code: key.length === 1 ? (/\d/.test(key) ? 'Digit' + key : 'Key' + key.toUpperCase()) : key }
     await send('Input.dispatchKeyEvent', { type: 'keyDown', ...k, text: key === 'Enter' && !modifiers ? '\r' : undefined }); await send('Input.dispatchKeyEvent', { type: 'keyUp', ...k })
   }
   /// What the page looks like, with its frames in it.
   const shot = async (file) => writeFileSync(file, Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).result.data, 'base64'))
   const until = async (f, what, ms = 15_000) => { for (const t = Date.now(); ; await sleep(40)) { const v = await run(typeof f === "string" ? `(${f}) instanceof Node || (${f})` : f); if (v) return v; if (Date.now() - t > ms) throw new Error(`Waited too long for: ${what}`) } }
-  const mouse = async (x, y, type = 'click') => { for (const t of type === 'click' ? ['mouseMoved', 'mousePressed', 'mouseReleased'] : [type]) await send('Input.dispatchMouseEvent', { type: t, x, y, button: t === 'mouseMoved' ? 'none' : 'left', buttons: t === 'mousePressed' ? 1 : 0, clickCount: 1 }) }
-  return { send, run, frame, until, errors, wrong: async () => errors, mouse, key, type: (text) => send('Input.insertText', { text }), shot, close: () => ws.close() }
+  const mouse = async (x, y, type = 'click', button = 'left') => {
+    for (const t of type === 'click' ? ['mouseMoved', 'mousePressed', 'mouseReleased'] : [type]) {
+      await send('Input.dispatchMouseEvent', { type: t, x, y, button: t === 'mouseMoved' ? 'none' : button, buttons: t === 'mousePressed' ? (button === 'left' ? 1 : 2) : 0, clickCount: 1 })
+    }
+  }
+  return { send, run, frame, until, errors, wrong: async () => errors, mouse, right: (x, y) => mouse(x, y, 'click', 'right'), key, type: (text) => send('Input.insertText', { text }), shot, close: () => ws.close() }
 }
 
 /// `web`: answers of our own small server, by path. `seed({ data, top, bin })` runs before the window starts, can put files
 /// in its data and gives more of its surroundings. `programs`: another folder to begin with. `lost(files)`: hears where the logs
 /// are when the window never came.
 export async function withWindow(web, use, env = {}, seed, { programs = from, lost } = {}) {
+  if (electron) return (await import('./electron.mjs')).withElectron(web, use, env, seed, { programs, lost })
   if (!windows && !hosted) throw new Error('On Mac and Linux this only runs on a machine of GitHub, because the window is seen there')
   const top = mkdtempSync(join(tmpdir(), 'jetto-window-')), data = join(top, 'data'), bin = join(top, 'bin')
   mkdirSync(data, { mode: 0o700 }); mkdirSync(bin)
