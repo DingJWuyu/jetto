@@ -4,6 +4,7 @@ import { createServer } from 'node:net'
 import { delimiter, join } from 'node:path'
 import { unavailable } from '../../../apps/window/src/contract.ts'
 import { engineLives } from '../../../apps/window/src/locks.ts'
+import { win32 } from '../window/desktop.mjs'
 import { assert, shop, str, windows } from './lib.mjs'
 import { current, next, releases } from './test-release.mjs'
 import { sees } from './things.mjs'
@@ -24,6 +25,9 @@ const asked = t => {
 const waitFor = (t, yes, why) => t.wait(async () => { const s = await call(t); return yes(s) && s }, why)
 const offered = t => t.until(`document.querySelector('.nav.upd')?.innerText.includes(${str('Jetto ' + next + ' is ready')})`, 'the offer')
 const atRest = t => t.until('!!document.querySelector(".start textarea")', 'the first composer')
+const shown = t => t.run(async () => {
+  await Promise.allSettled(document.querySelector('.upd-d').getAnimations().map(a => a.finished))
+})
 
 function offer(name, body, { site = false, helper = true } = {}) {
   const flow = releases(name, async (t, release) => {
@@ -36,7 +40,8 @@ function offer(name, body, { site = false, helper = true } = {}) {
   const options = flow[2], seed = options.seed
   options.seed = args => {
     const env = seed(args)
-    if (helper) env.JETTO_TEST_HELPER = standIn
+    env.JETTO_TEST_ASK = '1'
+    env.JETTO_TEST_HELPER = helper ? standIn : undefined
     if (site && !windows) {
       // The pretend agent invokes PowerShell on every system. Run its one command through the local shell here.
       writeFileSync(join(args.top, 'powershell'), '#!/bin/sh\nexec /bin/sh -c "$4"\n', { mode: 0o700 })
@@ -70,8 +75,8 @@ async function waiting(t) {
 async function action(t, text) {
   await t.until(`!!${t.find('.upd-d .acts button', text)}`, text)
   // The dialog ignores clicks during the first 600 ms after it changes buttons.
-  const shown = await t.run('performance.now()')
-  await t.until(`performance.now() >= ${shown + 600}`, 'the dialog accepts a new click')
+  const appeared = await t.run('performance.now()')
+  await t.until(`performance.now() >= ${appeared + 600}`, 'the dialog accepts a new click')
   await t.click('.upd-d .acts button', text)
 }
 
@@ -114,6 +119,20 @@ async function blockSave(t) {
       return save.call(this, key, value)
     }
   })
+}
+
+async function hide(t) {
+  await t.main.send('Emulation.setFocusEmulationEnabled', { enabled: false })
+  await t.run('window.jetto.call("window", { do: "close" })')
+  await t.until('document.hidden', 'the hidden page')
+}
+
+async function holdHelper(t) {
+  const hold = join(t.data, 'hold')
+  writeFileSync(hold, '')
+  await t.run('void window.jetto.call("updates", {do:"install", anyway:false})')
+  await t.wait(() => asked(t).length && !engineLives(t.data), 'a helper waiting and a stopped engine')
+  return () => rmSync(hold)
 }
 
 async function website(t) {
@@ -183,6 +202,7 @@ export default [
     await t.click('.set-version button', 'Restart now')
     const warning = () => t.until(`document.querySelector('.upd-d .upd-n')?.innerText.includes(${str('This ends “' + name + '”')})`, 'the name of the website')
     await warning()
+    await shown(t)
     await t.shot('A restart asks about a website')
     await t.click('.upd-d .acts button', 'Later')
     await waitFor(t, s => !s.calm, 'Cancel dismissed the warning')
@@ -236,18 +256,16 @@ export default [
     await running(chat)
     await t.click('.nav.upd')
     await sees(t, 'Couldn’t check your drafts. Try again.', '.upd-why')
+    await shown(t)
     assert.deepEqual(await chat.main.wrong(), [])
   }),
 
   offer('A draft arriving after the engine stops calls off the helper and brings the engine back', async t => {
     const id = await start(t, 'One apple.'), chat = await detach(t, id)
-    const hold = join(t.data, 'hold')
-    writeFileSync(hold, '')
-    await t.run('void window.jetto.call("updates", {do:"install", anyway:false})')
-    await t.wait(() => asked(t).length && !engineLives(t.data), 'a helper waiting and a stopped engine')
+    const resume = await holdHelper(t)
     await blockSave(chat)
     await chat.say(draft, { send: false })
-    rmSync(hold)
+    resume()
     const s = await waitFor(t, s => s.kind === 'drafts', 'the last draft cancelled the restart')
     assert.equal(s.problem, 'Check your drafts before trying the update again.')
     assert.equal(state(t).tried, null)
@@ -275,7 +293,101 @@ export default [
     await running(t)
     await t.click('.nav.upd')
     await sees(t, 'Jetto was still working.', '.upd-why')
+    await shown(t)
     assert.equal(asked(t).length, 1)
+  }),
+
+  offer('A missing helper leaves the download, draft and engine in place', async t => {
+    await t.say(draft, { send: false })
+    const before = t.w.engines()
+    const failed = await click(t)
+    assert.equal(failed.kind, 'start')
+    assert.equal(failed.problem, "The new version couldn't be started")
+    assert.equal(failed.ready.version, next)
+    assert.equal(state(t).tried, null)
+    assert.deepEqual(t.w.engines(), before)
+    assert.equal(await t.run('document.querySelector(".start textarea").value'), draft)
+    await running(t)
+  }, { helper: false }),
+
+  offer('A saved draft holds a tray restart until it is cleared, then Jetto asks to reopen in the tray', async (t, release) => {
+    await t.say(draft, { send: false })
+    await minuteLater(t)
+    await t.run(() => {
+      window.draftChecks = 0
+      window.jetto.on('updates-typed', () => window.draftChecks++)
+    })
+    await hide(t)
+    await t.until('window.draftChecks >= 2', 'two quiet checks while a saved draft is there')
+    assert.deepEqual(asked(t), [])
+    await running(t)
+    assert.equal(t.w.tryStart(), 0)
+    await t.until('!document.hidden', 'the page is back')
+    await t.main.send('Emulation.setFocusEmulationEnabled', { enabled: true })
+    await t.run('document.querySelector(".start textarea").select()')
+    await t.key('Backspace')
+    await t.until('document.querySelector(".start textarea").value === ""', 'the draft was cleared')
+    await minuteLater(t)
+    await hide(t)
+    await ended(t, release, ['--open', '--tray'])
+  }),
+
+  offer('Quit installs after a confirmed stop without reopening, and a second Quit leaves a failed try alone', async (t, release) => {
+    await t.say(draft, { send: false })
+    t.w.control('quit')
+    await ended(t, release, [])
+    assert.match(t.w.outside(), /Engine confirmed stop\./)
+    await t.until(`${t.find('textarea')}?.value === ${str(draft)}`, 'the complete draft after Quit')
+    await t.w.again({ close: true })
+    await atRest(t)
+    assert.equal(asked(t).length, 2)
+  }),
+
+  offer('Quit during a restart leaves the one helper in charge', async (t, release) => {
+    const resume = await holdHelper(t)
+    t.w.control('quit')
+    await t.wait(() => t.w.outside().includes('Quit already pending.'), 'Quit saw a restart')
+    assert.equal((await call(t)).doing, 'installing')
+    assert.equal(asked(t).length, 1)
+    resume()
+    await ended(t, release)
+    assert.doesNotMatch(t.w.outside(), /Engine confirmed stop\./)
+  }),
+
+  offer('A restart during Quit explains the conflict, and quitting just the window leaves the agent working', async t => {
+    const id = await work(t)
+    const quit = async n => {
+      t.w.control('quit')
+      await t.wait(() => t.w.outside().split('quit blocked by active work').length === n + 1, 'the question about the agent')
+    }
+    await quit(1)
+    const busy = await click(t)
+    assert.equal(busy.kind, 'quitting')
+    assert.equal(busy.problem, 'Jetto is busy quitting. Finish or cancel that first, then try the update again.')
+    t.w.control('no')
+    await t.wait(() => t.w.outside().includes('Quit cancelled.'), 'Quit gave the window back')
+    assert.ok((await running(t)).works.length)
+    await quit(2)
+    t.w.control('yes')
+    await t.wait(() => t.w.exitCode === 0, 'the window left')
+    assert.ok(engineLives(t.data))
+    assert.deepEqual(asked(t), [])
+    assert.equal(state(t).tried, null)
+    rmSync(gate(t))
+    await t.wait(() => t.events().some(e => e.type === 'turn.done'), 'the agent finished on its own')
+    await t.w.again()
+    await t.click(row(id))
+    await sees(t, answer, '[data-chat] .md p')
+  }),
+
+  offer('The end of a session leaves a ready update for another time', async t => {
+    if (windows) win32(t, 'session')
+    else t.w.control('shutdown')
+    await t.wait(() => t.w.exitCode === 0, 'the session ended')
+    assert.equal(state(t).tried, null)
+    await t.w.again()
+    await offered(t)
+    assert.deepEqual(asked(t), [])
   }),
 
   offer('A chat cannot read an offer, change checks, cancel or install it', async t => {

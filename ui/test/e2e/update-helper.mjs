@@ -10,7 +10,7 @@ if (existsSync(join(data, 'refuse'))) {
   process.exit(1)
 }
 
-process.stdin.on('end', () => record('closed'))
+process.stdin.on('end', () => { record('closed'); process.exit(0) })
 process.stdin.resume()
 // The test can type while the helper is still starting up, after the engine has stopped.
 const hold = join(data, 'hold')
@@ -23,4 +23,4 @@ if (existsSync(hold)) await new Promise(resolve => {
   }
   check()
 })
-process.stdout.write('waiting')
+if (process.argv.includes('--open')) process.stdout.write('waiting')
