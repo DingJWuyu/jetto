@@ -4,7 +4,7 @@ import type { WebContents } from 'electron'
 import { tell } from './bridge.ts'
 import { unavailable } from './contract.ts'
 
-type Saved = { any: boolean; now: boolean; saving: boolean }
+export type Saved = { any: boolean; now: boolean; saving: boolean }
 type Result = Saved | undefined
 
 export class Drafts {
