@@ -66,10 +66,27 @@ export class Finder<T> {
   private at = new Map<string, number>()
   private words: string[] = []
   private masks: number[] = []
-  list: Entry<T>[] = []
-  private read(s: string) { return (fold(s).match(WORD) ?? []).map((w) => { let i = this.at.get(w); if (i === undefined) { this.at.set(w, (i = this.words.length)); this.words.push(w); this.masks.push(maskOf(w)) } return i }) }
+  private entries: Entry<T>[] = []
+  private titles: number[][] = []
+  private hints: number[][] = []
+
+  // Record which entries use each word once. Typing a letter then visits only the entries of matching words.
+  set list(entries: Entry<T>[]) {
+    if (entries.length === this.entries.length && entries.every((e, i) => e === this.entries[i])) return
+    this.entries = entries
+    this.titles = []
+    this.hints = []
+    for (let i = 0; i < entries.length; i++) {
+      for (const w of entries[i].own) (this.titles[w] ??= []).push(i)
+      for (const w of entries[i].also) (this.hints[w] ??= []).push(i)
+    }
+  }
+  private read(s: string) { return (s.match(WORD) ?? []).map((w) => { let i = this.at.get(w); if (i === undefined) { this.at.set(w, (i = this.words.length)); this.words.push(w); this.masks.push(maskOf(w)) } return i }) }
   /// `also` are words that find it too, but count for less. `at` decides between two that fit as well, `plus` puts some first.
-  entry(of: T, name: string, also: string, at = '', plus = 0): Entry<T> { return { of, name: fold(name), own: this.read(name), also: this.read(also), at, plus } }
+  entry(of: T, name: string, also: string, at = '', plus = 0): Entry<T> {
+    const title = fold(name)
+    return { of, name: title, own: this.read(title), also: this.read(fold(also)), at, plus }
+  }
 
   /// Every word you type has to fit, in any order. Only when nothing fits, words with a typo count too, unless `strict`.
   find(text: string, most: number, loose = false, strict = false): Found<T>[] {
@@ -80,9 +97,10 @@ export class Finder<T> {
     return all.sort((a, b) => b.score - a.score || (a.at < b.at ? 1 : a.at > b.at ? -1 : 0)).slice(0, most)
   }
   private pass(q: string[], slip: boolean, loose: boolean) {
-    const n = this.list.length, sum = new Float32Array(n), got = new Uint8Array(n), fits = new Uint8Array(this.words.length)
-    for (let nth = 0; nth < q.length; nth++) {
-      const w = q[nth], mask = maskOf(w), k = slip ? slips(w) : 0
+    const n = this.entries.length, sum = new Float32Array(n), got = new Uint8Array(n), best = new Float32Array(n)
+    for (const w of q) {
+      best.fill(0)
+      const mask = maskOf(w), k = slip ? slips(w) : 0
       let any = false
       for (let i = 0; i < this.words.length; i++) {
         const x = this.words[i], more = x.length - w.length, missing = mask & ~this.masks[i]
@@ -93,26 +111,20 @@ export class Finder<T> {
           const d = typos(w, x, k)
           if (d <= k) score = 40 - d * 8 - Math.min(6, Math.abs(more))
         }
-        fits[i] = score
-        if (score) any = true
+        if (!score) continue
+        any = true
+        const titles = this.titles[i], hints = this.hints[i]
+        if (titles) for (const j of titles) if (score > best[j]) best[j] = score
+        // Two letters in the middle of a word you don't see say nothing: “hi” isn't “archive”.
+        if (hints && (w.length > 2 || !at)) for (const j of hints) if (score / 2 > best[j]) best[j] = score / 2
       }
       // An unknown word can rule out every task at once, before the second pass allows typos.
       if (!any) { if (loose) continue; return [] }
-      for (let i = 0; i < n; i++) {
-        if (!loose && got[i] < nth) continue
-        const e = this.list[i]; let best = 0
-        for (let j = 0; j < e.own.length; j++) if (fits[e.own[j]] > best) best = fits[e.own[j]]
-        // Two letters in the middle of a word you don't see say nothing: “hi” isn't “archive”.
-        for (let j = 0; j < e.also.length && best < 50; j++) {
-          const word = e.also[j], score = fits[word] / 2
-          if (score > best && (w.length > 2 || this.words[word].startsWith(w))) best = score
-        }
-        if (best) { sum[i] += best; got[i]++ }
-      }
+      for (let i = 0; i < n; i++) if (best[i]) { sum[i] += best[i]; got[i]++ }
     }
     const out: Found<T>[] = [], whole = q.join(' ')
     for (let i = 0; i < n; i++) if (got[i] === q.length || (loose && got[i])) {
-      const e = this.list[i]
+      const e = this.entries[i]
       out.push({ of: e.of, at: e.at, score: sum[i] + got[i] * 200 + (e.name.startsWith(whole) ? 30 : q.length > 1 && e.name.includes(whole) ? 20 : 0) + e.plus })
     }
     return out

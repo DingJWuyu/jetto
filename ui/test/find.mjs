@@ -40,6 +40,16 @@ test('a missing word leaves the other matches only in a loose search', () => {
   assert.deepEqual(f.find('unknown retry', 9, true).map(x => x.of).sort(), find('retry').sort())
   assert.deepEqual(f.find('doubel', 9, false, true), [])
 })
+test('moving and removing entries updates both title and extra words', () => {
+  const g = new Finder(), old = g.entry('one', 'Check prices', 'shop'), kept = g.entry('two', 'Invoices', 'checks')
+  g.list = [old, kept]
+  assert.deepEqual(g.find('check', 2).map(x => x.of), ['one', 'two'])
+  g.list = [kept]
+  assert.deepEqual(g.find('shop', 2), [])
+  assert.deepEqual(g.find('check', 2).map(x => x.of), ['two'])
+  g.list = []
+  assert.deepEqual(g.find('invoices', 2), [])
+})
 test('bold parts sit on the real letters', () => {
   assert.deepEqual(marks('Crème brûlée', 'bru'), [[6, 9]])
   assert.equal(fold('İstanbul ß').length, 'İstanbul ß'.length)
