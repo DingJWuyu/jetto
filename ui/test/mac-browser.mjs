@@ -6,7 +6,8 @@ import { test } from 'node:test'
 import { at } from '../src/bridge.ts'
 
 const source = name => readFileSync(new URL('../src/' + name, import.meta.url), 'utf8')
-const bridge = source('link.ts').split('export const connect')[0].replace(/^import .*$/gm, '').replaceAll('import(', 'mockImport(')
+const plain = text => text.replace(/^import .*$/gm, '').replaceAll('import(', 'mockImport(')
+const bridge = plain(source('link-tauri.ts') + source('link.ts').split('export const connect')[0])
 const routing = (source('browse.ts') + source('browse-open.ts')).replace(/^(import .*|export \{.*)$/gm, '')
 const load = (code, args, result) => new Function(...Object.keys(args),
   stripTypeScriptTypes(code.replace(/^export /gm, '')) + '\nreturn ' + result)(...Object.values(args))
