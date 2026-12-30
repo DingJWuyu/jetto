@@ -53,9 +53,9 @@ test('a smaller resolution makes it fit and a bad size gives the minimum', () =>
 })
 
 test('starting again on a fractional scale changes nothing, and a real move is kept', () => {
-  // What Chromium did on X11 at 175 %: (111, 75), 623 x 425 came back as (110, 75), 624 x 426.
+  // What Chromium did on X11 at 175 %: (111, 75), 623 x 425 came back as (109, 74), 625 x 427.
   const was = { x: 111, y: 75, width: 623, height: 425, maximised: false }
-  assert.deepEqual(noted(was, { x: 110, y: 75, width: 624, height: 426 }, 1.75), was)
+  assert.deepEqual(noted(was, { x: 109, y: 74, width: 625, height: 427 }, 1.75), was)
   assert.deepEqual(noted(was, { x: 140, y: 75, width: 624, height: 500 }, 1.75), { ...was, x: 140, height: 500 })
   for (const scale of [1, 2]) assert.deepEqual(noted(was, { x: 110, y: 76, width: 624, height: 426 }, scale), { ...was, x: 110, y: 76, width: 624, height: 426 })
 })

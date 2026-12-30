@@ -43,9 +43,9 @@ export function open(kept: Kept | undefined, main: Monitor, all: Monitor[]) {
 }
 
 // On a fractional scale Chromium answers with other numbers than it was given. Taken for a move, they would make the window
-// wander and grow with each start. So a difference that small keeps what was there.
+// wander and grow with each start. It rounds on the way there and on the way back, so up to two units keep what was there.
 export function noted(kept: Kept, seen: Rectangle, scale: number): Kept {
-  const least = Number.isInteger(scale) ? 0 : 1, corner = least * Math.ceil(scale)
+  const least = Number.isInteger(scale) ? 0 : 2, corner = Math.ceil(least * scale)
   const either = (old: number, now: number, most: number) => Math.abs(now - old) <= most ? old : now
   return {
     ...kept, x: either(kept.x, seen.x, corner), y: either(kept.y, seen.y, corner),

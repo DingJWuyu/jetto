@@ -7,8 +7,8 @@ import { assert, fact, str, windows } from './lib.mjs'
 const file = t => join(t.data, 'window.json')
 const placement = t => windows ? win32(t, 'placement') : area(t)
 const old = { x: 110, y: 118, width: 760, height: 510, maximised: false }
-// None of these is a whole number of units at 175 %.
-const uneven = { x: 111, y: 75, width: 623, height: 425, maximised: false }
+// None of these is a whole number of units at 175 %, and it fits on the 1024 by 768 desktop of GitHub's Windows.
+const uneven = { x: 111, y: 7, width: 501, height: 403, maximised: false }
 const scaled = { x: 90, y: 60, width: 520, height: 410, maximised: false }
 const wayland = process.platform === 'linux' && !process.env.DISPLAY && !!process.env.WAYLAND_DISPLAY
 const options = { env: { JETTO_POS: undefined }, seed: t => writeFileSync(file(t), str(old)) }
