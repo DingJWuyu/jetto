@@ -1,11 +1,12 @@
 // These flows need a disposable desktop. With JETTO_POS the test itself would decide where the window opens.
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { area } from '../window/desktop.mjs'
+import { area, mac } from '../window/desktop.mjs'
 import { assert, fact, str } from './lib.mjs'
 
 const file = t => join(t.data, 'window.json')
 const old = { x: 110, y: 118, width: 760, height: 510, maximised: false }
+const scaled = { x: 90, y: 60, width: 520, height: 410, maximised: false }
 const wayland = process.platform === 'linux' && !process.env.DISPLAY && !!process.env.WAYLAND_DISPLAY
 const options = { env: { JETTO_POS: undefined }, seed: t => writeFileSync(file(t), str(old)) }
 const size = (t, w, h) => t.until(`innerWidth === ${w} && innerHeight === ${h}`, `a ${w} by ${h} page`)
@@ -24,6 +25,21 @@ async function normal(t) {
 }
 
 export default [
+  // On a Mac the backing scale is a property of the screen. Wayland chooses the corner.
+  ...(!mac && !wayland ? [[
+    'The saved corner stays in pixels when the display scale changes', async t => {
+      await shown(t, 1)
+      for (const [i, scale] of [1.5, 1].entries()) {
+        await t.w.again({ close: true, args: ['--force-device-scale-factor=' + scale] })
+        assert.deepEqual(JSON.parse(readFileSync(file(t), 'utf8')), scaled)
+        await shown(t, i + 2)
+        assert.equal(await t.run('devicePixelRatio'), scale)
+        await size(t, scaled.width, scaled.height)
+        assert.deepEqual(await area(t), [scaled.x, scaled.y, scaled.width * scale, scaled.height * scale])
+      }
+    }, { ...options, seed: t => writeFileSync(file(t), str(scaled)) },
+  ]] : []),
+
   ['The place survives maximising and full screen', async t => {
     await shown(t, 1)
     await normal(t)
