@@ -36,9 +36,15 @@ export function answer(program: string, args: string[]) {
   })
 }
 
+export const regExe = () => join(process.env.SystemRoot!, 'System32', 'reg.exe')
+
+export function regNow(args: string[]) {
+  const out = spawnSync(regExe(), args, { encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'], timeout: 3000 })
+  return out.status === 0 ? out.stdout.trim() : ''
+}
+
 export async function registry(key: string, name: string) {
-  const reg = join(process.env.SystemRoot!, 'System32', 'reg.exe')
-  const text = await answer(reg, ['query', 'HKCU\\' + key, '/v', name])
+  const text = await answer(regExe(), ['query', 'HKCU\\' + key, '/v', name])
   return /\sREG_(?:SZ|DWORD)\s+([^\r\n]+)/i.exec(text)?.[1] ?? ''
 }
 

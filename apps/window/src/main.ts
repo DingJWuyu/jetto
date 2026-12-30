@@ -17,9 +17,17 @@ import { logError } from './log.ts'
 import { serve } from './page.ts'
 import { recover } from './recover.ts'
 import { place, smallest } from './screen.ts'
+import { startup } from './startup.ts'
 import { drive, trace } from './test.ts'
 
 const position = /^(-?\d+),(-?\d+)$/.exec(process.env.JETTO_POS ?? '')
+
+// The uninstaller can run without a display, even while the window holds the profile lock.
+if (process.argv.includes('--uninstall')) {
+  try { startup(dataFolder(process.env)).uninstall() }
+  catch { /* A foreign or inaccessible entry stays untouched. */ }
+  process.exit(0)
+}
 
 // Only a test archive can ask Chromium for a debugging port, even if someone supplies the switches at launch.
 for (const name of ['remote-debugging-port', 'remote-debugging-pipe', 'remote-debugging-address']) app.commandLine.removeSwitch(name)
@@ -77,7 +85,7 @@ function unexpected() {
   if (log) logError(log)
 }
 
-function show(data: string, link: Link, theme: ReturnType<typeof appearance>, pale: boolean, visible: boolean) {
+function show(data: string, link: Link, theme: ReturnType<typeof appearance>, login: ReturnType<typeof startup>, pale: boolean, visible: boolean) {
   if (drive && (process.env.JETTO_TEST_THEME === 'dark' || process.env.JETTO_TEST_THEME === 'light')) nativeTheme.themeSource = process.env.JETTO_TEST_THEME
   const ses = session.defaultSession
   ses.setPermissionRequestHandler((_, _permission, answer) => answer(false))
@@ -127,7 +135,11 @@ function show(data: string, link: Link, theme: ReturnType<typeof appearance>, pa
     if (system && nativeTheme.shouldUseDarkColors !== (system === 'dark')) nativeTheme.themeSource = system
   }
   bridge(win, data, link, {
-    came_back: page.came_back, updates: life.updates,
+    came_back: page.came_back, updates: life.updates, startup: login.on,
+    set_startup(args) {
+      if (!args || typeof args !== 'object' || !('on' in args) || typeof args.on !== 'boolean') throw new Error()
+      return login.set(args.on)
+    },
     ...controls(win, remember, () => screen.getCursorScreenPoint(), atStart.size), clock_hours: () => clock(systemPreferences), app_icon: icons(win, data, pale),
   })
   const firstPaint = once(win, 'ready-to-show').then(() => trace('First paint.'))
@@ -186,7 +198,9 @@ function show(data: string, link: Link, theme: ReturnType<typeof appearance>, pa
 }
 
 function begin() {
-  const data = dataFolder(process.env), here = profile(data)
+  const data = dataFolder(process.env), login = startup(data)
+  login.follow()
+  const here = profile(data)
   app.setPath('userData', here)
   app.setPath('sessionData', here)
   app.setAppUserModelId('dev.jetto.desktop')
@@ -229,7 +243,7 @@ function begin() {
   app.on('window-all-closed', () => app.quit())
   // Windows needs its taskbar colour for the saved icon. Ask while Electron is starting.
   void Promise.all([app.whenReady(), lightTaskbar()]).then(([, pale]) => {
-    if (!ending) front = show(data, link, theme, pale, visible)
+    if (!ending) front = show(data, link, theme, login, pale, visible)
   }).catch(unexpected)
 }
 
