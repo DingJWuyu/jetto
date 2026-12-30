@@ -2,8 +2,11 @@ import { readFileSync } from 'node:fs'
 import { connect, type Socket } from 'node:net'
 import { dirname, join } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
+import type { BackingUp } from '../../../ui/src/backing-up.ts'
 import type { Push, Request } from '../../../ui/src/protocol.ts'
+import { Backup, backingUp, FolderError, progress, watchFailure } from './backup.ts'
 import { localSocket, StartupError } from './data.ts'
+import { checkFormat } from './format.ts'
 import { frame, messages } from './frames.ts'
 import { engineLives } from './locks.ts'
 import { start } from './process.ts'
@@ -52,8 +55,17 @@ export function launch(data: string) {
   return child
 }
 
-export async function findEngine(data: string, signal: AbortSignal, problem: (text: string) => void, begin = launch) {
-  const since = performance.now()
+type Options = {
+  version: string
+  problem: (text: string) => void
+  show?: (state: BackingUp) => void
+  begin?: typeof launch
+}
+
+export async function findEngine(data: string, signal: AbortSignal, { version, problem, show, begin = launch }: Options) {
+  checkFormat(data, version)
+  const backup = new Backup(performance.now())
+  let why: ReturnType<typeof watchFailure> | undefined
   let told = false, last = -Infinity, child: ReturnType<typeof launch> | undefined
   let failure: string | undefined
   const tell = (text: string) => {
@@ -62,19 +74,26 @@ export async function findEngine(data: string, signal: AbortSignal, problem: (te
   }
   while (!signal.aborted) {
     const found = await open(data)
-    if (found && typeof found !== 'string') {
-      if (!signal.aborted) {
-        trace('Engine connected.')
-        return found
-      }
-      found.socket.destroy()
+    const connected = found && typeof found !== 'string'
+    if (signal.aborted) {
+      if (connected) found.socket.destroy()
       return
     }
-    if (signal.aborted) return
+    const now = performance.now(), busy = !connected && backingUp(data)
+    const state = backup.next(now, busy, () => progress(data))
+    if (state) show?.(state)
+    if (connected) {
+      trace('Engine connected.')
+      return found
+    }
+    // This is final even if the user already heard that the engine was slow, or the child has exited.
+    const reason = why?.()
+    if (reason) throw new FolderError(reason + '\n\nDetails are in ' + join(data, 'engine.log'))
     if (found !== null) tell(found)
     else if (failure) throw new StartupError(failure)
     else if (!child && performance.now() - last > 3000 && !engineLives(data)) {
       last = performance.now()
+      why ??= watchFailure(data)
       child = begin(data)
       child.once('error', () => { failure = "Jetto's engine can't be started. Check that it is installed beside Jetto." })
       child.once('close', code => {
@@ -83,7 +102,7 @@ export async function findEngine(data: string, signal: AbortSignal, problem: (te
         if (code !== 0) failure ??= "Jetto's engine couldn't start. Check the data folder and its engine.log file."
       })
     }
-    if (performance.now() - since > 20_000) tell(slow)
-    if (!signal.aborted) await wait(told ? 500 : 5)
+    if (backup.slow(now)) tell(slow)
+    if (!signal.aborted) await wait(told || busy ? 500 : 5)
   }
 }

@@ -74,7 +74,9 @@ test('a missing engine, a stalled hello and a refusal are distinct', { timeout: 
   assert.equal(await open(data), 'Different versions.')
   const cancel = new AbortController()
   let reason: string | undefined
-  await findEngine(data, cancel.signal, text => { reason = text; cancel.abort() }, () => assert.fail('An engine answered.'))
+  await findEngine(data, cancel.signal, {
+    version: '0.2.0', problem: text => { reason = text; cancel.abort() }, begin: () => assert.fail('An engine answered.'),
+  })
   assert.equal(reason, 'Different versions.')
   rmSync(join(data, 'engine.address'))
   assert.equal(await open(data), null)
@@ -118,7 +120,7 @@ test('an engine that ends after hello hands unsent requests to the next one afte
     }
   })
   const received: string[] = [], problems: string[] = []
-  const link = new Link(data, text => problems.push(text))
+  const link = new Link(data, '0.2.0', text => problems.push(text))
   try {
     link.attach(text => received.push(text))
     link.send(JSON.stringify({ id: 3, cmd: 'git.check', args: {} }))
@@ -147,7 +149,7 @@ test('an early snapshot comes first, in order, also after another attach. Privat
     }
   })
   const received: string[] = [], problems: string[] = []
-  const link = new Link(data, text => problems.push(text))
+  const link = new Link(data, '0.2.0', text => problems.push(text))
   try {
     while (!calls) await wait(5, undefined, { signal: t.signal })
     assert.equal(received.length, 0)
@@ -185,7 +187,7 @@ test('each lost request gets one reply before the next snapshot and none is sent
     }
   })
   const received: string[] = []
-  const link = new Link(data, assert.fail)
+  const link = new Link(data, '0.2.0', assert.fail)
   const send = (id: number) => link.send(JSON.stringify({ cmd: 'git.check', args: {}, id }))
   try {
     link.attach(json => received.push(json))

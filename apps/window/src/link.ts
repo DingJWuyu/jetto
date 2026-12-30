@@ -1,4 +1,5 @@
 // One reader for each page. Keep the original JSON unchanged on the way to the page.
+import type { BackingUp } from '../../../ui/src/backing-up.ts'
 import type { Push, Request } from '../../../ui/src/protocol.ts'
 import { fromPage, ours, pageAck, type PageRequest, unavailable } from './contract.ts'
 import { StartupError } from './data.ts'
@@ -34,26 +35,34 @@ export class Link {
   private controller = new AbortController()
   private ready: Promise<Pipe | undefined>
   private attached = false
+  private backup?: BackingUp
+  private show?: (state: BackingUp) => void
   private write?: (request: PageRequest) => void
   private readonly unsent: PageRequest[] = []
 
-  constructor(data: string, problem: (text: string) => void, failed = problem) {
+  constructor(data: string, version: string, problem: (text: string) => void, failed = (e: StartupError) => problem(e.message)) {
     this.problem = problem
-    this.connect = signal => findEngine(data, signal, problem).catch(e => {
-      if (!signal.aborted) failed(e instanceof StartupError ? e.message : "Jetto can't connect to its engine.")
+    const show = (state: BackingUp) => {
+      this.backup = state.on ? state : undefined
+      this.show?.(state)
+    }
+    this.connect = signal => findEngine(data, signal, { version, problem, show }).catch(e => {
+      if (!signal.aborted) failed(e instanceof StartupError ? e : new StartupError("Jetto can't connect to its engine."))
       return undefined
     })
     // Start beside the page. The iterator is paused just after hello, even if the snapshot came in the same read.
     this.ready = this.connect(this.controller.signal)
   }
 
-  attach(hear: (text: string) => void) {
+  attach(hear: (text: string) => void, show?: (state: BackingUp) => void) {
     if (this.attached || this.controller.signal.aborted) {
       this.close()
       this.controller = new AbortController()
       this.ready = this.connect(this.controller.signal)
     }
     this.attached = true
+    this.show = show
+    if (this.backup) show?.(this.backup)
     const { signal } = this.controller
     void this.listen(signal, hear).catch(() => {
       if (!signal.aborted) this.problem("Jetto lost its connection to the engine.")
@@ -110,6 +119,8 @@ export class Link {
 
   close() {
     this.controller.abort()
+    this.show = undefined
+    this.backup = undefined
     this.write = undefined
     this.unsent.length = 0
     void this.ready.then(pipe => pipe?.socket.destroy())

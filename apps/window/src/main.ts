@@ -1,8 +1,9 @@
-import { app, BrowserWindow, dialog, Menu, nativeTheme, protocol, screen, session, systemPreferences } from 'electron'
+import { app, BrowserWindow, dialog, Menu, nativeTheme, protocol, screen, session, shell, systemPreferences } from 'electron'
 import { once } from 'node:events'
 import { closeSync, writeSync } from 'node:fs'
 import { join } from 'node:path'
 import { appearance } from './appearance.ts'
+import { FolderError } from './backup.ts'
 import { bridge, ours } from './bridge.ts'
 import { clock } from './clock.ts'
 import { controls } from './controls.ts'
@@ -39,6 +40,20 @@ function failed(text: string) {
   const stop = () => { report(text); app.exit(1) }
   if (process.platform === 'linux' && !position && !app.isReady()) void app.whenReady().then(stop)
   else stop()
+}
+
+async function offerFolder(data: string, text: string) {
+  if (ending) return
+  ending = true
+  const buttons = ['Open data folder', 'Close']
+  try {
+    if (position) report([text.replaceAll(data, '<data>'), ...buttons].join('\n'))
+    else {
+      await app.whenReady()
+      const { response } = await dialog.showMessageBox({ type: 'error', title: 'Jetto', message: text, buttons, cancelId: 1 })
+      if (response === 0) await shell.openPath(data)
+    }
+  } finally { app.exit(1) }
 }
 
 function unexpected() {
@@ -170,7 +185,11 @@ function begin() {
     const restore = theme.gtk()
     if (restore) app.once('ready', restore)
   }
-  const link = new Link(data, report, text => shown ? report(text) : failed(text))
+  const link = new Link(data, app.getVersion(), report, error => {
+    if (error instanceof FolderError) void offerFolder(data, error.message)
+    else if (shown) report(error.message)
+    else failed(error.message)
+  })
   app.once('will-quit', () => { link.close(); closeSync(lock); trace('Window quitting.') })
   app.on('window-all-closed', () => app.quit())
   // Windows needs its taskbar colour for the saved icon. Ask while Electron is starting.

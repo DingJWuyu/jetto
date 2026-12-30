@@ -23,7 +23,7 @@ const object = (value: unknown): value is Record<string, unknown> => !!value && 
 export function bridge(win: BrowserWindow, data: string, link: Link, desktop: Pick<Required<Handlers>, 'came_back' | 'clock_hours' | 'app_icon' | 'window' | 'title_bar'>) {
   const page = win.webContents
   const handlers: Handlers = {
-    attach: () => link.attach(text => tell(page, 'engine', text)),
+    attach: () => link.attach(text => tell(page, 'engine', text), state => tell(page, 'backing-up', state)),
     data_folder: () => data,
     ...desktop,
     startup: () => null,
