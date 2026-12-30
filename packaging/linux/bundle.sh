@@ -111,6 +111,7 @@ pack_archive() {
     fill "$folder/app"
     for name in "${texts[@]}"; do mv "$folder/app/$name" "$folder/"; done
     install -m 755 "$here/launcher.sh" "$folder/jetto"
+    install -m 644 "$here/portable.sh" "$folder/app/portable.sh"
   else
     fill "$folder"
   fi
@@ -235,6 +236,7 @@ pack_image() {
   app=$work/Jetto.AppDir
   fill "$app/usr/lib/jetto"
   install -m 755 "$here/AppRun" "$app/AppRun"
+  if $electron; then install -m 644 "$here/portable.sh" "$app/usr/lib/jetto/portable.sh"; fi
   install -m 755 "$here/menu.sh" "$app/usr/lib/jetto/add-to-menu"
   install -m 644 "$src/jetto.png" "$app/dev.jetto.png"
   ln -s dev.jetto.png "$app/.DirIcon"

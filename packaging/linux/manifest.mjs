@@ -43,7 +43,7 @@ export function manifest({ archive, bytes, cargoToml, news }) {
     // Let tar read xz in a stream. The unpacked Electron program alone is over 200 MB.
     if (!bytes.subarray(0, 6).equals(Buffer.from('fd377a585a00', 'hex'))) throw Error('The archive is not xz.')
     names = execFileSync('tar', ['-tJf', '-'], { input: bytes, encoding: 'utf8' }).trimEnd().split('\n')
-    required = ['jetto', 'add-to-menu', 'LICENSE.txt', 'third-party.txt', 'app/resources/app.asar',
+    required = ['jetto', 'add-to-menu', 'LICENSE.txt', 'third-party.txt', 'app/portable.sh', 'app/resources/app.asar',
       'app/LICENSE', 'app/LICENSES.chromium.html', ...programs.map(name => 'app/' + name)]
   } else {
     if (bytes[0] !== 0x1f || bytes[1] !== 0x8b) throw Error('The archive is not gzip.')

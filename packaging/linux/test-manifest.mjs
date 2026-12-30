@@ -60,7 +60,7 @@ test('news and version follow the release.mjs rules', () => {
 
 
 test('the Electron list signs the xz bytes and requires both the launcher and the programs inside app', () => {
-  const all = ['jetto', 'add-to-menu', 'LICENSE.txt', 'third-party.txt', 'app/jetto', 'app/jetto-engine',
+  const all = ['jetto', 'add-to-menu', 'LICENSE.txt', 'third-party.txt', 'app/portable.sh', 'app/jetto', 'app/jetto-engine',
     'app/jetto-dictation', 'app/resources/app.asar', 'app/LICENSE', 'app/LICENSES.chromium.html']
   const make = paths => ({
     ...good, archive: 'out/Jetto-linux-x64.tar.xz',

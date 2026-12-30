@@ -11,6 +11,24 @@
 
 The AppImage and archive currently need a system that allows Chromium's user namespace sandbox. On Ubuntu 24.04 with its default restrictions, use the `.deb`. The permission question for portable copies belongs to M13b. On every system the engine can stay up after the window quits. Removing a system package takes away the installed files and leaves the user's data and settings alone.
 
+## Libraries for the AppImage and archive
+
+Both portable copies use the system's GTK 3, NSS, NSPR, ALSA, GBM and CUPS libraries. On a small desktop some may be missing. The launcher uses `ldd` to list missing libraries in the terminal. It also shows the message with the first available program among `zenity`, `kdialog`, `notify-send` and `xmessage`.
+
+On Debian 12, install the libraries and desktop tools with this command.
+
+```sh
+sudo apt install libgtk-3-0 libnss3 libnspr4 libasound2 libgbm1 libcups2 util-linux xdg-utils
+```
+
+On Fedora, use this command.
+
+```sh
+sudo dnf install gtk3 nss nspr alsa-lib mesa-libgbm cups-libs util-linux xdg-utils
+```
+
+Other distributions may use different package names. The AppImage also needs FUSE to mount itself. To run it without a mount, use `APPIMAGE_EXTRACT_AND_RUN=1 ./Jetto-linux-x64.AppImage`.
+
 ## How to build
 
 The workflow pins the AppImage type 2 runtime to [20251108](https://github.com/AppImage/type2-runtime/releases/tag/20251108) and checks its SHA-256 before use. It builds the engine and speech program on Ubuntu 22.04 for glibc 2.35. The same binaries run on Debian 12 and newer systems. Use the Node and Rust versions in the repository, CMake and the tools and libraries listed in the Linux job.

@@ -64,6 +64,7 @@ class Menu(unittest.TestCase):
         place = self.folder('Jetto ü with spaces')
         (place / 'app').mkdir()
         shutil.copyfile(HERE / 'launcher.sh', place / 'jetto')
+        shutil.copyfile(HERE / 'portable.sh', place / 'app/portable.sh')
         exe = place / 'app/jetto'
         exe.write_text('#!/bin/sh\nprintf "%s\\n" "$@"\nexit 17\n')
         exe.chmod(0o755)
@@ -71,6 +72,44 @@ class Menu(unittest.TestCase):
         result = self.run_it(str(place / 'jetto'), *args)
         self.assertEqual(result.returncode, 17, result.stderr)
         self.assertEqual(result.stdout.splitlines(), list(args))
+
+    def test_both_launchers_name_all_missing_libraries_and_use_one_available_dialog(self):
+        tools = self.top / 'tools'
+        tools.mkdir()
+        for name in ('readlink', 'dirname'):
+            (tools / name).symlink_to(shutil.which(name))
+        (tools / 'ldd').write_text(
+            '#!/bin/sh\n'
+            'printf "%s\\n" "libnspr4.so => not found" "libc.so.6 => /lib/libc.so.6 (0x123)" "libnss3.so => not found"\n')
+        (tools / 'ldd').chmod(0o755)
+        dialogs = ['zenity', 'kdialog', 'notify-send', 'xmessage']
+        for name in dialogs:
+            (tools / name).write_text('#!/bin/sh\nprintf "%s\\n" "${0##*/}" "$*"\n')
+            (tools / name).chmod(0o755)
+        for dialog in [*dialogs, None]:
+            for starter, folder in [('launcher.sh', 'app'), ('AppRun', 'usr/lib/jetto')]:
+                with self.subTest(starter=starter, dialog=dialog):
+                    lib = self.home / folder
+                    lib.mkdir(parents=True, exist_ok=True)
+                    shutil.copyfile(HERE / 'portable.sh', lib / 'portable.sh')
+                    shutil.copyfile(HERE / starter, self.home / 'start')
+                    (lib / 'jetto').write_text('#!/bin/sh\necho started\n')
+                    (lib / 'jetto').chmod(0o755)
+                    result = self.run_it('/bin/sh', self.home / 'start', PATH=str(tools))
+                    self.assertEqual(result.returncode, 127, result.stderr)
+                    self.assertEqual(len(result.stderr.splitlines()), 1)
+                    self.assertIn("Jetto can't start.", result.stderr)
+                    self.assertIn('libnspr4.so, libnss3.so', result.stderr)
+                    self.assertNotIn('libc.so.6', result.stderr)
+                    self.assertIn('package manager', result.stderr)
+                    if dialog:
+                        tool, message = result.stdout.splitlines()
+                        self.assertEqual(tool, dialog)
+                        self.assertIn(result.stderr.strip(), message)
+                    else:
+                        self.assertEqual(result.stdout, '')
+            if dialog:
+                (tools / dialog).unlink()
 
     def test_the_appimage_names_itself_and_not_its_temporary_folder(self):
         inside = self.top / 'mount'
