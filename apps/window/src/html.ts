@@ -23,26 +23,27 @@ function letters(bytes: Buffer<ArrayBuffer>) {
 }
 
 // Keep the doctype first, or the browser draws a modern page in quirks mode.
-function firstLine(bytes: Buffer) {
+function doctype(bytes: Buffer) {
   let at = 0
   for (;;) {
     while ([9, 10, 12, 13, 32].includes(bytes[at])) at++
     if (bytes.toString('latin1', at, at + 4) !== '<!--') break
     const end = bytes.indexOf('-->', at + 4)
-    if (end < 0) return 0
+    if (end < 0) return { from: 0, to: 0 }
     at = end + 3
   }
-  if (bytes.toString('latin1', at, at + 9).toLowerCase() !== '<!doctype') return 0
-  return bytes.indexOf('>', at + 9) + 1
+  if (bytes.toString('latin1', at, at + 9).toLowerCase() !== '<!doctype') return { from: 0, to: 0 }
+  const to = bytes.indexOf('>', at + 9) + 1
+  return { from: to && at, to }
 }
 
 export function pageBytes(input: Buffer<ArrayBuffer>, here: string, nonce: string, scripts: boolean, text: boolean) {
   const bytes = letters(input), charset = isUtf8(bytes) ? '; charset=utf-8' : ''
   if (!scripts && text) return { type: 'text/plain' + charset, bytes }
-  const at = firstLine(bytes)
+  const { from, to } = doctype(bytes)
   const script = Buffer.from('<script nonce="' + nonce + '" src="' + here + '.jetto.js"' + (scripts ? '' : ' data-still') + '></script>')
   // Without scripts the browser sees none of the original markup, not even a hint to open a connection.
-  const body = scripts ? Buffer.concat([bytes.subarray(0, at), script, bytes.subarray(at)]) :
-    at ? Buffer.concat([Buffer.from('<!doctype html>'), script]) : script
+  // Only the doctype stays: it ends at its first >, and an old one draws the page by older rules.
+  const body = Buffer.concat(scripts ? [bytes.subarray(0, to), script, bytes.subarray(to)] : [bytes.subarray(from, to), script])
   return { type: 'text/html' + charset, bytes: body }
 }

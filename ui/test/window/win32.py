@@ -145,11 +145,16 @@ def escape_dialog(hwnd):
 
 
 def program(name, file):
-    # Its process and whether Windows shows a window of it.
+    # Its process and whether Windows shows a window of it. Otherwise what the others of this name have open.
     import psutil
+    others = []
     for p in psutil.process_iter(['pid', 'name', 'cmdline']):
-        if (p.info['name'] or '').lower() == name and file in ' '.join(p.info['cmdline'] or []):
-            return [p.info['pid'], windows(p.info['pid'])]
+        if (p.info['name'] or '').lower() == name:
+            words = ' '.join(p.info['cmdline'] or [])
+            if file.lower() in words.lower():
+                return {'pid': p.info['pid'], 'shown': windows(p.info['pid'])}
+            others.append(words)
+    return {'others': others}
 
 
 def windows(pid, kind=None):

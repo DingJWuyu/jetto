@@ -1,12 +1,26 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { noted, open, placement } from '../src/screen.ts'
+import type { Screen } from 'electron'
+import { nextChat, noted, open, placement } from '../src/screen.ts'
 
 const screen = (x: number, y: number, width: number, height: number, scale: number, left = x, top = y) =>
   ({ free: { x, y, width, height }, scale, origin: { x: left, y: top } })
 const main = screen(0, 0, 1920, 1032, 1), right = screen(1920, 0, 3840, 2088, 1.5), left = screen(-1920, 100, 1920, 1032, 1)
 const kept = (x: number, y: number, width = 1000, height = 700) => ({ x, y, width, height, maximised: false })
 const all = [left, main, right]
+
+test('chat windows step across the screen, a drag follows the pointer and Wayland chooses its own corner', () => {
+  const display = { workArea: { x: 0, y: 0, width: 1600, height: 1000 }, scaleFactor: 1.5 }
+  const desktop = {
+    dipToScreenPoint: () => ({ x: 0, y: 0 }), getDisplayMatching: () => display,
+    getCursorScreenPoint: () => ({ x: 640, y: 240 }), getDisplayNearestPoint: () => display,
+  } as unknown as Screen
+  const from = { x: 60, y: 100, width: 1360, height: 860 }, last = kept(120, 200, 480, 620)
+  assert.deepEqual(nextChat(desktop, false, from, null, false), kept(720, 210, 900, 780))
+  assert.deepEqual(nextChat(desktop, false, from, last, false), kept(180, 260, 640, 620))
+  assert.deepEqual(nextChat(desktop, false, from, last, true), kept(780, 330, 640, 620))
+  assert.deepEqual(nextChat({} as Screen, true, from, last, true), kept(0, 0, 640, 620))
+})
 
 test('first start centres the window in the free area of the main screen', () => {
   assert.deepEqual(open(undefined, main, all), { x: 280, y: 86, width: 1360, height: 860 })

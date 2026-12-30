@@ -117,6 +117,10 @@ test('what the user allows is what the page gets, for one visit', async t => {
     assert.ok(!frame(old, url) && !frame('https://example.org/', url) && !frame(at.page, url))
   }
   assert.ok(frame('about:srcdoc', at.page) && frame(at.files + 'pdf/frame.html', at.page))
+  assert.ok(frame(at.files + 'pdf/frame.html', at.page + '?chat=abc123#here'))
+  for (const query of ['?chat=', '?chat=a&b', '?chat=../x', '?chat=' + 'x'.repeat(65), 'other?chat=a']) {
+    assert.ok(!frame(at.files + 'pdf/frame.html', at.page + query))
+  }
   assert.ok(!internet(at.page) && !internet('about:srcdoc') && !internet(at.files + 'pdf/frame.html'))
   for (let i = 5; i < 50; i++) await begin(name)
   assert.equal((await get(old)).status, 200)
@@ -142,6 +146,17 @@ test('our script comes first in any page and the browser knows its encoding', ()
   assert.deepEqual(put(wide), ['|<p>é', true])
   assert.deepEqual(put(wide.swap16()), ['|<p>é', true])
   assert.equal(put(Buffer.from('café', 'latin1'))[1], false)
+})
+
+test('without scripts only the doctype stays of the page itself', () => {
+  const still = (text: string) => pageBytes(Buffer.from(text), 'h/', 'n', false, false).bytes.toString().split('<script nonce="n"')[0]
+  const old = '<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN">'
+  assert.equal(still(old + '<table height=100%>'), old, 'an old page keeps its older rules')
+  assert.equal(still('<!-- saved --> <!doctype html><p>'), '<!doctype html>')
+  for (const text of ['<link rel=preconnect href=//a>', '<!doctype html', '<!-- never ends']) assert.equal(still(text), '', text)
+  // The browser ends this comment and this doctype earlier than their last letter suggests.
+  assert.equal(still('<!--><link rel=preconnect href=//a>--><!doctype html>'), '<!doctype html>')
+  assert.equal(still('<!doctype html "><link rel=preconnect href=//a>">'), '<!doctype html ">')
 })
 
 test('sound and film come in parts, including the first request for a long film', async t => {

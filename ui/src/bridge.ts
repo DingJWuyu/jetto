@@ -88,6 +88,8 @@ export interface Events {
   'jetto-go': { task?: string; auto?: string; new?: boolean; search?: boolean; view?: View }
   updates: Updates
   'updates-typed': number
+  /// The same question for the last time, because Jetto ends now.
+  'updates-last': number
   'backing-up': BackingUp
   dictation: Dictation
   'dictation-heard': { run: number; heard: Dictated }

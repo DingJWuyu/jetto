@@ -22,7 +22,7 @@ export function controls(win: BrowserWindow, remember: (theme: Bar['theme']) => 
     }
     if (drive) trace(`Bar ${height} ${bar.back} ${bar.sign}.`)
   }
-  win.on('leave-full-screen', draw)
+  win.on('leave-full-screen', () => { if (!win.isDestroyed()) draw() })
 
   return {
     title_bar(value: unknown) {

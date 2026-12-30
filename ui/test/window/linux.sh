@@ -15,10 +15,10 @@ xvfb-run -a -s '-screen 0 1600x1000x24' dbus-run-session -- bash -ec '
 ' bash "$1" "$2"
 
 wayland=()
-for name in place tab-place; do
-  if [[ ,$2, == *,"$name",* ]]; then wayland+=("$name"); fi
+for flow in place chat-desktop tab-place; do
+  if [[ ,$2, == *,"$flow",* ]]; then wayland+=("$flow"); fi
 done
-if (( ${#wayland[@]} )); then
+if ((${#wayland[@]})); then
   unset DISPLAY
   export XDG_SESSION_TYPE=wayland WAYLAND_DISPLAY=jetto-test
   dbus-run-session -- bash -ec '

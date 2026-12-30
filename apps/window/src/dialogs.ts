@@ -8,17 +8,18 @@ import { keepChosen, picture } from './pictures.ts'
 import { onlyName, put, sameName } from './save-file.ts'
 import { drive, trace } from './test.ts'
 
-export function dialogs(win: BrowserWindow, folders: Folders, offscreen: boolean) {
-  const { data } = folders, { seen } = outside(data, offscreen), last = picked(data)
+export function dialogs(win: BrowserWindow, folders: Folders, offscreen: boolean, last: ReturnType<typeof picked>) {
+  const { data } = folders, { seen } = outside(data, offscreen)
   if (drive && process.platform === 'darwin') win.on('sheet-begin', () => trace('Sheet on this window.'))
   const answers: { folder?: string; files?: string[]; save?: (string | null)[] } =
     drive && offscreen && process.env.JETTO_TEST_DIALOGS ? JSON.parse(process.env.JETTO_TEST_DIALOGS) : {}
 
   async function choose(name: string, kind?: 'Picture' | 'Markdown') {
+    if (win.isDestroyed()) return null
     if (offscreen) return answers.save?.shift() ?? null
     const filters = kind && [{ name: kind, extensions: [kind === 'Picture' ? extname(name).slice(1) : 'md'] }]
     const { canceled, filePath } = await dialog.showSaveDialog(win, { defaultPath: name, filters, properties: ['showOverwriteConfirmation'] })
-    return canceled ? null : filePath ?? null
+    return win.isDestroyed() || canceled ? null : filePath ?? null
   }
 
   async function save(name: string, content: string | Uint8Array, kind: 'Picture' | 'Markdown') {
@@ -38,14 +39,14 @@ export function dialogs(win: BrowserWindow, folders: Folders, offscreen: boolean
       if (offscreen) return answers.folder ?? null
       // On a Mac `createDirectory` is the button New Folder. The other systems have one anyway.
       const { canceled, filePaths: [path] } = await dialog.showOpenDialog(win, { defaultPath: last.from('folder'), properties: ['openDirectory', 'createDirectory'] })
-      if (canceled || !path) return null
+      if (win.isDestroyed() || canceled || !path) return null
       last.keep('folder', path)
       return path
     },
     async pick_files() {
       if (offscreen) return keepChosen(data, answers.files ?? [])
       const { canceled, filePaths } = await dialog.showOpenDialog(win, { defaultPath: last.from('files'), properties: ['openFile', 'multiSelections'] })
-      if (canceled || !filePaths[0]) return []
+      if (win.isDestroyed() || canceled || !filePaths[0]) return []
       last.keep('files', filePaths[0])
       return keepChosen(data, filePaths)
     },

@@ -1,6 +1,5 @@
 import { shell, type WebContents } from 'electron'
-import { at } from '../../../ui/src/bridge.ts'
-import { Refusal, unavailable } from './contract.ts'
+import { interfaceUrl, Refusal, unavailable } from './contract.ts'
 import { realpath, stat } from './disk.ts'
 import { installed } from './editor-places.ts'
 import { asText, chosen, command, launch, place } from './editors.ts'
@@ -32,16 +31,15 @@ export function fileActions(page: WebContents, folders: Folders, offscreen: bool
   const { seen } = outside(folders.data, offscreen)
 
   // The interface stays here. A frame cannot send its parent to an outside address.
-  const ours = (url: string) => url.split('#')[0] === at.page
   page.on('will-navigate', event => {
-    if (event.initiator === page.mainFrame && ours(page.getURL()) && !ours(event.url)) {
+    if (!page.isDestroyed() && event.initiator === page.mainFrame && interfaceUrl(page.getURL()) && !interfaceUrl(event.url)) {
       event.preventDefault()
       void openLink(event.url, seen).catch(() => {})
     }
   })
   page.setWindowOpenHandler(({ url, referrer }) => {
     // Chromium omits the referrer for our custom scheme. Embedded frames have no popup permission.
-    if (ours(page.getURL()) && (!referrer.url || ours(referrer.url))) void openLink(url, seen).catch(() => {})
+    if (!page.isDestroyed() && interfaceUrl(page.getURL()) && (!referrer.url || interfaceUrl(referrer.url))) void openLink(url, seen).catch(() => {})
     return { action: 'deny' }
   })
 

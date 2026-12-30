@@ -90,7 +90,10 @@ export interface Link {
 function electron(b: Bridge): Link {
   void b.call('data_folder').then(home)
   // Quit can arrive before the first screen has loaded the update controls.
-  b.on('updates-typed', probe => void import('./updates').then(m => b.call('updates', m.typed(probe))).catch(() => {}))
+  const typed = (probe: number) => void import('./updates').then(m => b.call('updates', m.typed(probe))).catch(() => {})
+  b.on('updates-typed', typed)
+  // A letter on the screen is a letter that is kept, so this page takes no more of them. Leaving the box ends a composition.
+  b.on('updates-last', probe => { (document.activeElement as HTMLElement | null)?.blur(); document.documentElement.inert = true; typed(probe) })
   const unavailable = () => say('This is not available in this version of Jetto', { bad: true })
   const action = (what: Calls['window']['args']) => void b.call('window', what).catch(unavailable)
   return {
@@ -127,7 +130,13 @@ function electron(b: Bridge): Link {
     appIcon: pixels => b.call('app_icon', pixels),
     clockHours: () => b.call('clock_hours'), cameBack: () => b.call('came_back'),
     startup: () => b.call('startup'), setStartup: on => b.call('set_startup', { on }),
-    onWindows(f) { b.on('jetto-go', go => f({ is: 'go', go })) },
+    windows: what => b.call('windows', what),
+    onWindows(f) {
+      b.on('chats', all => f({ is: 'list', all }))
+      b.on('chats-left', left => f({ ...left, is: 'left' }))
+      b.on('jetto-close', attempt => f({ is: 'close', attempt }))
+      b.on('jetto-go', go => f({ is: 'go', go }))
+    },
     updates: what => b.call('updates', what),
     onUpdates(f) { b.on('updates', u => f(u)) },
     onBackup(f) { b.on('backing-up', f) },
