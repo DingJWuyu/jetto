@@ -8,7 +8,7 @@ import { area, chord, click, desktop, mac, scale, win32 } from '../window/deskto
 import { assert, fact, str, windows } from './lib.mjs'
 
 const options = { env: { JETTO_POS: undefined } }
-const panel = join(import.meta.dirname, '../window/panel.py')
+export const panel = join(import.meta.dirname, '../window/panel.py')
 const labels = ['Open Jetto', 'New task', '', 'Quit Jetto']
 const seen = (t, text, n = 1) => t.wait(() => t.w.outside().split('\n').filter(s => s === text).length === n, text)
 const start = t => t.until('!!document.querySelector(".start textarea")', 'the box in New task')
@@ -37,7 +37,8 @@ export async function withPanel(t, use) {
   host.stdout.on('data', b => { lines += b })
   try {
     await t.wait(() => lines.startsWith('ready\n'), 'our panel on the session bus')
-    await use(async () => JSON.parse(await t.wait(() => lines.split('\n')[1], 'an icon registered with the panel')))
+    const registered = async () => JSON.parse(await t.wait(() => lines.split('\n').find(line => line.startsWith('[') && line.endsWith(']')), 'an icon registered with the panel'))
+    await use(registered, () => [...lines.matchAll(/^count (\d+)$/gm)].map(m => Number(m[1])))
   } finally { await stop(host) }
 }
 
@@ -131,7 +132,7 @@ async function neither(t) {
 
 const apple = body => desktop('/usr/bin/osascript', '-l', 'JavaScript', '-e',
   "ObjC.import('AppKit'); ObjC.import('CoreGraphics'); " + body)
-const keys = (...codes) => apple(`for (const code of ${str(codes)}) for (const down of [true, false]) {
+export const keys = (...codes) => apple(`for (const code of ${str(codes)}) for (const down of [true, false]) {
   $.CGEventPost(0, $.CGEventCreateKeyboardEvent($(), code, down))
   delay(0.06)
 }`)
@@ -144,7 +145,7 @@ function picture(name, rect) {
   desktop('screencapture', '-x', '-R' + rect.join(','), join(out, name + '.png'))
 }
 
-async function touch(t, action) {
+export async function touch(t, action, name = '') {
   if (windows) return win32(t, 'tray', action)
   // The menu bar can move its items while Jetto is hiding. Ask again until AppKit sees the pointer on our icon.
   let first = true
@@ -153,7 +154,7 @@ async function touch(t, action) {
     t.w.control('tray')
     const rect = JSON.parse(await t.wait(() => /^Tray bounds (.+)$/m.exec(t.w.outside().slice(from))?.[1], 'the Mac status item'))
     assert.ok(rect.width > 0 && rect.height > 0)
-    if (first) picture('Status item', [rect.x - 100, rect.y, rect.width + 200, rect.height])
+    if (first) picture('Status item' + name, [rect.x - 100, rect.y, rect.width + 200, rect.height])
     first = false
     apple(`for (const y of [${rect.y + rect.height + 8}, 0, ${rect.y + rect.height / 2}]) {
       $.CGEventPost(0, $.CGEventCreateMouseEvent($(), 5, {x: ${rect.x + rect.width / 2}, y}, 0))
@@ -168,7 +169,7 @@ async function touch(t, action) {
     $.CGEventPost(0, event)
     delay(0.07)
   }`)
-  if (right) picture('Tray menu', [x - 150, y, 330, 165])
+  if (right) picture('Tray menu' + name, [x - 150, y, 330, name ? 260 : 165])
 }
 
 async function system(t) {
