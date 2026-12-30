@@ -122,7 +122,8 @@ test('damaged or unreadable preferences keep the notice quiet', t => {
   const saved = { ...quiet, revision: 1, enabled: true, asked: true }
   for (const bad of ['bad', 'null', '1', JSON.stringify({ ...saved, revision: 0 }), JSON.stringify({ ...saved, unknown: true }),
     JSON.stringify({ ...saved, revision: 2 ** 32 }), JSON.stringify({ ...saved, done: 1 }), JSON.stringify(saved) + ' '.repeat(1025),
-    JSON.stringify(saved).replace('{', '{"enabled":false,')]) {
+    JSON.stringify(saved).replace('{', '{"enabled":false,'), JSON.stringify(saved).replace(':1,', ':1.0,'),
+    JSON.stringify(saved).replace(':1,', ':1e0,')]) {
     writeFileSync(file, bad)
     assert.deepEqual(sounds.read(), quiet)
   }

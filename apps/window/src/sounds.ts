@@ -16,9 +16,10 @@ const key = (k: unknown): k is Kind => typeof k === 'string' && Object.hasOwn(so
 function choices(bytes: Buffer) {
   try {
     const text = bytes.toString(), s: SoundChoices = JSON.parse(text)
-    // This is a flat record of booleans and a revision. A repeated field would otherwise hide the earlier choice.
+    // In this flat record each field occurs once. Its only number is an unsigned integer, even before JSON rounds it.
     if (Object.keys(s).length === kinds.length + 2 && text.split(':').length === kinds.length + 3 &&
-        revision(s.revision) && s.revision > 0 && typeof s.enabled === 'boolean' && kinds.every(k => typeof s[k] === 'boolean')) return s
+        /:\s*\d+\s*[,}]/.test(text) && revision(s.revision) && s.revision > 0 &&
+        typeof s.enabled === 'boolean' && kinds.every(k => typeof s[k] === 'boolean')) return s
   } catch { /* An old one-byte switch or a damaged record leaves every event silent. */ }
   return quiet()
 }
