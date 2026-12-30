@@ -483,8 +483,9 @@ test('code gets colours in the common languages, and 10,000 lines of every one a
   assert.deepEqual(kinds('SELECT id FROM t', 'a.sql'), ['SELECT:k', 'FROM:k'])
   assert.deepEqual(kinds('## Title', 'a.md'), ['## Title:k']); assert.deepEqual(kinds('- run `npm test`', 'a.md'), ['-:k', '`npm test`:s'])
   assert.equal(hl.line('```ts', hl.langOf('a.md'), '')[1], '```'); assert.deepEqual(kinds('const a', 'a.md', '```'), ['const a:s'])
+  const raw = '@@ -1,5000 +1,10000 @@\n' + Array.from({ length: 5000 }, (_, i) => ` const a${i} = "x"; <b c="d"> $e -eq [f] # g\n+  key_${i}: Value(${i}) // y /* z */ \`q\``).join('\n')
   for (const name of ['a.ts', 'a.rs', 'a.py', 'a.go', 'a.cs', 'a.java', 'a.css', 'a.html', 'a.json', 'a.yaml', 'a.toml', 'a.sh', 'a.ps1', 'a.sql', 'a.md']) {
-    const raw = '@@ -1,5000 +1,10000 @@\n' + Array.from({ length: 5000 }, (_, i) => ` const a${i} = "x"; <b c="d"> $e -eq [f] # g\n+  key_${i}: Value(${i}) // y /* z */ \`q\``).join('\n'), t = performance.now(), d = new Diff(raw, name)
+    const t = performance.now(), d = new Diff(raw, name)
     d.colour(d.length - 1)
     assert.ok(performance.now() - t < 250, `${name}: ${performance.now() - t} ms`)
   }
@@ -493,10 +494,11 @@ test('code gets colours in the common languages, and 10,000 lines of every one a
 test('a long or hostile line never holds the window: a 2 MB line in 50 ms, and nasty lines just under the limit read once', () => {
   const names = ['a.ts', 'a.rs', 'a.go', 'a.c', 'a.py', 'a.rb', 'a.sql', 'a.sh', 'a.ps1', 'a.css', 'a.html', 'a.yaml', 'a.json', 'a.md', 'a.txt']
   const big = Array.from({ length: 2e6 / 16 }, (_, i) => `.c${i % 1e5}{color:red}`).join('').slice(0, 2e6)
+  const long = [['minified', big], ['one word', 'a'.repeat(2e6)], ['open text', '"' + 'a\\"'.repeat(5e5)]]
   const nasty = ['{'.repeat(9), '[('.repeat(9), '"\\\\', "'a", '${', '[', '``x', '`a', '/*', '<a ', '"', 'a: ', 'Get-', '$a', '#!', '{ \n', ' ', 'x("', '<!--', '-- ', '[[x](', '\\']
   for (const name of names) {
     const l = hl.langOf(name)
-    for (const [what, s] of [['minified', big], ['one word', 'a'.repeat(2e6)], ['open text', '"' + 'a\\"'.repeat(5e5)]]) {
+    for (const [what, s] of long) {
       const t = performance.now(); hl.line(s, l, ''); hl.line(s, l, '*/'); hl.code(s, name)
       assert.ok(performance.now() - t < 50, `${name}, ${what}: ${performance.now() - t} ms`)
       assert.deepEqual(hl.line(s, l, '')[0], [], 'too long to colour')
