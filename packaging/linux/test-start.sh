@@ -5,8 +5,10 @@
 # Only as root in a container that is thrown away: it installs packages and adds a user.
 set -euo pipefail
 archive=Jetto-linux-x64.tar.gz
+input=()
 if [[ ${1:-} == --electron ]]; then
   archive=Jetto-linux-x64.tar.xz
+  input=(xdotool xclip)
   shift
 fi
 from=$(readlink -f "$1")
@@ -21,11 +23,11 @@ if command -v apt-get >/dev/null; then
   apt-get update -qq
   apt-get install --yes --no-install-recommends "$from"/jetto_*_amd64.deb
   apt-get install --yes --no-install-recommends xvfb xauth imagemagick dbus procps desktop-file-utils fonts-dejavu-core xz-utils \
-    libegl1 libgl1 libgles2 libgl1-mesa-dri
+    libegl1 libgl1 libgles2 libgl1-mesa-dri "${input[@]}"
 else
   dnf install --assumeyes "$from"/jetto-*.x86_64.rpm
   rpm --verify jetto
-  dnf install --assumeyes xorg-x11-server-Xvfb xorg-x11-xauth ImageMagick dbus-daemon procps-ng desktop-file-utils dejavu-sans-fonts util-linux tar gzip xz
+  dnf install --assumeyes xorg-x11-server-Xvfb xorg-x11-xauth ImageMagick dbus-daemon procps-ng desktop-file-utils dejavu-sans-fonts util-linux tar gzip xz "${input[@]}"
 fi
 test "$(readlink -f /usr/bin/jetto)" = /opt/jetto/jetto
 desktop-file-validate /usr/share/applications/dev.jetto.desktop
@@ -44,7 +46,7 @@ chown -R tester /home/tester
 
 cat > /home/tester/start.sh <<'START'
 set -euo pipefail
-name=$1 out=$2; shift 2
+name=$1 out=$2 archive=$3; shift 3
 top=$(mktemp -d /tmp/jetto.XXXXXX)
 mkdir -m 700 "$top/data" "$top/run"
 # 0,0 is on the virtual screen. JETTO_DATA keeps it apart from any other Jetto.
@@ -60,6 +62,30 @@ stop() {
   /opt/jetto/jetto-engine --stop
 }
 trap stop EXIT
+
+# Ctrl+A in the empty follow-up box selects the chat. Its last line must be the reply, without "say:".
+answer() {
+  local window chat
+  window=$(xdotool search --onlyvisible --name 'Jetto$')
+  xdotool windowfocus --sync "$window"
+  xdotool type --delay 10 'say: Sweet cherries'
+  xdotool key Return
+  for _ in {1..30}; do
+    sleep 0.3
+    xdotool key --delay 40 ctrl+a ctrl+c
+    chat=$(timeout 2 xclip -o -selection clipboard 2>/dev/null || true)
+    if [[ $chat == *$'\nTest agent:\nSweet cherries' ]]; then
+      xdotool key Escape
+      sleep 0.3
+      import -window root "$out/$name-answer.png"
+      echo "ok   $name: the test agent answered in the chat"
+      return
+    fi
+  done
+  echo "$name did not show the agent's answer"
+  return 1
+}
+
 colours=0
 for _ in $(seq 60); do
   sleep 1
@@ -77,6 +103,7 @@ for _ in $(seq 60); do
     colours=$(identify -format %k "$out/$name.png")
     test "$colours" -gt 200
     echo "ok   $name: the engine runs and the page is drawn ($colours colours)"
+    if [[ $archive == *.xz ]]; then answer; fi
     exit 0
   fi
 done
@@ -86,7 +113,7 @@ START
 failed=0
 try() { # <name> <program>
   runuser -u tester -- xvfb-run --auto-servernum --server-args='-screen 0 1280x800x24' \
-    dbus-run-session -- bash /home/tester/start.sh "$1-$ID-$VERSION_ID" "$out" "$2" || failed=1
+    dbus-run-session -- bash /home/tester/start.sh "$1-$ID-$VERSION_ID" "$out" "$archive" "$2" || failed=1
 }
 try package /usr/bin/jetto
 try appimage /home/tester/Jetto-linux-x64.AppImage

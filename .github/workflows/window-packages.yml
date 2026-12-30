@@ -235,6 +235,9 @@ jobs:
         run: |
           test "$RUNNER_ENVIRONMENT" = github-hosted
           test "$(sysctl -n kernel.apparmor_restrict_unprivileged_userns)" = 1
+          # The hosted runner lets other users write to /opt. A sign-in command needs trusted parents.
+          stat -c '%n %U:%G %a' /opt
+          sudo chmod 755 /opt
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends ./downloads/*.deb openbox xvfb xauth fuse3 desktop-file-utils python3-gi libglib2.0-bin
           test "$(stat -c '%u:%g:%a' /opt/jetto/chrome-sandbox)" = 0:0:4755

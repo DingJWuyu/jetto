@@ -140,7 +140,8 @@ class DirectoryTests(unittest.TestCase):
             if file.is_file():
                 copy = self.out / file.relative_to(window)
                 self.assertEqual(copy.read_bytes(), file.read_bytes())
-                self.assertEqual(copy.stat().st_mode & 0o7777, 0o755 if file.stat().st_mode & 0o111 else 0o644)
+                if os.name == 'posix':
+                    self.assertEqual(copy.stat().st_mode & 0o7777, 0o755 if file.stat().st_mode & 0o111 else 0o644)
         self.assertEqual((self.out / 'jetto-dictation').read_bytes(), speech.read_bytes())
         self.assertEqual((self.out / 'third-party.txt').read_text(), 'Linux notices')
         self.assertFalse((self.out / 'private.txt').exists())
