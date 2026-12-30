@@ -19,7 +19,9 @@ export async function withElectron(web, use, env, seed, { programs, lost }) {
   function select(folder) {
     bin = resolve(folder, mac ? 'Jetto.app/Contents/MacOS' : '.')
     program = join(bin, 'jetto' + exe)
-    engine = join(bin, 'jetto-engine' + exe)
+    // The Linux archive starts through its menu script. The engine stays beside Electron.
+    engine = process.platform === 'linux' && existsSync(join(bin, 'app/jetto'))
+      ? join(bin, 'app/jetto-engine') : join(bin, 'jetto-engine' + exe)
     for (const file of [program, engine]) if (!existsSync(file)) throw new Error('Program missing: ' + file)
   }
   select(programs)

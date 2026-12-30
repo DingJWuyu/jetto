@@ -1,4 +1,4 @@
-// The normal Electron package, installed under the disposable Windows account of the job.
+// The normal Electron package, installed under the disposable account of the job.
 import assert from 'node:assert/strict'
 import { execFileSync, spawn, spawnSync } from 'node:child_process'
 import { once } from 'node:events'
@@ -10,6 +10,7 @@ import { join } from 'node:path'
 import { filesIn } from './windows-files.mjs'
 
 const root = join(import.meta.dirname, '..')
+const exe = process.platform === 'win32' ? '.exe' : ''
 const run = (file, args, env = process.env) => execFileSync(file, args, { env, encoding: 'utf8', windowsHide: true, timeout: 30_000 }).trim()
 
 export function installedFiles(dir) {
@@ -66,12 +67,12 @@ async function stop(child, dir, env) {
     await done
   }
   const data = env.JETTO_DATA ?? join(env.LOCALAPPDATA, 'Jetto')
-  if (existsSync(join(data, 'engine.address'))) run(join(dir, 'jetto-engine.exe'), ['--stop'], env)
+  if (existsSync(join(data, 'engine.address'))) run(join(dir, 'jetto-engine' + exe), ['--stop'], env)
 }
 
-export async function normalWindow(dir, until) {
+export async function normalWindow(dir, until, inspect) {
   const top = mkdtempSync(join(tmpdir(), 'jetto-installed-')), data = join(top, 'data')
-  const program = join(dir, 'jetto.exe'), script = join(top, 'run.cjs'), ran = join(top, 'ran')
+  const program = join(dir, 'jetto' + exe), script = join(top, 'run.cjs'), ran = join(top, 'ran')
   const env = { ...process.env, JETTO_DATA: data, JETTO_POS: '-6000,60' }
   try {
     const probe = createServer()
@@ -89,6 +90,7 @@ export async function normalWindow(dir, until) {
         assert.equal(child.exitCode ?? child.signalCode, null, 'the normal window ended before the engine started')
         return existsSync(join(data, 'engine.address')) && existsSync(join(data, 'webview/chromium/Local Storage'))
       }, 'the installed window and its engine')
+      await inspect?.(child.pid)
       assert(!existsSync(join(data, 'webview/chromium/DevToolsActivePort')))
       const connection = connect(port, '127.0.0.1')
       try { await assert.rejects(once(connection, 'connect'), { code: 'ECONNREFUSED' }) }

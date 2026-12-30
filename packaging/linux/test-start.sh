@@ -1,10 +1,16 @@
 #!/usr/bin/env bash
 # Installs the Linux downloads in a clean container and starts each on a virtual screen, with the pretend agent.
-# Leaves a picture of every window. linux-build.yml runs it in the systems that Jetto promises to work on.
-#   bash packaging/linux/test-start.sh <folder with the downloads> <out folder>
+# Leaves a picture of every window. The workflows run it in the systems that Jetto promises to work on.
+#   bash packaging/linux/test-start.sh [--electron] <folder with the downloads> <out folder>
 # Only as root in a container that is thrown away: it installs packages and adds a user.
 set -euo pipefail
-from=$(readlink -f "$1") out=$(readlink -f "$2")
+archive=Jetto-linux-x64.tar.gz
+if [[ ${1:-} == --electron ]]; then
+  archive=Jetto-linux-x64.tar.xz
+  shift
+fi
+from=$(readlink -f "$1")
+out=$(readlink -f "$2")
 [ -e /.dockerenv ] || { echo 'Only in a container.' >&2; exit 1; }
 # shellcheck disable=SC1091 # what this system is
 . /etc/os-release
@@ -14,33 +20,45 @@ if command -v apt-get >/dev/null; then
   export DEBIAN_FRONTEND=noninteractive
   apt-get update -qq
   apt-get install --yes --no-install-recommends "$from"/jetto_*_amd64.deb
-  test "$(readlink -f /usr/bin/jetto)" = /opt/jetto/jetto
-  apt-get install --yes --no-install-recommends xvfb xauth imagemagick dbus procps desktop-file-utils fonts-dejavu-core \
+  apt-get install --yes --no-install-recommends xvfb xauth imagemagick dbus procps desktop-file-utils fonts-dejavu-core xz-utils \
     libegl1 libgl1 libgles2 libgl1-mesa-dri
 else
   dnf install --assumeyes "$from"/jetto-*.x86_64.rpm
   rpm --verify jetto
-  dnf install --assumeyes xorg-x11-server-Xvfb xorg-x11-xauth ImageMagick dbus-daemon procps-ng desktop-file-utils dejavu-sans-fonts util-linux tar gzip
+  dnf install --assumeyes xorg-x11-server-Xvfb xorg-x11-xauth ImageMagick dbus-daemon procps-ng desktop-file-utils dejavu-sans-fonts util-linux tar gzip xz
 fi
+test "$(readlink -f /usr/bin/jetto)" = /opt/jetto/jetto
 desktop-file-validate /usr/share/applications/dev.jetto.desktop
+if [[ $archive == *.xz ]]; then
+  test "$(stat -c '%u:%g:%a' /opt/jetto/chrome-sandbox)" = 0:0:4755
+  for file in jetto jetto-engine jetto-dictation chrome_crashpad_handler; do test -x "/opt/jetto/$file"; done
+  for file in LICENSE LICENSES.chromium.html resources/app.asar locales/en-US.pak; do test -s "/opt/jetto/$file"; done
+fi
 useradd --create-home tester
 mkdir -p "$out"; chmod 777 "$out"
 install -m 755 "$from/Jetto-linux-x64.AppImage" /home/tester/
-tar -xzf "$from/Jetto-linux-x64.tar.gz" -C /home/tester
+tar -xf "$from/$archive" -C /home/tester
+mkdir -p /home/tester/.jetto
+echo keep > /home/tester/.jetto/keep
 chown -R tester /home/tester
 
 cat > /home/tester/start.sh <<'START'
 set -euo pipefail
 name=$1 out=$2; shift 2
-top=$(mktemp -d /tmp/sav.XXXXXX)
+top=$(mktemp -d /tmp/jetto.XXXXXX)
 mkdir -m 700 "$top/data" "$top/run"
 # 0,0 is on the virtual screen. JETTO_DATA keeps it apart from any other Jetto.
 export JETTO_DATA=$top/data JETTO_POS=0,0 XDG_RUNTIME_DIR=$top/run HOME=$top GIT_CONFIG_NOSYSTEM=1
 # A container has no FUSE.
 export APPIMAGE_EXTRACT_AND_RUN=1
-"$@" --fake > "$out/$name.txt" 2>&1 &
+# The AppImage has a launcher of its own. Only signal this test's process group.
+setsid "$@" --fake > "$out/$name.txt" 2>&1 &
 app=$!
-stop() { kill "$app" 2>/dev/null || true; pkill -u "$(id -u)" -x jetto-engine 2>/dev/null || true; wait "$app" 2>/dev/null || true; }
+stop() {
+  kill -- "-$app" 2>/dev/null || true
+  wait "$app" 2>/dev/null || true
+  /opt/jetto/jetto-engine --stop
+}
 trap stop EXIT
 colours=0
 for _ in $(seq 60); do
@@ -53,7 +71,13 @@ for _ in $(seq 60); do
   if [ "$colours" -gt 200 ]; then
     # The first picture can be half a page.
     sleep 5; import -window root "$out/$name.png"
-    echo "ok   $name: the engine runs and the page is drawn ($(identify -format '%k colours' "$out/$name.png"))"; exit 0
+    kill -0 "$app"
+    test -S "$JETTO_DATA/engine.sock"
+    if flock -n "$JETTO_DATA/engine.lock" true; then echo "$name lost its engine"; exit 1; fi
+    colours=$(identify -format %k "$out/$name.png")
+    test "$colours" -gt 200
+    echo "ok   $name: the engine runs and the page is drawn ($colours colours)"
+    exit 0
   fi
 done
 echo "$name drew nothing in a minute ($colours colours)"; cat "$out/$name.txt"; exit 1
@@ -70,4 +94,16 @@ try folder /home/tester/Jetto/jetto
 
 runuser -u tester -- env HOME=/home/tester bash /home/tester/Jetto/add-to-menu
 desktop-file-validate /home/tester/.local/share/applications/dev.jetto.desktop
+runuser -u tester -- env HOME=/home/tester bash /home/tester/Jetto/add-to-menu --remove
+if command -v apt-get >/dev/null; then
+  apt-get remove --yes jetto
+else
+  dnf remove --assumeyes jetto
+fi
+test ! -e /opt/jetto
+test ! -L /usr/bin/jetto
+test ! -e /usr/share/applications/dev.jetto.desktop
+test ! -e /usr/share/icons/hicolor/256x256/apps/dev.jetto.png
+test "$(cat /home/tester/.jetto/keep)" = keep
+echo "Removed the package and kept the user's data."
 exit "$failed"
