@@ -1,6 +1,6 @@
 // Two installers share the same programs. Only one includes the German translation.
 import assert from 'node:assert/strict'
-import { existsSync, readFileSync, readdirSync, renameSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, readFileSync, readdirSync, renameSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 export async function recovery({ top, data, setup, smaller, previous, contents, start, step }) {
@@ -41,6 +41,34 @@ export async function recovery({ top, data, setup, smaller, previous, contents, 
     assert.deepEqual(names.map(name => readFileSync(join(folder, name))), before)
   })
 
+  for (const stage of ['.jetto-new', '.jetto-old']) {
+    await check('a foreign inventory in ' + stage + ' stops recovery before anything changes', async () => {
+      const folder = join(top, 'unmarked ' + stage)
+      assert.equal(await install(setup, folder), 0)
+      assert.equal(await install(setup, folder, 'before'), 88)
+      const list = join(folder, stage, 'jetto-files.txt')
+      unlinkSync(list)
+      writeFileSync(list, 'jetto files 1\r\nnotes.txt\r\n')
+      writeFileSync(join(folder, 'notes.txt'), 'keep')
+      const before = contents(folder)
+      assert.equal(await install(setup, folder), 6)
+      assert.deepEqual(contents(folder), before)
+      assert.equal(readFileSync(join(folder, 'notes.txt'), 'utf8'), 'keep')
+    })
+  }
+  await check('the marker and list stay until the last unexpected file has gone', async () => {
+    const folder = join(top, 'foreign staging file'), fresh = join(folder, '.jetto-new')
+    assert.equal(await install(setup, folder, 'before'), 88)
+    writeFileSync(join(fresh, 'mine.txt'), 'keep')
+    assert.equal(await install(smaller, folder), 5)
+    assert.equal(readFileSync(join(fresh, 'mine.txt'), 'utf8'), 'keep')
+    assert.equal(readFileSync(join(fresh, 'installing'), 'utf8'), 'Jetto setup')
+    assert(existsSync(join(fresh, 'jetto-files.txt')))
+    unlinkSync(join(fresh, 'mine.txt'))
+    assert.equal(await install(smaller, folder), 0)
+    assert(!existsSync(fresh))
+  })
+
   for (const parent of ['', '.jetto-new', '.jetto-old']) {
     await check('a junction under ' + (parent || 'the installed program') + ' replaces a known resources folder', async () => {
       const folder = join(top, 'known ' + (parent || 'installed'))
@@ -72,5 +100,28 @@ export async function recovery({ top, data, setup, smaller, previous, contents, 
     assert.equal(await install(smaller, folder), 0)
     assert(!existsSync(join(folder, 'locales/de.pak')))
   })
+  const cuts = ['before', 'LICENSE', 'locales\\en-GB.pak', 'jetto-files.txt', 'jetto.exe']
+  const six = join(top, 'six files')
+  assert.equal(await install(previous, six), 0)
+  let n = 0
+  for (const retry of [setup, smaller]) {
+    const reference = join(top, retry === setup ? 'complete' : 'one less')
+    assert.equal(await install(retry, reference), 0)
+    const expected = contents(reference)
+    for (const upgrade of [true, false]) {
+      const label = (upgrade ? 'upgrade' : 'first install') + (retry === setup ? ', same files' : ', one file fewer')
+      await check('every pair of cuts during ' + label, async () => {
+        for (const first of cuts) for (const second of cuts) {
+          const folder = join(top, 'pair ' + ++n), what = label + ', cuts at ' + first + ' and ' + second
+          if (upgrade) cpSync(six, folder, { recursive: true })
+          assert.equal(await install(setup, folder, first), 88, 'first cut: ' + what)
+          assert.equal(await install(retry, folder, second), 88, 'second cut: ' + what)
+          assert.equal(await install(retry, folder), 0, 'final setup: ' + what)
+          assert.deepEqual(contents(folder), expected, what)
+          for (const name of expected) assert(readFileSync(join(folder, name)).equals(readFileSync(join(reference, name))), what + ', ' + name)
+        }
+      })
+    }
+  }
   assert.deepEqual(failures, [])
 }
