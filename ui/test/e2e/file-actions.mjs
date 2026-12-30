@@ -1,6 +1,7 @@
-// With JETTO_POS the window records each handoff and starts no outside program.
+// With JETTO_POS the window records each handoff and starts no outside program. The last flow starts one, on a disposable desktop.
 import { join } from 'node:path'
-import { assert, str } from './lib.mjs'
+import { win32 } from '../window/desktop.mjs'
+import { assert, fact, sleep, str, windows } from './lib.mjs'
 import { chat, drawn, makePng, open, sees } from './things.mjs'
 
 const actions = t => t.w.outside().split('\n').filter(s => /^(show|own|edit|url) /.test(s))
@@ -117,4 +118,23 @@ export default [
     assert.equal(await t.w.pages(), 1)
     await sees(t, 'Garden', link)
   }],
+
+  ...(windows ? [['Notepad opens in sight and stays when Jetto ends', async t => {
+    await chat(t, { 'run.bat': '@echo off' })
+    const task = await t.task(), file = join(t.list().get(task).folder || join(t.data, 'copies', task), 'run.bat')
+    await call(t, 'open_in_editor', { task, path: 'run.bat', own: true })
+    let pid
+    try {
+      await t.wait(() => {
+        const found = win32(t, 'program', 'notepad.exe', file)
+        pid = found?.[0]
+        return found?.[1]
+      }, 'Notepad with this file on the screen')
+      t.w.control('quit')
+      await t.wait(() => t.w.exitCode === 0, 'Jetto ended')
+      await sleep(500)
+      process.kill(pid, 0)
+      fact('Notepad showed run.bat and was still there after Jetto ended.')
+    } finally { if (pid) process.kill(pid) }
+  }, { env: { JETTO_POS: undefined } }]] : []),
 ]

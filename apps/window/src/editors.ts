@@ -52,7 +52,8 @@ function run({ program, args }: Command) {
     return start(join(process.env.SystemRoot!, 'System32', 'cmd.exe'), ['/d', '/v:off', '/s', '/c', '"' + words.join(' ') + '"'],
       { env, windowsVerbatimArguments: true, stdio: 'ignore' })
   }
-  return start(program, args, { stdio: 'ignore' })
+  // On Windows `windowsHide` hides the first window of the editor itself, and Node ends what isn't detached together with Jetto.
+  return start(program, args, { stdio: 'ignore', windowsHide: false, detached: true })
 }
 
 export function launch(command: Command, wait = false) {
