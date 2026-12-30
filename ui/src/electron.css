@@ -1,11 +1,13 @@
 /* A native drag region consumes the press. While something waits for an outside press, let the page take it. The panel beside a
    chat ends below the title, so its veil waits for none there. */
-:where([data-electron]:not(:has(.menu, .scrim:not(.panel-scrim), .rename, .ask-k, .pmt, [data-opens=on]))) [data-tauri-drag-region] { app-region: drag }
+:where([data-electron]:not(:has(.menu, .scrim:not(.panel-scrim), .rename, .ask-k, .pmt, .scroll.whole, [data-opens=on]))) [data-tauri-drag-region] { app-region: drag }
 [data-electron] [data-tauri-drag-region] > :is(:not([data-tauri-drag-region]), h1) { app-region: no-drag }
 [data-electron] { overscroll-behavior: none }
 
 /* The three buttons of Windows stay the same width in screen units, even when the page grows. */
 [data-electron=win32] .wins { width: calc(100vw - env(titlebar-area-width, 100vw)); min-height: 40rem }
 [data-electron=win32] .win, [data-electron=darwin] .wins { display: none }
-/* A narrow sidebar on the right keeps its own button beside them, also at the smallest zoom. */
-[data-electron=win32][data-side=right] .side:not(.scrim) { min-width: calc(100vw - env(titlebar-area-width, 100vw) + 48rem) }
+/* At a small zoom they take more of a sidebar on the right. It keeps room for its own button and the logo beside them, and the
+   name goes where it doesn't fit. */
+[data-electron=win32][data-side=right] .side:not(.scrim) { min-width: calc(100vw - env(titlebar-area-width, 100vw) + 62rem) }
+[data-electron=win32][data-side=right] .side-t > b { max-width: calc((100cqw - 100vw + env(titlebar-area-width, 100vw) - 106rem) * 999); overflow: hidden }

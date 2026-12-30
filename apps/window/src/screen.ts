@@ -74,6 +74,7 @@ export function place(data: string, screen: Screen, wayland: boolean, test?: Poi
     height: Math.min(main.workAreaSize.height, Math.max(smallest.minHeight, Math.round(old?.height ?? 860))),
   } : { ...open(old, monitor(screen, main), screen.getAllDisplays().map(d => monitor(screen, d))), ...test }
   const large = !test && !!old?.maximised
+  let kept: Kept = { x: old?.x ?? 0, y: old?.y ?? 0, width: bounds.width, height: bounds.height, maximised: large }
   let left = 0, top = 0
 
   // Tauri saves GetWindowRect and the client size. Electron leaves the resize border out of its
@@ -88,7 +89,6 @@ export function place(data: string, screen: Screen, wayland: boolean, test?: Poi
   }
 
   function remember(win: BrowserWindow) {
-    let kept: Kept = { x: old?.x ?? 0, y: old?.y ?? 0, width: bounds.width, height: bounds.height, maximised: large }
     const moved = () => {
       if (win.isMinimized() || win.isFullScreen()) return
       const maximised = win.isMaximized()
@@ -115,5 +115,6 @@ export function place(data: string, screen: Screen, wayland: boolean, test?: Poi
     win.on('blur', save)
     win.on('close', save)
   }
-  return { bounds, large, align, remember }
+  const size = () => ({ width: kept.width, height: kept.height })
+  return { bounds, large, align, remember, size }
 }

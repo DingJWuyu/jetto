@@ -95,7 +95,7 @@ function show(data: string, link: Link, theme: ReturnType<typeof appearance>, pa
   // A quick close can beat Chromium's first write of local storage, even on a normal exit.
   win.on('close', () => ses.flushStorageData())
   bridge(win, data, link, {
-    ...controls(win, theme.remember, () => screen.getCursorScreenPoint()), clock_hours: () => clock(systemPreferences), app_icon: icons(win, data, pale),
+    ...controls(win, theme.remember, () => screen.getCursorScreenPoint(), atStart.size), clock_hours: () => clock(systemPreferences), app_icon: icons(win, data, pale),
   })
   const firstPaint = once(win, 'ready-to-show').then(() => trace('First paint.'))
   win.webContents.ipc.on('screen', async (event, composer: unknown, corner: unknown) => {
