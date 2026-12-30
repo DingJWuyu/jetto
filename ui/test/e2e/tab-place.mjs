@@ -104,6 +104,6 @@ export default [
     page.close()
   }, {
     env: { JETTO_POS: undefined }, web: () => website,
-    seed: ({ data }) => writeFileSync(join(data, 'window.json'), str({ x: 25, y: 55, width: 620, height: 450, maximised: false })),
+    seed: ({ data }) => writeFileSync(join(data, 'window.json'), str({ x: 25, y: 25, width: 620, height: 450, maximised: false })),
   }],
 ]
