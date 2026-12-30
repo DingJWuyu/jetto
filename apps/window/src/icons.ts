@@ -34,8 +34,12 @@ export function icons(win: BrowserWindow, data: string) {
   show()
   if (windows) {
     const changed = () => {
-      if (pale !== light()) { pale = light(); show() }
+      if (win.isDestroyed()) return
+      const now = light()
+      if (now !== pale) { pale = now; show() }
     }
+    // Changing just the taskbar can leave the application theme alone. Let Chromium process WM_SETTINGCHANGE first.
+    win.hookWindowMessage(0x001a, () => { setImmediate(changed) })
     nativeTheme.on('updated', changed)
     win.once('closed', () => nativeTheme.off('updated', changed))
   }
