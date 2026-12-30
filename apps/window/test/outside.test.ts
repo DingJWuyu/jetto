@@ -4,8 +4,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { News } from '../src/news.ts'
-import { finished, scheduled, world } from './news-data.ts'
 import { outside } from '../src/outside.ts'
+import { asking, change, finished, scheduled, world } from './news-data.ts'
 
 test('the first close belongs to the folder, even across launches and with no test log', t => {
   const data = mkdtempSync(join(tmpdir(), 'jetto-close-'))
@@ -47,4 +47,25 @@ test('scheduled result requests sound once in the Windows notice', t => {
   assert.ok(lines[0].endsWith('</toast>') && !lines[0].includes(silent))
   assert.ok(lines[1].includes(silent))
   assert.equal(lines[1].replace(silent, ''), lines[0])
+})
+
+test('only the exact buttons now on the desktop can answer once', t => {
+  const data = mkdtempSync(join(tmpdir(), 'jetto-actions-'))
+  t.after(() => rmSync(data, { recursive: true, force: true }))
+  const output = outside(data, true), n = new News(), opened: unknown[] = [], answered: unknown[] = []
+  const act = output.actions((id, where) => opened.push([id, where]), (...args) => answered.push(args))
+  const ask = (command: string) => n.announcements(change(asking('a', command))).forEach(output.announce)
+  for (const action of ['open|', 'new|', 'open|a', 'open|auto:b', 'open|a|b', 'open|auto:', 'open|../b']) act(action)
+  assert.deepEqual(opened, [[null, undefined], [null, { new: true }], ['a', { task: 'a' }], [null, { auto: 'b' }]])
+  ask('one')
+  for (const action of ['allow|b|qone', 'allow|a|', 'allow|a|qone|more', 'deny|a|qtwo', 'allow|a|qone', 'allow|a|qone', 'deny|a|qone']) act(action)
+  ask('two')
+  act('allow|a|qone')
+  act('deny|a|qtwo')
+  ask('three')
+  output.announce({ kind: 'over', task: 'a' })
+  act('allow|a|qthree')
+  ask('not  a command')
+  act('allow|a|qnot  a command')
+  assert.deepEqual(answered, [['a', 'qone', 'allow'], ['a', 'qtwo', 'deny']])
 })

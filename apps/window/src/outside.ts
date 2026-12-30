@@ -1,7 +1,9 @@
 // JETTO_POS keeps the system desktop untouched. These are the same lines as the Tauri window wrote.
 import { appendFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { Refusal } from './contract.ts'
+import type { Events } from '../../../ui/src/bridge.ts'
+import { Refusal, taskId } from './contract.ts'
+import type { Link } from './link.ts'
 import type { Notice } from './news.ts'
 import { Sounds } from './sounds.ts'
 import { card, Cards, stillHere, tag, toast, words } from './words.ts'
@@ -42,5 +44,21 @@ export function outside(data: string, offscreen: boolean) {
     note('tell ' + toast(w, sounds.wanted(n.kind, n.first)))
   }
 
-  return { seen, note, firstClose, announce, sounds, buttons, trayToast }
+  // The tray, the Mac menus and a click on a notification all go to the window that has the chat.
+  function actions(go: (task: string | null, where?: Events['jetto-go']) => void, answer: Link['answer']) {
+    return function act(what: string) {
+      if (what === 'open|') return go(null)
+      if (what === 'new|') return go(null, { new: true })
+      if (what === 'settings|') return go(null, { view: { at: 'settings', page: 'look' } })
+      const [verb, task, question] = what.split('|')
+      if (verb === 'open' && task && question === undefined) {
+        if (task.startsWith('auto:') && taskId(task.slice(5))) go(null, { auto: task.slice(5) })
+        else if (taskId(task)) go(task, { task })
+      } else if ((verb === 'allow' || verb === 'deny') && taskId(task) && question && buttons.chosen(task, what)) {
+        answer(task, question, verb)
+      }
+    }
+  }
+
+  return { seen, note, firstClose, announce, sounds, actions, trayToast }
 }

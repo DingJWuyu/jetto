@@ -130,6 +130,7 @@ function electron(b: Bridge): Link {
       b.on('chats', all => f({ is: 'list', all }))
       b.on('chats-left', left => f({ ...left, is: 'left' }))
       b.on('jetto-close', attempt => f({ is: 'close', attempt }))
+      b.on('jetto-news', news => f({ is: 'news', news }))
       b.on('jetto-go', go => f({ is: 'go', go }))
     },
     updates: what => b.call('updates', what),
