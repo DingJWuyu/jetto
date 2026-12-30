@@ -123,6 +123,12 @@ try {
       const putHere = file => start(file, ['/S', '/UPDATE', '/D=' + folder]).end
       assert.equal(await putHere(previous), 0)
       assert.deepEqual(contents(folder), ['LICENSE.txt', ...programs, 'third-party.txt', 'uninstall.exe'].sort())
+      const other = join(folder, 'resources/app.asar')
+      mkdirSync(dirname(other))
+      writeFileSync(other, 'mine')
+      assert.equal(await putHere(setup), 6)
+      assert.equal(readFileSync(other, 'utf8'), 'mine')
+      unlinkSync(other)
       assert.equal(await putHere(setup), 0)
       assert.deepEqual(contents(folder), all)
       assert.equal(await putHere(previous), 4)
@@ -156,6 +162,20 @@ try {
       assert.equal(readFileSync(join(project, 'mine.txt'), 'utf8'), 'mine')
       unlinkSync(join(folder, 'linked'))
       for (const name of all) assert(same(join(top, 'Programs', 'Jetto', name), join(folder, name)), name)
+    })
+    await step('a retry finishes retiring files after the last move and before cleanup', async () => {
+      const folder = join(top, 'after the last move'), fresh = join(folder, '.jetto-new'), old = join(folder, '.jetto-old')
+      const update = () => start(setup, ['/S', '/D=' + folder]).end
+      assert.equal(await update(), 0)
+      mkdirSync(fresh); mkdirSync(old)
+      writeFileSync(join(fresh, 'installing'), 'Jetto setup')
+      // jetto.exe has moved. The previous list still names a file that this version left out.
+      const retired = join(folder, 'locales/retired.pak')
+      writeFileSync(retired, 'old')
+      writeFileSync(join(old, 'files.txt'), readFileSync(join(folder, 'files.txt'), 'utf8') + 'locales\\retired.pak\r\n')
+      assert.equal(await update(), 0)
+      assert(!existsSync(retired))
+      assert.deepEqual(contents(folder), all)
     })
     await step('a junction at resources or a staging subfolder is refused, also during recovery', async () => {
       writeFileSync(join(project, 'app.asar'), 'mine')
