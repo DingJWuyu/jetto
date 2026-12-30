@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15-intel]
+        os: [macos-15-intel, windows-2022]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     defaults:
@@ -59,10 +59,21 @@ jobs:
           assert.ok(hosted)
           const dir = process.env.E2E_OUT
           mkdirSync(dir, { recursive: true })
-          const where = ({ data }) => writeFileSync(join(data, 'window.json'), JSON.stringify({ x: 46, y: 92, width: 1050, height: 630, maximised: false }))
+          const where = ({ data }) => writeFileSync(join(data, 'window.json'), JSON.stringify({ x: 46, y: 92, width: 940, height: 580, maximised: false }))
           await withWindow(() => {}, async w => {
             const t = helpers(w)
             await t.until('!!document.querySelector(".start textarea")', 'a new chat')
+            const mac = body => execFileSync('osascript', ['-l', 'JavaScript', '-e', "ObjC.import('CoreGraphics'); " + body], { encoding: 'utf8' }).trim()
+            const place = () => JSON.parse(mac(`const all = ObjC.deepUnwrap(ObjC.castRefToObject($.CGWindowListCopyWindowInfo(1, 0)))
+              const win = all.find(w => w.kCGWindowOwnerPID === ${w.pid} && w.kCGWindowLayer === 0)
+              JSON.stringify(win && win.kCGWindowBounds || null)`))
+            if (process.platform === 'darwin') {
+              const b = await t.wait(place, 'the visible Tauri window')
+              mac(`for (const kind of [5, 1, 2]) {
+                $.CGEventPost(0, $.CGEventCreateMouseEvent($(), kind, {x: ${b.X + 390}, y: ${b.Y + 175}}, 0))
+                delay(0.06)
+              }`)
+            }
             for (const z of [100, 130]) {
               if (z > 100) {
                 for (let i = 0; i < 3; i++) await t.key('+', { ctrl: true })
@@ -78,7 +89,11 @@ jobs:
                 await sleep(450)
                 const file = join(dir, 'Tauri ' + label + ' ' + z + '.png')
                 if (process.platform === 'darwin') {
-                  const rect = await t.run('[screenX, screenY, outerWidth, 80].join(",")')
+                  const b = place()
+                  console.log('macOS measured', b)
+                  console.log(w.outside().split('\n').filter(l => l.startsWith('lights ')).at(-1))
+                  assert.ok(b.Width && b.Height)
+                  const rect = [b.X, b.Y, b.Width, 80].join(',')
                   execFileSync('screencapture', ['-x', '-R' + rect, file])
                 } else if (windows) await w.shot(file)
                 else execFileSync('python', ['-I', '-c', 'from PIL import ImageGrab; import sys; ImageGrab.grab((46,92,1096,172)).save(sys.argv[1])', file])
