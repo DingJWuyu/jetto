@@ -1,5 +1,5 @@
 // Only the main process can reach this session. It has no page, disk cache or saved sign-in.
-import { app, net, session, type WebContents } from 'electron'
+import { app, net, powerMonitor, session, type WebContents } from 'electron'
 import { tell } from './bridge.ts'
 import { type Copy, detect } from './copy.ts'
 import { requests } from './fetch.ts'
@@ -31,6 +31,7 @@ export function updatesFor(page: WebContents, data: string, link: Link) {
     })
   }
   return new Updater(data, app.getVersion(), copy, source(copy.kind), {
+    power: powerMonitor,
     get: requests(options => net.request({ ...options, session: network() }), drive),
     async calm() {
       const answer = await link.calm()

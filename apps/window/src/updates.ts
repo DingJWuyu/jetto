@@ -8,7 +8,7 @@ import { download, folderAt, type free, newest, onDisk, type Ready, shortOnSpace
 import { type Get, Miss } from './fetch.ts'
 import { replace } from './save.ts'
 import type { Source } from './source.ts'
-import { checked, clear, type Kept, load, nextCheck, refused, type Result } from './update-state.ts'
+import { checked, clear, dailyWait, hour, type Kept, load, refused, type Result } from './update-state.ts'
 import { newer } from './version.ts'
 
 type Window = {
@@ -16,6 +16,7 @@ type Window = {
   calm: () => Promise<Calm | undefined>
   tell: (state: Updates) => void
   space?: typeof free
+  power?: { on(event: 'resume', wake: () => void): void }
 }
 
 export class Updater {
@@ -28,6 +29,7 @@ export class Updater {
   private readonly first: Promise<void>
   private clock?: NodeJS.Timeout
   private notBefore: number
+  private asking = false
   private active?: AbortController
   private ready?: Ready
 
@@ -42,8 +44,9 @@ export class Updater {
       ready: null, looked: this.kept.seen, kind: place && !this.source ? 'uninstalled' : null, problem: null, calm: null, done: null,
       manual: copy.kind === 'package' || (copy.kind === 'deb' && !copy.tools), admin: copy.kind === 'deb' && !!copy.tools,
     }
-    this.notBefore = Date.now() + 3 * (this.source?.every ?? 0)
+    this.notBefore = performance.now() + 3 * (this.source?.every ?? 0)
     this.first = this.source ? this.restore(this.source) : Promise.resolve()
+    if (this.source) window.power?.on('resume', () => this.schedule())
     this.schedule()
   }
 
@@ -83,22 +86,32 @@ export class Updater {
     this.say({ done: this.kept.done })
   }
 
-  private schedule(delay = 0) {
+  // Only the day since the last check follows the date. Moving the clock leaves short waits alone.
+  private wait() {
+    return Math.max(this.notBefore - performance.now(), dailyWait(Date.now(), this.kept.looked))
+  }
+
+  private schedule() {
     clearTimeout(this.clock)
-    if (!this.source || !this.state.on || this.state.doing) return
-    const now = Date.now(), due = nextCheck(now, this.kept.looked, this.notBefore)
-    this.clock = setTimeout(() => void this.whenCalm(), Math.max(delay, due - now))
+    if (!this.source || !this.state.on || this.state.doing || this.asking) return
+    // Node turns an overflowing delay into one millisecond.
+    this.clock = setTimeout(() => void this.whenCalm(), Math.min(0x7fffffff, Math.ceil(this.wait())))
     this.clock.unref()
   }
 
   private async whenCalm() {
+    if (this.wait() > 0) return this.schedule()
+    this.asking = true
     const calm = await this.window.calm().catch(() => undefined)
+    this.asking = false
     // While the engine was answering the user could have clicked, switched off or already finished a check.
-    const now = Date.now()
     if (!this.source || !this.state.on || this.state.doing) return
-    if (nextCheck(now, this.kept.looked, this.notBefore) > now) return this.schedule()
+    if (this.wait() > 0) return this.schedule()
     if (calm && Array.isArray(calm.works) && !calm.works.length) void this.look(this.source, false)
-    else this.schedule(this.source.every)
+    else {
+      this.notBefore = performance.now() + this.source.every
+      this.schedule()
+    }
   }
 
   private async look(source: Source, asked: boolean) {
@@ -119,9 +132,9 @@ export class Updater {
       tidy(this.folder, this.ready?.release.file)
     }
     this.active = undefined
-    const { why, notBefore } = checked(this.kept, result, asked, active.signal.aborted, Date.now())
-    this.notBefore = notBefore
-    if (!notBefore) this.save()
+    const { why, retry } = checked(this.kept, result, asked, active.signal.aborted, Date.now())
+    this.notBefore = retry ? performance.now() + hour : 0
+    if (!retry) this.save()
     this.say({ doing: null, looked: this.kept.seen, ...why })
     this.schedule()
   }

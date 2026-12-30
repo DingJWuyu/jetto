@@ -43,8 +43,8 @@ export function load(folder: string): Kept {
 }
 
 // A clock that was put back must not turn automatic checks off.
-export function nextCheck(now: number, looked: number | null, notBefore: number) {
-  return Math.max(notBefore, looked !== null && looked <= now ? looked + day : now)
+export function dailyWait(now: number, looked: number | null) {
+  return looked !== null && looked <= now ? Math.max(0, looked + day - now) : 0
 }
 
 const reasons = {
@@ -73,7 +73,7 @@ export function checked(kept: Kept, result: Result, asked: boolean, stopped: boo
   } else if (!stopped && result !== 'current' && (asked || (!retry && result !== 'unlisted'))) {
     why = { kind: result, problem: reasons[result] }
   }
-  return { why, notBefore: retry ? now + hour : 0 }
+  return { why, retry }
 }
 
 // Windows setup writes a single word. The page still reads the reason between these sentences.

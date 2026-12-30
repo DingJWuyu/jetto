@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { EventEmitter } from 'node:events'
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -8,7 +9,7 @@ import type { Calm } from '../../../ui/src/protocol.ts'
 import type { Copy } from '../src/copy.ts'
 import { Miss } from '../src/fetch.ts'
 import type { Source } from '../src/source.ts'
-import { checked, clear, day, hour, type Kept, load, nextCheck } from '../src/update-state.ts'
+import { checked, clear, dailyWait, day, hour, type Kept, load } from '../src/update-state.ts'
 import { Updater } from '../src/updates.ts'
 
 const empty = (): Kept => ({ off: false, looked: null, seen: null, tried: null, done: null })
@@ -23,6 +24,18 @@ function data(t: TestContext) {
   const copy: Copy = { kind: 'windows', target: root }
   t.after(() => rmSync(root, { recursive: true, force: true }))
   return { root, folder, copy }
+}
+
+// A date correction and a sleeping computer change the date without ticking the running clock.
+function clocks(t: TestContext) {
+  let elapsed = 0, date = 100 * day
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  t.mock.method(performance, 'now', () => elapsed)
+  t.mock.method(Date, 'now', () => date + elapsed)
+  return {
+    moveDate(ms: number) { date += ms },
+    advance(ms: number) { elapsed += ms; t.mock.timers.tick(ms); return turn() },
+  }
 }
 
 test('a missing version list never says the copy is current', () => {
@@ -46,11 +59,10 @@ test('each failure sends a kind beside the words an older page reads', () => {
   }
   for (const kind of Object.keys(words) as (keyof typeof words)[]) {
     const result = kind === 'manual' ? { manual: '0.2.1' } : kind
-    const kept = empty(), { why, notBefore } = checked(kept, result, true, false, 10)
+    const kept = empty(), { why, retry } = checked(kept, result, true, false, 10)
     assert.equal(why.kind, kind)
     assert.match(why.problem!, words[kind])
-    const retry = kind === 'pending' || kind === 'offline'
-    assert.equal(notBefore, retry ? 10 + hour : 0)
+    assert.equal(retry, kind === 'pending' || kind === 'offline')
     assert.equal(kept.looked, retry ? null : 10)
     assert.deepEqual(checked(kept, result, false, false, 20).why, retry || kind === 'unlisted' ? clear : why)
     if (kind !== 'manual') assert.deepEqual(checked(kept, result, true, true, 30).why, clear)
@@ -123,8 +135,7 @@ test('the last try leaves news or a reason, and only state.json remains', async 
 
 test('one clock asks the engine when due, then waits an hour or a day', async t => {
   const { root, copy } = data(t)
-  t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 10 })
-  const advance = async (ms: number) => { t.mock.timers.tick(ms); await turn() }
+  const { advance } = clocks(t)
   let asks = 0, checks = 0
   const u = new Updater(root, '0.2.0', copy, place, {
     ...window,
@@ -156,20 +167,23 @@ test('one clock asks the engine when due, then waits an hour or a day', async t 
   await turn()
   assert.equal(checks, 4)
   assert.equal(u.answer(state).kind, 'unlisted')
-  assert.equal(nextCheck(5, 10, 0), 5, 'a clock put back cannot disable checks')
+  assert.equal(dailyWait(5, 10), 0, 'a clock put back cannot disable checks')
 })
 
 test('a late answer from the engine cannot start a second check or undo Off', async t => {
-  t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 10 })
+  const { advance } = clocks(t)
   for (const click of [false, true]) {
     const { root, copy } = data(t)
     const reply = Promise.withResolvers<Calm>()
+    const power = new EventEmitter()
     let checks = 0, questions = 0
     const u = new Updater(root, '0.2.0', copy, place, {
-      ...window, calm: () => { questions++; return reply.promise },
+      ...window, power, calm: () => { questions++; return reply.promise },
       async get() { checks++; throw new Miss('missing') },
     })
-    t.mock.timers.tick(3 * place.every)
+    await advance(3 * place.every)
+    power.emit('resume')
+    await advance(1)
     assert.equal(questions, 1)
     u.answer(click ? { do: 'look' } : off)
     await turn()
@@ -178,4 +192,81 @@ test('a late answer from the engine cannot start a second check or undo Off', as
     assert.equal(checks, click ? 1 : 0)
     u.answer(off)
   }
+})
+
+for (const jump of [-31 * day, -hour, 31 * day]) {
+  test(`a date change of ${jump / hour} hours leaves the first wait and the retry alone`, async t => {
+    const { root, copy } = data(t)
+    const { advance, moveDate } = clocks(t)
+    const timers = t.mock.method(globalThis, 'setTimeout')
+    const power = new EventEmitter()
+    let asks = 0, checks = 0
+    const u = new Updater(root, '0.2.0', copy, place, {
+      ...window, power,
+      async calm() { asks++; return quiet },
+      async get() { throw new Miss(++checks === 1 ? 'offline' : 'missing') },
+    })
+    moveDate(jump)
+    power.emit('resume')
+    await advance(3 * place.every - 1)
+    assert.equal(asks, 0)
+    await advance(1)
+    assert.ok(timers.mock.calls.every(call => Number(call.arguments[1]) <= 0x7fffffff))
+    assert.equal(checks, 1)
+    moveDate(jump)
+    power.emit('resume')
+    await advance(hour - 1)
+    assert.equal(asks, 1)
+    await advance(1)
+    assert.equal(checks, 2)
+    assert.equal(asks, 2)
+    assert.equal(load(join(root, 'update')).looked, Date.now())
+    u.answer(off)
+  })
+}
+
+test('a wait beyond the timer limit gets another timer before it asks the engine', async t => {
+  const { root, copy } = data(t)
+  const { advance } = clocks(t)
+  const timers = t.mock.method(globalThis, 'setTimeout')
+  let asks = 0
+  const every = 10 * day
+  const u = new Updater(root, '0.2.0', copy, { ...place, every }, {
+    ...window, async calm() { asks++; return quiet },
+  })
+  assert.equal(timers.mock.calls[0].arguments[1], 0x7fffffff)
+  await advance(0x7fffffff)
+  assert.equal(asks, 0)
+  await advance(3 * every - 0x7fffffff)
+  assert.equal(asks, 1)
+  u.answer(off)
+})
+
+test('resume after a day checks immediately if the engine is quiet', async t => {
+  const { root, folder, copy } = data(t)
+  const { advance, moveDate } = clocks(t)
+  const power = new EventEmitter()
+  let asks = 0, checks = 0
+  mkdirSync(folder)
+  writeFileSync(join(folder, 'state.json'), JSON.stringify({ looked: Date.now() }))
+  const u = new Updater(root, '0.2.0', copy, place, {
+    ...window, power,
+    async calm() { asks++; return quiet },
+    async get() { checks++; throw new Miss('missing') },
+  })
+  await advance(4 * place.every)
+  assert.equal(asks, 0)
+  moveDate(25 * hour)
+  power.emit('resume')
+  await advance(1)
+  assert.equal(asks, 1)
+  assert.equal(checks, 1)
+  power.emit('resume')
+  await advance(1)
+  assert.equal(asks, 1)
+  u.answer(off)
+  moveDate(25 * hour)
+  power.emit('resume')
+  await advance(day)
+  assert.equal(asks, 1)
 })
