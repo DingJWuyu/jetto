@@ -198,6 +198,17 @@ export default [
     assert.deepEqual(t.w.started(), [engine])
   }, asks],
 
+  // A desktop that goes away first, as many Wayland ones do at sign-out, sends neither a signal nor a close.
+  ['A window that ends without a word keeps what was typed two seconds before', async t => {
+    await ready(t)
+    await t.say('Three pears', { send: false })
+    await sleep(6500) // Chromium's first write comes early in any case. The later ones are the ones it holds back.
+    await t.say(draft.slice('Three pears'.length), { send: false })
+    await sleep(2000)
+    await t.w.again()
+    await restored(t)
+  }],
+
   ['An unsaved message keeps the window open until it is safe to leave', async t => {
     await ready(t)
     await t.run(() => {
