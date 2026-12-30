@@ -21,7 +21,7 @@ function Player({ path, size, stamp, add }: Seen) {
     if (!see || no) return
     setT(0); setAll(0)
     // WebKit on Linux can't play from an address of ours, so there it gets the whole file at once.
-    if (!/Linux/i.test(navigator.platform)) { setSrc(see.play(task, path) + '?' + encodeURIComponent(stamp)); return }
+    if (see.streams || !/Linux/i.test(navigator.platform)) { setSrc(see.play(task, path) + '?' + encodeURIComponent(stamp)); return }
     let url: string | null = null, here = true
     see.bytes(task, path).then((b) => { if (here) { url = URL.createObjectURL(new Blob([b])); setSrc(url) } }, (e) => { if (here) setNo(saysOf(e, CANT)) })
     return () => { here = false; if (url) URL.revokeObjectURL(url) }

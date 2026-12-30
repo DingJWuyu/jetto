@@ -50,11 +50,11 @@ Systems: W Windows, M Mac, L Linux. Evidence says the kind that is needed; the r
 | F7 | Open a file in the chosen editor at its line and column; editors are found without PATH; a project never opens in a program that runs it | WML | editors.rs, editors_unix.rs, main.rs | unit, flow | WML, Window, `editors.test.ts` finds installed programs without PATH in fixtures, rejects project files for IDEs and starts a pretend editor with a difficult name at 12:3. `file-actions.mjs` checks the requested position. |
 | F8 | Open a file in its own program only for plain kinds; nothing that can run; settings of editors and git go to a plain text editor | WML | files.rs, main.rs | unit | WML, Window, `opening.test.ts` checks the real name, file type, program headers, shortcuts, settings and Git. `file-actions.mjs` checks the requests for a script, picture and HTML page. |
 | F9 | A link opens in the user's browser, also with Ctrl and the middle button; only web addresses and those that were allowed | WML | main.rs, link.ts | flow | WML, Window, `file-actions.mjs` counts one outside request per click, checks the question for a new site and refuses file and script URLs. The same page stays open. `mac-browser.mjs` checks private errors. |
-| F10 | A PDF beside the chat: pages, find, stays at its page when the file changes; 150 MB at most | WML | see.rs, pdf/ | flow | |
-| F11 | A web page beside the chat: without scripts, with scripts, with the internet, each by its own yes; closed when it goes elsewhere or never ends. **New on a Mac and Linux: Run scripts** | WML | see.rs, pageview.tsx | flow | |
-| F12 | Sound and film play and jump ahead, in parts. **Better on Linux**: today it gets the whole file, 150 MB at most | WML | see.rs, sound.rs, playview.tsx | flow | |
-| F13 | Charts and visuals in answers; a broken one says why | WML | visuals | flow | |
-| F14 | Office files, sheets and pictures show their text | WML | see-files | flow | |
+| F10 | A PDF beside the chat: pages, find, stays at its page when the file changes; 150 MB at most | WML | see.rs, pdf/ | flow | WML, Window, `files.mjs` draws, turns and finds pages, then redraws a replacement on page 9. `see.test.ts` checks the size and signature. |
+| F11 | A web page beside the chat: without scripts, with scripts, with the internet, each by its own yes; closed when it goes elsewhere or never ends. **New on a Mac and Linux: Run scripts** | WML | see.rs, pageview.tsx | flow | WML, Window, `files.mjs` checks both choices, a counter, navigation, one response within 50 ms while a script loops, typing and a new script after closure. |
+| F12 | Sound and film play and jump ahead, in parts. **Better on Linux**: today it gets the whole file, 150 MB at most | WML | see.rs, sound.rs, playview.tsx | flow | WML, Window, `files.mjs` plays and seeks in WAV and H.264 and checks 206 responses. `see.test.ts` and `files.test.ts` check the ranges. |
+| F13 | Charts and visuals in answers; a broken one says why | WML | visuals | flow | WML, Window, `visuals.mjs` checks the charts, pixels of the SVG and HTML, and both explanations. |
+| F14 | Office files, sheets and pictures show their text | WML | see-files | flow | WML, Window, `files.mjs` reads a Word heading, a sentence, a sheet and a number, and checks the picture dimensions and colour. |
 
 ## Chats, engine and drafts
 
@@ -112,7 +112,7 @@ Systems: W Windows, M Mac, L Linux. Evidence says the kind that is needed; the r
 
 | | What the user has | Systems | From | Evidence needed | Shown by |
 | --- | --- | --- | --- | --- | --- |
-| X1 | No page but ours can give a command, read a file outside its own folder, or reach Node: browser tab, frame of a PDF or web page, visual | WML | see.rs, see/page.js, see/policy.txt, build.rs | hostile flow | |
+| X1 | No page but ours can give a command, read a file outside its own folder, or reach Node: browser tab, frame of a PDF or web page, visual | WML | see.rs, see/page.js, see/policy.txt, build.rs | hostile flow | WML, Window, `frames.mjs` checks visuals, PDFs and a hostile web page with scripts and with or without internet. `see.test.ts` checks paths and visits. The browser tab follows in M10. |
 | X2 | A detached chat has no right that the main window lacks, and can't do what only the main window may | WML | capabilities/ | flow | |
 
 ## Updates and packages

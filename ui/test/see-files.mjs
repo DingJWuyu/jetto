@@ -1,13 +1,12 @@
-// What test/see.mjs shows, and a server that answers as the real window does: with the rules and the script of apps/desktop/src/see.
+// What test/see.mjs shows, and a server that answers as the real window does: with the rules and the script of the Electron window.
 import { randomBytes } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { pageBytes, rules } from '../../apps/window/src/html.ts'
+import { policy as CSP } from '../../apps/window/src/page.ts'
 
-const desktop = join(import.meta.dirname, '../../apps/desktop'), read = (f) => readFileSync(join(desktop, f), 'utf8')
-const POLICY = read('src/see/policy.txt').trim(), PAGE = read('src/see/page.js'), CSP = JSON.parse(read('tauri.conf.json')).app.security.csp
-
-/// The same as `rules` in see.rs, whose own test holds it to these words.
-const rules = (here, nonce, scripts, net) => { const far = net ? ' https:' : ''; return POLICY.replaceAll('{here}', here).replaceAll('{net}', far).replace('{run}', scripts ? `${here} 'unsafe-inline' 'unsafe-eval' data: blob:${far}` : `'nonce-${nonce}'`).replace('{work}', scripts ? 'blob: data:' : `'none'`).replace('{ask}', !scripts ? here : net ? 'https: wss:' : `'none'`) }
+const read = file => readFileSync(join(import.meta.dirname, '../../apps/window/src/see', file), 'utf8')
+const POLICY = read('policy.txt'), PAGE = read('page.js')
 
 /// A PDF with so many pages, a link on every page, and a script that would run when it opens.
 export function makePdf(n, word = '') {
@@ -39,7 +38,7 @@ export function fromHere({ pages, files, kinds, says }) {
   const answer = (q, a, url) => {
     const path = decodeURIComponent(url.pathname), name = path.split('/').at(-1), root = `http://${q.headers.host}`, no = (text) => { a.writeHead(400, { 'content-type': 'text/plain; charset=utf-8' }).end(text); return true }
     // The page of the app has the rules of the app, with this server in the place of the frame's address.
-    if (path === '/') { a.setHeader('content-security-policy', CSP.replaceAll('http://doc.localhost doc://localhost', root).replace('http://run.localhost', runs(root)).replace('connect-src', "connect-src 'self'")); return false }
+    if (path === '/') { a.setHeader('content-security-policy', CSP.replaceAll('doc:', root).replace('run:', runs(root)).replace("connect-src 'none'", "connect-src 'self'")); return false }
     if (path.startsWith('/pdf/')) { a.setHeader('access-control-allow-origin', '*'); return false }
     if (path.startsWith('/see/bytes/')) { if (says[name]) return no(says[name]); a.end(files[name]()); return true }
     if (path.startsWith('/see/document/')) { if (!DOCUMENTS[name]) return no('This file is damaged, so Jetto can\'t show it.'); a.writeHead(200, { 'content-type': 'application/json; charset=utf-8' }).end(JSON.stringify(DOCUMENTS[name])); return true }
@@ -49,7 +48,10 @@ export function fromHere({ pages, files, kinds, says }) {
       if (!may || may[0] !== q.headers.host.startsWith('localhost')) { a.writeHead(404).end(); return true }
       if (name === '.jetto.js') { a.writeHead(200, { ...head, 'content-type': 'text/javascript' }).end(PAGE); return true }
       const text = pages[name], is = types[name.split('.').at(-1)], scripts = may[0], plain = path.includes('/.jetto/'); if (text === undefined) { a.writeHead(404, head).end(); return true }
-      a.writeHead(200, { ...head, 'content-type': plain ? 'text/plain; charset=utf-8' : is, 'content-security-policy': rules(here, nonce, ...may), ...(is.startsWith('text/html') ? {} : { 'content-disposition': 'attachment' }) }).end(plain || !is.startsWith('text/html') ? text : scripts ? text.replace(/^(<!doctype html>)?/i, (x) => `${x}<script nonce="${nonce}" src="${here}.jetto.js"></script>`) : `${/^(<!doctype html>)?/i.exec(text)[0]}<script nonce="${nonce}" src="${here}.jetto.js" data-still></script>`); return true
+      const body = is.startsWith('text/html') ? pageBytes(Buffer.from(text), here, nonce, scripts, plain) : { type: is, bytes: text }
+      if (!body.type.startsWith('text/html')) head['content-disposition'] = 'attachment'
+      a.writeHead(200, { ...head, 'content-type': body.type, 'content-security-policy': rules(POLICY, here, nonce, ...may) }).end(body.bytes)
+      return true
     }
     if (path.startsWith('/see/play/')) {
       const all = files[name](), r = /bytes=(\d+)-(\d*)/.exec(q.headers.range ?? ''), head = { 'content-type': kinds[name.split('.').at(-1)], 'accept-ranges': 'bytes', 'x-content-type-options': 'nosniff' }

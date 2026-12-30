@@ -117,7 +117,7 @@ export const at = {
   pictures: 'pic://localhost/',
   /// The frame of a PDF, web pages without scripts, sound and film.
   files: 'doc://localhost/',
-  /// Web pages whose scripts run.
+  /// Web pages whose scripts run. Each visit gets its own subdomain.
   scripts: 'run://localhost/',
   /// A project's own html files in the browser tab: `http://<task>.files.localhost/`. The engine reads this form (crates/agents/src/page.rs).
   site: '.files.localhost',
