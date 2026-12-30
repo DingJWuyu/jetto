@@ -31,7 +31,10 @@ function firstScreen() {
 function expose() {
   firstScreen()
   let full = false
-  ipcRenderer.on('full_screen', (_, value: boolean) => { full = value })
+  ipcRenderer.on('full_screen', (_, value: boolean) => {
+    full = value
+    document.documentElement.toggleAttribute('data-full', full)
+  })
   const bridge: Bridge = {
     can: { browser: false, scripts: false },
     async call<K extends keyof Calls>(name: K, ...args: Calls[K]['args'] extends void ? [] : [Calls[K]['args']]) {

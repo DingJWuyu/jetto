@@ -47,6 +47,7 @@ test('the window follows the pointer from where it took the name, and keeps its 
   window({ do: 'drag', first: false })
   assert.equal(bounds.x, 100, 'nothing is held yet')
   window({ do: 'drag', first: true })
+  assert.equal(bounds.width, 880, 'the press alone changes nothing')
   for (const x of [310, 330, 350]) { at = { x, y: 140 }; window({ do: 'drag', first: false }) }
   assert.deepEqual(bounds, { x: 150, y: 120, width: 881, height: 510 })
   // Another drag begins with the size that is kept, not with the answer to the one before.

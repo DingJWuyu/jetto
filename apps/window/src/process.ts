@@ -5,13 +5,19 @@ import { join } from 'node:path'
 const gtk = process.env.GTK_THEME
 
 // GTK must have the right colour before Electron's ready event, when the portal can still be starting.
+// Not every desktop keeps its choice where GNOME does. The portal knows it for the others, such as KDE.
 export function desktopScheme() {
-  const result = spawnSync('gsettings', ['get', 'org.gnome.desktop.interface', 'color-scheme'], {
+  const ask = (program: string, ...args: string[]) => spawnSync(program, args, {
     encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true, timeout: 300,
-  })
-  const choice = result.stdout?.trim()
+  }).stdout?.trim()
+  const choice = ask('gsettings', 'get', 'org.gnome.desktop.interface', 'color-scheme')
   if (choice === "'prefer-dark'") return 'dark'
   if (choice === "'prefer-light'") return 'light'
+  const portal = ask('gdbus', 'call', '--session', '--dest', 'org.freedesktop.portal.Desktop', '--object-path', '/org/freedesktop/portal/desktop',
+    '--method', 'org.freedesktop.portal.Settings.Read', 'org.freedesktop.appearance', 'color-scheme')
+  const number = /uint32 (\d)/.exec(portal ?? '')?.[1]
+  // Chromium takes no preference for light too.
+  if (number) return number === '1' ? 'dark' : 'light'
 }
 
 export function start(program: string, args: string[], options: SpawnOptions) {

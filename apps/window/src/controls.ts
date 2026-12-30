@@ -39,7 +39,8 @@ export function controls(win: BrowserWindow, remember: (theme: Bar['theme']) => 
       switch (what.do) {
         case 'close': return win.close()
         case 'minimise': return win.minimize()
-        case 'maximise': return win.isMaximized() ? win.unmaximize() : win.maximize()
+        // In full screen maximising shows nothing, so there the button leads back to the window.
+        case 'maximise': return win.isFullScreen() ? win.setFullScreen(false) : win.isMaximized() ? win.unmaximize() : win.maximize()
         case 'full_screen': return win.setFullScreen(!win.isFullScreen())
         case 'drag':
           if (!('first' in what) || typeof what.first !== 'boolean') throw unavailable
@@ -50,6 +51,8 @@ export function controls(win: BrowserWindow, remember: (theme: Bar['theme']) => 
               const now = pointer()
               win.setBounds({ ...was, x: was.x + now.x - from.x, y: was.y + now.y - from.y })
             }
+            // The press alone moves nothing. Even the same place again can be a pixel further on a fractional scale.
+            return
           }
           return held?.()
         case 'zoom':
