@@ -94,4 +94,4 @@ await withEdge(async p => {
     console.log('Recovered after renderer crash', scenario)
   }
   assert.deepEqual(p.errors, [])
-})
+}, { crash: true })

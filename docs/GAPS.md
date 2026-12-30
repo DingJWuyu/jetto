@@ -659,7 +659,7 @@ Tried on 26 December 2026, on one computer with CachyOS (Rust 1.101, Node 22.23,
 - All Rust tests, the tests of the interface, the linter and the format check pass. The tests of `crates/proxy` need a system with a route to the internet, because an address that can't be checked counts as nearby. They pass in a network namespace with a made-up route.
 - The packaging tests that run on Linux pass, except `packaging/test-window-migration.mjs --self-test`, which needs the `LOCALAPPDATA` of Windows.
 - The release build starts, sends a message to the pretend agent, shows its answer and opens Settings. GTK drew into `broadwayd` instead of a screen, so the tray, notifications, the window's own buttons and drawing with a graphics card are untested.
-- 152 of the 154 click tests pass in Chrome 159. `first-crash` and `edit-kept` fail, also in Savrion: this Chrome says nothing when a test makes a page crash. A test that reads the words of Windows asks for them (`windows` in `ui/test/edge.mjs`), so those words of Linux are untested.
+- The first run passed 152 of the 154 click tests in Chrome 159. The other two, `first-crash` and `edit-kept`, now pass with core dumps disabled just for the two test browsers on Linux. Both still wait for the renderer's crash event. A test that reads the words of Windows asks for them (`windows` in `ui/test/edge.mjs`), so those words of Linux are untested.
 
 Still untested in the Tauri version under the new name are Windows and macOS, every installer and package (`setup.exe`, `.deb`, `.rpm`, AppImage, `.dmg`), a real agent with a real account, moving the data of an installed Savrion (nothing does that: Jetto starts with its own empty folder), and updating itself, which is off.
 

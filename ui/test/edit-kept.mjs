@@ -123,5 +123,5 @@ await withEdge(async (p) => {
     await open('&chat=' + encodeURIComponent(id)); await pencil(1); await ready(); await full(); await add(' STAYS'); await p.run(() => window.fromWindow({ is: 'close', attempt: 4 })); await until(p, `window.asked.some((w) => w.attempt === 4)`, 'an answer'); assert.equal(await p.run(() => window.asked.find((w) => w.attempt === 4).do), 'blocked'); assert.match(await field(), / STAYS$/)
   })
   if (failed.length) process.exitCode = 1
-})
+}, { crash: true })
 assert.deepEqual(failed, []); console.log('A changed message is never lost')
