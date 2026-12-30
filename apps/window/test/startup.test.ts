@@ -6,7 +6,7 @@ import { test, type TestContext } from 'node:test'
 import { launchAgent, stays } from '../src/mac-startup.ts'
 import { answer } from '../src/process.ts'
 import { choice, startup } from '../src/startup.ts'
-import { registered, refused } from '../src/windows-startup.ts'
+import { refused, registered, runKey } from '../src/windows-startup.ts'
 
 function folder(t: TestContext) {
   const dir = mkdtempSync(join(tmpdir(), 'jetto-sign-in-'))
@@ -52,6 +52,47 @@ test('Windows reads the exported Run value with its original letters, backslashe
     assert.equal(run(line), null)
   }
   assert.equal(registered(file('"Jetto"=hex(2):00,00')), null)
+})
+
+// The real reg.exe can't be made to fail, so a script takes its place where one can run under that name.
+test('an unreadable Run key is left alone, a missing one is made, and no export stays behind', { skip: process.platform === 'win32' }, async t => {
+  const dir = folder(t), log = join(dir, 'log'), temporary = join(dir, 'tmp'), reg = join(dir, 'System32/reg.exe')
+  mkdirSync(join(dir, 'System32'))
+  mkdirSync(temporary)
+  const before = { SystemRoot: process.env.SystemRoot, TMPDIR: process.env.TMPDIR }
+  Object.assign(process.env, { SystemRoot: dir, TMPDIR: temporary })
+  t.after(() => {
+    for (const [name, value] of Object.entries(before)) {
+      if (value === undefined) delete process.env[name]
+      else process.env[name] = value
+    }
+  })
+  function fails(query: number, partly: boolean) {
+    writeFileSync(log, '')
+    writeFileSync(reg, `#!/bin/sh
+printf '%s\\n' "$1 $2" >> '${log}'
+case "$1" in
+  export) ${partly ? 'printf half > "$3";' : ''} exit 1 ;;
+  query) exit ${query} ;;
+esac
+echo done
+`, { mode: 0o755 })
+  }
+  const login = runKey('C:\\jetto.exe'), changes = () => readFileSync(log, 'utf8').split('\n').filter(line => /^(add|delete)/.test(line))
+  for (const partly of [false, true]) {
+    fails(0, partly)
+    await assert.rejects(login.set(true))
+    await assert.rejects(login.set(false))
+    login.follow()
+    login.uninstall()
+    assert.equal(await login.on(), false)
+    assert.deepEqual(changes(), [])
+  }
+  fails(1, false)
+  await login.set(true)
+  const key = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\'
+  assert.deepEqual(changes(), ['add ' + key + 'Run', 'delete ' + key + 'Explorer\\StartupApproved\\Run'])
+  assert.deepEqual(readdirSync(temporary), [])
 })
 
 test('Windows honours a refusal in Task Manager', () => {

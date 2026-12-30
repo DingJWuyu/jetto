@@ -39,8 +39,8 @@ export function answer(program: string, args: string[]) {
 export const regExe = () => join(process.env.SystemRoot!, 'System32', 'reg.exe')
 
 export function regNow(args: string[]) {
-  const out = spawnSync(regExe(), args, { encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'], timeout: 3000 })
-  return out.status === 0 ? out.stdout.trim() : ''
+  const out = spawnSync(regExe(), args, { windowsHide: true, stdio: 'ignore', timeout: 3000 })
+  return out.status === 0
 }
 
 export async function registry(key: string, name: string) {

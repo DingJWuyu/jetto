@@ -1,6 +1,7 @@
 // The user's choice belongs to the system. With either test override it lives in the test folder instead.
 import { spawnSync } from 'node:child_process'
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { desktop, mac } from '../window/desktop.mjs'
 import { withPanel } from './tray.mjs'
@@ -174,7 +175,7 @@ with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r'Software\\Microsoft\\Windows\\Cu
   assert.equal(line(), `"${join(next, 'jetto.exe')}" --tray`, 'the entry follows the moved copy')
   assert.equal(t.w.tryStart(t.data, ['--uninstall']), 0)
   assert.ok(!present(t))
-  assert.ok(!readdirSync(t.data).some(name => name.endsWith('.reg')), 'the Run export is gone')
+  assert.ok(!readdirSync(tmpdir()).some(name => name.startsWith('jetto-run-')), 'the Run export is gone')
 }
 
 const login = { env: { JETTO_TEST_LOGIN: '1', JETTO_POS: undefined } }

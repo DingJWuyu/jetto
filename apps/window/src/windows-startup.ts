@@ -1,5 +1,5 @@
-import { randomUUID } from 'node:crypto'
-import { existsSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join, win32 } from 'node:path'
 import { answer, regExe, regNow } from './process.ts'
 
@@ -29,16 +29,19 @@ export function refused(text: string) {
   return !!byte && !!(parseInt(byte, 16) & 1)
 }
 
-export function runKey(exe: string, data: string) {
+export function runKey(exe: string) {
   const reg = (args: string[]) => answer(regExe(), args)
   // A pipe from reg query loses letters outside the Windows code page. The export is UTF-16.
+  // It holds what other programs start with, so it stays out of the data folder, which the engine copies into backups.
   // Finish reading and deleting it in one turn, even on a second start that exits immediately.
   function read() {
-    const file = join(data, randomUUID() + '.reg')
+    const dir = mkdtempSync(join(tmpdir(), 'jetto-run-'))
     try {
-      regNow(['export', run, file])
-      return existsSync(file) ? registered(readFileSync(file)) : undefined
-    } finally { rmSync(file, { force: true }) }
+      const file = join(dir, 'run.reg')
+      if (regNow(['export', run, file])) return registered(readFileSync(file))
+      // A new account can have no Run key. A key that is there but could not be read may hold anything.
+      return regNow(['query', run]) ? null : undefined
+    } finally { rmSync(dir, { recursive: true, force: true }) }
   }
   const add = ['add', run, '/v', 'Jetto', '/t', 'REG_SZ', '/d', `"${exe}" --tray`, '/f']
   let moved: Promise<string> | undefined
