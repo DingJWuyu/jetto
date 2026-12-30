@@ -30,7 +30,7 @@ The tray lists waiting tasks by name under **Needs you**. Windows and Linux take
 
 ## Files and links
 
-The interface can ask about a file by task id and a relative path. The engine supplies the roots. The preload reads dropped paths from Chromium. The main process owns the system dialogs, the picture handler and the choice of external programs. Linux uses `xdg-mime` and `gio` for the plain text editor. If it cannot open the file as text, Jetto shows it in its folder.
+The interface can ask about a file by task id and a relative path. The engine supplies the roots. The preload reads dropped paths from Chromium. The main process owns the system dialogs, the picture handler and the choice of external programs. Linux uses `gio mime` and `gio` for the plain text editor. If it cannot open the file as text, Jetto shows it in its folder.
 
 ## Check a change
 

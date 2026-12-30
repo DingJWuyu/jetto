@@ -14,9 +14,10 @@ test('a new file gets just a name, without a path, control characters or a strea
 
 test('a file is saved under the name it has', () => {
   const long = 'a'.repeat(140) + '.json'
-  for (const [given, name] of [
-    ['src/.editorconfig', '.editorconfig'], [long, long], ['C:\\a\\b.md', 'b.md'], ['..', 'Chat.md'], ['.git', 'git'], ['', 'Chat.md'],
-  ]) assert.equal(sameName(given), name)
+  for (const [given, unix, windows] of [
+    ['src/.editorconfig', '.editorconfig', '.editorconfig'], [long, long, long], ['..', 'Chat.md', 'Chat.md'], ['', 'Chat.md', 'Chat.md'],
+    ['a/What now?.md', 'What now?.md', 'What now.md'], ['road\\map.csv', 'road\\map.csv', 'map.csv'], ['.git', '.git', 'git'],
+  ]) assert.deepEqual([sameName(given, false), sameName(given, true)], [unix, windows])
 })
 
 test('a picture or a chat is saved whole or not at all', async t => {

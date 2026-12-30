@@ -3,6 +3,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSy
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { test, type TestContext } from 'node:test'
+import { setTimeout as wait } from 'node:timers/promises'
 import { installed, unixEditors, windowsEditors, type Editor } from '../src/editor-places.ts'
 import { asText, chosen, command, launch, place } from '../src/editors.ts'
 
@@ -148,18 +149,26 @@ test('the pretend editor gets the file as one argument', async t => {
   assert.equal(said, windows ? `received1=--goto\nreceived2=${file}:12:3\n` : `--goto\n${file}:12:3\n`)
 })
 
-test('the text editor of Linux is found by its entry, also in a folder', { skip: process.platform !== 'linux' }, async t => {
-  const { top, put } = fixture(t), { PATH, XDG_DATA_HOME, XDG_DATA_DIRS } = process.env
-  t.after(() => { for (const [k, v] of Object.entries({ PATH, XDG_DATA_HOME, XDG_DATA_DIRS })) if (v === undefined) delete process.env[k]; else process.env[k] = v })
-  const gio = put('bin/gio', '#!/bin/sh\nprintf \'%s\\n\' "$@" > "$0.said"\n')
-  Object.assign(process.env, { PATH: join(top, 'bin') + ':' + PATH, XDG_DATA_HOME: join(top, 'data'), XDG_DATA_DIRS: join(top, 'none') })
-  for (const [id, entry] of [['write.desktop', 'write.desktop'], ['vendor-new-write.desktop', 'vendor/new-write.desktop']]) {
-    put('bin/xdg-mime', '#!/bin/sh\necho ' + id + '\n')
-    assert.ok(!await asText('/a/run.sh'))
-    const path = put('data/applications/' + entry)
-    assert.ok(await asText('/a/run.sh'))
-    assert.equal(readFileSync(gio + '.said', 'utf8'), `launch\n${path}\n/a/run.sh\n`)
+test('Linux opens text in the program the user chose, also when its entry lies in folders', { skip: process.platform !== 'linux' }, async t => {
+  const { top, put } = fixture(t), before = { ...process.env }
+  t.after(() => { process.env = before })
+  Object.assign(process.env, { HOME: top, XDG_DATA_HOME: join(top, 'data'), XDG_DATA_DIRS: join(top, 'none'), XDG_CONFIG_HOME: join(top, 'config') })
+  const editor = put('writer', '#!/bin/sh\nprintf \'%s\' "$2" > "$0.$1.said"\n'), file = put('garden.code-workspace', '{}')
+  assert.ok(!await asText(file), 'no program for text')
+  const program = (path: string, id: string, more = '') =>
+    put('data/applications/' + path, `[Desktop Entry]\nType=Application\nName=${id}\nExec=${editor} ${id} %f\n${more}`)
+  // This one says that it takes text. The user chose another.
+  program('ide.desktop', 'ide', 'MimeType=text/plain;\n')
+  for (const path of ['write.desktop', 'vendor/new-write.desktop', 'kde-tools/write.desktop', 'local/vendor/write.desktop']) {
+    const id = path.replaceAll('/', '-')
+    program(path, id)
+    put('config/mimeapps.list', '[Default Applications]\ntext/plain=' + id + '\n')
+    assert.ok(await asText(file), id)
+    const said = editor + '.' + id + '.said'
+    for (let i = 0; i < 100 && !existsSync(said); i++) await wait(20)
+    assert.equal(readFileSync(said, 'utf8'), file)
   }
+  assert.ok(!existsSync(editor + '.ide.said'))
 })
 
 test('what this computer has can run', async t => {

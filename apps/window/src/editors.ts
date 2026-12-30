@@ -71,17 +71,25 @@ export async function asText(file: string) {
     return !!root && isAbsolute(root) && launch({ program: join(root, 'System32', 'notepad.exe'), args: [file] })
   }
   if (process.platform === 'darwin') return launch({ program: '/usr/bin/open', args: ['-t', file] }, true)
-  const app = (await answer('xdg-mime', ['query', 'default', 'text/plain'])).trim()
-  if (!/^[^/\r\n]+\.desktop$/.test(app)) return false
+  // The first line names the program of the user, in any language. `gio` also starts it below, so both agree.
+  const app = /(\S+\.desktop)$/.exec((await answer('gio', ['mime', 'text/plain'])).split('\n')[0])?.[1]
+  if (!app || app.includes('/')) return false
   const { XDG_DATA_HOME, XDG_DATA_DIRS, HOME } = process.env
   const user = XDG_DATA_HOME || (HOME && join(HOME, '.local/share'))
   for (const dir of [user, ...(XDG_DATA_DIRS || '/usr/local/share:/usr/share').split(':')]) {
-    if (!dir || !isAbsolute(dir)) continue
-    // An entry in a folder has the folder in its name: vendor/write.desktop is vendor-write.desktop.
-    for (const name of [app, app.replace('-', '/')]) {
-      const entry = join(dir, 'applications', name)
-      if ((await stat(entry).catch(() => undefined))?.isFile()) return launch({ program: 'gio', args: ['launch', entry, file] }, true)
-    }
+    const found = dir && isAbsolute(dir) && await entry(join(dir, 'applications'), app)
+    if (found) return launch({ program: 'gio', args: ['launch', found, file] }, true)
   }
   return false
+}
+
+// A folder is part of the name of an entry: kde/tools/write.desktop is kde-tools-write.desktop.
+async function entry(dir: string, name: string): Promise<string | undefined> {
+  const info = await stat(dir).catch(() => undefined), file = join(dir, name)
+  if (!info?.isDirectory()) return
+  if ((await stat(file).catch(() => undefined))?.isFile()) return file
+  for (let at = name.indexOf('-'); at > 0; at = name.indexOf('-', at + 1)) {
+    const found = await entry(join(dir, name.slice(0, at)), name.slice(at + 1))
+    if (found) return found
+  }
 }

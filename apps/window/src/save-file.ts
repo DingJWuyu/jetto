@@ -4,18 +4,18 @@ import { dirname, join } from 'node:path'
 import { open, rename, unlink } from './disk.ts'
 import { ordinary } from './files.ts'
 
-const last = (name: string) => name.split(/[\\/]/).at(-1)!.replace(/[\p{Cc}<>:"|?*]/gu, '')
-
-// The title of a chat becomes a name.
+// The title of a chat becomes a name that every system takes.
 export function onlyName(name: string) {
-  return Array.from(last(name)).slice(0, 120).join('').replace(/^[ .]+|[ .]+$/g, '') || 'Chat.md'
+  return Array.from(clean(name)).slice(0, 120).join('').replace(/^[ .]+|[ .]+$/g, '') || 'Chat.md'
 }
 
-// A file has a name already, such as .editorconfig.
-export function sameName(name: string) {
-  const own = last(name)
-  return ordinary(own) ? own : onlyName(own)
+// A file has a name already, such as .editorconfig, or on a Mac and Linux one with a question mark.
+export function sameName(name: string, windows = process.platform === 'win32') {
+  const own = windows ? clean(name) : name.split('/').at(-1)!.replaceAll('\0', '')
+  return windows ? ordinary(own) ? own : onlyName(own) : /^\.*$/.test(own) ? onlyName(own) : own
 }
+
+const clean = (name: string) => name.split(/[\\/]/).at(-1)!.replace(/[\p{Cc}<>:"|?*]/gu, '')
 
 // Only the final rename replaces an existing file. A failed write removes just its own temporary file.
 export async function put(path: string, content: string | Uint8Array) {
