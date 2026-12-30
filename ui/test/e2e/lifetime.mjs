@@ -285,6 +285,8 @@ export default [
       fact('Linux waited ' + delay + ' ms for a page that did not answer.')
     })
     assert.deepEqual(questions(t), [])
+    await t.w.again()
+    await ready(t)
   }, withBus]] : []),
 
   ...(windows ? [['Quit asks about a website after its agent is done', async t => {

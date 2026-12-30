@@ -89,6 +89,8 @@ async function leave(t) {
   t.w.control('quit')
   await dialog(t)
   await ends('with the question alone on the screen')
+  await t.w.again()
+  await start(t)
 }
 
 async function ordinary(t) {
