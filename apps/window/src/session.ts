@@ -1,14 +1,14 @@
 // Every interface window has the same profile, protocols and preview addresses.
-import { app, session, webFrameMain, type WebContents } from 'electron'
+import { app, session, systemPreferences, webFrameMain, type WebContents } from 'electron'
 import { join } from 'node:path'
-import { origin } from './contract.ts'
+import { interfaceUrl, origin } from './contract.ts'
 import type { Folders } from './folders.ts'
 import { serve } from './page.ts'
 import { servePicture } from './pictures.ts'
 import { previews } from './see.ts'
 import { drive, trace } from './test.ts'
 
-export function shared(folders: Folders, owns: (page: WebContents) => boolean) {
+export function shared(folders: Folders, owns: (page: WebContents) => boolean, pressed: (page: WebContents) => boolean) {
   const ses = session.defaultSession
   ses.setSpellCheckerEnabled(false)
   ses.on('will-download', event => event.preventDefault())
@@ -31,11 +31,20 @@ export function shared(folders: Folders, owns: (page: WebContents) => boolean) {
     }
     return serve(root, request)
   })
-  // The interface can copy a picture. Pasting is a user action and needs no clipboard read permission.
-  const copy = (page: Electron.WebContents | null, permission: string, main: boolean) =>
-    permission === 'clipboard-sanitized-write' && main && !!page && !page.isDestroyed() && owns(page) && page.mainFrame.origin === origin
-  ses.setPermissionRequestHandler((page, permission, answer, details) => answer(copy(page, permission, details.isMainFrame)))
-  ses.setPermissionCheckHandler((page, permission, _, details) => copy(page, permission, details.isMainFrame))
+  function allowed(page: WebContents | null, permission: string, main: boolean, audio: boolean) {
+    if (!main || !page || page.isDestroyed() || !owns(page) || page.mainFrame.origin !== origin || !interfaceUrl(page.mainFrame.url)) return false
+    if (permission === 'clipboard-sanitized-write' || permission === 'clipboard-read') return true
+    return permission === 'media' && audio && process.env.JETTO_POS === undefined && pressed(page)
+  }
+  ses.setPermissionCheckHandler((page, permission, _, details) => allowed(page, permission, details.isMainFrame, details.mediaType === 'audio'))
+  ses.setPermissionRequestHandler((page, permission, answer, details) => {
+    const media = 'mediaTypes' in details && details.mediaTypes
+    const ok = () => allowed(page, permission, details.isMainFrame, !!media && media.length === 1 && media[0] === 'audio')
+    if (!ok()) return answer(false)
+    if (permission !== 'media' || process.platform !== 'darwin' || (drive && process.env.JETTO_TEST_MICROPHONE)) return answer(true)
+    // The page or its press may have gone while the system question was open.
+    void systemPreferences.askForMediaAccess('microphone').then(yes => answer(yes && ok()), () => answer(false))
+  })
 
   function protect(page: WebContents) {
     page.on('will-attach-webview', event => event.preventDefault())

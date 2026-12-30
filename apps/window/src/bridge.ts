@@ -39,10 +39,6 @@ export function bridge(win: BrowserWindow, data: string, link: Link, role: Role,
       if (object(args) && args.edit === null) return null
       throw unavailable
     },
-    dictation: args => {
-      if (!object(args) || !object(args.what) || args.what.do !== 'state') throw unavailable
-      return { can: false, settings: false, models: [], mic: false, getting: null, trouble: null }
-    },
   }
   const refused = (e: unknown) => ({ no: e instanceof Refusal ? e.problem : unavailable })
   const missing: Problem = { kind: 'other', text: unavailable, detail: null }
@@ -56,7 +52,10 @@ export function bridge(win: BrowserWindow, data: string, link: Link, role: Role,
     try {
       const result = handler(args)
       return result instanceof Promise ? result.then(yes => ({ yes }), refused) : { yes: result }
-    } catch (e) { return refused(e) }
+    } catch (e) {
+      if (name === 'dictation_listen' && (e === 'model' || e === 'broken')) return { no: e }
+      return refused(e)
+    }
   })
   // No page call takes paths for a drop. Only the isolated preload can use this channel.
   page.ipc.on('drop', async (event, paths: unknown) => {

@@ -76,18 +76,20 @@ export interface Link {
   /// While the engine backs up the chats before a new version changes how they are saved. See backing-up.ts.
   onBackup?(f: (b: BackingUp) => void): void
   /// Speaking a message (dictation.rs). Not there: a desktop window from before it.
-  dictation?(what: DictationDo): Promise<Dictation>
+  dictation?(what: DictationDo, run?: number): Promise<Dictation>
   /// A model is on its way, came or went. Every window hears it.
   onDictation?(f: (d: Dictation) => void): void
   /// Starts the program that writes down one message. Refuses with a word for why. `speaks`: the language, as two or three letters.
-  listen?(id: string, speaks: string, hear: (h: Dictated) => void): Promise<void>
+  listen?(id: string, speaks: string, hear: (h: Dictated) => void, run: number): Promise<void>
   /// The next part of the sound: 16,000 samples a second, two bytes each. It stays in memory.
-  sound?(part: Uint8Array): Promise<void>
+  sound?(part: Uint8Array, run: number): Promise<void>
   /// What the spelling check would write instead, after a right click in a box that wasn't taken away from the browser.
   onSpelling?(f: (words: string[]) => void): void
 }
 
 function electron(b: Bridge): Link {
+  let listening: { run: number; hear: (h: Dictated) => void } | undefined
+  b.on('dictation-heard', ({ run, heard }) => { if (listening?.run === run) listening.hear(heard) })
   void b.call('data_folder').then(home)
   // Quit can arrive before the first screen has loaded the update controls.
   b.on('updates-typed', probe => void import('./updates').then(m => b.call('updates', m.typed(probe))).catch(() => {}))
@@ -133,6 +135,13 @@ function electron(b: Bridge): Link {
     updates: what => b.call('updates', what),
     onUpdates(f) { b.on('updates', u => f(u)) },
     onBackup(f) { b.on('backing-up', f) },
+    onDictation: f => b.on('dictation', f),
+    dictation(what, run) {
+      if (what.do === 'cancel' && listening?.run === run) listening = undefined
+      return b.call('dictation', { what, run })
+    },
+    listen(id, speaks, hear, run) { listening = { run, hear }; return b.call('dictation_listen', { id, speaks, run }) },
+    sound: (part, run) => b.call('dictation_sound', { part, run }),
   }
 }
 

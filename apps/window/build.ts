@@ -49,6 +49,7 @@ await flipFuses(program, {
 if (mac) {
   const info = join(bundle, 'Contents/Info.plist')
   for (const [key, value] of Object.entries({
+    NSMicrophoneUsageDescription: 'So you can speak a message instead of typing it. What you say is written down on this Mac.',
     CFBundleIdentifier: 'dev.jetto.desktop', CFBundleName: 'Jetto', CFBundleDisplayName: 'Jetto',
     CFBundleExecutable: 'jetto', CFBundleShortVersionString: version, CFBundleVersion: version, LSMinimumSystemVersion: '13.3',
   })) execFileSync('/usr/bin/plutil', ['-replace', key, '-string', value, info])

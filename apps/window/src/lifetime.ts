@@ -209,6 +209,8 @@ export function lifetime(win: BrowserWindow, data: string, link: Link, chats: Re
       win.on('blur', () => trace('Window lost focus.'))
     }
     commands(command => {
+      if (command === 'hide' && !win.isDestroyed()) win.hide()
+      if (command === 'show') front()
       if (command === 'quit') app.quit()
       if (command === 'end') end()
       if (command === 'shutdown') powerMonitor.emit('shutdown')
