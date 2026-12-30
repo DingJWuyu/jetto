@@ -133,6 +133,7 @@ function show(data: string, link: Link, theme: ReturnType<typeof appearance>, lo
     const { win, page, link, start } = one
     const own = 'chat' in one ? one : undefined
     if (own) icon.dress(win)
+    life.number(win)
     protect(page)
     const fail = own ? () => chats.failed(own) : failed
     const present = firstScreen(one, wayland, !!own, () => ending, () => {

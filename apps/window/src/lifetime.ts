@@ -19,7 +19,7 @@ export function lifetime(win: BrowserWindow, data: string, link: Link, chats: Re
   const page = win.webContents, session = page.session
   const drafts = new Drafts(() => [...chats.all.values()].filter(w => !w.page.isDestroyed()).map(w => w.page))
   const { note, firstClose } = outside(data, offscreen)
-  const icon = tray(win, where => chats.go(where?.task ?? null, where), () => app.quit(), offscreen)
+  const icon = tray(() => [...chats.all.values()].map(w => w.win), where => chats.go(where?.task ?? null, where), () => app.quit(), offscreen)
   link.observe = waiting(tasks => offscreen ? note('waiting ' + tasks.length) : icon.waiting(tasks))
   let painted = false, ending = false, change = 0
   let save: (() => void) | undefined, go: Events['jetto-go'] | undefined
@@ -216,7 +216,7 @@ export function lifetime(win: BrowserWindow, data: string, link: Link, chats: Re
   }
   void begin()
   return {
-    front, menus,
+    front, menus, number: icon.number,
     colour: offscreen || mac ? undefined : icon.colour,
     ready() {
       painted = true
