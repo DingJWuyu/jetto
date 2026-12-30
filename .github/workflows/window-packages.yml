@@ -62,8 +62,8 @@ jobs:
       - *node
       - name: Check both layouts and their menu entries and update lists
         run: |
-          shellcheck packaging/linux/{bundle.sh,test-start.sh,AppRun,launcher.sh,menu.sh}
-          for file in AppRun launcher.sh menu.sh; do dash -n "packaging/linux/$file"; done
+          shellcheck packaging/linux/{bundle.sh,test-start.sh,AppRun,launcher.sh,portable.sh,menu.sh}
+          for file in AppRun launcher.sh portable.sh menu.sh; do dash -n "packaging/linux/$file"; done
           node --test packaging/linux/test-manifest.mjs
           python3 -I -B -S -m unittest discover -s packaging/linux -p 'test_*.py' -v
 
@@ -202,6 +202,11 @@ jobs:
         run: |
           echo "NAME=${SYSTEM/:/-}" >> "$GITHUB_ENV"
           (cd downloads && sha256sum --check --strict SHA256SUMS.txt)
+          # Leave the base container untouched until both portable launchers have reported missing libraries.
+          if [[ $SYSTEM == debian:12 || $SYSTEM == fedora:* ]]; then
+            tar -xJf downloads/Jetto-linux-x64.tar.xz -C downloads
+            chmod +x downloads/Jetto-linux-x64.AppImage
+          fi
           mkdir pictures
           # Let Chromium create namespaces and install its own seccomp filter inside Docker.
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
