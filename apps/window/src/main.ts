@@ -9,6 +9,7 @@ import { Link } from './link.ts'
 import { WindowInUse, windowLock } from './locks.ts'
 import { logError } from './log.ts'
 import { serve } from './page.ts'
+import { place, smallest } from './screen.ts'
 import { drive, trace } from './test.ts'
 
 const position = /^(-?\d+),(-?\d+)$/.exec(process.env.JETTO_POS ?? '')
@@ -51,12 +52,12 @@ function show(data: string, link: Link) {
   ses.webRequest.onBeforeRequest({ urls: ['http://*/*', 'https://*/*', 'ws://*/*', 'wss://*/*'] }, (_, done) => done({ cancel: true }))
   const root = join(app.getAppPath(), 'ui')
   ses.protocol.handle('jetto', request => serve(root, request))
-  const { width, height } = screen.getPrimaryDisplay().workAreaSize
+  const wayland = process.platform === 'linux' && app.commandLine.getSwitchValue('ozone-platform') === 'wayland'
+  const atStart = place(data, screen, wayland, position ? { x: +position[1], y: +position[2] } : undefined)
   const win = new BrowserWindow({
-    title: 'Jetto', width: Math.min(width, 1360), height: Math.min(height, 860), minWidth: 480, minHeight: 400,
+    title: 'Jetto', ...atStart.bounds, ...smallest, skipTaskbar: !!position,
     show: false, backgroundColor: '#131416', titleBarStyle: 'hidden',
     ...(process.platform === 'darwin' ? { trafficLightPosition: { x: 14, y: 13 } } : { frame: false }),
-    ...(position && { x: Number(position[1]), y: Number(position[2]), skipTaskbar: true }),
     webPreferences: {
       preload: join(app.getAppPath(), 'preload.js'), sandbox: true, contextIsolation: true,
       nodeIntegration: false, spellcheck: false, devTools: drive,
@@ -72,9 +73,12 @@ function show(data: string, link: Link) {
     await firstPaint
     // Ask the compositor for a frame after the first screen has arrived. Animation frames can take
     // a second each in a hidden window. One pixel is enough and nothing from the picture is kept.
-    await win.webContents.capturePage({ x: 0, y: 0, width: 1, height: 1 })
+    // On Wayland there is no surface to capture until the compositor configures the shown window.
+    if (!wayland) await win.webContents.capturePage({ x: 0, y: 0, width: 1, height: 1 })
     if (shown || ending || win.isDestroyed()) return
     trace('Page painted.')
+    atStart.remember(win)
+    if (atStart.large) win.maximize()
     if (position) win.showInactive()
     else win.show()
     shown = true

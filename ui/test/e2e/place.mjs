@@ -1,0 +1,69 @@
+// These flows need a disposable desktop. With JETTO_POS the test itself would decide where the window opens.
+import { readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { assert, fact, str } from './lib.mjs'
+
+const file = t => join(t.data, 'window.json')
+const old = { x: 110, y: 118, width: 760, height: 510, maximised: false }
+const wayland = process.platform === 'linux' && !process.env.DISPLAY && !!process.env.WAYLAND_DISPLAY
+const options = { env: { JETTO_POS: undefined }, seed: t => writeFileSync(file(t), str(old)) }
+const size = (t, w, h) => t.until(`innerWidth === ${w} && innerHeight === ${h}`, `a ${w} by ${h} page`)
+const action = (t, what) => t.run(what => window.jetto.call('window', { do: what }), what)
+const large = t => t.until('innerWidth > 760 && innerHeight > 510', 'the enlarged window')
+async function shown(t, n) {
+  await t.wait(() => t.w.outside().split('Window shown.').length === n + 1, 'window ' + n + ' on the desktop')
+  await t.until('!!document.querySelector(".start textarea")', 'the first composer')
+}
+
+async function normal(t) {
+  await size(t, old.width, old.height)
+  if (wayland) return
+  const [x, y] = await t.run('[screenX * devicePixelRatio, screenY * devicePixelRatio]')
+  assert.ok(Math.abs(x - old.x) <= 1 && Math.abs(y - old.y) <= 1, `corner in real pixels: ${x} ${y}`)
+}
+
+export default [
+  ['The place survives maximising and full screen', async t => {
+    await shown(t, 1)
+    await normal(t)
+    await action(t, 'maximise')
+    await large(t)
+    await t.w.again({ close: true })
+    const stored = () => JSON.parse(readFileSync(file(t), 'utf8'))
+    assert.deepEqual(stored(), { ...old, maximised: true })
+    await shown(t, 2)
+    await large(t)
+    await action(t, 'maximise')
+    await normal(t)
+    await action(t, 'full_screen')
+    await t.until('!!document.querySelector(".title .clock")', 'the full screen clock')
+    await large(t)
+    await t.w.again({ close: true })
+    assert.deepEqual(stored(), old)
+    await shown(t, 3)
+    await normal(t)
+    assert.equal(await t.run('!!document.querySelector(".title .clock")'), false)
+    fact(wayland ? 'Wayland restored the size on its own, preserving the X11 corner.' : 'The saved corner is in screen pixels, the size in unscaled units.')
+  }, options],
+
+  ['The title bar stays in reach and the window fits', async t => {
+    await shown(t, 1)
+    const open = async (n, kept) => {
+      await t.w.again({ close: true, before: () => writeFileSync(file(t), str({ ...old, ...kept })) })
+      await shown(t, n)
+    }
+    await open(2, { x: -32000, y: -32000 })
+    await size(t, old.width, old.height)
+    if (!wayland) {
+      const [dx, dy] = await t.run('[screenX - screen.availLeft - (screen.availWidth - innerWidth) / 2, screenY - screen.availTop - (screen.availHeight - innerHeight) / 2]')
+      assert.ok(Math.abs(dx) <= 1 && Math.abs(dy) <= 1, `centred after losing a screen: ${dx}, ${dy}`)
+    }
+    await open(3, { y: -125, width: 8000, height: 7000 })
+    // X11Window::AdjustSizeForDisplay subtracts one pixel in both directions for an exact screen-sized window.
+    const inset = process.platform === 'linux' && !wayland && await t.run('screen.width === screen.availWidth && screen.height === screen.availHeight') ? 1 : 0
+    await t.until(`innerWidth === screen.availWidth - ${inset} && innerHeight === screen.availHeight - ${inset}`, 'the whole free area')
+    if (!wayland) assert.equal(await t.run('screenX === screen.availLeft && screenY === screen.availTop'), true)
+    await open(4, { width: 80, height: 50 })
+    await size(t, 480, 400)
+  }, options],
+]

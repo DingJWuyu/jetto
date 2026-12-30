@@ -8,7 +8,7 @@ on:
       flows:
         description: Flow files in ui/test/e2e, separated by commas
         required: true
-        default: open
+        default: open,place
 
 permissions:
   contents: read
@@ -87,14 +87,16 @@ jobs:
           done
       - name: Run the real window with a fresh data folder for each flow
         env:
-          FLOWS: ${{ inputs.flows || 'open' }}
+          FLOWS: ${{ inputs.flows || 'open,place' }}
           E2E_KEEP: '1'
           E2E_OUT: window-results
         run: |
           if [[ "$RUNNER_OS" == Linux ]]; then
             sudo chown root:root target/window-test/chrome-sandbox
             sudo chmod 4755 target/window-test/chrome-sandbox
-            xvfb-run -a -s '-screen 0 1600x1000x24' node ui/test/e2e/run.mjs target/window-test --electron --only "$FLOWS"
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends openbox weston xdotool
+            bash ui/test/window/linux.sh target/window-test "$FLOWS"
           else
             node ui/test/e2e/run.mjs target/window-test --electron --only "$FLOWS"
           fi

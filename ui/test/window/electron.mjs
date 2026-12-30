@@ -42,7 +42,7 @@ export async function withElectron(web, use, env, seed, { programs, lost }) {
   let child, all, port
   const pages = async () => (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).filter(t => t.type === 'page')
   const stop = () => {
-    child?.kill()
+    child?.kill('SIGKILL')
     // Only engines that this test launched count. A pre-existing window or agent is none of ours.
     if (engines().length) {
       const result = spawnSync(engine, ['--stop'], { env: all, windowsHide: true, stdio: 'ignore', timeout: 25_000 })
@@ -100,10 +100,11 @@ export async function withElectron(web, use, env, seed, { programs, lost }) {
         execFileSync('python', ['-I', '-c', 'import psutil, sys\np = psutil.Process(int(sys.argv[1]))\np.suspend() if sys.argv[2] == "suspend" else p.resume()', String(pid), how], { windowsHide: true })
       },
       // As with the old driver, again() ends the window abruptly. A normal close lets Chromium flush its store.
-      again: async ({ close = false, folder } = {}) => {
+      again: async ({ close = false, folder, before } = {}) => {
         if (child.exitCode === null && !child.signalCode) {
           const exit = once(child, 'exit', { signal: AbortSignal.timeout(15_000) })
-          if (close) void w.main.send('Page.close').catch(() => {}) // The connection can end before the answer.
+          // Page.close bypasses the window's close event, including saving its size.
+          if (close) void w.main.run('window.jetto.call("window", { do: "close" })').catch(() => {})
           else child.kill('SIGKILL')
           const [code] = await exit
           if (close && code !== 0) throw new Error('The window did not close normally')
@@ -111,6 +112,7 @@ export async function withElectron(web, use, env, seed, { programs, lost }) {
         const errors = await w.main.wrong()
         w.main.close()
         if (folder) { stop(); select(folder) }
+        await before?.()
         w.main = await begin()
         w.main.errors.unshift(...errors)
         return w.main
