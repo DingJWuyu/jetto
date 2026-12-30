@@ -923,7 +923,7 @@ Function Unpack
 FunctionEnd
 
 ; A first install interrupted during the swap can already have moved files.
-; Compare each with this very installer, without running anything in the destination.
+; Compare the bytes without running anything in the destination.
 Function CheckMoved
   ClearErrors
   ${IfNot} ${FileExists} "${NEW}\jetto.exe"
@@ -943,7 +943,23 @@ Function CheckMoved
       Return
     ${EndIf}
   ${EndIf}
-  FileOpen $0 "$PLUGINSDIR\payload\$R0" r
+  StrCpy $1 "$PLUGINSDIR\payload\$R0"
+  !ifdef ELECTRON
+    ; These two depend on the exact set of files in the interrupted installer.
+    ${If} $R0 == "uninstall.exe"
+    ${OrIf} $R0 == "${INVENTORY}"
+      ${If} ${FileExists} "${NEW}\.$R0"
+        System::Call 'kernel32::GetFileAttributesW(w "${NEW}\.$R0") i .r0'
+        IntOp $0 $0 & 0x410
+        ${If} $0 <> 0
+          SetErrors
+          Return
+        ${EndIf}
+        StrCpy $1 "${NEW}\.$R0"
+      ${EndIf}
+    ${EndIf}
+  !endif
+  FileOpen $0 "$1" r
   ${If} ${Errors}
     SetErrors
     Return
@@ -1039,6 +1055,20 @@ Function Keep
 FunctionEnd
 Function Swap
   ${If} $Failed = 0
+    !ifdef ELECTRON
+      ; A first install has no backup. Keep independent copies of the two generated files
+      ; until the window moves, so a different setup can still check them byte for byte.
+      ${If} $9 = 0
+        ${If} $R0 == "uninstall.exe"
+        ${OrIf} $R0 == "${INVENTORY}"
+          System::Call 'kernel32::CopyFileW(w "${NEW}\$R0", w "${NEW}\.$R0", i 1) i .r0'
+          ${If} $0 = 0
+            StrCpy $Failed 1
+            Return
+          ${EndIf}
+        ${EndIf}
+      ${EndIf}
+    !endif
     ${If} ${FileExists} "${OLD}\$R0"
       !insertmacro Move "${NEW}\$R0" "$INSTDIR\$R0" 9
     ${Else}
@@ -1162,6 +1192,11 @@ Function CleanStage
   !insertmacro Folders StageFolder
   ${If} $Base == "${OLD}"
     Delete "$Base\copy"
+  !ifdef ELECTRON
+  ${Else}
+    Delete "$Base\.uninstall.exe"
+    Delete "$Base\.${INVENTORY}"
+  !endif
   ${EndIf}
 
   ; A locked or unexpected file keeps the inventory and the marker for a later attempt.
@@ -1258,6 +1293,12 @@ Section
   ${If} $9 = 0
   ${AndIf} $Retry = 1
     !insertmacro Each ReturnMoved
+    !ifdef ELECTRON
+      ; This copy also proves unpacking was complete. Return any earlier name this setup lacks.
+      ${If} ${FileExists} "${NEW}\.uninstall.exe"
+        !insertmacro Visit "${NEW}" ReturnAdded
+      ${EndIf}
+    !endif
     StrCpy $Accepted ""
   ${ElseIf} ${FileExists} "${NEW}\jetto.exe"
     !ifdef ELECTRON

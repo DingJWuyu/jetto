@@ -11,13 +11,8 @@ export async function recovery({ top, data, setup, smaller, previous, contents, 
       return await start(which, ['/S', '/D=' + folder], { ...process.env, JETTO_TEST_CUT_AFTER: cut }).end
     } finally { if (cut === 'before') unlinkSync(flag) }
   }
-  const failures = []
-  const check = async (name, body) => {
-    try { await step(name, body) }
-    catch (error) { failures.push(name); console.error('FAIL ' + name, error.message) }
-  }
 
-  await check('upgrading Tauri leaves a directory listing and the notes it names alone', async () => {
+  await step('upgrading Tauri leaves a directory listing and the notes it names alone', async () => {
     const folder = join(top, 'my inventory')
     assert.equal(await install(previous, folder), 0)
     const notes = join(folder, 'notes.txt'), file = join(folder, 'files.txt')
@@ -30,7 +25,7 @@ export async function recovery({ top, data, setup, smaller, previous, contents, 
     assert.equal(readFileSync(notes, 'utf8'), 'keep')
     assert.equal(readFileSync(file, 'utf8'), inventory)
   })
-  await check('a file with our list name but without its heading stops an upgrade', async () => {
+  await step('a file with our list name but without its heading stops an upgrade', async () => {
     const folder = join(top, 'unmarked inventory')
     assert.equal(await install(previous, folder), 0)
     writeFileSync(join(folder, 'notes.txt'), 'keep')
@@ -42,7 +37,7 @@ export async function recovery({ top, data, setup, smaller, previous, contents, 
   })
 
   for (const stage of ['.jetto-new', '.jetto-old']) {
-    await check('a foreign inventory in ' + stage + ' stops recovery before anything changes', async () => {
+    await step('a foreign inventory in ' + stage + ' stops recovery before anything changes', async () => {
       const folder = join(top, 'unmarked ' + stage)
       assert.equal(await install(setup, folder), 0)
       assert.equal(await install(setup, folder, 'before'), 88)
@@ -56,7 +51,7 @@ export async function recovery({ top, data, setup, smaller, previous, contents, 
       assert.equal(readFileSync(join(folder, 'notes.txt'), 'utf8'), 'keep')
     })
   }
-  await check('the marker and list stay until the last unexpected file has gone', async () => {
+  await step('the marker and list stay until the last unexpected file has gone', async () => {
     const folder = join(top, 'foreign staging file'), fresh = join(folder, '.jetto-new')
     assert.equal(await install(setup, folder, 'before'), 88)
     writeFileSync(join(fresh, 'mine.txt'), 'keep')
@@ -70,7 +65,7 @@ export async function recovery({ top, data, setup, smaller, previous, contents, 
   })
 
   for (const parent of ['', '.jetto-new', '.jetto-old']) {
-    await check('a junction under ' + (parent || 'the installed program') + ' replaces a known resources folder', async () => {
+    await step('a junction under ' + (parent || 'the installed program') + ' replaces a known resources folder', async () => {
       const folder = join(top, 'known ' + (parent || 'installed'))
       assert.equal(await install(setup, folder), 0)
       if (parent) assert.equal(await install(setup, folder, 'before'), 88)
@@ -84,7 +79,7 @@ export async function recovery({ top, data, setup, smaller, previous, contents, 
       } finally { if (existsSync(link)) unlinkSync(link) }
     })
   }
-  await check('a junction on a path found only in the interrupted inventory blocks recovery', async () => {
+  await step('a junction on a path found only in the interrupted inventory blocks recovery', async () => {
     const folder = join(top, 'list moved'), target = join(top, 'another folder')
     assert.equal(await install(previous, folder), 0)
     assert.equal(await install(setup, folder, 'jetto-files.txt'), 88)
@@ -99,7 +94,7 @@ export async function recovery({ top, data, setup, smaller, previous, contents, 
       assert.equal(readFileSync(join(target, 'mine.txt'), 'utf8'), 'keep')
     } finally { unlinkSync(link) }
   })
-  await check('two cuts while upgrading the six files leave no orphaned LICENSE', async () => {
+  await step('two cuts while upgrading the six files leave no orphaned LICENSE', async () => {
     const folder = join(top, 'Tauri interrupted twice')
     assert.equal(await install(previous, folder), 0)
     assert.equal(await install(setup, folder, 'LICENSE'), 88)
@@ -107,23 +102,40 @@ export async function recovery({ top, data, setup, smaller, previous, contents, 
     assert.equal(await install(setup, folder, 'before'), 88)
     assert.equal(await install(setup, folder), 0)
   })
-  await check('a different installer can clean a first staging folder containing an extra translation', async () => {
+  await step('a different installer can clean a first staging folder containing an extra translation', async () => {
     const folder = join(top, 'new interrupted twice')
     assert.equal(await install(setup, folder, 'before'), 88)
     assert(existsSync(join(folder, '.jetto-new/locales/de.pak')))
     assert.equal(await install(smaller, folder, 'before'), 88)
-    assert.equal(await install(smaller, folder), 0)
-    assert(!existsSync(join(folder, 'locales/de.pak')))
+    assert(!existsSync(join(folder, '.jetto-new/locales/de.pak')))
+    assert.equal(await install(setup, folder), 0)
+    assert(existsSync(join(folder, 'locales/de.pak')))
   })
+
+  for (const name of ['uninstall.exe', 'jetto-files.txt']) {
+    await step('a retry with fewer files refuses a changed ' + name, async () => {
+      const folder = join(top, 'changed ' + name), file = join(folder, name)
+      assert.equal(await install(setup, folder, 'jetto-files.txt'), 88)
+      const original = readFileSync(file), changed = Buffer.concat([original, Buffer.from('extra\r\n')])
+      writeFileSync(file, changed)
+      assert.equal(await install(smaller, folder), 6)
+      assert.deepEqual(readFileSync(file), changed)
+      writeFileSync(file, original)
+      assert.equal(await install(smaller, folder), 0)
+      assert(!existsSync(join(folder, 'locales/de.pak')))
+    })
+  }
+
   const cuts = ['before', 'LICENSE', 'locales\\en-GB.pak', 'jetto-files.txt', 'jetto.exe']
   let n = 0
   for (const retry of [setup, smaller]) {
     const reference = join(top, retry === setup ? 'complete' : 'one less')
     assert.equal(await install(retry, reference), 0)
     const expected = contents(reference)
+    const files = expected.map(name => [name, readFileSync(join(reference, name))])
     for (const upgrade of [true, false]) {
       const label = (upgrade ? 'upgrade' : 'first install') + (retry === setup ? ', same files' : ', one file fewer')
-      await check('every pair of cuts during ' + label, async () => {
+      await step('every pair of cuts during ' + label, async () => {
         for (const first of cuts) for (const second of cuts) {
           const folder = join(top, 'pair ' + ++n), what = label + ', cuts at ' + first + ' and ' + second
           if (upgrade) assert.equal(await install(previous, folder), 0, 'initial Tauri setup: ' + what)
@@ -131,10 +143,9 @@ export async function recovery({ top, data, setup, smaller, previous, contents, 
           assert.equal(await install(retry, folder, second), 88, 'second cut: ' + what)
           assert.equal(await install(retry, folder), 0, 'final setup: ' + what)
           assert.deepEqual(contents(folder), expected, what)
-          for (const name of expected) assert(readFileSync(join(folder, name)).equals(readFileSync(join(reference, name))), what + ', ' + name)
+          for (const [name, bytes] of files) assert(readFileSync(join(folder, name)).equals(bytes), what + ', ' + name)
         }
       })
     }
   }
-  assert.deepEqual(failures, [])
 }
