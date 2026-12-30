@@ -1,0 +1,148 @@
+import assert from 'node:assert/strict'
+import { chmodSync, existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
+import { createServer } from 'node:net'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { test, type TestContext } from 'node:test'
+import { dataFolder, localSocket, profile } from '../src/data.ts'
+
+function temp(t: TestContext) {
+  const top = mkdtempSync(join(realpathSync.native(tmpdir()), 'j-'))
+  t.after(() => rmSync(top, { recursive: true, force: true }))
+  return top
+}
+
+const unix = process.platform !== 'win32'
+const mode = (path: string) => statSync(path).mode & 0o7777
+const check = (JETTO_DATA: string) => dataFolder({ JETTO_DATA })
+
+test('each data folder has its own profile, including after another start', t => {
+  const top = temp(t), data = check(join(top, 'nested', 'data'))
+  const here = profile(data)
+  assert.equal(here, join(data, 'webview', 'chromium'))
+  assert.equal(profile(check(data + '/.')), here)
+  assert.notEqual(profile(check(join(top, 'other'))), here)
+  if (unix) {
+    assert.equal(mode(data), 0o700)
+    assert.equal(mode(join(top, 'nested')), 0o700)
+  }
+})
+
+test('an invalid address stops before it creates a parent', { skip: !unix }, t => {
+  const top = temp(t), missing = join(top, 'missing')
+  assert.throws(() => dataFolder({}), /Set HOME/)
+  assert.throws(() => dataFolder({ HOME: 'relative' }), /Set HOME/)
+  for (const name of ['../elsewhere', 'a\nb', 'a\rb', 'a\0b', 'é'.repeat(60)]) {
+    assert.throws(() => check(missing + '/' + name), /private data folder/)
+  }
+  assert.ok(!existsSync(missing) && !existsSync(join(top, 'elsewhere')))
+})
+
+test('parents behind links are checked before use, including a relocated home', { skip: !unix }, t => {
+  const top = temp(t), dir = join(top, 'home'), link = join(top, 'link')
+  mkdirSync(dir)
+  symlinkSync(dir, link)
+  assert.equal(dataFolder({ HOME: link }), join(dir, '.jetto'))
+  assert.equal(check(join(link, 'data')), join(dir, 'data'))
+  chmodSync(dir, 0o777)
+  assert.throws(() => check(join(link, 'nested/data')))
+  assert.throws(() => dataFolder({ HOME: link }))
+  assert.ok(!existsSync(join(dir, 'nested')))
+})
+
+test('a shared folder, an inaccessible one, a file and a final link stay untouched', { skip: !unix }, t => {
+  const top = temp(t), dir = join(top, 'data'), alias = join(top, 'alias'), file = join(top, 'file')
+  mkdirSync(dir)
+  for (const bits of [0o777, 0o755, 0o500, 0o070]) {
+    chmodSync(dir, bits)
+    assert.throws(() => check(dir))
+    assert.equal(mode(dir), bits)
+  }
+  chmodSync(dir, 0o700)
+  symlinkSync(dir, alias)
+  assert.throws(() => check(alias + '/'))
+  writeFileSync(file, 'kept')
+  assert.throws(() => check(file))
+  assert.equal(readFileSync(file, 'utf8'), 'kept')
+})
+
+test('only a known old default becomes private and only after checking its contents', { skip: !unix }, t => {
+  const HOME = temp(t), data = join(HOME, '.jetto'), chats = join(data, 'chats')
+  const old = () => dataFolder({ HOME })
+  mkdirSync(data)
+  writeFileSync(join(data, 'list.jsonl'), 'kept')
+  chmodSync(data, 0o755)
+  assert.throws(old)
+  mkdirSync(chats)
+  chmodSync(chats, 0o777)
+  assert.throws(old)
+  assert.equal(mode(data), 0o755)
+  chmodSync(chats, 0o755)
+  chmodSync(data, 0o1755)
+  assert.throws(old)
+  assert.equal(mode(data), 0o1755)
+  chmodSync(data, 0o755)
+  assert.equal(old(), data)
+  assert.equal(mode(data), 0o700)
+  assert.equal(readFileSync(join(data, 'list.jsonl'), 'utf8'), 'kept')
+  rmSync(data, { recursive: true })
+  mkdirSync(data)
+  for (const name of ['engine.log', 'engine.lock']) writeFileSync(join(data, name), '')
+  chmodSync(data, 0o755)
+  assert.equal(old(), data)
+  assert.equal(mode(data), 0o700)
+})
+
+test('all known names have the right kind and exact spelling, even in a private folder', { skip: !unix }, t => {
+  const top = temp(t), data = check(join(top, 'data')), outside = join(top, 'keep')
+  writeFileSync(outside, 'kept')
+  const files = ['engine.lock', 'engine.log', 'engine.address', 'window.lock', 'window.name', 'window.json',
+    'windows.json', 'format.json', 'format-copy.json', 'started.json', 'list.jsonl', 'closed.once', 'outside.txt']
+  const dirs = ['chats', 'files', 'copies', 'webview', 'browser', 'update']
+  if (process.platform === 'linux') {
+    files.push('accounts.json', 'allowed.json')
+    dirs.push('accounts', 'aside', 'auto')
+  }
+  for (const name of [...files, ...dirs, 'engine.sock']) {
+    const path = join(data, name)
+    if (files.includes(name)) mkdirSync(path)
+    else writeFileSync(path, '')
+    assert.throws(() => check(data), name)
+    rmSync(path, { recursive: true })
+    symlinkSync(outside, path)
+    assert.throws(() => check(data), name)
+    rmSync(path)
+    linkSync(outside, path)
+    assert.throws(() => check(data), name)
+    rmSync(path)
+    const alias = join(data, name.toUpperCase())
+    writeFileSync(alias, 'kept')
+    if (existsSync(path)) assert.throws(() => check(data), alias)
+    else assert.equal(check(data), data)
+    rmSync(alias)
+  }
+  mkdirSync(join(data, 'webview'))
+  symlinkSync(top, join(data, 'webview', 'chromium'))
+  assert.throws(() => profile(data))
+  assert.equal(readFileSync(outside, 'utf8'), 'kept')
+})
+
+test('a copied address cannot lead back to the original socket', { skip: !unix }, async t => {
+  const top = temp(t), data = check(join(top, 'a')), other = check(join(top, 'b'))
+  const name = join(data, 'engine.sock'), server = createServer()
+  await new Promise<void>((yes, no) => server.once('error', no).listen(name, yes))
+  try {
+    assert.equal(check(data), data)
+    assert.ok(localSocket(data, name))
+    assert.ok(!localSocket(other, name))
+    symlinkSync(name, join(other, 'engine.sock'))
+    assert.ok(!localSocket(other, join(other, 'engine.sock')))
+  } finally { server.close() }
+})
+
+test('a named pipe is local to this computer', { skip: unix }, () => {
+  const suffix = 'a'.repeat(32)
+  assert.ok(localSocket('', String.raw`\\.\pipe\jetto-${suffix}`))
+  assert.ok(!localSocket('', String.raw`\\elsewhere\pipe\jetto-${suffix}`))
+  assert.ok(!localSocket('', String.raw`\\.\pipe\other-${suffix}`))
+})

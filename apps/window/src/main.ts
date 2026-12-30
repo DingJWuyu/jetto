@@ -1,0 +1,105 @@
+import { app, BrowserWindow, dialog, Menu, protocol, screen, session } from 'electron'
+import { appendFileSync, closeSync, statSync, writeFileSync, writeSync } from 'node:fs'
+import { join } from 'node:path'
+import { at } from '../../../ui/src/bridge.ts'
+import { bridge } from './bridge.ts'
+import { dataFolder, noAccess, profile } from './data.ts'
+import { Link } from './link.ts'
+import { windowLock } from './locks.ts'
+import { serve } from './page.ts'
+import { drive, trace } from './test.ts'
+
+const position = /^(-?\d+),(-?\d+)$/.exec(process.env.JETTO_POS ?? '')
+
+// Only a test archive can ask Chromium for a debugging port, even if someone supplies the switches at launch.
+for (const name of ['remote-debugging-port', 'remote-debugging-pipe', 'remote-debugging-address']) app.commandLine.removeSwitch(name)
+if (drive) app.commandLine.appendSwitch('remote-debugging-port', '0')
+app.enableSandbox()
+protocol.registerSchemesAsPrivileged([{ scheme: 'jetto', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } }])
+
+function report(text: string) {
+  // An unsafe folder cannot even be used for outside.txt.
+  if (position) {
+    trace(text)
+    try { writeSync(2, text + '\n') } catch { /* There is no terminal. */ }
+  } else dialog.showErrorBox('Jetto', text)
+}
+
+let shown = false, ending = false, log: string | undefined
+function failed(text: string) {
+  if (ending) return
+  ending = true
+  // Linux needs a running event loop to show a dialog.
+  void app.whenReady().then(() => { report(text); app.exit(1) })
+}
+
+function unexpected() {
+  if (!shown) return failed("The window can't open. Close Jetto and try again.")
+  // An exception can contain a chat or an address. Only the time and the kind of failure go to disk.
+  if (!log) return
+  try {
+    const line = `${new Date().toISOString()} Unexpected error in the window.\n`
+    if ((statSync(log, { throwIfNoEntry: false })?.size ?? 0) + line.length > 1_000_000) writeFileSync(log, line)
+    else appendFileSync(log, line)
+  } catch { /* An error writing the log must not cause another one. */ }
+}
+
+function show(data: string, link: Link) {
+  Menu.setApplicationMenu(null)
+  const ses = session.defaultSession
+  ses.setPermissionRequestHandler((_, _permission, answer) => answer(false))
+  ses.setPermissionCheckHandler(() => false)
+  ses.setSpellCheckerEnabled(false)
+  ses.on('will-download', event => event.preventDefault())
+  ses.webRequest.onBeforeRequest({ urls: ['http://*/*', 'https://*/*', 'ws://*/*', 'wss://*/*'] }, (_, done) => done({ cancel: true }))
+  const root = join(app.getAppPath(), 'ui')
+  ses.protocol.handle('jetto', request => serve(root, request))
+  const { width, height } = screen.getPrimaryDisplay().workAreaSize
+  const win = new BrowserWindow({
+    title: 'Jetto', width: Math.min(width, 1360), height: Math.min(height, 860), minWidth: 480, minHeight: 400,
+    show: false, backgroundColor: '#131416', titleBarStyle: 'hidden',
+    ...(process.platform === 'darwin' ? { trafficLightPosition: { x: 14, y: 13 } } : { frame: false }),
+    ...(position && { x: Number(position[1]), y: Number(position[2]), skipTaskbar: true }),
+    webPreferences: {
+      preload: join(app.getAppPath(), 'preload.js'), sandbox: true, contextIsolation: true,
+      nodeIntegration: false, spellcheck: false, devTools: drive,
+    },
+  })
+  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+  win.webContents.on('will-navigate', event => event.preventDefault())
+  win.webContents.on('will-attach-webview', event => event.preventDefault())
+  bridge(win, data, link)
+  win.once('ready-to-show', () => {
+    if (ending) return
+    trace('Page painted.')
+    if (position) win.showInactive()
+    else win.show()
+    shown = true
+  })
+  if (drive) win.once('show', () => trace('Window shown.'))
+  app.on('second-instance', (_, args) => {
+    if (!shown || position || args.includes('--tray')) return
+    win.show()
+    win.focus()
+  })
+  void win.loadURL(at.page).catch(() => failed("Jetto can't open its page."))
+}
+
+function begin() {
+  const data = dataFolder(process.env), here = profile(data)
+  app.setPath('userData', here)
+  app.setPath('sessionData', here)
+  app.setAppUserModelId('dev.jetto.desktop')
+  if (!app.requestSingleInstanceLock()) return app.quit()
+  const lock = windowLock(data)
+  log = join(data, 'webview', 'window.log')
+  const link = new Link(data, report)
+  app.once('will-quit', () => { link.close(); closeSync(lock) })
+  app.on('window-all-closed', () => app.quit())
+  void app.whenReady().then(() => show(data, link)).catch(unexpected)
+}
+
+process.on('uncaughtException', unexpected)
+process.on('unhandledRejection', unexpected)
+try { begin() }
+catch (e) { failed(e instanceof Error && e.message.startsWith("Jetto can't open a private data folder.") ? e.message : noAccess) }
