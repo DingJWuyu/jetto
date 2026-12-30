@@ -347,7 +347,7 @@ packaging/test-speech.mjs	M12	-	-	-
 packaging/test-update.mjs	M15	-	-	-
 packaging/test-window-isolation.mjs	M12	-	-	-
 packaging/test-window-migration.mjs	M15	-	-	-
-packaging/test.mjs	M12	packaging/test.mjs and test-installed.mjs	Window packages on Windows, both stand-ins, installed normal Electron and open.mjs in the installed test build	-
+packaging/test.mjs	M12	packaging/test.mjs, test-recovery.mjs and test-installed.mjs	Window packages on Windows, both stand-ins, installed normal Electron and open.mjs in the installed test build	-
 packaging/linux/AppRun	M13	-	-	-
 packaging/linux/bundle.sh	M13	-	-	-
 packaging/linux/manifest.mjs	M13	-	-	-

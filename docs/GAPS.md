@@ -665,7 +665,7 @@ Still untested in the Tauri version under the new name are Windows and macOS, ev
 
 ### The Electron installer on Windows, 30 December 2026
 
-The Windows Server 2025 runner has development tools. A clean Windows 10 installation and interference by a virus scanner still need a trial. Silent setup refuses an older version. Choosing to go back to Tauri by hand leaves Electron's extra files behind because Tauri knows only its six names.
+The Windows Server 2025 runner has development tools. A clean Windows 10 installation and interference by a virus scanner still need a trial. Silent setup refuses an older version. Choosing to go back to Tauri by hand leaves Electron's extra files behind because Tauri knows only its six names. If Windows locks an obsolete file during removal, it can stay behind because the new inventory no longer names it.
 
 The notification CLSID needs M8b and the dictionaries need M9. The next setup handles an interruption. Starting that setup automatically and updating from a released copy belong to M15.
 

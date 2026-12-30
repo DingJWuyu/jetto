@@ -180,7 +180,9 @@ The update test repackages this build as two simulated versions. It uses a tempo
 
 ### Try the Electron setup on Windows
 
-The release command above still builds Tauri with a 40 MB limit. For the Electron trial, run `node packaging/build.mjs --electron` from a clean checkout. It installs the window's build tools from `apps/window/package-lock.json`. Both builds write the same setup name. With `--electron --with <folder>`, supply the entire unpacked window including the engine and `jetto-dictation.exe`. The limit is 160,000,000 bytes. Run `node packaging/test.mjs --electron` for the tests with stand-ins.
+The release command above still builds Tauri with a 40 MB limit. For the Electron trial, run `node packaging/build.mjs --electron` from a clean checkout. It installs the window's build tools from `apps/window/package-lock.json`. Both builds write the same setup name. With `--electron --with <folder>`, supply the entire unpacked window including the engine and `jetto-dictation.exe`. The limit is 160,000,000 bytes. The installed `jetto-files.txt` starts with `Jetto files 1` and lists every file, including itself.
+
+Run `node packaging/test.mjs --electron` for the tests with stand-ins. They interrupt a first install and an upgrade from Tauri twice, both with the same setup and with one translation left out. They compare the result with a fresh install, file for file.
 
 **Window packages** (`.github/workflows/window-packages.yml`) runs those tests for both layouts on Windows. It also installs and removes the real Electron package on a disposable account, checks speech and the normal window, then runs the open flows in an installed test build. Only the unsigned normal setup is kept, for seven days. Its byte count is in the job summary. Use the release workflow below for publishing.
 
