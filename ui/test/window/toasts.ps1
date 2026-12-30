@@ -1,0 +1,52 @@
+# Only a disposable Windows desktop may inspect or press a notification.
+param([string]$What)
+$ErrorActionPreference = 'Stop'
+if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted') { throw 'No disposable desktop.' }
+$id = 'dev.jetto.desktop'
+$history = [Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType=WindowsRuntime]::History
+switch ($What) {
+  'start' {
+    $history.Clear($id)
+    'true'
+  }
+  'history' {
+    $rows = @(foreach ($n in $history.GetHistory($id)) {
+      [xml]$xml = $n.Content.GetXml()
+      [PSCustomObject]@{
+        tag = $n.Tag
+        group = $n.Group
+        lines = @($xml.toast.visual.binding.text)
+        buttons = @($xml.SelectNodes('//action') | ForEach-Object { $_.GetAttribute('content') })
+        silent = $xml.toast.audio.silent -eq 'true'
+      }
+    })
+    ConvertTo-Json -InputObject $rows -Compress -Depth 4
+  }
+  'entry' {
+    $folder = [Environment]::GetFolderPath('Programs')
+    $file = Join-Path $folder 'Jetto (unpacked).lnk'
+    $target = if (Test-Path $file) { (New-Object -ComObject WScript.Shell).CreateShortcut($file).TargetPath }
+    $key = Get-ItemProperty -LiteralPath "HKCU:\Software\Classes\AppUserModelId\$id"
+    $server = [Microsoft.Win32.Registry]::GetValue('HKEY_CURRENT_USER\Software\Classes\CLSID\{81E43EEC-9DF2-4CC6-ADA8-CC9182DF5E83}\LocalServer32', '', '')
+    [PSCustomObject]@{ name = $key.DisplayName; icon = $key.IconUri; target = $target; server = $server
+      installed = Test-Path (Join-Path $folder 'Jetto.lnk') } | ConvertTo-Json -Compress
+  }
+  'allow' {
+    Add-Type -AssemblyName UIAutomationClient
+    $root = [System.Windows.Automation.AutomationElement]::RootElement
+    $name = [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::NameProperty, 'Allow')
+    foreach ($button in $root.FindAll([System.Windows.Automation.TreeScope]::Descendants, $name)) {
+      if ($button.Current.IsOffscreen -or !$button.Current.IsEnabled) { continue }
+      $owner = (Get-Process -Id $button.Current.ProcessId).ProcessName
+      if ($owner -notin @('ShellExperienceHost', 'ShellHost', 'explorer')) { continue }
+      $invoke = $null
+      if ($button.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern, [ref]$invoke)) {
+        $invoke.Invoke()
+        'true'
+        return
+      }
+    }
+    'false'
+  }
+  default { throw 'Unknown test request.' }
+}

@@ -17,7 +17,7 @@ const alive = pid => { try { process.kill(pid, 0); return true } catch { return 
 export async function withElectron(web, use, env, seed, { programs, lost }) {
   let bin, program, engine
   function select(folder) {
-    bin = resolve(folder, mac ? 'Jetto.app/Contents/MacOS' : '.')
+    bin = resolve(folder, mac ? (existsSync(join(folder, 'Contents/MacOS/jetto')) ? 'Contents/MacOS' : 'Jetto.app/Contents/MacOS') : '.')
     program = join(bin, 'jetto' + exe)
     engine = join(bin, 'jetto-engine' + exe)
     for (const file of [program, engine]) if (!existsSync(file)) throw new Error('Program missing: ' + file)
