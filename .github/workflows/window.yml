@@ -106,7 +106,7 @@ jobs:
           "$bin/python" -m pip install --disable-pip-version-check --quiet Pillow==13.0.0
       - name: Run the real window with a fresh data folder for each flow
         env:
-          FLOWS: ${{ inputs.flows || 'chat-desktop,windows' }}
+          FLOWS: ${{ inputs.flows || 'open,place,controls,icon,drag,keys,paint,bars,recovery,backup,tauri,crash,return,stays,lifetime,tray,startup,waiting,attachments,dialogs,file-actions,files,visuals,frames,windows,chat-desktop' }}
           E2E_KEEP: '1'
           E2E_OUT: window-results
         run: |
@@ -117,7 +117,6 @@ jobs:
             sudo apt-get install -y --no-install-recommends openbox weston xdotool gdb libglib2.0-bin gsettings-desktop-schemas python3-gi stalonetray x11-utils desktop-file-utils
             bash ui/test/window/linux.sh target/window-test "$FLOWS"
           else
-            if [[ "$RUNNER_OS" == Windows ]]; then FLOWS+=,chat-desktop,chat-desktop,chat-desktop; fi
             node ui/test/e2e/run.mjs target/window-test --electron --only "$FLOWS"
           fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
