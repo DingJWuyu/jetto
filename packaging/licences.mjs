@@ -1,15 +1,18 @@
 // Lists every package that Jetto uses, with its licence. Fails on a licence that doesn't fit Apache-2.0.
 // node packaging/licences.mjs                  writes the list in THIRD_PARTY.md, below the line. What is above it is written by hand.
 // node packaging/licences.mjs --check          fails when the list isn't up to date
-// node packaging/licences.mjs --texts <file>   writes the full licence texts of what is in the Windows app. They go in the installer.
+// node packaging/licences.mjs --texts <file>   writes the full licence texts of what is in the Windows app. Add --electron for the new window.
 import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { credits, nested } from './mac/licences.mjs'
 
 const root = join(import.meta.dirname, '..')
+const texts = process.argv.indexOf('--texts')
+const electron = texts > 0 && process.argv.includes('--electron')
 // MPL-2.0 §3.2 requires directions to the source even for unchanged code. See allTexts below.
 const fine = new Set('0BSD Apache-2.0 BSD-1-Clause BSD-2-Clause BSD-3-Clause BSL-1.0 CC0-1.0 CDLA-Permissive-2.0 ISC MIT MIT-0 MPL-2.0 Unicode-3.0 Unicode-DFS-2016 Unlicense Zlib'.split(' '))
+const buildTools = new Set([...fine, 'BlueOak-1.0.0'])
 const fonts = new Set(['OFL-1.1'])
 const exceptions = new Set(['LLVM-exception'])
 
@@ -62,6 +65,11 @@ function rust() {
   const walk = (target, place) => {
     const m = read('--filter-platform', target), nodes = new Map(m.resolve.nodes.map((n) => [n.id, n])), on = holds(target)
     const seen = new Set(), next = m.workspace_members.slice()
+    if (electron) {
+      const roots = m.packages.filter(p => next.includes(p.id) && ['engine', 'dictation'].includes(p.name))
+      if (roots.length !== 2) throw Error('The engine and speech program must both be in the workspace.')
+      next.splice(0, next.length, ...roots.map(p => p.id))
+    }
     while (next.length) {
       const id = next.pop()
       if (seen.has(id)) continue
@@ -69,29 +77,33 @@ function rust() {
       next.push(...nodes.get(id).deps.filter((d) => d.dep_kinds.some((k) => k.kind === null && on(k.target))).map((d) => d.pkg))
     }
     for (const id of seen) used.set(id, Math.min(place, used.get(id) ?? 2))
+    return m
   }
-  walk('x86_64-pc-windows-msvc', 0)
-  walk('aarch64-apple-darwin', 1)
-  walk('x86_64-unknown-linux-gnu', 1)
-  const all = read()
+  let all = walk('x86_64-pc-windows-msvc', 0)
+  if (texts < 0) {
+    walk('aarch64-apple-darwin', 1)
+    walk('x86_64-unknown-linux-gnu', 1)
+    all = read()
+  }
   if (![...used].some(([id, place]) => place === 0 && id.includes('transcribe-cpp-sys'))) throw new Error('The recogniser of the program for speech is not in the list.')
   if (!all.packages.some((p) => p.name === 'tauri')) console.warn('Note: the window (apps/desktop) is not in the workspace, so its packages are missing.')
   return all.packages.filter((p) => p.source).map((p) => ({ name: p.name, version: p.version, licence: p.license, place: used.get(p.id) ?? 2, link: p.repository ?? `https://crates.io/crates/${p.name}`, dir: dirname(p.manifest_path) }))
 }
 
-function npm() {
-  const { packages } = JSON.parse(readFileSync(join(root, 'ui/package-lock.json'), 'utf8'))
+function npm(folder) {
+  const { packages } = JSON.parse(readFileSync(join(root, folder, 'package-lock.json'), 'utf8'))
   return Object.entries(packages).filter(([k]) => k).map(([k, p]) => {
     const name = k.slice(k.lastIndexOf('node_modules/') + 13), font = name.startsWith('@fontsource')
-    // The fonts and PDF.js are only needed to build, but they end up in the app.
-    return { name, version: p.version, licence: p.license, place: p.dev && !font && name !== 'pdfjs-dist' ? 2 : 0, link: `https://www.npmjs.com/package/${name}`, dir: join(root, 'ui', k), font }
+    // npm considers Electron, the fonts and PDF.js build tools. Their files also go into the app.
+    const place = p.dev && !font && name !== 'pdfjs-dist' && name !== 'electron' ? 2 : 0
+    return { name, version: p.version, licence: p.license, place, link: `https://www.npmjs.com/package/${name}`, dir: join(root, folder, k), font }
   })
 }
 
 const sort = (l) => l.sort((a, b) => a.place - b.place || (a.name < b.name ? -1 : a.name > b.name ? 1 : a.version < b.version ? -1 : 1))
-const packages = [['Rust', sort(rust())], ['Interface', sort(npm())]]
+const packages = [['Rust', sort(rust())], ['Interface', sort(npm('ui'))], ['Electron window', sort(npm('apps/window'))]]
 
-const wrong = packages.flatMap(([, l]) => l).filter((p) => !fits(p.licence, p.font ? fonts : fine))
+const wrong = packages.flatMap(([, l]) => l).filter((p) => !fits(p.licence, p.font ? fonts : p.place === 2 ? buildTools : fine))
 if (wrong.length) {
   console.error(`These licences don't fit Apache-2.0, or nobody looked at them yet:\n${wrong.map((p) => `  ${p.name} ${p.version}: ${p.licence ?? 'no licence given'}`).join('\n')}`)
   process.exit(1)
@@ -117,11 +129,11 @@ const attribution = new Map([
   ['selectors 0.41.0 MPL-2.0', 'MPL-2.0'],
 ])
 
-const texts = process.argv.indexOf('--texts')
 if (texts > 0) writeFileSync(process.argv[texts + 1], allTexts())
 else {
   const file = join(root, 'THIRD_PARTY.md'), mark = '<!-- Made by packaging/licences.mjs. Change nothing below this line. -->'
   const list = packages.map(([title, l]) => `### ${title}\n\n` + places.map((where, place) => {
+    if (title === 'Electron window' && place === 0) where = 'app on all three systems'
     const rows = l.filter((p) => p.place === place)
     return rows.length ? `**In the ${where}: ${rows.length}**\n\n| Package | Licence |\n| --- | --- |\n${rows.map((p) => `| [${p.name}](${p.link}) ${p.version} | ${p.licence} |`).join('\n')}\n` : ''
   }).filter(Boolean).join('\n').replace('In the building', 'Only for building')).join('\n')
@@ -141,6 +153,8 @@ function allTexts() {
   const look = (dir, inside = '') => existsSync(dir) ? readdirSync(dir, { withFileTypes: true }).filter((f) => f.isFile() && /^(licen[cs]e|copying|copyright|notice|unlicen[cs]e)/i.test(f.name)).map((f) => [inside + f.name, readFileSync(join(dir, f.name), 'utf8').replace(/\r\n/g, '\n').trim()]) : []
   for (const [kind, list] of packages) for (const p of list) {
     if (p.place !== 0) continue
+    // Electron has its own complete notices next to jetto.exe.
+    if (kind === 'Electron window' && (!electron || p.name === 'electron')) continue
     const files = look(p.dir)
     if (p.name === 'pdfjs-dist') for (const part of ['cmaps', 'iccs', 'standard_fonts', 'wasm']) files.push(...look(join(p.dir, part), part + '/').filter(([name]) => !/QUICKJS|LIBERATION/.test(name)))
     for (const inside of nested.get(p.name) ?? []) {
@@ -173,8 +187,20 @@ function allTexts() {
   }
   if (without.length) throw new Error(`Missing licence texts for the Windows app:\n${without.join('\n')}`)
   const line = '='.repeat(80)
+  let notices = readFileSync(join(import.meta.dirname, 'notices.txt'), 'utf8').replace(/\r\n/g, '\n')
+  if (electron) {
+    notices = notices.split(line + '\nWebView2 loader,')[0]
+    notices += 'Electron and Chromium have their own notices in LICENSE and LICENSES.chromium.html.\n'
+    const dictionaries = join(dirname(process.argv[texts + 1]), 'resources/dictionaries')
+    if (existsSync(dictionaries)) {
+      const files = readdirSync(dictionaries).filter(name => /^(COPYING|LICENSE)(\.|$)/.test(name)).sort()
+      if (!files.includes('COPYING') || !files.includes('LICENSE')) throw Error('Missing dictionary licences.')
+      notices += 'The spelling dictionaries have their notices in resources/dictionaries (' + files.join(', ') + ').\n'
+    }
+    notices += '\n'
+  }
   return 'Jetto is made with the work of others. These are their licences. Jetto itself is in LICENSE.txt.\n\n'
-    + readFileSync(join(import.meta.dirname, 'notices.txt'), 'utf8').replace(/\r\n/g, '\n')
+    + notices
     + (sources.length ? `${line}\nWhere to get the source for MPL-2.0 packages and packages with separate notices\n${line}\n\n${sources.join('\n')}\n\n` : '')
     + [...found.values()].map((f) => `${line}\n${[...f.names].join(', ')}\n${line}\n\n${f.text}\n`).join('\n')
 }
