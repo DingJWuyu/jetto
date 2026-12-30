@@ -130,10 +130,10 @@ export async function withElectron(web, use, env, seed, { programs, lost }) {
       },
       swap: folder => w.again({ close: true, folder }),
       // A window with a folder of its own that is told to end while it starts: so long after its engine began.
-      cutShort: async (folder, later) => {
+      cutShort: async (folder, later, more) => {
         const path = join(top, 'short.log')
         rmSync(path, { force: true })
-        const short = spawn(program, ['--fake'], { env: { ...all, JETTO_DATA: folder, JETTO_TEST_LOG: path }, stdio: 'ignore' })
+        const short = spawn(program, ['--fake'], { env: { ...all, ...more, JETTO_DATA: folder, JETTO_TEST_LOG: path }, stdio: 'ignore' })
         const exit = once(short, 'exit', { signal: AbortSignal.timeout(10_000) })
         try {
           while (!read(path).includes('Started engine')) {
@@ -143,8 +143,8 @@ export async function withElectron(web, use, env, seed, { programs, lost }) {
           await sleep(later)
           short.kill('SIGTERM')
           const start = performance.now()
-          await exit
-          return { ms: Math.round(performance.now() - start), log: read(path) }
+          const [code] = await exit
+          return { code, ms: Math.round(performance.now() - start), log: read(path) }
         } finally {
           short.kill('SIGKILL')
           spawnSync(engine, ['--stop'], { env: { ...all, JETTO_DATA: folder }, windowsHide: true, timeout: 20_000, stdio: 'ignore' })
