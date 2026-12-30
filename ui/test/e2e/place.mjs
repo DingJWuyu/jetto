@@ -1,6 +1,7 @@
 // These flows need a disposable desktop. With JETTO_POS the test itself would decide where the window opens.
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { area } from '../window/desktop.mjs'
 import { assert, fact, str } from './lib.mjs'
 
 const file = t => join(t.data, 'window.json')
@@ -18,7 +19,7 @@ async function shown(t, n) {
 async function normal(t) {
   await size(t, old.width, old.height)
   if (wayland) return
-  const [x, y] = await t.run('[screenX * devicePixelRatio, screenY * devicePixelRatio]')
+  const [x, y] = await area(t)
   assert.ok(Math.abs(x - old.x) <= 1 && Math.abs(y - old.y) <= 1, `corner in real pixels: ${x} ${y}`)
 }
 
@@ -55,14 +56,16 @@ export default [
     await open(2, { x: -32000, y: -32000 })
     await size(t, old.width, old.height)
     if (!wayland) {
-      const [dx, dy] = await t.run('[screenX - screen.availLeft - (screen.availWidth - innerWidth) / 2, screenY - screen.availTop - (screen.availHeight - innerHeight) / 2]')
+      const [x, y] = await area(t)
+      const [dx, dy] = await t.run((x, y) => [x / devicePixelRatio - screen.availLeft - (screen.availWidth - innerWidth) / 2,
+        y / devicePixelRatio - screen.availTop - (screen.availHeight - innerHeight) / 2], x, y)
       assert.ok(Math.abs(dx) <= 1 && Math.abs(dy) <= 1, `centred after losing a screen: ${dx}, ${dy}`)
     }
     await open(3, { y: -125, width: 8000, height: 7000 })
     // X11Window::AdjustSizeForDisplay subtracts one pixel in both directions for an exact screen-sized window.
     const inset = process.platform === 'linux' && !wayland && await t.run('screen.width === screen.availWidth && screen.height === screen.availHeight') ? 1 : 0
     await t.until(`innerWidth === screen.availWidth - ${inset} && innerHeight === screen.availHeight - ${inset}`, 'the whole free area')
-    if (!wayland) assert.equal(await t.run('screenX === screen.availLeft && screenY === screen.availTop'), true)
+    if (!wayland) assert.deepEqual((await area(t)).slice(0, 2), await t.run('[screen.availLeft, screen.availTop].map(n => n * devicePixelRatio)'))
     await open(4, { width: 80, height: 50 })
     await size(t, 480, 400)
   }, options],
