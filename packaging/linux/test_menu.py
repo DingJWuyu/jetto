@@ -1,4 +1,4 @@
-"""The menu entry that the AppImage and the .tar.gz make for one user."""
+"""The menu entry that the AppImage and the unpacked archive make for one user."""
 import os
 from pathlib import Path
 import re
@@ -59,6 +59,18 @@ class Menu(unittest.TestCase):
         (place / 'jetto').unlink()
         self.assertEqual(self.run_it('sh', str(place / 'add-to-menu')).returncode, 1)
         self.assertEqual(list(self.home.iterdir()), [])
+
+    def test_the_archive_launcher_keeps_the_arguments_and_exit_status(self):
+        place = self.folder('Jetto ü with spaces')
+        (place / 'app').mkdir()
+        shutil.copyfile(HERE / 'launcher.sh', place / 'jetto')
+        exe = place / 'app/jetto'
+        exe.write_text('#!/bin/sh\nprintf "%s\\n" "$@"\nexit 17\n')
+        exe.chmod(0o755)
+        args = ('--tray', 'a b', '', '$HOME', '*')
+        result = self.run_it(str(place / 'jetto'), *args)
+        self.assertEqual(result.returncode, 17, result.stderr)
+        self.assertEqual(result.stdout.splitlines(), list(args))
 
     def test_the_appimage_names_itself_and_not_its_temporary_folder(self):
         inside = self.top / 'mount'
