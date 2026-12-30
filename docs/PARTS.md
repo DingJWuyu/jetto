@@ -177,7 +177,13 @@ The Mac bundle builder and checker accept `--reviewed` to collect locked runtime
 
 ## Linux package notices
 
-The Linux packager reads the exact dependency versions and licences from the reviewed build graph. When the dlopen2, dlopen2_derive or libappindicator-sys archive lacks its workspace licence files, the packager checks the package name, version and licence before including the matching files from packaging/attribution. A missing file, changed text or unknown version stops packaging. Run `python3 -B -E -s -S packaging/linux/test_package.py` to exercise the notice output with temporary inputs.
+[The Electron packages](../packaging/linux/README.md) take the whole Linux folder from `build.ts`. The licence generator follows Linux dependencies from the engine and speech program. Electron and Chromium bring their own notices. The Deb and RPM put a root-owned `chrome-sandbox` with mode 4755 beside `/opt/jetto/jetto`. The RPM excludes the private `libffmpeg.so` from its requirements because it supplies that library itself.
+
+In the archive, both the menu and sign-in command run `Jetto/jetto`. That script starts `Jetto/app/jetto` in the same process. Sign-in checks the permissions of both files. In the AppImage, `AppRun` stays up while its own engine runs. The test quits during a turn, finishes the turn without a window and checks that the mount disappears after the engine stops.
+
+The AppImage uses 256 KiB blocks. With 1 MiB blocks, it took a median 1,340 ms to type and copy back the first letter on a private X11 display on CachyOS (five starts after one warm-up, with fresh data and the pretend agent).
+
+The Tauri packager reads the exact dependency versions and licences from the reviewed build graph. When the dlopen2, dlopen2_derive or libappindicator-sys archive lacks its workspace licence files, the packager checks the package name, version and licence before including the matching files from packaging/attribution. A missing file, changed text or unknown version stops packaging. Run `python3 -B -E -s -S packaging/linux/test_package.py` to exercise the notice output with temporary inputs.
 
 ## Windows beta builds
 
