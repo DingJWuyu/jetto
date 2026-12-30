@@ -1,4 +1,4 @@
-import { type At, setLast, sites } from './browse'
+import { type At, lastAt, setLast, sites } from './browse'
 import { shell, Signal } from './store'
 import type { Id, Task } from './types'
 import { say } from './ui'
@@ -25,7 +25,7 @@ export const sPage = new Signal()
 let keys = 0
 export class Page {
   url = ''; file: string | null = null; title = ''; loading = false; error: string | null = null; back = false; forward = false
-  alive = false; opening = false; asked = 0; lines: Line[] = []
+  alive = false; opening = false; restoring = false; asked = 0; lines: Line[] = []
   zoom = 1; size: 'full' | 'tablet' | 'phone' = 'full'; scheme: 'jetto' | 'light' | 'dark' = 'jetto'
   /// How much the page is made smaller to fit a size of a phone. The zoom that you chose comes on top of it.
   fit = 1
@@ -36,14 +36,15 @@ export class Page {
   /// Looks again where it stands. There while the tab is open.
   follow: (() => void) | null = null
   private shot: Promise<void> | null = null
-  private read = false
+  private read?: Promise<void>
   constructor(public task: Task) {}
   set(c: Partial<Page>) { Object.assign(this, c); sPage.fire() }
 
   open(at: At) {
+    this.restoring = !this.alive && !!this.picture
     this.set({ opening: true, error: null, loading: true, ...(at.path !== undefined ? { file: at.path, url: this.file === at.path ? this.url : '' } : { file: null, url: at.url! }) })
     const scroll = this.scroll; this.scroll = undefined
-    void ask(this.task, { do: 'open', ...at, scroll }).then((r) => { this.set({ opening: false, alive: r !== undefined, ...(r === undefined ? { loading: false, error: 'other' } : {}) }) })
+    void ask(this.task, { do: 'open', ...at, scroll }).then((r) => { this.set({ opening: false, alive: r !== undefined, ...(r === undefined ? { loading: false, restoring: false, error: 'other' } : {}) }) })
   }
   /// Takes over a page that the agent opened before this tab was there. False: there is none.
   async adopt(): Promise<boolean> {
@@ -60,11 +61,14 @@ export class Page {
     }).finally(() => { this.shot = null }))
   }
   /// The picture from before, also from before a restart.
-  async readLast() {
-    if (this.read) return
-    this.read = true
-    const l = await ask<{ picture: string; at: number; scroll: [number, number] } | null>(this.task, { do: 'last' })
-    if (l?.picture && !this.picture) this.set({ picture: { src: l.picture, at: l.at } })
+  readLast() {
+    return this.read ??= ask<{ picture: string; at: number; scroll: [number, number]; url?: string; file?: string } | null>(this.task, { do: 'last' }).then(l => {
+      if (!l?.picture || this.alive || this.opening) return
+      const last = lastAt(this.task.id)
+      if (l.url && (l.file ? l.file !== (this.file || last?.path) : l.url !== (this.url || last?.url))) return
+      if (Array.isArray(l.scroll)) this.scroll = l.scroll
+      this.set({ picture: { src: l.picture, at: l.at } })
+    })
   }
   answer(l: Line, yes: boolean, path?: string) { this.drop(l); void ask(this.task, { do: 'answer', id: l.id!, yes, path }) }
   drop(l: Line) { this.set({ lines: this.lines.filter((x) => x !== l) }) }
@@ -72,7 +76,8 @@ export class Page {
   hear(h: Heard) {
     switch (h.is) {
       case 'page':
-        if (h.url === 'about:blank') return
+        if (!h.url || h.url === 'about:blank') return
+        if (!h.loading) this.restoring = false
         this.set({ url: h.url, file: h.file, title: h.title, loading: h.loading, error: h.error, back: h.back, forward: h.forward })
         if (!h.error && !h.loading) setLast(this.task.id, h.file ? { path: h.file } : { url: h.url })
         return
@@ -80,7 +85,10 @@ export class Page {
       case 'agent': this.set({ alive: true, opening: false, url: h.url, file: h.file, error: this.error === 'crashed' ? null : this.error }); return
       case 'zoom': { const z = h.to / this.fit; if (Math.abs(z - this.zoom) > 0.01) this.set({ zoom: Math.round(z * 100) / 100 }); return }
       case 'key': (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { key: h.key, ctrlKey: h.ctrl, altKey: h.alt, shiftKey: h.shift, bubbles: true, cancelable: true })); return
-      case 'rests': this.read = false; this.set({ alive: false, loading: false, lines: [] }); void ask<{ scroll?: [number, number] } | null>(this.task, { do: 'last' }).then((l) => { if (Array.isArray(l?.scroll)) this.scroll = l.scroll }); return
+      case 'rests':
+        this.read = undefined
+        this.set({ alive: false, loading: false, restoring: false, picture: null, lines: [] })
+        return
       case 'crashed': this.set({ alive: false, loading: false, error: 'crashed', lines: [] }); return
       case 'over': this.set({ lines: this.lines.filter((l) => l.id !== h.id) }); return
       default: {

@@ -5,13 +5,15 @@ import { tell } from '../bridge.ts'
 import { Refusal, unavailable } from '../contract.ts'
 import type { Folders } from '../folders.ts'
 import { outside } from '../outside.ts'
-import { display, picture } from './display.ts'
+import { display, finished } from './display.ts'
+import { last, picture, remember, sweep } from './last.ts'
 import { navigation } from './navigation.ts'
 import { profile, ProjectFiles } from './project.ts'
 import { address, mayGo, PageUses, request } from './rules.ts'
 import { type Send, state } from './state.ts'
 
 const tabs = new Map<string, ReturnType<typeof make>>()
+const rest = /^\d+$/.test(process.env.JETTO_BROWSER_REST ?? '') ? Number(process.env.JETTO_BROWSER_REST) : 300_000
 
 function make(win: BrowserWindow, folders: Folders, offscreen: boolean, task: string, project: string) {
   const owner = win.webContents, { seen } = outside(folders.data, offscreen)
@@ -24,16 +26,28 @@ function make(win: BrowserWindow, folders: Folders, offscreen: boolean, task: st
   const send: Send = what => {
     if (!owner.isDestroyed() && !owner.isCrashed()) tell(owner, 'browser', { task, ...what })
   }
-  const place = display(win, view)
   const files = new ProjectFiles(folders, task, page)
   const current = state(page, task, files, send)
+  let timer: NodeJS.Timeout | undefined, closed = false
+  const place = display(win, view, out => {
+    clearTimeout(timer)
+    timer = undefined
+    if (!out || uses.active) return
+    const still = () => !closed && timer === turn && !uses.active
+    const turn = timer = setTimeout(() => { if (still()) close() }, rest)
+    void remember(folders.data, task, page, current, still).catch(() => {})
+  })
   navigation({ win, page, task, uses, seen, ask: current.leave, visible: place.visible })
 
   function close() {
+    if (closed) return
+    closed = true
+    clearTimeout(timer)
     if (!win.isDestroyed()) win.off('closed', close)
     tabs.delete(task)
     place.close()
     if (!page.isDestroyed()) page.close({ waitForBeforeUnload: false })
+    if (!tabs.size) finished()
     send({ is: 'rests' })
   }
   win.once('closed', close)
@@ -77,17 +91,19 @@ function make(win: BrowserWindow, folders: Folders, offscreen: boolean, task: st
 export async function browser(win: BrowserWindow, folders: Folders, offscreen: boolean, args: unknown) {
   if (win.isDestroyed()) throw unavailable
   const { task, project, what } = request(folders, args)
+  if (what.do === 'last') return last(folders.data, task)
   let tab = tabs.get(task), url
   if (tab && (tab.win !== win || tab.project !== project)) throw unavailable
   if (what.do === 'open') {
     url = what.url !== undefined ? URL.parse(what.url) : address(task, what.path!)
     if (!url || !mayGo(task, url)) throw new Refusal("This address isn't on this computer.")
     if (!tab) {
+      if (!tabs.size) void sweep(folders.data)
       tab = make(win, folders, offscreen, task, project)
       tabs.set(task, tab)
     }
   }
-  if (!tab || what.do === 'last') return null
+  if (!tab) return null
   let timeout: NodeJS.Timeout | undefined
   try {
     return await Promise.race([tab.act(what, url), new Promise<never>((_, reject) => {

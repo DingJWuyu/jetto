@@ -1,4 +1,4 @@
-/* The browser tab. The page itself is a window of Windows above .web-v; what is drawn in there only shows while that one is away. */
+/* The browser tab. The page itself is a native view above .web-v; what is drawn in there only shows while that one is away. */
 .web { flex: 1; min-height: 0; display: flex; flex-direction: column; animation: fade var(--dur-1) }
 .web-h { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; flex: none; min-height: 34rem; padding: 0 10px var(--sp-2) }
 .web-a { flex: 1 1 110rem; min-width: 60rem; display: flex; margin: 0 var(--sp-1); position: relative; border-radius: var(--rd-2); background: var(--r); overflow: hidden } .web-a:focus-within { background: var(--h) }

@@ -1,0 +1,44 @@
+import type { WebContents } from 'electron'
+import { mkdir, readdir, stat, unlink } from 'node:fs/promises'
+import { join } from 'node:path'
+import { read, replace } from '../save.ts'
+import type { state } from './state.ts'
+
+const month = 30 * 24 * 3600 * 1000
+const folder = (data: string) => join(data, 'browser', 'last')
+const name = (data: string, task: string) => join(folder(data), task + '.json')
+
+export async function sweep(data: string) {
+  const dir = folder(data)
+  for (const file of await readdir(dir).catch(() => [])) {
+    if (!/^[a-zA-Z0-9]+\.json$/.test(file)) continue
+    const path = join(dir, file)
+    try {
+      if (Date.now() - (await stat(path)).mtimeMs > month) await unlink(path)
+    } catch { /* A page can have replaced its picture meanwhile. */ }
+  }
+}
+
+export function last(data: string, task: string) {
+  const bytes = read(name(data, task))
+  if (bytes) try { return JSON.parse(bytes.toString()) } catch { /* A partial picture is of no use. */ }
+  return null
+}
+
+export async function picture(page: WebContents) {
+  const image = await page.capturePage()
+  if (image.isEmpty()) return null
+  return 'data:image/jpeg;base64,' + image.toJPEG(88).toString('base64')
+}
+
+export async function remember(data: string, task: string, page: WebContents,
+    current: ReturnType<typeof state>, still: () => boolean) {
+  const { url, file, title, error } = current.now()
+  if (!url || url === 'about:blank' || error) return
+  const [scroll, shot] = await Promise.all([
+    page.executeJavaScriptInIsolatedWorld(1, [{ code: '[scrollX,scrollY]' }]), picture(page),
+  ])
+  if (!shot || !still() || page.isDestroyed() || page.getURL() !== url) return
+  await mkdir(folder(data), { recursive: true, mode: 0o700 })
+  if (still()) replace(name(data, task), JSON.stringify({ url, file, title, scroll, at: Date.now(), picture: shot }))
+}

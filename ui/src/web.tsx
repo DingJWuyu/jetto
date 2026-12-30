@@ -11,7 +11,7 @@ import { isLight, say, ui, useLayer, useUi } from './ui'
 import { ask, type Page, pageOf, sPage } from './webpage'
 import { Pointing } from './webpoint'
 
-/// The browser tab of a task. The page itself is a window of Windows that lies ABOVE everything here (`apps/desktop/src/browser`).
+/// The browser tab of a task. Its native view lies above everything drawn by the interface.
 /// So this only says where it stands, and puts a picture in its place while something of ours lies over it.
 
 const SIZES = { full: null, tablet: [820, 1180], phone: [390, 844] } as const
@@ -53,7 +53,8 @@ function usePlace(task: Task, p: Page, el: React.RefObject<HTMLDivElement | null
         void p.shoot().finally(() => { s.busy = false; if (gone || !covered(box)) { again(); return } s.still = true; setStill(true); requestAnimationFrame(() => requestAnimationFrame(() => { if (s.still && !gone) send('aside', () => void ask(task, { do: 'aside' })) })) })
         return
       }
-      const r = box.getBoundingClientRect(), d = devicePixelRatio, at = { x: Math.round(r.left * d), y: Math.round(r.top * d), width: Math.round(r.width * d), height: Math.round(r.height * d) }
+      const r = box.getBoundingClientRect(), d = devicePixelRatio, x = Math.round(r.left * d), y = Math.round(r.top * d)
+      const at = { x, y, width: Math.round(r.right * d) - x, height: Math.round(r.bottom * d) - y }
       send(JSON.stringify(at), () => void ask(task, { do: 'place', at }))
       if (s.still) { s.still = false; setTimeout(() => { if (!s.still && !gone) setStill(false) }, 80) }
       // While the panel slides or grows, on every frame.
@@ -94,12 +95,20 @@ export default function Web({ task }: { task: Task }) {
   const go = (at: At) => { setPoint(false); setTyped(null); p.open(at) }
   const want = wanted.get(task.id)
   useEffect(() => {
-    if (want && want.n > p.asked) { p.asked = want.n; go({ url: want.url, path: want.path }); return }
-    if (p.alive || p.opening || p.url) { if (!p.alive && !p.opening && p.url && !p.error) go(p.file ? { path: p.file } : { url: p.url }); return }
-    const last = lastAt(task.id); void p.readLast()
+    if (want && want.n > p.asked) { p.asked = want.n; go({ url: want.url, path: want.path }) }
     let off = false
-    void p.adopt().then((there) => { if (there || off || p.url) return; if (last) go(last); else if (running) go({ url: running.address! }); else if (html.length === 1 && !p.needsServer) go({ path: html[0] }) })
-    return () => { off = true }
+    const resume = async () => {
+      if (p.alive || p.opening || p.error || document.hidden) return
+      const [there] = await Promise.all([p.adopt(), p.readLast()])
+      if (there || off || p.alive || p.opening || document.hidden) return
+      const last = p.url ? (p.file ? { path: p.file } : { url: p.url }) : lastAt(task.id)
+      if (last) go(last)
+      else if (running) go({ url: running.address! })
+      else if (html.length === 1 && !p.needsServer) go({ path: html[0] })
+    }
+    void resume()
+    document.addEventListener('visibilitychange', resume)
+    return () => { off = true; document.removeEventListener('visibilitychange', resume) }
   }, [want?.n, running?.id, html.length])
   // What didn't answer runs now.
   const mine = programs.find((x) => p.url && hostOf(x.address!).replace('127.0.0.1', 'localhost') === hostOf(p.url).replace('127.0.0.1', 'localhost'))
@@ -114,7 +123,7 @@ export default function Web({ task }: { task: Task }) {
   useEffect(() => { p.fit = dev ? fit * k : 1; if (p.alive) void ask(task, { do: 'zoom', to: factor }) }, [factor, p.alive])
   useEffect(() => { if (p.alive) void ask(task, { do: 'scheme', scheme: p.scheme === 'jetto' ? (isLight() ? 'light' : 'dark') : p.scheme }) }, [p.scheme, p.alive, isLight()])
 
-  const broken = p.error !== null, shown = p.alive && !broken, still = usePlace(task, p, frame, shown, point)
+  const broken = p.error !== null, shown = p.alive && !broken && !p.restoring, still = usePlace(task, p, frame, shown, point)
   useLayer(() => setPoint(false), point, true)
 
   const zoomTo = (d: 1 | -1 | 0) => { const i = ZOOMS.findIndex((z) => z >= p.zoom - 0.01); p.set({ zoom: d === 0 ? 1 : ZOOMS[Math.max(0, Math.min(ZOOMS.length - 1, i + d))] }) }
@@ -169,7 +178,7 @@ export default function Web({ task }: { task: Task }) {
     <div ref={stage} className={cx('web-s', dev && 'dev')}>
       <div ref={frame} className="web-v" style={dev ? { width: dev[0] * fit, height: dev[1] * fit } : undefined}>
         {point ? <Pointing key={p.url} task={task} page={p} done={() => setPoint(false)} />
-          : (still || (!p.alive && !broken && p.opening)) && p.picture ? <img className="web-i" src={p.picture.src} alt="The page, as it was a moment ago" draggable={false} /> : null}
+          : (still || p.restoring || (!p.alive && !broken && p.opening)) && p.picture ? <img className="web-i" src={p.picture.src} alt="The page, as it was a moment ago" draggable={false} /> : null}
         {broken ? <NotThere task={task} p={p} up={up} mine={mine} fixes={fixes} retry={() => go(p.file ? { path: p.file } : { url: p.url })} own={own} again={again} />
           : !p.alive && !p.opening && !p.url && <Begin task={task} html={html} programs={programs} go={go} fixes={fixes} needs={p.needsServer} />}
       </div>

@@ -12,7 +12,8 @@ export async function tab(t) {
   return openTab(t)
 }
 export async function openTab(t) {
-  const task = await t.task(), info = t.list().get(task)
+  // A narrow window has no sidebar. Those flows make only one task.
+  const list = t.list(), task = await t.task() ?? [...list.values()].find(x => x.agent)?.id, info = list.get(task)
   assert.equal(await t.run('window.jetto.can.browser'), true, 'the sandboxed tab is available')
   if (!await t.run('!!document.querySelector("[data-tab=web]")')) await t.key('p', { ctrl: true })
   await t.click('[data-tab=web]')
