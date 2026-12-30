@@ -3,8 +3,8 @@ apps/desktop/Cargo.toml	M1	apps/window/package.json and package-lock.json	Window
 apps/desktop/build.rs	M1	apps/window/build.ts (unpacked layout, packages in M12 and M13)	Window on WML, pack and open.mjs	-
 apps/desktop/capabilities/chats.json	M7	apps/window/src/contract.ts and src/bridge.ts	Window on WML, chats.test.ts and windows.mjs, every main-only call tried from a chat	-
 apps/desktop/capabilities/main.json	M1	apps/window/src/bridge.ts and src/preload.ts	Window on WML, open.mjs, own page only	-
-apps/desktop/icons/icon.ico	M2	apps/window/build.ts and src/main.ts, shared default before a first choice	Window on Windows, pack and icon.mjs	-
-apps/desktop/icons/icon.png	M2	apps/window/build.ts and src/main.ts, shared default before a first choice	Window on Mac and Linux, pack and icon.mjs	-
+apps/desktop/icons/icon.ico	M2	apps/window/build.ts and src/window.ts, shared default before a first choice	Window on Windows, pack and icon.mjs	-
+apps/desktop/icons/icon.png	M2	apps/window/build.ts and src/window.ts, shared default before a first choice	Window on Mac and Linux, pack and icon.mjs	-
 apps/desktop/manifest.xml	M12	-	-	-
 apps/desktop/src/browser.rs	M10	-	-	-
 apps/desktop/src/browser.rs::only_the_last_page_use_can_start_cleanup	M10	-	-	-
@@ -140,9 +140,9 @@ apps/desktop/src/mac_startup.rs::it_follows_a_program_that_moved	M4	apps/window/
 apps/desktop/src/mac_startup.rs::a_file_that_is_not_ours_stays	M4	apps/window/src/mac-startup.ts and src/startup.ts	Window on Mac, startup.test.ts, a launch agent with different contents stays untouched	-
 apps/desktop/src/mac_startup.rs::a_copy_that_goes_away_is_never_started_again	M4	apps/window/src/mac-startup.ts and src/startup.ts	Window on Mac, startup.test.ts, a temporary Mac copy cannot start at sign-in and launchd gets one absolute program	-
 apps/desktop/src/mac_window.rs	M2	apps/window/src/controls.ts, src/icons.ts and the AppKit title bar	Window on Mac, bars.mjs measures the buttons on the desktop, drag.mjs uses them and icon.mjs checks the Dock image	-
-apps/desktop/src/mac_window.rs::a_double_click_does_what_the_mac_is_set_to	M2	apps/window/src/main.ts, native title with drag regions in ui/src/electron.css	Window on Mac, drag.mjs double clicks with Minimize, None, Maximize and Fill in the process defaults	-
+apps/desktop/src/mac_window.rs::a_double_click_does_what_the_mac_is_set_to	M2	apps/window/src/window.ts, native title with drag regions in ui/src/electron.css	Window on Mac, drag.mjs double clicks with Minimize, None, Maximize and Fill in the process defaults	-
 apps/desktop/src/mac_window.rs::the_dock_icon_has_an_empty_edge_and_multiplied_colours	M2	apps/window/src/icon.ts, bitmap	Window on WML, icon.test.ts, the Dock has an empty margin and the colours include alpha	-
-apps/desktop/src/main.rs	M1	apps/window/src/main.ts, src/data.ts and src/screen.ts, startup and frame, with src/lifetime.ts for close and quit	Window on WML, open.mjs, place.mjs, paint.mjs, bars.mjs and data.test.ts, lifetime.mjs and tray.mjs	-
+apps/desktop/src/main.rs	M1	apps/window/src/main.ts, src/data.ts, src/window.ts and src/screen.ts, startup and frame, with src/lifetime.ts for close and quit	Window on WML, open.mjs, place.mjs, paint.mjs, bars.mjs and data.test.ts, lifetime.mjs and tray.mjs	-
 apps/desktop/src/news.rs	M8	-	-	-
 apps/desktop/src/news.rs::a_no_on_macos_is_not_the_same_as_no_notification_centre	M8	-	-	-
 apps/desktop/src/news.rs::scheduled_arrival_review_and_cancellation_have_no_answer_to_announce	M8	-	-	-
@@ -215,7 +215,7 @@ apps/desktop/src/spelling.rs::the_best_of_each_language_comes_first	M9	-	-	-
 apps/desktop/src/spelling.rs::windows_knows_better	M9	-	-	-
 apps/desktop/src/startup.rs	M4	apps/window/src/startup.ts, src/windows-startup.ts and src/main.ts	Window on WML, startup.mjs, Settings, the system entry, a quiet start and uninstall	-
 apps/desktop/src/startup.rs::it_is_off_until_chosen_and_leaves_nothing_behind	M4	apps/window/src/startup.ts, choice	Window on WML, startup.test.ts, either test override uses startup.txt, off until chosen, following a move and leaving nothing behind	-
-apps/desktop/src/system.rs	M2	apps/window/src/main.ts and src/controls.ts, native window, buttons and snap area, with src/lifetime.ts for close and quit (spelling in M9)	Window on WML, drag.mjs, keys.mjs, lifetime.mjs and tray.mjs. On Windows bars.mjs checks the system hit codes	-
+apps/desktop/src/system.rs	M2	apps/window/src/window.ts and src/controls.ts, native window, buttons and snap area, with src/lifetime.ts for close and quit (spelling in M9)	Window on WML, drag.mjs, keys.mjs, lifetime.mjs and tray.mjs. On Windows bars.mjs checks the system hit codes	-
 apps/desktop/src/toast.rs	M8	-	-	-
 apps/desktop/src/update.rs	M14	-	-	-
 apps/desktop/src/update.rs::update_checks_both_download_and_install_drives_when_known	M14	-	-	-
@@ -304,7 +304,7 @@ apps/desktop/src/update/unix.rs	M15	-	-	-
 apps/desktop/src/update/unix.rs::only_https_and_nothing_of_the_user	M15	-	-	-
 apps/desktop/src/update/unix.rs::what_curl_says_becomes_a_miss	M15	-	-	-
 apps/desktop/src/update/unix.rs::it_fetches_with_curl_and_tells_what_went_wrong	M15	-	-	-
-apps/desktop/tauri.conf.json	M1	apps/window/build.ts, src/main.ts and src/page.ts	Window on WML, pack and open.mjs, origin and first paint	-
+apps/desktop/tauri.conf.json	M1	apps/window/build.ts, src/main.ts, src/session.ts, src/window.ts and src/page.ts	Window on WML, pack and open.mjs, origin and first paint	-
 .github/workflows/checks.yml	M16	-	-	-
 .github/workflows/linux-build.yml	M13	-	-	-
 .github/workflows/linux-trial.yml	M13	-	-	-

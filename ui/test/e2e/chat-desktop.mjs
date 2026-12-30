@@ -87,7 +87,13 @@ async function place(t) {
   await rescued.until('innerWidth === 710 && innerHeight === 510 && screenX >= 0 && screenY >= 0 && screenX + 160 <= screen.width && screenY + 40 <= screen.height', 'a reachable title bar on the remaining screen')
   await draft(t, rescued, second, 'A draft on the right', 'The draft after the screen went away')
   await draft(t, await own(t, first), first, 'A draft on the left', 'The other draft after the screen went away')
-  fact('After the screen went away the second chat opened at ' + str(await bounds(rescued)) + '.')
+  const reachable = await bounds(rescued)
+  fact('After the screen went away the second chat opened at ' + str(reachable) + '.')
+  await t.w.again({ close: true })
+  const back = await own(t, second)
+  await at(back, reachable)
+  await draft(t, back, second, 'A draft on the right', 'The draft after reopening on the remaining screen')
+  await draft(t, await own(t, first), first, 'A draft on the left', 'The other draft on the remaining screen')
 }
 
 async function drag(t) {
