@@ -69,13 +69,13 @@ export default [
     assert.equal(t.w.started().length, 1)
   }],
 
-  ['A crash before the first page is there leads to the page all the same', async t => {
-    await loaded(t, 1)
+  ...[['1', 'before the first page is there'], ['paint', 'while the first page is drawn']].map(([when, words]) => [`A crash ${words} leads to the page all the same`, async t => {
     await t.until('!!document.querySelector(".start textarea")', 'the new chat')
     assert.deepEqual(t.w.outside().match(/^Page stopped\..*$/gm), ['Page stopped. Trying again after 0 ms.'])
+    assert.equal(t.w.outside().split('Window shown.').length, 2)
     assert.equal(t.w.started().length, 1)
     assert.equal(t.w.exitCode, null)
-  }, { env: { JETTO_TEST_CRASH: '1' } }],
+  }, { env: { JETTO_TEST_CRASH: when } }]),
 
   ['A draft survives quitting as soon as the last letter is typed', async t => {
     await t.say(draft, { send: false })

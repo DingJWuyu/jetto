@@ -2,6 +2,7 @@ import { app, BrowserWindow, dialog, Menu, nativeTheme, protocol, screen, sessio
 import { once } from 'node:events'
 import { closeSync, writeSync } from 'node:fs'
 import { join } from 'node:path'
+import { setTimeout as wait } from 'node:timers/promises'
 import { appearance } from './appearance.ts'
 import { FolderError } from './backup.ts'
 import { bridge, ours } from './bridge.ts'
@@ -136,6 +137,7 @@ function show(data: string, link: Link, theme: ReturnType<typeof appearance>, pa
     if (drive && corner) trace('Outer corner ' + JSON.stringify(corner) + ', aligned ' + JSON.stringify(win.getBounds()) + '.')
     await present()
   })
+  let crashed = false
   async function present() {
     if (shown || ending || win.isDestroyed()) return
     // Ask the compositor for a frame after the first screen has arrived. Animation frames can take
@@ -143,7 +145,20 @@ function show(data: string, link: Link, theme: ReturnType<typeof appearance>, pa
     // On Wayland there is no surface to capture until the compositor configures the shown window.
     if (!wayland) {
       await firstPaint
-      await win.webContents.capturePage({ x: 0, y: 0, width: 1, height: 1 })
+      const page = win.webContents, pid = page.getOSProcessId()
+      try {
+        // Chromium rejects the picture of a page that stops only now and then, so the test does both.
+        if (drive && process.env.JETTO_TEST_CRASH === 'paint' && !crashed) {
+          crashed = true
+          process.kill(pid, 'SIGKILL')
+          throw new Error('The page stopped.')
+        }
+        await page.capturePage({ x: 0, y: 0, width: 1, height: 1 })
+      } catch {
+        // The page can stop while it is drawn. Then the next one shows the window, and it needs a moment to be heard of.
+        await wait(1000)
+        if (win.isDestroyed() || page.isCrashed() || page.getOSProcessId() !== pid) return
+      }
     }
     if (shown || ending || win.isDestroyed()) return
     trace(wayland ? 'Page ready for Wayland.' : 'Page painted.')

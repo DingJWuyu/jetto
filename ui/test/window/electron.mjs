@@ -63,7 +63,7 @@ export async function withElectron(web, use, env, seed, { programs, lost }) {
       }
       const lines = read(portFile).split('\n')
       // A command to a page that is about to crash never gets an answer.
-      const there = !all.JETTO_TEST_CRASH || read(log).includes('Interface loaded in ')
+      const there = !all.JETTO_TEST_CRASH || read(log).includes('Window shown.')
       if (/^\d+$/.test(lines[0]) && lines[1] && there) { port = +lines[0]; break }
     }
     const page = await cdp(port, target => target.url === 'jetto://app/')
