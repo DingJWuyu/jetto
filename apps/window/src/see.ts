@@ -9,6 +9,7 @@ import { opened, whole } from './files.ts'
 import type { Folders } from './folders.ts'
 import { pageBytes, rules } from './html.ts'
 import { answer, play, plays, site } from './site.ts'
+import { drive, trace } from './test.ts'
 
 const largest = 150 << 20, largestPage = 20 << 20
 const gone = () => new Refusal("This file isn't there anymore.")
@@ -91,14 +92,16 @@ export function previews(folders: Folders, root: string, allowScripts: boolean) 
       result = answer('text/javascript', await script)
     } else {
       const text = path.startsWith('.jetto/'), nonce = word()
+      if (text && range !== null) return
+      policy ??= readFile(join(root, 'see/policy.txt'), 'utf8')
+      const csp = rules(await policy, here, nonce, scripts, net)
       result = await site(top, base, text ? path.slice('.jetto/'.length) : path, range)
-      if (result.status === 200 && result.headers.get('Content-Type')?.startsWith('text/html')) {
+      if (result.status === 200 && Buffer.isBuffer(result.bytes) && result.headers.get('Content-Type')?.startsWith('text/html')) {
         const body = pageBytes(result.bytes, here, nonce, scripts, text)
         result.bytes = body.bytes
         result.headers.set('Content-Type', body.type)
       } else if (text) result = answer('text/plain; charset=utf-8', Buffer.alloc(0), 404)
-      policy ??= readFile(join(root, 'see/policy.txt'), 'utf8')
-      result.headers.set('Content-Security-Policy', rules(await policy, here, nonce, scripts, net))
+      result.headers.set('Content-Security-Policy', csp)
     }
     const { headers, status } = result
     // A drawing can have scripts too. Only a complete HTML page with our script in front may fill the frame.
@@ -127,6 +130,9 @@ export function previews(folders: Folders, root: string, allowScripts: boolean) 
   async function serve(request: Request) {
     const found = await get(request).catch(() => undefined)
     if (!found) return new Response(null, { status: 404 })
+    if (drive && found.status === 206 && request.url.startsWith(player)) {
+      trace('206 ' + found.headers.get('Content-Type') + ' ' + found.headers.get('Content-Range'))
+    }
     return new Response(found.bytes, { status: found.status, headers: found.headers })
   }
 

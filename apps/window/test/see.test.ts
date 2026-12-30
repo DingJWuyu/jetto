@@ -64,6 +64,7 @@ test('a web page gets its own folder and nothing else', async t => {
   const text = await ask('.jetto/site/a%20b.html')
   assert.equal(text.headers.get('Content-Type'), 'text/plain; charset=utf-8')
   assert.equal(await text.text(), source)
+  assert.equal((await get(here + '.jetto/site/a%20b.html', 'bytes=0-')).status, 404)
   for (const path of ['site/draw.svg', 'site/.env', 'site/notes.txt', 'top.css', 'site/../top.css', '.jetto.js', '']) {
     assert.equal((await ask('.jetto/' + path)).status, 404, path)
   }
@@ -162,12 +163,23 @@ test('sound and film come in parts, including the first request for a long film'
   for (const range of ['bytes=20-', 'bytes=9-1', 'bytes=-3', 'bytes=0-1,4-5']) assert.equal((await ask('a.mp3', range)).status, 404)
   const long = (64 << 20) + 1
   truncateSync(write('long.mp4', '\0\0\0\x18ftyp'), long)
-  for (const range of [undefined, 'bytes=0-', 'bytes=0-9999999']) {
+  for (const range of [undefined, 'bytes=0-9999999']) {
     const film = await ask('long.mp4', range)
     assert.equal(film.status, 206)
     assert.equal(film.headers.get('Content-Range'), 'bytes 0-4194303/' + long)
     assert.equal((await film.arrayBuffer()).byteLength, 4 << 20)
   }
+  const stream = await ask('long.mp4', 'bytes=0-')
+  assert.equal(stream.status, 206)
+  assert.equal(stream.headers.get('Content-Length'), String(long))
+  assert.equal(stream.headers.get('Content-Range'), 'bytes 0-67108864/' + long)
+  const reader = stream.body!.getReader()
+  try {
+    const first = (await reader.read()).value!
+    assert.equal(Buffer.from(first.subarray(4, 8)).toString(), 'ftyp')
+    assert.ok(first.length <= 4 << 20)
+    assert.ok((await reader.read()).value!.length <= 4 << 20)
+  } finally { await reader.cancel() }
   assert.equal((await ask('long.mp4', 'bytes=67108864-')).headers.get('Content-Range'), 'bytes 67108864-67108864/' + long)
 })
 
@@ -246,5 +258,7 @@ test('the site checks real names and a checked handle, including for a range', a
   }
   truncateSync(write('a b/large.wasm'), (64 << 20) + 1)
   for (const range of [null, 'bytes=-5', 'bytes=99999999999-', 'lines=1-2']) assert.equal((await ask('a b/large.wasm', range)).status, 413)
-  assert.equal((await ask('a b/large.wasm', 'bytes=0-')).bytes.length, 4 << 20)
+  const wasm = await ask('a b/large.wasm', 'bytes=0-')
+  assert.ok(Buffer.isBuffer(wasm.bytes))
+  assert.equal(wasm.bytes.length, 4 << 20)
 })
