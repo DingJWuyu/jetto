@@ -2,6 +2,7 @@
 import { existsSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { assert, exe, str } from './lib.mjs'
+import { crash } from './crash.mjs'
 import { makeWav } from './things.mjs'
 import { box, close, closed, detach, start } from './windows.mjs'
 
@@ -49,7 +50,7 @@ export default [
     assert.equal(await refusal(t), 'NotAllowedError', 'JETTO_POS refuses the microphone even after a press')
   }, { seed }],
 
-  ['Speak a message, hide the window, and reload while listening', async t => {
+  ['Speak a message, hide the window, crash and reload while listening', async t => {
     assert.ok(existsSync(program))
     assert.equal((await state(t)).can, true)
     assert.equal(await refusal(t), 'NotAllowedError', 'no press')
@@ -73,8 +74,13 @@ export default [
     await words(t, 2)
     assert.equal(t.events().length, 0, 'nothing was sent')
     const third = await speak(t)
-    await t.main.send('Page.reload')
+    await crash(t, 1)
     await gone(t, third)
+    await t.until(`!!${t.find(button)}`, 'the microphone after the crash')
+    assert.equal(await refusal(t), 'NotAllowedError', 'the new page has no permission')
+    const fourth = await speak(t)
+    await t.main.send('Page.reload')
+    await gone(t, fourth)
     await t.until(`!!${t.find(button)}`, 'the new page can speak again')
     assert.equal(t.events().length, 0)
     assert.ok(!existsSync(join(t.data, 'webview/window.log')))
