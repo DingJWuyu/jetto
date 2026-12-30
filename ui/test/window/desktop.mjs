@@ -63,7 +63,7 @@ export async function sideButton(t, forward) {
 export function chord(t, key, shift = false) {
   if (windows) return win32(t, 'key', key, Number(shift))
   if (mac) {
-    const code = { a: 0, c: 8, x: 7, v: 9, z: 6, b: 11, f: 3, p: 35, r: 15, h: 4, n: 45, q: 12, w: 13, ',': 43, '=': 24, '0': 29 }[key]
+    const code = { a: 0, c: 8, x: 7, v: 9, z: 6, b: 11, f: 3, p: 35, r: 15, h: 4, n: 45, q: 12, ',': 43, '=': 24, '0': 29 }[key]
     if (code === undefined) throw new Error('No Mac key code for ' + key)
     return script(`for (const down of [true, false]) {
       const e = $.CGEventCreateKeyboardEvent($(), ${code}, down)

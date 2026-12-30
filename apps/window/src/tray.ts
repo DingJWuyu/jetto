@@ -30,11 +30,14 @@ export function tray(open: Parameters<typeof trayMenu>[0], quit: () => void, off
       icon.setToolTip('Jetto')
       icon.on('click', () => open())
       // A permanently attached NSMenu also opens on a left click. That click should just bring Jetto back.
-      if (mac) icon.on('right-click', () => icon.popUpContextMenu(menu))
-      else icon.setContextMenu(menu)
+      if (mac) {
+        icon.setIgnoreDoubleClickEvents(true)
+        icon.on('right-click', () => icon.popUpContextMenu(menu))
+      } else icon.setContextMenu(menu)
       host = place
       if (drive) {
         trace('Tray on ' + place + '.')
+        if (mac) icon.on('mouse-enter', () => trace('Pointer over tray.'))
         menu.on('menu-will-show', () => trace('Tray menu ' + JSON.stringify(menu.items.map(item => item.label)) + '.'))
       }
       return true

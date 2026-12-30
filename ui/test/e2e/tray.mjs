@@ -1,10 +1,10 @@
 // Use a disposable desktop. None of these windows have JETTO_POS.
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
-import { existsSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { engineLives } from '../../../apps/window/src/locks.ts'
-import { chord, desktop, mac, win32 } from '../window/desktop.mjs'
+import { area, chord, click, desktop, mac, scale, win32 } from '../window/desktop.mjs'
 import { assert, fact, str, windows } from './lib.mjs'
 
 const options = { env: { JETTO_POS: undefined } }
@@ -130,34 +130,57 @@ const keys = (...codes) => apple(`for (const code of ${str(codes)}) for (const d
   delay(0.06)
 }`)
 
+// The page cannot see a Mac's status item or menu. Keep just that part of the runner's screen.
+function picture(name, rect) {
+  if (process.env.E2E_KEEP !== '1') return
+  const out = process.env.E2E_OUT ?? join(import.meta.dirname, 'out')
+  mkdirSync(out, { recursive: true })
+  desktop('screencapture', '-x', '-R' + rect.join(','), join(out, name + '.png'))
+}
+
 async function touch(t, action) {
   if (windows) return win32(t, 'tray', action)
-  t.w.control('tray')
-  const { x, y, width, height } = JSON.parse(await t.wait(() =>
-    [...t.w.outside().matchAll(/^Tray bounds (.+)$/gm)].at(-1)?.[1], 'a status item in the Mac menu bar'))
-  assert.ok(width > 0 && height > 0)
+  // The menu bar can move its items while Jetto is hiding. Ask again until AppKit sees the pointer on our icon.
+  let first = true
+  const { x, y, width, height } = await t.wait(async () => {
+    const from = t.w.outside().length
+    t.w.control('tray')
+    const rect = JSON.parse(await t.wait(() => /^Tray bounds (.+)$/m.exec(t.w.outside().slice(from))?.[1], 'the Mac status item'))
+    assert.ok(rect.width > 0 && rect.height > 0)
+    if (first) picture('Status item', [rect.x - 100, rect.y, rect.width + 200, rect.height])
+    first = false
+    apple(`for (const y of [${rect.y + rect.height + 8}, 0, ${rect.y + rect.height / 2}]) {
+      $.CGEventPost(0, $.CGEventCreateMouseEvent($(), 5, {x: ${rect.x + rect.width / 2}, y}, 0))
+      delay(0.08)
+    }`)
+    if (t.w.outside().slice(from).includes('Pointer over tray.')) return rect
+  }, 'the pointer over the Jetto status item')
   const right = action === 'menu'
-  apple(`for (const kind of [5, ${right ? '3, 4' : '1, 2'}]) {
+  apple(`for (const kind of [${right ? '3, 4' : '1, 2'}]) {
     const event = $.CGEventCreateMouseEvent($(), kind, { x: ${x + width / 2}, y: ${y + height / 2} }, ${right ? 1 : 0})
     $.CGEventSetIntegerValueField(event, 1, 1)
     $.CGEventPost(0, event)
     delay(0.07)
   }`)
+  if (right) picture('Tray menu', [x - 150, y, 330, 165])
 }
 
 async function system(t) {
   await chat(t)
+  await t.main.send('Emulation.setFocusEmulationEnabled', { enabled: false })
   await hide(t)
+  await t.until('document.hidden', 'the closed window left the screen')
   await touch(t, 'open')
-  await seen(t, 'Window back.')
+  await t.until('!document.hidden && document.hasFocus()', 'the icon brought the chat to the front')
   assert.ok(await t.task())
   await hide(t, 2)
+  await t.until('document.hidden', 'the window closed again')
   const menu = 'Tray menu ' + str(labels) + '.'
   await touch(t, 'menu')
   await seen(t, menu)
   if (windows) win32(t, 'menu', 'Home', 'Down', 'Enter')
   else keys(45, 36) // Select by typing N, then Return.
-  await seen(t, 'Window back.', 2)
+  await t.until('!document.hidden && document.hasFocus()', 'the menu brought Jetto to the front')
   await start(t)
   await t.click('.nav.task')
   await touch(t, 'menu')
@@ -182,9 +205,11 @@ async function menus(t) {
   await t.wait(() => apple(`$.NSRunningApplication.runningApplicationWithProcessIdentifier(${t.w.pid}).hidden`) === 'true', 'Hide Jetto')
   assert.equal(t.w.tryStart(), 0)
   await focus()
+  // The page uses Cmd W for a panel or one of the chats. The red button closes the main window.
   const before = t.w.outside()
-  chord(t, 'w')
-  await t.wait(() => t.w.outside().slice(before.length).includes('Window hidden.'), 'Close Window')
+  const [x, y] = await area(t), k = await scale(t)
+  await click(t, x + 20 * k, y + 20 * k)
+  await t.wait(() => t.w.outside().slice(before.length).includes('Window hidden.'), 'the red close button')
   const current = t.w.outside()
   if (apple("ObjC.import('ApplicationServices'); $.AXIsProcessTrusted()") === 'true') {
     desktop('/usr/bin/osascript', '-e', 'tell application "System Events" to tell process "Dock" to click UI element "Jetto" of list 1')
