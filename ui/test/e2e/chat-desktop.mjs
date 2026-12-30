@@ -24,12 +24,29 @@ async function at(t, expected) {
   fact('The chat opened at ' + str(found) + '.')
 }
 
+// A failure can be in the box itself, the shared profile, or the handover on Quit.
+async function draft(main, chat, id, text, when) {
+  try { await chat.until(box + ' === ' + str(text), when) }
+  catch (error) {
+    const state = t => t.run((id, text) => ({
+      saved: localStorage.getItem('draft:' + id) === JSON.stringify(text),
+      drafts: Object.keys(localStorage).filter(k => k.startsWith('draft:')).length,
+      marked: localStorage.getItem('first-start') === 'yes',
+      boxes: [...document.querySelectorAll('.box textarea')].map(e => e.value.length),
+    }), id, text)
+    fact(when + ' in the main window ' + str(await state(main)) + ' and the chat ' + str(await state(chat)))
+    await chat.shot(when)
+    throw error
+  }
+}
+
 async function place(t) {
   const first = await start(t, 'One.'), second = await start(t, 'Two.')
   const b = await detach(t, second)
   await t.click(row(first))
   await t.until(`!!document.querySelector('${row(first)}.on')`, 'the first chat')
   const a = await detach(t, first)
+  await t.run('localStorage.setItem("first-start", "yes")')
   await a.say('A draft on the left', { send: false })
   await b.say('A draft on the right', { send: false })
   // Give the two chats distinct places that fit even on the smallest runner.
@@ -45,6 +62,8 @@ async function place(t) {
   const again = await own(t, first), other = await own(t, second)
   await at(again, [40, 90, 640, 460])
   await at(other, [210, 150, 710, 510])
+  await draft(t, again, first, 'A draft on the left', 'The left draft after Quit')
+  await draft(t, other, second, 'A draft on the right', 'The right draft after Quit')
   await choice(again, 'Make narrow')
   await again.until('innerWidth === 480', 'the narrow chat')
   await choice(again, 'Stay on top')
@@ -54,8 +73,8 @@ async function place(t) {
   const third = await own(t, first), fourth = await own(t, second)
   await at(third, narrow)
   await at(fourth, [210, 150, 710, 510])
-  await third.until(box + ' === "A draft on the left"', 'the left draft')
-  await fourth.until(box + ' === "A draft on the right"', 'the right draft')
+  await draft(t, third, first, 'A draft on the left', 'The left draft after narrowing')
+  await draft(t, fourth, second, 'A draft on the right', 'The right draft after narrowing')
   assert.deepEqual((await ask(t, { do: 'list' })).find(w => w.task === first), { task: first, narrow: true, top: true })
   await choice(third, 'Make wide')
   await third.until('innerWidth === 640', 'the old width after restart')
@@ -66,7 +85,8 @@ async function place(t) {
   } })
   const rescued = await own(t, second)
   await rescued.until('innerWidth === 710 && innerHeight === 510 && screenX >= 0 && screenY >= 0 && screenX + 160 <= screen.width && screenY + 40 <= screen.height', 'a reachable title bar on the remaining screen')
-  await rescued.until(box + ' === "A draft on the right"', 'the draft survived the missing screen')
+  await draft(t, rescued, second, 'A draft on the right', 'The draft after the screen went away')
+  await draft(t, await own(t, first), first, 'A draft on the left', 'The other draft after the screen went away')
   fact('After the screen went away the second chat opened at ' + str(await bounds(rescued)) + '.')
 }
 
