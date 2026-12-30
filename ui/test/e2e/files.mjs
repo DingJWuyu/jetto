@@ -12,17 +12,21 @@ const shown = (t) => t.until(`document.querySelector('.fp .see-f') && document.q
 const page = (t, n) => t.until(`document.querySelector('.fp .see-n input')?.value === '${n}'`, `page ${n}`)
 const there = (t) => t.until(`!!document.querySelector('.fp .see-f') && !document.querySelector('.fp .see-over')`, 'the page is there', 20_000)
 
-async function busy(t) {
+async function beside(t) {
   // After the window manager has placed the window, make room for the chat beside the page.
   if (await t.run('innerWidth < 1200')) {
     await t.main.send('Emulation.setDeviceMetricsOverride', { width: 1360, height: 860, deviceScaleFactor: 0, mobile: false })
     await t.until('document.documentElement.dataset.w === "wide"', 'the panel stands next to the chat')
   }
+}
+
+async function busy(t) {
+  await beside(t)
   await open(t, 'hangs.html')
   await t.run(() => {
     addEventListener('message', e => {
       const frame = document.querySelector('.fp .see-f')
-      if (e.source !== frame?.contentWindow || !frame.src.startsWith('run://localhost/page/')) return
+      if (e.source !== frame?.contentWindow || !frame.src.startsWith('run://')) return
       if (e.data === 'starting the loop') window.loop = performance.now()
       if (e.data === 'The next script ran') window.again = true
     })
@@ -40,6 +44,9 @@ async function busy(t) {
   await t.main.type('X')
   await t.until('document.querySelector(".chat .box textarea").value === "X" && !!document.querySelector(".fp .see-f")', 'a letter beside the busy frame')
   await t.shot('Typing beside a busy page')
+  const preview = () => Number([...t.w.outside().matchAll(/^Scripted preview in (\d+)\.$/gm)].at(-1)?.[1])
+  const stuck = preview()
+  assert.ok(stuck > 1 && !t.w.outside().includes(`Interface loaded in ${stuck}.`), 'the loop has its own renderer')
   await sees(t, 'stopped answering', '.fp', 40_000)
   assert.ok(await t.run('!document.querySelector(".fp .see-f")'))
   fact(`The busy page closed after ${Math.round((performance.now() - from) / 1000)} seconds.`)
@@ -51,6 +58,10 @@ async function busy(t) {
   await there(t)
   await drawn(t, '.fp .see-f', [BARS[0]], 'the colour set by the next script', 0.5)
   fact(`The next script ran and painted in ${Math.round(performance.now() - next)} ms.`)
+  assert.ok(preview() > 1 && preview() !== stuck, 'the next script has another renderer')
+  await t.wait(() => {
+    try { process.kill(stuck, 0); return false } catch (e) { return e.code === 'ESRCH' }
+  }, 'the renderer that ran the loop is gone')
 }
 
 /// Everything a page can do to reach out. `at`: where it would go, which is counted there.
@@ -64,6 +75,7 @@ go(() => open('${at}/open')); go(() => f.submit()); go(() => { top.location = '$
 export default [
   ['a PDF beside the chat', async (t) => {
     const dir = await chat(t, { 'Tides.pdf': makePdf(12), 'next.pdf': makePdf(15) })
+    if (electron) await beside(t)
     await open(t, 'Tides.pdf')
     try { await shown(t) } catch (e) {
       // The frame has no console that a test can read, so it is asked what it got.
@@ -82,7 +94,10 @@ export default [
     await t.until(`/1 of 1/.test(document.querySelector('.see-q small')?.innerText)`, 'it is found once'); await page(t, 9); await t.key('Escape'); await t.until(`!document.querySelector('.see-q')`, 'the box closes')
     // The agent puts another one in its place while you read: the new one is there, at the page where you were.
     const old = readFileSync(join(dir, 'Tides.pdf')).length
-    await t.say(`serve: ${windows ? 'Copy-Item -Force next.pdf Tides.pdf' : 'cp next.pdf Tides.pdf'} || The new version is there.`); await answered(t, /new version is there/, 2)
+    // On a Mac the PDF could still get Enter after the message box had received the text.
+    await t.say(`serve: ${windows ? 'Copy-Item -Force next.pdf Tides.pdf' : 'cp next.pdf Tides.pdf'} || The new version is there.`, { send: !electron })
+    if (electron) await t.click('.chat button.send.full[aria-label=Send]')
+    await answered(t, /new version is there/, 2)
     assert.notEqual(readFileSync(join(dir, 'Tides.pdf')).length, old, 'the agent changed the file')
     await sees(t, '15 pages', '.fp footer', 30_000); await shown(t); await page(t, 9); await drawn(t, '.fp .see-f', BARS, 'the new version')
     // Its script never ran and nothing of it was opened.

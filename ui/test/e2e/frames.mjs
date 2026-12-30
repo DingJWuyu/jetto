@@ -158,7 +158,7 @@ async function isolated(t) {
       await t.click('.see-l .b', button)
       await t.wait(async () => { const now = await src(); return now && now !== old }, 'the new visit')
       const done = await t.wait(async () => {
-        try { return await t.main.frame('run://localhost/page/', 'document.body?.dataset.done') } catch { return null }
+        try { return await t.main.frame('run://', 'document.body?.dataset.done') } catch { return null }
       }, 'the script in the file tried every way')
       assert.deepEqual(JSON.parse(done), empty, button)
       assert.equal(await t.w.pages(), 1)
@@ -168,9 +168,9 @@ async function isolated(t) {
     }
     // Neither another visit nor a file served as an attachment may replace this page.
     for (const url of [other, 'drawing.svg']) {
-      await t.main.frame('run://localhost/page/', url => { location.href = url }, url)
+      await t.main.frame('run://', url => { location.href = url }, url)
       await sleep(500)
-      assert.ok(await t.main.frame('run://localhost/page/', '!!document.body.dataset.done'), 'the same page is there')
+      assert.ok(await t.main.frame('run://', '!!document.body.dataset.done'), 'the same page is there')
     }
     await control('control-after.md')
     assert.doesNotMatch(t.w.outside(), /attack-|url https?:|example\.org/, 'a frame gave Jetto a command')

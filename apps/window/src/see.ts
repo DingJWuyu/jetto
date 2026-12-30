@@ -76,7 +76,11 @@ export function previews(folders: Folders, root: string, allowScripts: boolean) 
     if (!saved.size) throw new Refusal('This file is empty.')
     if (saved.size > largestPage) throw new Refusal('This page is too large to show here.')
     try {
-      const here = (scripts ? at.scripts : at.files) + 'page/' + word() + '/'
+      const id = word(), root = new URL(scripts ? at.scripts : at.files)
+      // On Windows the previous renderer can still be running a loop when its frame is gone.
+      // A new site keeps Chromium from giving the next visit to that same renderer.
+      if (scripts) root.hostname = id + '.' + root.hostname
+      const here = root.href + 'page/' + id + '/'
       const address = here + names.map(encodeURIComponent).join('/')
       pages.push({ here, top, base: names.slice(0, -1).join('/'), scripts, net })
       if (pages.length > 50) pages.shift()

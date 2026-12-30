@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, nativeTheme, protocol, screen, session, shell, systemPreferences } from 'electron'
+import { app, BrowserWindow, dialog, nativeTheme, protocol, screen, session, shell, systemPreferences, webFrameMain } from 'electron'
 import { once } from 'node:events'
 import { closeSync, writeSync } from 'node:fs'
 import { join } from 'node:path'
@@ -149,6 +149,11 @@ function show(data: string, link: Link, theme: ReturnType<typeof appearance>, lo
   win.webContents.on('will-attach-webview', event => event.preventDefault())
   win.webContents.on('will-frame-navigate', event => {
     if (!event.isMainFrame && !see.frame(event.url, event.initiator?.url ?? '')) event.preventDefault()
+  })
+  if (drive) win.webContents.on('did-frame-navigate', (_, url, _code, _status, main, processId, routingId) => {
+    if (main || !url.startsWith('run://')) return
+    const frame = webFrameMain.fromId(processId, routingId)
+    if (frame) trace('Scripted preview in ' + frame.osProcessId + '.')
   })
   const life = lifetime(win, data, link, !!position, visible, () => {
     const save = atStart.remember(win)

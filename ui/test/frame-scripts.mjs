@@ -38,7 +38,7 @@ test('the Electron preload starts only on the main interface and reports its san
     assert.deepEqual(own.at(-1), ['jetto', sandboxed])
   }
   assert.deepEqual(start(true, 'jetto://app', '/stopped.html'), [])
-  for (const origin of ['jetto://app', 'null', 'doc://localhost', 'run://localhost', 'https://example.org']) {
+  for (const origin of ['jetto://app', 'null', 'doc://localhost', 'run://visit.localhost', 'https://example.org']) {
     assert.deepEqual(start(false, origin, '/'), [])
     if (origin !== 'jetto://app') assert.deepEqual(start(true, origin, '/'), [])
   }
