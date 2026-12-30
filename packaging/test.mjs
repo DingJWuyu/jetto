@@ -475,7 +475,13 @@ try {
     await wait(500)
     assert(!existsSync(join(data, 'began')), 'failed recovery must not start a mixed install')
     assert.equal(readFileSync(join(old, 'LICENSE.txt'), 'utf8'), 'original')
-    assert(same(join(fresh, 'jetto.exe'), join(now, 'jetto.exe')))
+    assert(same(join(fresh, electron ? '.window' : 'jetto.exe'), join(now, 'jetto.exe')))
+    if (electron) {
+      assert.equal(statSync(join(fresh, 'jetto.exe')).size, 0, 'Tauri still sees a pending swap')
+      assert(existsSync(join(fresh, '.record')))
+      assert(existsSync(join(fresh, '.backed')))
+      assert(!existsSync(join(fresh, '.undone')))
+    }
     assert(existsSync(join(fresh, 'installing')))
     unlinkSync(held); assert.equal(await hold.end, 0)
     // Hold a later file during the next swap so we can inspect the restored version.
