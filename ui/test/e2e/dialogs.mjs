@@ -47,8 +47,18 @@ export default [
         result.then(v => { window.chosen = v }, () => { window.chosen = 'failed' })
       }, name, args)
       const what = 'the system dialog on this window for ' + name
-      if (windows) await t.wait(() => win32(t, 'escape-dialog'), what)
-      else {
+      if (windows) {
+        let state
+        try {
+          await t.wait(() => {
+            state = win32(t, 'escape-dialog')
+            return state === 'sent'
+          }, what)
+        } catch (error) {
+          const reply = await t.run('window.chosen === "waiting" ? "pending" : window.chosen === "failed" ? "rejected" : "returned early"')
+          throw new Error(error.message + ' (' + state + ', call ' + reply + ')')
+        }
+      } else {
         await t.wait(() => dialog(t, parent, from), what)
         // The Mac reports the sheet at the start of its animation, before it takes keys.
         if (mac) await sleep(450)

@@ -119,24 +119,29 @@ def menu(keys):
 
 
 def escape_dialog(hwnd):
-    user.GetLastActivePopup.restype = user.GetWindow.restype = user.GetDlgItem.restype = w.HWND
-    child = w.HWND(user.GetLastActivePopup(hwnd))
-    name = c.create_unicode_buffer(50)
-    user.GetClassNameW(child, name, len(name))
-    if (name.value != '#32770' or user.GetWindow(child, 4) != hwnd.value
-            or user.IsWindowEnabled(hwnd) or not user.IsWindowVisible(child)):
-        return False
-    # The frame can already be in front while the shell is still filling it.
-    # Wait for the Cancel button and for the dialog's thread to take messages.
-    cancel = w.HWND(user.GetDlgItem(child, 2))
-    if not (cancel.value and user.IsWindowVisible(cancel) and user.IsWindowEnabled(cancel)
-            and user.SendMessageTimeoutW(child, 0, 0, 0, 3, 250, None)):
-        return False
-    # The runner can move focus between checking the owner and pressing a global key.
-    # Put Escape in the queue of this dialog alone. The dialog manager handles the key.
-    assert user.PostMessageW(child, 0x100, 0x1b, 0x00010001)
-    user.PostMessageW(child, 0x101, 0x1b, 0xc0010001)
-    return True
+    user.FindWindowExW.restype = user.GetWindow.restype = user.GetDlgItem.restype = w.HWND
+    # A shell popup can become active while the file chooser is open. Find it by owner.
+    child, state = w.HWND(), 'no owned dialog'
+    while True:
+        child = w.HWND(user.FindWindowExW(None, child, '#32770', None))
+        if not child.value:
+            return state
+        if user.GetWindow(child, 4) != hwnd.value:
+            continue
+        if not user.IsWindowVisible(child) or user.IsWindowEnabled(hwnd):
+            state = 'dialog hidden or owner still enabled'
+            continue
+        cancel = w.HWND(user.GetDlgItem(child, 2))
+        if not cancel.value or not user.IsWindowVisible(cancel) or not user.IsWindowEnabled(cancel):
+            state = 'Cancel not ready'
+            continue
+        if not user.SendMessageTimeoutW(child, 0, 0, 0, 3, 250, None):
+            state = 'dialog not answering'
+            continue
+        # Put Escape in the queue of this dialog alone. The dialog manager handles the key.
+        assert user.PostMessageW(child, 0x100, 0x1b, 0x00010001)
+        user.PostMessageW(child, 0x101, 0x1b, 0xc0010001)
+        return 'sent'
 
 
 if __name__ == '__main__':
