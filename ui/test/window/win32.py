@@ -3,6 +3,7 @@ import ctypes as c
 from ctypes import wintypes as w
 import json
 import sys
+import time
 
 user = c.windll.user32
 user.SetProcessDpiAwarenessContext(c.c_void_p(-4))
@@ -50,13 +51,38 @@ def icons(hwnd, ico, image):
     return sizes
 
 
+def hand(steps):
+    for what, x, y, *_ in steps:
+        assert user.SetCursorPos(round(x), round(y))
+        if what in ('down', 'up'):
+            user.mouse_event(2 if what == 'down' else 4, 0, 0, 0, 0)
+        time.sleep(.04)
+
+
+def chord(key, shift):
+    keys = [0x11] + ([0x10] if shift else []) + [0xbb if key == '=' else ord(key.upper())]
+    for vk in keys:
+        user.keybd_event(vk, 0, 0, 0)
+    for vk in reversed(keys):
+        user.keybd_event(vk, 0, 2, 0)
+
+
 if __name__ == '__main__':
     command, pid, handle, *args = sys.argv[1:]
     hwnd = w.HWND(int(handle))
     owner = w.DWORD()
     assert user.GetWindowThreadProcessId(hwnd, c.byref(owner)) and owner.value == int(pid), 'the window belongs to this launch'
     assert user.IsWindowVisible(hwnd), 'Windows shows the test window'
-    if command == 'icons':
+    if command == 'mouse':
+        hand(json.loads(args[0]))
+        print('true')
+    elif command == 'key':
+        chord(args[0], int(args[1]))
+        print('true')
+    elif command == 'hit':
+        x, y = map(int, args)
+        print(user.SendMessageW(hwnd, 0x84, 0, (y << 16) | (x & 65535)))
+    elif command == 'icons':
         print(json.dumps(icons(hwnd, *args)))
     elif command == 'area':
         print(json.dumps(area(hwnd)))

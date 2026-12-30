@@ -16,5 +16,47 @@ export function win32(t, action, ...args) {
 // The content in real pixels. Chromium includes the invisible resize borders of Windows in screenX.
 export async function area(t) {
   if (windows) return win32(t, 'area')
-  return t.run('[screenX, screenY, outerWidth, outerHeight].map(n => n * devicePixelRatio)')
+  const factor = await scale(t)
+  return t.run(k => [screenX, screenY, outerWidth, outerHeight].map(n => Math.round(n * k)), factor)
+}
+
+export const mac = process.platform === 'darwin'
+export const scale = t => t.run('devicePixelRatio / (Number(localStorage.getItem("zoom")) || 1)')
+const script = body => desktop('/usr/bin/osascript', '-l', 'JavaScript', '-e', "ObjC.import('CoreGraphics'); " + body)
+
+// Each step says where the left button goes on the screen and what happens there. Use native events for the non-client area.
+export async function hand(t, ...steps) {
+  if (windows) return win32(t, 'mouse', JSON.stringify(steps))
+  if (mac) {
+    const factor = await scale(t)
+    script(`for (const [what, x, y, n] of ${JSON.stringify(steps)}) {
+      const kind = {move: 5, down: 1, up: 2, drag: 6}[what]
+      const e = $.CGEventCreateMouseEvent($(), kind, {x: x / ${factor}, y: y / ${factor}}, 0)
+      $.CGEventSetIntegerValueField(e, 1, n || 1)
+      $.CGEventPost(0, e)
+      delay(0.04)
+    }`)
+    return
+  }
+  desktop('xdotool', ...steps.flatMap(([what, x, y]) => ['mousemove', Math.round(x), Math.round(y),
+    ...(what === 'down' || what === 'up' ? ['mouse' + what, 1] : []), 'sleep', '0.04']))
+}
+
+export function click(t, x, y, twice = false) {
+  return hand(t, ['move', x, y], ['down', x, y], ['up', x, y], ...(twice ? [['down', x, y, 2], ['up', x, y, 2]] : []))
+}
+
+export function chord(t, key, shift = false) {
+  if (windows) return win32(t, 'key', key, Number(shift))
+  if (mac) {
+    const code = { a: 0, c: 8, x: 7, v: 9, z: 6, b: 11, f: 3, p: 35, r: 15, '=': 24, '0': 29 }[key]
+    if (code === undefined) throw new Error('No Mac key code for ' + key)
+    return script(`for (const down of [true, false]) {
+      const e = $.CGEventCreateKeyboardEvent($(), ${code}, down)
+      $.CGEventSetFlags(e, ${(1 << 20) | (shift ? 1 << 17 : 0)})
+      $.CGEventPost(0, e)
+      delay(0.04)
+    }`)
+  }
+  desktop('xdotool', 'key', 'ctrl+' + (shift ? 'shift+' : '') + (key === '=' ? 'equal' : key))
 }
