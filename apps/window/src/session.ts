@@ -57,7 +57,7 @@ export function shared(folders: Folders, owns: (page: WebContents) => boolean, p
     const media = 'mediaTypes' in details && details.mediaTypes
     const ok = () => allowed(page, permission, details.isMainFrame, !!media && media.length === 1 && media[0] === 'audio')
     if (!ok()) return answer(false)
-    if (permission !== 'media' || process.platform !== 'darwin' || (drive && process.env.JETTO_TEST_MICROPHONE)) return answer(true)
+    if (permission !== 'media' || process.platform !== 'darwin' || (drive && process.env.JETTO_TEST_MICROPHONE === '1')) return answer(true)
     // The page or its press may have gone while the system question was open.
     void systemPreferences.askForMediaAccess('microphone').then(yes => answer(yes && ok()), () => answer(false))
   })

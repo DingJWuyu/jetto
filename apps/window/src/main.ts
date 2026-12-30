@@ -200,9 +200,8 @@ function begin() {
     throw new StartupError("Jetto can't open its window profile. Check that its lock file can be created.")
   }
   if (drive) app.commandLine.appendSwitch('remote-debugging-port', '0')
-  if (drive && process.env.JETTO_TEST_MICROPHONE) {
+  if (drive && process.env.JETTO_TEST_MICROPHONE === '1') {
     app.commandLine.appendSwitch('use-fake-device-for-media-stream')
-    app.commandLine.appendSwitch('use-file-for-fake-audio-capture', process.env.JETTO_TEST_MICROPHONE)
     app.commandLine.appendSwitch('mute-audio')
   }
   const words = process.platform === 'darwin' || dictionaries(here, process.resourcesPath)

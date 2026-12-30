@@ -1,22 +1,17 @@
-// Chromium reads a test tone as its microphone. No real input, speakers or model take part.
-import { existsSync, writeFileSync } from 'node:fs'
+// Chromium supplies its own test microphone. No real input, speakers or model take part.
+import { existsSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { assert, exe, str } from './lib.mjs'
 import { crash } from './crash.mjs'
-import { makeWav } from './things.mjs'
 import { box, close, closed, detach, start } from './windows.mjs'
 
 const button = '.box-r .b[aria-label^="Speak your message"]'
 const state = t => t.run(() => window.jetto.call('dictation', { what: { do: 'state' } }))
 const alive = pid => { try { process.kill(pid, 0); return true } catch { return false } }
 const gone = (t, pid) => t.wait(() => !alive(pid), 'the speech program ended')
-function seed({ top }) {
-  const wav = join(top, 'tone.wav')
-  writeFileSync(wav, makeWav(2))
-  return { JETTO_TEST_MICROPHONE: wav }
-}
+const microphone = { JETTO_TEST_MICROPHONE: '1' }
 const program = resolve(process.argv[2], 'examples/pretend-dictation' + exe)
-const env = { JETTO_POS: undefined, JETTO_TEST_DICTATION: program }
+const env = { ...microphone, JETTO_POS: undefined, JETTO_TEST_DICTATION: program }
 const refusal = (t, video = false) => t.run(async video => {
   try {
     const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video })
@@ -48,7 +43,7 @@ export default [
     assert.ok(!await t.run(`!!document.querySelector(${str(button)})`))
     await t.run(() => window.jetto.call('dictation', { what: { do: 'mic' }, run: 1 }))
     assert.equal(await refusal(t), 'NotAllowedError', 'JETTO_POS refuses the microphone even after a press')
-  }, { seed }],
+  }, { env: microphone }],
 
   ['Speak a message, hide the window, crash and reload while listening', async t => {
     assert.ok(existsSync(program))
@@ -84,7 +79,7 @@ export default [
     await t.until(`!!${t.find(button)}`, 'the new page can speak again')
     assert.equal(t.events().length, 0)
     assert.ok(!existsSync(join(t.data, 'webview/window.log')))
-  }, { seed, env }],
+  }, { env }],
 
   ...process.platform !== 'linux' ? [] : [['The microphone goes to the other window without late words', async t => {
     const id = await start(t, 'One apple.'), chat = await detach(t, id)
@@ -105,5 +100,5 @@ export default [
       await closed(t, chat, id)
       await gone(t, last)
     } finally { chat.main.close() }
-  }, { seed, env }]],
+  }, { env }]],
 ]
