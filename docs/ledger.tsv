@@ -46,7 +46,7 @@ apps/desktop/src/dictation.rs	M9	apps/window/src/dictation.ts, src/speech.ts, sr
 apps/desktop/src/dictation.rs::a_whole_model_is_kept_and_nothing_else	M9	apps/window/src/model.ts and src/fetch.ts	Window on WML, model.test.ts, whole, wrong, short, long, stopped and full disk	-
 apps/desktop/src/dictation.rs::both_models_are_named_fully	M9	apps/window/src/model.ts	Window on WML, model.test.ts, versions, sizes and sums	-
 apps/desktop/src/dictation.rs::a_page_hears_that_its_run_was_taken_away	M9	apps/window/src/dictation.ts	Window on WML, dictation.test.ts, replacement and removal, and speak.mjs on Linux with two windows	-
-apps/desktop/src/dictation.rs::the_program_goes_with_the_page_that_speaks	M9	apps/window/src/dictation.ts and src/speech.ts	Window on WML, dictation.test.ts, page loss and Quit, and speak.mjs, pid after reload	-
+apps/desktop/src/dictation.rs::the_program_goes_with_the_page_that_speaks	M9	apps/window/src/dictation.ts and src/speech.ts	Window on WML, dictation.test.ts, page loss and Quit, and speak.mjs, pid after a crash and a reload	-
 apps/desktop/src/dictation.rs::the_microphone_opens_only_right_after_a_press	M9	apps/window/src/session.ts and src/dictation.ts	Window on WML, dictation.test.ts, twenty seconds, and speak.mjs, audio alone after a press	-
 apps/desktop/src/dictation.rs::a_yes_for_the_microphone_is_not_kept	M9	apps/window/src/session.ts and src/dictation.ts	Window on WML, dictation.test.ts, consumed press, and speak.mjs, permission refused after Stop	-
 apps/desktop/src/dictation.rs::a_language_is_a_few_letters	M9	apps/window/src/dictation.ts	Window on WML, dictation.test.ts, Whisper language arguments	-
@@ -417,7 +417,7 @@ ui/test/e2e/frames.mjs	M6	ui/test/e2e/frames.mjs, isolated	Window on WML, the vi
 ui/test/e2e/lib.mjs	M1	ui/test/e2e/lib.mjs, evidence in every successful flow	Window on WML, open.mjs	-
 ui/test/e2e/mac-linux-desktop.mjs	M1	ui/test/e2e/open.mjs, bars.mjs, controls.mjs, drag.mjs crash.mjs, lifetime.mjs and tray.mjs	Window on ML for a denied folder and a crashed page, on Mac for the three buttons and double click, the application menu and Dock Quit	-
 ui/test/e2e/mac-linux-engine.mjs	M3	ui/test/e2e/mac-linux-engine.mjs uses the shared driver and the unchanged engine	Electron on local Linux and Real window systems on ML for the shell and sleep inhibitor	-
-ui/test/e2e/mac-linux-page.mjs	M3	ui/test/e2e/mac-linux-page.mjs, first flow shared by both windows (the WebKit text menu changes in M9)	Electron on local Linux, field sizing, selection, copy menu and Settings wording. Window on WML, keys.mjs	-
+ui/test/e2e/mac-linux-page.mjs	M3	ui/test/e2e/mac-linux-page.mjs, first flow shared by both windows, with writing.mjs for the Electron text menu	Electron on local Linux, field sizing, selection, copy menu and Settings wording. Window on WML, keys.mjs and writing.mjs	-
 ui/test/e2e/paid.mjs	M16	-	-	-
 ui/test/e2e/recovery.mjs	M3	ui/test/e2e/recovery.mjs runs against both windows, backup.mjs checks the error and progress	Window on WML, recovery.mjs and backup.mjs	-
 ui/test/e2e/review.mjs	M16	-	-	-

@@ -32,6 +32,12 @@ Settings, General can start Jetto quietly at sign-in. The Run value, XDG desktop
 
 The tray lists waiting tasks by name under **Needs you**. Windows and Linux take the tray image from the same set of colours as the taskbar. On a Mac the number sits beside a template image. Linux keeps a session bus connection open for docks that understand Unity launcher counts.
 
+## Writing and speaking
+
+The text menu shows up to five spelling suggestions before Cut, Copy and Paste. Windows and Linux use the system's preferred languages that Chromium recognises. A Mac supplies its own suggestions.
+
+For speech put `jetto-dictation` (with `.exe` on Windows) beside `jetto-engine`. The unpacked build leaves this optional program out. A supported computer with a microphone can then download a model from Settings or the message box. The program runs locally. The model stays under `dictation` in the data folder. The recording stays in memory.
+
 ## Files and links
 
 The interface can ask about a file by task id and a relative path. The engine supplies the roots. The preload reads dropped paths from Chromium. The main process owns the system dialogs, the picture handler and the choice of external programs. Linux uses `gio mime` and `gio` for the plain text editor. If it cannot open the file as text, Jetto shows it in its folder.
