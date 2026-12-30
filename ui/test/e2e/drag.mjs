@@ -143,6 +143,12 @@ export default [
     await t.run('document.querySelector(".box textarea").focus()')
     await click(t, ...await name(t))
     assert.ok(await t.run('document.activeElement.matches(".box textarea")'), 'the message box keeps the focus')
+    await sleep(600)
+    const still = await area(t), spot = await name(t)
+    await hand(t, ['move', ...spot], ['down', ...spot])
+    await sleep(200)
+    await hand(t, ['up', ...spot])
+    assert.deepEqual(await area(t), still, 'a press without a move leaves the window where it is')
     for (const way of [1, -1, 1, -1, 1, -1]) {
       // The window goes along with the pointer, so two quick presses on the name are a double click, which edits it.
       await sleep(600)

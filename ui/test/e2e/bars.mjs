@@ -1,7 +1,7 @@
 // Measure and save the real title bar, including the parts the page cannot draw.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { area, desktop, hand, mac, scale, win32 } from '../window/desktop.mjs'
+import { area, click, desktop, hand, mac, scale, win32 } from '../window/desktop.mjs'
 import { assert, fact, str, windows } from './lib.mjs'
 
 const out = process.env.E2E_OUT ?? join(import.meta.dirname, 'out')
@@ -166,6 +166,38 @@ export default [
       await picture(t, 'Right at 60', 0.6)
     }, { env: options.env, seed: ({ data }) => writeFileSync(join(data, 'window.json'), str({ x: 32, y: 86, width: 500, height: 475, maximised: false })) },
   ]] : []),
+
+  ['The buttons of a dialog in a low window get their own presses', async t => {
+    await ready(t)
+    const middle = async (label) => {
+      await paint(t)
+      const [x, y] = await area(t), [a, b] = await t.run(`(() => {
+        const r = ${t.find('.dialog button', label)}.getBoundingClientRect()
+        return [(r.left + r.width / 2) * devicePixelRatio, (r.top + r.height / 2) * devicePixelRatio]
+      })()`)
+      return [Math.round(x + a), Math.round(y + b)]
+    }
+    for (const zoom of [1, 1.3]) {
+      if (zoom > 1) {
+        for (let i = 0; i < 3; i++) await t.key('=', { ctrl: true })
+        await t.until('Number(localStorage.getItem("zoom")) === 1.3', '130%')
+      }
+      for (const [keys, dialog, label] of [['p', '.find', 'Clear'], ['/', '.shortcuts', 'Close, Esc']]) {
+        await t.key(keys, { ctrl: true })
+        await t.until(`!!document.querySelector(".scrim ${dialog} input")`, dialog)
+        await t.run(`document.querySelector("${dialog} input").focus()`)
+        await t.main.type('word')
+        await t.until(`!!${t.find('.dialog button', label)}`, label)
+        const at = await middle(label)
+        if (windows) assert.equal(win32(t, 'hit', ...at), 1, 'HTCLIENT: the page gets the press on ' + label)
+        await click(t, ...at)
+        await t.until(`!document.querySelector("${dialog} input")?.value`, label + ' was pressed')
+        assert.ok(!t.w.outside().includes('Minimised.'), 'the window stays')
+        await t.key('Escape')
+        await t.until('!document.querySelector(".scrim")', 'the dialog closes')
+      }
+    }
+  }, { env: options.env, seed: ({ data }) => writeFileSync(join(data, 'window.json'), str({ x: 32, y: 86, width: 800, height: 500, maximised: false })) }],
 
   ['System colours and high contrast reach the bar', async t => {
     await ready(t)

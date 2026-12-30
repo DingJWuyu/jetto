@@ -50,6 +50,8 @@ export function controls(win: BrowserWindow, remember: (theme: Bar['theme']) => 
               const now = pointer()
               win.setBounds({ ...was, x: was.x + now.x - from.x, y: was.y + now.y - from.y })
             }
+            // The press alone moves nothing. Even the same place again can be a pixel further on a fractional scale.
+            return
           }
           return held?.()
         case 'zoom':
