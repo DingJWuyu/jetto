@@ -169,7 +169,8 @@ with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r'Software\\Microsoft\\Windows\\Cu
   await t.w.swap(here)
   assert.equal(await t.run('window.jetto.call("startup")'), true)
   assert.equal(line(), `"${join(old, 'jetto.exe')}" --tray`, 'the other copy is still there')
-  renameSync(old, next)
+  // Windows can hold the folder of a program for a moment after its last process ended.
+  await t.wait(() => { try { renameSync(old, next); return true } catch (e) { if (e.code !== 'EPERM' && e.code !== 'EBUSY') throw e } }, 'Windows let go of the old copy')
   await t.w.swap(next)
   assert.equal(await t.run('window.jetto.call("startup")'), true)
   assert.equal(line(), `"${join(next, 'jetto.exe')}" --tray`, 'the entry follows the moved copy')

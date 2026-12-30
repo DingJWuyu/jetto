@@ -1,7 +1,7 @@
 import { shell, type WebContents } from 'electron'
-import { realpath, stat } from 'node:fs/promises'
 import { at } from '../../../ui/src/bridge.ts'
 import { Refusal, unavailable } from './contract.ts'
+import { realpath, stat } from './disk.ts'
 import { installed } from './editor-places.ts'
 import { asText, chosen, command, launch, place } from './editors.ts'
 import { find, plain } from './files.ts'

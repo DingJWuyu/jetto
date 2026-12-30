@@ -1,9 +1,9 @@
 import { constants } from 'node:fs'
-import { copyFile, lstat, mkdir, mkdtemp, rm, stat } from 'node:fs/promises'
 import { basename, extname, join } from 'node:path'
 import { at } from '../../../ui/src/bridge.ts'
 import { origin } from './contract.ts'
-import { first, opened, ordinary } from './files.ts'
+import { copyFile, lstat, mkdir, mkdtemp, rm, stat } from './disk.ts'
+import { opened, ordinary, whole } from './files.ts'
 import { type Folders, isId } from './folders.ts'
 
 export const largestPicture = 25 << 20
@@ -64,7 +64,8 @@ export async function picture(folders: Folders, src: string) {
     const file = await opened(top, kept ? [id, ...parts] : parts)
     if (!file) return
     try {
-      if (file.size <= largestPicture) return { name, type, bytes: await first(file.handle, file.size) }
+      const bytes = file.size <= largestPicture && await whole(file.handle, largestPicture)
+      if (bytes) return { name, type, bytes }
     } finally { await file.handle.close() }
   } catch { /* Bad escapes and files which went away have no picture. */ }
 }

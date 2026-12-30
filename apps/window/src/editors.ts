@@ -77,8 +77,11 @@ export async function asText(file: string) {
   const user = XDG_DATA_HOME || (HOME && join(HOME, '.local/share'))
   for (const dir of [user, ...(XDG_DATA_DIRS || '/usr/local/share:/usr/share').split(':')]) {
     if (!dir || !isAbsolute(dir)) continue
-    const entry = join(dir, 'applications', app)
-    if ((await stat(entry).catch(() => undefined))?.isFile()) return launch({ program: 'gio', args: ['launch', entry, file] }, true)
+    // An entry in a folder has the folder in its name: vendor/write.desktop is vendor-write.desktop.
+    for (const name of [app, app.replace('-', '/')]) {
+      const entry = join(dir, 'applications', name)
+      if ((await stat(entry).catch(() => undefined))?.isFile()) return launch({ program: 'gio', args: ['launch', entry, file] }, true)
+    }
   }
   return false
 }
