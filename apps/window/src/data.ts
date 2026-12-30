@@ -3,9 +3,11 @@ import { closeSync, constants, fchmodSync, fstatSync, lstatSync, mkdirSync, open
 import { tmpdir } from 'node:os'
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path'
 
+// Only startup messages written for the user may reach a system dialog.
+export class StartupError extends Error {}
 export const noAccess = "Jetto can't open its data folder. Check your permissions and try again."
 const privateFolder = "Jetto can't open a private data folder. "
-function denied(): never { throw new Error(privateFolder + 'Choose a private Jetto folder without shared files or links.') }
+function denied(): never { throw new StartupError(privateFolder + 'Choose a private Jetto folder without shared files or links.') }
 
 const uid = () => process.geteuid!()
 const entry = (path: string) => lstatSync(path, { throwIfNoEntry: false })
@@ -68,15 +70,15 @@ function checkEntries(data: string, migrate: boolean) {
 }
 
 function privateData(given: string | undefined, home: string | undefined) {
-  if (!given && (!home || !isAbsolute(home))) throw new Error(privateFolder + 'Set HOME or JETTO_DATA.')
+  if (!given && (!home || !isAbsolute(home))) throw new StartupError(privateFolder + 'Set HOME or JETTO_DATA.')
   const path = given || home + '/.jetto'
   if (/[\r\n\0\uFFFD]/.test(path) || path.split('/').includes('..')) {
-    throw new Error(privateFolder + 'Choose a folder with a single-line UTF-8 path and no .. components.')
+    throw new StartupError(privateFolder + 'Choose a folder with a single-line UTF-8 path and no .. components.')
   }
   const absolute = resolve(path), parent = realParent(dirname(absolute)), data = join(parent, basename(absolute))
   // sockaddr_un reserves a byte for the terminator. The first line of engine.address must fit before anything is made.
   if (data === '/' || /[\r\n]/.test(data) || Buffer.byteLength(join(data, 'engine.sock')) >= (process.platform === 'darwin' ? 104 : 108)) {
-    throw new Error(privateFolder + 'Choose a shorter folder name on one line.')
+    throw new StartupError(privateFolder + 'Choose a shorter folder name on one line.')
   }
   checkParents(parent, !!given)
   create(data)
@@ -84,7 +86,8 @@ function privateData(given: string | undefined, home: string | undefined) {
   const fd = openSync(data, constants.O_RDONLY | constants.O_DIRECTORY | constants.O_NOFOLLOW)
   try {
     const info = fstatSync(fd)
-    if (info.uid !== uid() || (info.mode & 0o722) !== 0o700) denied()
+    if (info.uid !== uid() || (info.mode & 0o022)) denied()
+    if ((info.mode & 0o700) !== 0o700) throw new StartupError(privateFolder + 'Give your account permission to read and write in it.')
     const migrate = !!(info.mode & 0o077)
     if (migrate && (given || (info.mode & 0o7000))) denied()
     checkEntries(data, migrate)

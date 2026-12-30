@@ -1,24 +1,35 @@
 import { closeSync, constants, openSync, readdirSync, readFileSync, readlinkSync, realpathSync, statSync } from 'node:fs'
 import { join } from 'node:path'
+import { StartupError } from './data.ts'
+import { lockOnLinux } from './process.ts'
 
 // Darwin's O_EXLOCK and libuv's UV_FS_O_EXLOCK (no sharing on Windows).
 const exclusive = process.platform === 'darwin' ? 0x20 | constants.O_NONBLOCK : 0x10000000
 
-// Setup opens window.lock before it swaps programs. Its open fails while we hold this descriptor.
-// On Linux the single instance lock belongs to Chromium, in the profile.
+// Chromium keeps two Electron windows out of one profile. Setup and the Tauri window use window.lock.
 export function windowLock(data: string) {
-  return openSync(join(data, 'window.lock'), constants.O_CREAT | constants.O_RDWR |
+  const fd = openSync(join(data, 'window.lock'), constants.O_CREAT | constants.O_RDWR |
     (process.platform === 'linux' ? constants.O_NOFOLLOW : exclusive), 0o600)
+  if (process.platform === 'linux') {
+    const result = lockOnLinux(fd)
+    if (result.status !== 0) {
+      closeSync(fd)
+      if (result.error && 'code' in result.error && result.error.code === 'ENOENT') throw new StartupError('Jetto needs the flock command. Install util-linux and try again.')
+      if (result.status === 1) throw new StartupError('Another program is using this Jetto data folder. Close it and try again.')
+      throw new StartupError("Jetto can't lock its data folder. Check your permissions and try again.")
+    }
+  }
+  return fd
 }
 
 export function engineLives(data: string) {
   const file = join(data, 'engine.lock')
-  const info = statSync(file, { bigint: true, throwIfNoEntry: false })
-  if (!info) return false
   if (process.platform !== 'linux') {
     try { closeSync(openSync(file, constants.O_RDWR | exclusive)); return false }
     catch (e) { return (e as NodeJS.ErrnoException).code !== 'ENOENT' }
   }
+  const info = statSync(file, { bigint: true, throwIfNoEntry: false })
+  if (!info) return false
   // btrfs gives stat and /proc/locks different device numbers. Look for this inode among the holder's open files.
   const path = realpathSync.native(file)
   for (const line of readFileSync('/proc/locks', 'utf8').split('\n')) {

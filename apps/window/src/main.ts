@@ -4,7 +4,7 @@ import { closeSync, writeSync } from 'node:fs'
 import { join } from 'node:path'
 import { at } from '../../../ui/src/bridge.ts'
 import { bridge, ours } from './bridge.ts'
-import { dataFolder, noAccess, profile } from './data.ts'
+import { dataFolder, noAccess, profile, StartupError } from './data.ts'
 import { Link } from './link.ts'
 import { windowLock } from './locks.ts'
 import { logError } from './log.ts'
@@ -108,4 +108,4 @@ function begin() {
 process.on('uncaughtException', unexpected)
 process.on('unhandledRejection', unexpected)
 try { begin() }
-catch (e) { failed(e instanceof Error && e.message.startsWith("Jetto can't open a private data folder.") ? e.message : noAccess) }
+catch (e) { failed(e instanceof StartupError ? e.message : noAccess) }

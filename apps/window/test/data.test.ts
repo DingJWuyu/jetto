@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict'
-import { chmodSync, existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
+import { chmodSync, closeSync, existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test, type TestContext } from 'node:test'
 import { dataFolder, localSocket, profile } from '../src/data.ts'
 import { logError } from '../src/log.ts'
+import { windowLock } from '../src/locks.ts'
 
 function temp(t: TestContext) {
   const top = mkdtempSync(join(realpathSync.native(tmpdir()), 'j-'))
@@ -27,6 +28,16 @@ test('each data folder has its own profile, including after another start', t =>
     assert.equal(mode(data), 0o700)
     assert.equal(mode(join(top, 'nested')), 0o700)
   }
+})
+
+test('only one copy holds the window lock and closing it lets another in', t => {
+  const top = temp(t), data = check(join(top, 'data'))
+  const lock = windowLock(data)
+  try {
+    assert.throws(() => closeSync(windowLock(data)))
+    closeSync(windowLock(check(join(top, 'other'))))
+  } finally { closeSync(lock) }
+  closeSync(windowLock(data))
 })
 
 test('an invalid address stops before it creates a parent', { skip: !unix }, t => {
