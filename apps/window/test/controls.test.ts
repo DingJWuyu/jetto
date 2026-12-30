@@ -8,7 +8,7 @@ test('only a whole colour and a size the interface can ask for reach the title b
   const { window, title_bar } = controls({
     webContents: { setZoomFactor: (n: number) => { level = n }, getZoomFactor: () => level },
     setTitleBarOverlay: (opts: { height: number }) => { height = opts.height },
-    setWindowButtonPosition: ({ y }: { y: number }) => { height = 2 * y + 14 },
+    setWindowButtonPosition: ({ y }: { y: number }) => { height = 2 * y + 16 },
     setBackgroundColor: (s: string) => { back = s },
     isFullScreen: () => full,
     on: (event: string, f: () => void) => { if (event === 'leave-full-screen') redraw = f },

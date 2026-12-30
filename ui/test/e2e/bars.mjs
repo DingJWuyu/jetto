@@ -50,7 +50,7 @@ async function picture(t, name, zoom = 1) {
   if (mac) {
     for (const [i, [left, top]] of pixels.entries()) {
       assert.ok(Math.abs(left - (20 + 20 * i)) <= 3, 'the horizontal centre in points: ' + left)
-      assert.ok(Math.abs(top - h / k / 2) <= 1, 'the vertical centre in points: ' + top + ' of ' + h / k)
+      assert.ok(Math.abs(top - Math.round(h / k) / 2) <= .5, 'the vertical centre in points: ' + top + ' of ' + h / k)
     }
     const free = await t.run((points, zoom) => points.every(([x, y]) => {
       const el = document.elementFromPoint(x / zoom, y / zoom)

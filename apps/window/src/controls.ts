@@ -17,7 +17,8 @@ export function controls(win: BrowserWindow, remember: (theme: Bar['theme']) => 
       // Leave the background clear. The page under it includes glass, the right sidebar and any open dialog.
       win.setTitleBarOverlay({ height, color: '#00000000', symbolColor: bar.sign })
     } else if (process.platform === 'darwin') {
-      win.setWindowButtonPosition({ x: 13, y: Math.round((height - 14) / 2) })
+      // AppKit centres the coloured disc eight points below the top of its button.
+      win.setWindowButtonPosition({ x: 13, y: Math.round((height - 16) / 2) })
     }
     if (drive) trace(`Bar ${height} ${bar.back} ${bar.sign}.`)
   }
