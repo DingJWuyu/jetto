@@ -584,11 +584,13 @@ try {
     try { uninstall() } finally { env = process.env }
     await wait(3000); assert(existsSync(join(dir, 'jetto.exe'))); assert.equal(w.exitCode, null)
     unlinkSync(busy); assert.equal(await w.end, 0)
-    await until(() => !existsSync(join(dir, 'uninstall.exe')), 'the program is gone'); await wait(1000)
+    await until(() => !existsSync(join(dir, 'uninstall.exe')), 'the program is gone')
+    // These go after the program, each by a program of Windows that a busy computer can start late.
+    for (const fetched of ['update', 'dictation']) await until(() => !existsSync(join(data, fetched)), 'what was fetched is gone: ' + fetched)
+    await wait(1000)
     assert.deepEqual(readdirSync(dir), ['theirs.txt']); assert(existsSync(chats)); unlinkSync(join(dir, 'theirs.txt'))
     assert.equal(readFileSync(join(alternate, 'startup.txt'), 'utf8'), 'keep')
-    assert(!existsSync(join(data, 'startup.txt')), 'it doesn\'t start with Windows anymore'); assert(!existsSync(join(data, 'update')), 'a new version that was fetched')
-    assert(!existsSync(join(data, 'dictation')), 'what was fetched to write down speech')
+    assert(!existsSync(join(data, 'startup.txt')), 'it doesn\'t start with Windows anymore')
   })
   const aside = join(data, 'aside'), film = join(aside, '1/17-0/film.mov')
   const makeHeld = () => { mkdirSync(join(aside, 'list'), { recursive: true }); mkdirSync(join(film, '..'), { recursive: true }); writeFileSync(film, 'film'); writeFileSync(join(aside, 'list/17-0.json'), '{}') }
