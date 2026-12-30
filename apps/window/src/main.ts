@@ -96,9 +96,11 @@ function show(data: string, link: Link, theme: ReturnType<typeof appearance>) {
     ...controls(win, theme.remember), clock_hours: () => clock(systemPreferences), app_icon: icons(win, data),
   })
   const firstPaint = once(win, 'ready-to-show').then(() => trace('First paint.'))
-  win.webContents.ipc.on('screen', async (event, composer: unknown) => {
+  win.webContents.ipc.on('screen', async (event, composer: unknown, corner: unknown) => {
     if (shown || !ours(win.webContents, event)) return
     if (drive && typeof composer === 'number') trace('Composer ready at ' + composer + ' ms.')
+    atStart.align(win, corner)
+    if (drive && corner) trace('Outer corner ' + JSON.stringify(corner) + ', aligned ' + JSON.stringify(win.getBounds()) + '.')
     // Ask the compositor for a frame after the first screen has arrived. Animation frames can take
     // a second each in a hidden window. One pixel is enough and nothing from the picture is kept.
     // On Wayland there is no surface to capture until the compositor configures the shown window.

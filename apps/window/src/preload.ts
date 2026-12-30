@@ -21,7 +21,8 @@ function firstScreen() {
       const box = app.querySelector<HTMLTextAreaElement>('.start .box textarea')
       if (box?.checkVisibility() && !box.disabled && !box.readOnly) composer = Math.round(performance.now())
     }
-    ipcRenderer.send('screen', composer)
+    // Chromium includes the invisible Windows resize border in the corner it reports to the page.
+    ipcRenderer.send('screen', composer, process.platform === 'win32' ? { x: screenX, y: screenY } : undefined)
   }
   watch.observe(document, { childList: true, subtree: true })
   check()

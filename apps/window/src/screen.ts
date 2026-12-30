@@ -63,6 +63,18 @@ export function place(data: string, screen: Screen, wayland: boolean, test?: Poi
     height: Math.min(main.workAreaSize.height, Math.max(smallest.minHeight, Math.round(old?.height ?? 860))),
   } : { ...open(old, monitor(screen, main), screen.getAllDisplays().map(d => monitor(screen, d))), ...test }
   const large = !test && !!old?.maximised
+  let left = 0, top = 0
+
+  // Tauri saves GetWindowRect and the client size. Electron leaves the resize border out of its
+  // bounds. Measure the difference before showing the window, at the scale of its own display.
+  function align(win: BrowserWindow, outer: unknown) {
+    if (process.platform !== 'win32' || !outer || typeof outer !== 'object' || !('x' in bounds)) return
+    const p = outer as Point, r = win.getBounds()
+    if (!Number.isInteger(p.x) || !Number.isInteger(p.y)) return
+    left = r.x - p.x
+    top = r.y - p.y
+    if (left || top) win.setBounds({ ...bounds, x: bounds.x + left, y: bounds.y + top })
+  }
 
   function remember(win: BrowserWindow) {
     let kept: Kept = { x: old?.x ?? 0, y: old?.y ?? 0, width: bounds.width, height: bounds.height, maximised: large }
@@ -80,7 +92,7 @@ export function place(data: string, screen: Screen, wayland: boolean, test?: Poi
         kept = { ...kept, ...corner(open(kept, here, [here]), here), maximised }
       } else {
         const [width, height] = win.getContentSize()
-        kept = { ...corner(r, here), width, height, maximised }
+        kept = { ...corner({ x: r.x - left, y: r.y - top }, here), width, height, maximised }
       }
     }
     moved()
@@ -92,5 +104,5 @@ export function place(data: string, screen: Screen, wayland: boolean, test?: Poi
     win.on('blur', save)
     win.on('close', save)
   }
-  return { bounds, large, remember }
+  return { bounds, large, align, remember }
 }

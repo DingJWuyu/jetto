@@ -1,10 +1,11 @@
 // These flows need a disposable desktop. With JETTO_POS the test itself would decide where the window opens.
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { area, mac } from '../window/desktop.mjs'
-import { assert, fact, str } from './lib.mjs'
+import { area, mac, win32 } from '../window/desktop.mjs'
+import { assert, fact, str, windows } from './lib.mjs'
 
 const file = t => join(t.data, 'window.json')
+const placement = t => windows ? win32(t, 'placement') : area(t)
 const old = { x: 110, y: 118, width: 760, height: 510, maximised: false }
 const scaled = { x: 90, y: 60, width: 520, height: 410, maximised: false }
 const wayland = process.platform === 'linux' && !process.env.DISPLAY && !!process.env.WAYLAND_DISPLAY
@@ -20,7 +21,7 @@ async function shown(t, n) {
 async function normal(t) {
   await size(t, old.width, old.height)
   if (wayland) return
-  const [x, y] = await area(t)
+  const [x, y] = await placement(t)
   assert.ok(Math.abs(x - old.x) <= 1 && Math.abs(y - old.y) <= 1, `corner in real pixels: ${x} ${y}`)
 }
 
@@ -34,9 +35,10 @@ export default [
         assert.deepEqual(JSON.parse(readFileSync(file(t), 'utf8')), scaled)
         await shown(t, i + 2)
         assert.equal(await t.run('devicePixelRatio'), scale)
-        fact(`At ${scale * 100}% the desktop reports ${str(await area(t))} and the page ${str(await t.run('[innerWidth,innerHeight]'))}.`)
+        const actual = await placement(t)
+        fact(`At ${scale * 100}% the desktop reports ${str(actual)} and the page ${str(await t.run('[innerWidth,innerHeight]'))}.`)
         assert.deepEqual(await t.run('[innerWidth, innerHeight]'), [scaled.width, scaled.height])
-        assert.deepEqual(await area(t), [scaled.x, scaled.y, scaled.width * scale, scaled.height * scale])
+        assert.deepEqual(actual, [scaled.x, scaled.y, scaled.width * scale, scaled.height * scale])
       }
     }, { ...options, seed: t => writeFileSync(file(t), str(scaled)) },
   ]] : []),
@@ -73,7 +75,7 @@ export default [
     await open(2, { x: -32000, y: -32000 })
     await size(t, old.width, old.height)
     if (!wayland) {
-      const [x, y] = await area(t)
+      const [x, y] = await placement(t)
       const [dx, dy] = await t.run((x, y) => [x / devicePixelRatio - screen.availLeft - (screen.availWidth - innerWidth) / 2,
         y / devicePixelRatio - screen.availTop - (screen.availHeight - innerHeight) / 2], x, y)
       assert.ok(Math.abs(dx) <= 1 && Math.abs(dy) <= 1, `centred after losing a screen: ${dx}, ${dy}`)
@@ -82,7 +84,7 @@ export default [
     // X11Window::AdjustSizeForDisplay subtracts one pixel in both directions for an exact screen-sized window.
     const inset = process.platform === 'linux' && !wayland && await t.run('screen.width === screen.availWidth && screen.height === screen.availHeight') ? 1 : 0
     await t.until(`innerWidth === screen.availWidth - ${inset} && innerHeight === screen.availHeight - ${inset}`, 'the whole free area')
-    if (!wayland) assert.deepEqual((await area(t)).slice(0, 2), await t.run('[screen.availLeft, screen.availTop].map(n => n * devicePixelRatio)'))
+    if (!wayland) assert.deepEqual((await placement(t)).slice(0, 2), await t.run('[screen.availLeft, screen.availTop].map(n => n * devicePixelRatio)'))
     await open(4, { width: 80, height: 50 })
     await size(t, 480, 400)
   }, options],
