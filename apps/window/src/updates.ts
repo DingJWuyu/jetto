@@ -1,0 +1,173 @@
+// One updater for the lifetime of the window, also while the page is being reloaded.
+import { dirname, join } from 'node:path'
+import type { Calm } from '../../../ui/src/protocol.ts'
+import type { Updates } from '../../../ui/src/updates.ts'
+import { unavailable } from './contract.ts'
+import type { Copy } from './copy.ts'
+import { download, folderAt, type free, newest, onDisk, type Ready, shortOnSpace, tidy } from './download.ts'
+import { type Get, Miss } from './fetch.ts'
+import { replace } from './save.ts'
+import type { Source } from './source.ts'
+import { checked, clear, type Kept, load, nextCheck, refused, type Result } from './update-state.ts'
+import { newer } from './version.ts'
+
+type Window = {
+  get: Get
+  calm: () => Promise<Calm | undefined>
+  tell: (state: Updates) => void
+  space?: typeof free
+}
+
+export class Updater {
+  private readonly folder: string
+  private readonly copy: Copy
+  private readonly source?: Source
+  private readonly window: Window
+  private readonly kept: Kept
+  private readonly state: Updates
+  private readonly first: Promise<void>
+  private clock?: NodeJS.Timeout
+  private notBefore: number
+  private active?: AbortController
+  private ready?: Ready
+
+  constructor(data: string, version: string, copy: Copy, place: Source | undefined, window: Window) {
+    this.folder = join(data, 'update')
+    this.window = window
+    this.copy = copy
+    this.source = copy.kind === 'none' ? undefined : place
+    this.kept = load(this.folder)
+    this.state = {
+      can: !!this.source, on: !this.kept.off, unsaved: false, version, doing: null, part: 0,
+      ready: null, looked: this.kept.seen, kind: place && !this.source ? 'uninstalled' : null, problem: null, calm: null, done: null,
+      manual: copy.kind === 'package' || (copy.kind === 'deb' && !copy.tools), admin: copy.kind === 'deb' && !!copy.tools,
+    }
+    this.notBefore = Date.now() + 3 * (this.source?.every ?? 0)
+    this.first = this.source ? this.restore(this.source) : Promise.resolve()
+    this.schedule()
+  }
+
+  private say(change: Partial<Updates>) {
+    Object.assign(this.state, change)
+    this.window.tell({ ...this.state })
+  }
+
+  private save() {
+    try {
+      folderAt(this.folder)
+      if (replace(join(this.folder, 'state.json'), JSON.stringify(this.kept))) this.state.unsaved = false
+    } catch { /* The switch stays as requested. The page offers Retry. */ }
+  }
+
+  private put(ready: Ready) {
+    this.ready = ready
+    const { version, news } = ready.release
+    this.state.ready = { version, news }
+  }
+
+  private async restore(source: Source) {
+    const found = !this.state.manual && await onDisk(this.folder, source, this.state.version)
+    const tried = this.kept.tried
+    if (tried) {
+      if (!newer(tried.new.version, this.state.version)) {
+        this.kept.done = tried.new
+        this.kept.tried = null
+      } else {
+        Object.assign(this.state, refused(this.folder, tried.new.version, this.state.version))
+        if (!found) this.kept.tried = null
+      }
+      this.save()
+    }
+    if (found) this.put(found)
+    tidy(this.folder, this.ready?.release.file)
+    this.say({ done: this.kept.done })
+  }
+
+  private schedule(delay = 0) {
+    clearTimeout(this.clock)
+    if (!this.source || !this.state.on || this.state.doing) return
+    const now = Date.now(), due = nextCheck(now, this.kept.looked, this.notBefore)
+    this.clock = setTimeout(() => void this.whenCalm(), Math.max(delay, due - now))
+    this.clock.unref()
+  }
+
+  private async whenCalm() {
+    const calm = await this.window.calm().catch(() => undefined)
+    // While the engine was answering the user could have clicked, switched off or already finished a check.
+    const now = Date.now()
+    if (!this.source || !this.state.on || this.state.doing) return
+    if (nextCheck(now, this.kept.looked, this.notBefore) > now) return this.schedule()
+    if (calm && Array.isArray(calm.works) && !calm.works.length) void this.look(this.source, false)
+    else this.schedule(this.source.every)
+  }
+
+  private async look(source: Source, asked: boolean) {
+    clearTimeout(this.clock)
+    const active = this.active = new AbortController()
+    this.say({ doing: 'looking', calm: null, ...clear })
+    await this.first
+    let result: Result
+    try { result = await this.check(source, active.signal) }
+    catch (error) {
+      if (error instanceof Miss) result = error.kind === 'missing' ? this.state.doing === 'getting' ? 'pending' : 'unlisted' : error.kind
+      else result = (error as NodeJS.ErrnoException).code === 'ENOSPC' ? 'room' : 'save'
+      // A later download may have failed before replacing an earlier, checked one.
+      if (this.ready && !await onDisk(this.folder, source, this.state.version)) {
+        this.ready = undefined
+        this.state.ready = null
+      }
+      tidy(this.folder, this.ready?.release.file)
+    }
+    this.active = undefined
+    const { why, notBefore } = checked(this.kept, result, asked, active.signal.aborted, Date.now())
+    this.notBefore = notBefore
+    if (!notBefore) this.save()
+    this.say({ doing: null, looked: this.kept.seen, ...why })
+    this.schedule()
+  }
+
+  private async check(source: Source, signal: AbortSignal): Promise<Result> {
+    const { get, space } = this.window
+    const { release, list } = await newest(source, get, signal)
+    if (!newer(release.version, this.ready?.release.version ?? this.state.version)) return 'current'
+    if (this.state.manual) return { manual: release.version }
+    this.say({ doing: 'getting', part: 0 })
+    folderAt(this.folder)
+    const copy = this.copy
+    const target = copy.kind === 'deb' || copy.kind === 'appimage' ? dirname(copy.target) : 'target' in copy ? copy.target : undefined
+    if (await shortOnSpace(this.folder, target, release.size, space)) throw new Miss('room')
+    this.put(await download(this.folder, source, release, list, get, signal, part => this.say({ part })))
+    return 'current'
+  }
+
+  answer(what: unknown): Updates {
+    if (!what || typeof what !== 'object' || !('do' in what)) throw unavailable
+    switch (what.do) {
+      case 'state': break
+      case 'look':
+        if (this.source && !this.state.doing) void this.look(this.source, true)
+        break
+      case 'on':
+        if (!('on' in what) || typeof what.on !== 'boolean') throw unavailable
+        if (!what.on) this.active?.abort()
+        this.kept.off = !what.on
+        this.state.unsaved = true
+        this.save()
+        this.say({ on: what.on })
+        this.schedule()
+        break
+      case 'seen':
+        this.kept.done = null
+        this.save()
+        this.say({ done: null })
+        break
+      case 'install':
+        if (!('anyway' in what) || typeof what.anyway !== 'boolean') throw unavailable
+        if (this.ready && !this.state.doing) this.say({ kind: 'start', problem: "The new version couldn't be started" })
+        break
+      case 'cancel': break
+      default: throw unavailable
+    }
+    return { ...this.state }
+  }
+}
