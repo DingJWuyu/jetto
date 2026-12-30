@@ -51,6 +51,8 @@ jobs:
       - name: Install, repair and uninstall
         run: |
           node --test packaging/test-build-privacy.mjs packaging/test-speech.mjs
+          # Check that each link test fails when the folder check is missing from the stand-in.
+          sed -i '/!insertmacro Folders CheckFolder/d' packaging/setup.nsi
           node packaging/test.mjs ${{ matrix.window == 'Electron' && '--electron' || '' }}
 
   windows:
