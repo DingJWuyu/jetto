@@ -152,14 +152,14 @@ test('the pretend editor gets the file as one argument', async t => {
 test('Linux opens text in the program the user chose, also when its entry lies in folders', { skip: process.platform !== 'linux' }, async t => {
   const { top, put } = fixture(t), before = { ...process.env }
   t.after(() => { process.env = before })
-  Object.assign(process.env, { HOME: top, XDG_DATA_HOME: join(top, 'data'), XDG_DATA_DIRS: join(top, 'none'), XDG_CONFIG_HOME: join(top, 'config') })
+  Object.assign(process.env, { HOME: top, XDG_DATA_HOME: join(top, 'data'), XDG_DATA_DIRS: join(top, 'none'), XDG_CONFIG_HOME: join(top, 'config'), LANG: 'zh_CN.UTF-8', LC_ALL: 'zh_CN.UTF-8', LANGUAGE: 'zh_CN' })
   const editor = put('writer', '#!/bin/sh\nprintf \'%s\' "$2" > "$0.$1.said"\n'), file = put('garden.code-workspace', '{}')
   assert.ok(!await asText(file), 'no program for text')
   const program = (path: string, id: string, more = '') =>
-    put('data/applications/' + path, `[Desktop Entry]\nType=Application\nName=${id}\nExec=${editor} ${id} %f\n${more}`)
+    put('data/applications/' + path, `[Desktop Entry]\nType=Application\nName=${id}\nExec=${editor} "${id}" %f\n${more}`)
   // This one says that it takes text. The user chose another.
   program('ide.desktop', 'ide', 'MimeType=text/plain;\n')
-  for (const path of ['write.desktop', 'vendor/new-write.desktop', 'kde-tools/write.desktop', 'local/vendor/write.desktop']) {
+  for (const path of ['write.desktop', 'Team write.desktop', 'vendor/new-write.desktop', 'kde-tools/write.desktop', 'local/vendor/write.desktop']) {
     const id = path.replaceAll('/', '-')
     program(path, id)
     put('config/mimeapps.list', '[Default Applications]\ntext/plain=' + id + '\n')

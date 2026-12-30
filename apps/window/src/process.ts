@@ -26,9 +26,9 @@ export function start(program: string, args: string[], options: SpawnOptions) {
   return spawn(program, args, { windowsHide: true, ...options, shell: false })
 }
 
-export function answer(program: string, args: string[]) {
+export function answer(program: string, args: string[], env?: NodeJS.ProcessEnv) {
   return new Promise<string>(done => {
-    const child = start(program, args, { stdio: ['ignore', 'pipe', 'ignore'], timeout: 3000 })
+    const child = start(program, args, { stdio: ['ignore', 'pipe', 'ignore'], timeout: 3000, env })
     let said = ''
     child.stdout!.on('data', bytes => { said += bytes })
     child.on('error', () => done(''))

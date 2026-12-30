@@ -72,8 +72,10 @@ export async function asText(file: string) {
     return !!root && isAbsolute(root) && launch({ program: join(root, 'System32', 'notepad.exe'), args: [file] })
   }
   if (process.platform === 'darwin') return launch({ program: '/usr/bin/open', args: ['-t', file] }, true)
-  // The first line names the program of the user, in any language. `gio` also starts it below, so both agree.
-  const app = /(\S+\.desktop)$/.exec((await answer('gio', ['mime', 'text/plain'])).split('\n')[0])?.[1]
+  // The first line names the program of the user. `gio` also starts it below, so both agree. It answers in the user's language, unless
+  // it is asked for plain English.
+  const said = await answer('gio', ['mime', 'text/plain'], { ...process.env, LC_ALL: 'C.UTF-8', LANGUAGE: '' })
+  const app = /: (.+\.desktop)$/.exec(said.split('\n')[0])?.[1]
   if (!app || app.includes('/')) return false
   const { XDG_DATA_HOME, XDG_DATA_DIRS, HOME } = process.env
   const user = XDG_DATA_HOME || (HOME && join(HOME, '.local/share'))
