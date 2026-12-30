@@ -1,5 +1,5 @@
 // A real renderer stops. The engine and this WebContents stay alive.
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { assert, shop, str } from './lib.mjs'
 
@@ -9,7 +9,7 @@ const loaded = (t, n) => t.wait(() => {
   const pages = [...t.w.outside().matchAll(/^Interface loaded in (\d+)\.$/gm)]
   return pages.length === n && Number(pages[n - 1][1])
 }, 'the next interface')
-async function crash(t, n) {
+export async function crash(t, n) {
   // Only the renderer of this test, by its id. Page.crash can keep the process alive for a long core dump.
   const pid = await loaded(t, n)
   assert.ok(pid > 1 && pid !== t.w.pid && !t.w.engines().includes(pid))
@@ -17,6 +17,9 @@ async function crash(t, n) {
   if (n === 4) await t.wait(() => t.w.outside().includes('Plain page loaded.'), 'the plain page')
   else await loaded(t, n + 1)
 }
+
+// Every layout of the interface asks for this, so nothing of it can be drawn anymore.
+const broken = `Object.defineProperty(window, 'innerWidth', { configurable: true, get() { throw new Error('Test') } }); dispatchEvent(new Event('resize'))`
 
 export default [
   ['The page comes back with its draft and says so once', async t => {
@@ -67,6 +70,53 @@ export default [
     await restored(t)
     assert.equal(await t.run('location.href'), 'jetto://app/')
     assert.equal(t.w.started().length, 1)
+  }],
+
+  ...[['start', 'as soon as the first page begins'], ['1', 'before the first page is there'], ['paint', 'while the first page is drawn']].map(([when, words]) => [`A crash ${words} leads to the page all the same`, async t => {
+    // Under Wayland the window takes no picture before it shows, so nothing stops there.
+    if (when === 'paint' && t.w.outside().includes('Page ready for Wayland.')) return
+    await t.until('!!document.querySelector(".start textarea")', 'the new chat')
+    // The word about the first load can come a second after the next page is there.
+    await t.wait(() => /Page stopped\.[^]*Interface loaded in/.test(t.w.outside()), 'the end of the next load')
+    assert.deepEqual(t.w.outside().match(/^Page stopped\..*$/gm), ['Page stopped. Trying again after 0 ms.'])
+    assert.equal(t.w.outside().split('Window shown.').length, 2)
+    assert.equal(t.w.started().length, 1)
+    assert.equal(t.w.exitCode, null)
+  }, { env: { JETTO_TEST_CRASH: when } }]),
+
+  ['An interface that cannot be drawn is loaded again by its own button', async t => {
+    await t.say(draft, { send: false })
+    await t.run(broken)
+    await t.until(`!!${t.find('[role=alert] button', 'Load the window again')}`, 'the button')
+    await t.shot('The window cannot be shown')
+    // The interface reports the error that this test made. Any other one still counts.
+    const wrong = await t.main.wrong()
+    assert.ok(wrong.length && wrong.every(e => e.includes('Error: Test')), wrong.join('\n'))
+    t.main.errors.length = 0
+    await t.click('[role=alert] button', 'Load the window again')
+    await restored(t)
+    assert.doesNotMatch(await t.text(), /can’t be shown/)
+    // The address of our own page is the only one that opens.
+    await t.run(`location.href = 'https://example.com/'`).catch(() => {})
+    await t.run(`location.href = '/stopped.html'`).catch(() => {})
+    await restored(t)
+    assert.equal(await t.run('location.pathname'), '/')
+    assert.equal(t.w.started().length, 1)
+  }],
+
+  ['An engine that never answers still leaves a window that can be closed', async t => {
+    await t.wait(() => t.w.outside().includes('Window shown.'), 'the first window')
+    const [engine] = t.w.engines()
+    t.w.pause(engine, 'suspend')
+    try {
+      // Without the kept list, as on the first start with the data of the Tauri version.
+      await t.w.again({ before: () => rmSync(join(t.data, 'webview/chromium'), { recursive: true, force: true }) })
+      await t.wait(() => t.w.outside().split('Window shown.').length === 3, 'the window beside the message', 30_000)
+      assert.match(t.w.outside(), /Jetto's engine doesn't answer\./)
+      await t.shot('An engine that never answers')
+    } finally { t.w.pause(engine, 'resume') }
+    await t.until('!!document.querySelector(".start textarea")', 'the interface once it answers')
+    assert.deepEqual(t.w.engines(), [engine])
   }],
 
   ['A draft survives quitting as soon as the last letter is typed', async t => {

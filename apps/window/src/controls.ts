@@ -1,5 +1,5 @@
 // The page measures the bar in CSS pixels. The window and its buttons use unscaled screen units.
-import type { BrowserWindow, Point } from 'electron'
+import type { BrowserWindow, Point, Size } from 'electron'
 import type { Calls } from '../../../ui/src/bridge.ts'
 import { unavailable, zoom } from './contract.ts'
 import { drive, trace } from './test.ts'
@@ -7,7 +7,7 @@ import { drive, trace } from './test.ts'
 type Bar = Calls['title_bar']['args']
 const colour = (s: unknown) => typeof s === 'string' && /^#[0-9a-f]{6}$/i.test(s)
 
-export function controls(win: BrowserWindow, remember: (theme: Bar['theme']) => void, pointer: () => Point) {
+export function controls(win: BrowserWindow, remember: (theme: Bar['theme']) => void, pointer: () => Point, size: () => Size) {
   let bar: Bar | undefined, held: (() => void) | undefined
   const page = win.webContents
   function draw() {
@@ -39,17 +39,20 @@ export function controls(win: BrowserWindow, remember: (theme: Bar['theme']) => 
       switch (what.do) {
         case 'close': return win.close()
         case 'minimise': return win.minimize()
-        case 'maximise': return win.isMaximized() ? win.unmaximize() : win.maximize()
+        // In full screen maximising shows nothing, so there the button leads back to the window.
+        case 'maximise': return win.isFullScreen() ? win.setFullScreen(false) : win.isMaximized() ? win.unmaximize() : win.maximize()
         case 'full_screen': return win.setFullScreen(!win.isFullScreen())
         case 'drag':
           if (!('first' in what) || typeof what.first !== 'boolean') throw unavailable
           if (what.first) {
-            const from = pointer(), was = win.getBounds()
-            // Always the size from the start: on a fractional scale asking for it again would let the window grow.
+            // The size as it is kept, not as Chromium says it: on a fractional scale each drag would let the window grow.
+            const from = pointer(), was = { ...win.getBounds(), ...size() }
             held = win.isMaximized() || win.isFullScreen() ? undefined : () => {
               const now = pointer()
               win.setBounds({ ...was, x: was.x + now.x - from.x, y: was.y + now.y - from.y })
             }
+            // The press alone moves nothing. Even the same place again can be a pixel further on a fractional scale.
+            return
           }
           return held?.()
         case 'zoom':

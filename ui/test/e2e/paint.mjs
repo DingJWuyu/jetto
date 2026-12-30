@@ -61,6 +61,14 @@ async function sample(t, name) {
   return theme
 }
 
+// Programs of the desktop that answer as another desktop would.
+function stand(top, answers) {
+  const bin = join(top, 'stand-in')
+  mkdirSync(bin)
+  for (const [name, answer] of Object.entries(answers)) writeFileSync(join(bin, name), `#!/bin/sh\necho "${answer}"\n`, { mode: 0o755 })
+  return { PATH: bin + ':' + process.env.PATH }
+}
+
 const seed = ({ data }) => writeFileSync(join(data, 'window.json'), str({ x: 70, y: 92, width: 820, height: 500, maximised: false }))
 let stop
 export default [
@@ -86,4 +94,24 @@ export default [
       assert.ok(await t.run(`matchMedia('(prefers-color-scheme: ${system})').matches`), 'the system differs')
     }, { seed, env: { JETTO_POS: undefined, JETTO_TEST_THEME: system, GTK_THEME: system === 'light' ? 'Adwaita' : 'Adwaita:dark' } }]
   }),
+  ...(process.platform === 'linux' ? [
+    ['The first frames are dark when only the portal of the desktop says so', async t => {
+      await visible(t, 0)
+      assert.equal(await sample(t, 'portal'), 'dark')
+    }, { env: { JETTO_POS: undefined }, seed: dirs => { seed(dirs); return stand(dirs.top, { gsettings: "'default'", gdbus: '(<<uint32 1>>,)' }) } }],
+
+    ['Match system finds the colours of the desktop again after another choice', async t => {
+      const choose = async (label, theme) => {
+        await t.key(',', { ctrl: true })
+        await t.click('.skin', label)
+        await t.until(`document.documentElement.dataset.theme === '${theme}'`, label)
+      }
+      assert.equal(await visible(t, 0), 'light')
+      await choose('Dark', 'dark')
+      await t.w.again({ close: true })
+      await t.until('document.documentElement.dataset.theme === "dark"', 'the choice after a new start')
+      await choose('Match system', 'light')
+      assert.ok(await t.run('matchMedia("(prefers-color-scheme: light)").matches'))
+    }, { env: { JETTO_POS: undefined }, seed: dirs => { seed(dirs); return stand(dirs.top, { gsettings: '', gdbus: '' }) } }],
+  ] : []),
 ]

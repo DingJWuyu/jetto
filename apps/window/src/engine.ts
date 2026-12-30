@@ -1,7 +1,7 @@
 import { dirname, join } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
 import type { BackingUp } from '../../../ui/src/backing-up.ts'
-import { Backup, backingUp, FolderError, progress, watchFailure } from './backup.ts'
+import { Backup, backingUp, type Failure, FolderError, progress, watchFailure } from './backup.ts'
 import { StartupError } from './data.ts'
 import { checkFormat } from './format.ts'
 import { engineLives } from './locks.ts'
@@ -31,12 +31,13 @@ type Options = {
   problem: (text: string) => void
   show?: (state: BackingUp) => void
   begin?: typeof launch
+  // What the engine that this window started says about its backup. A page can crash meanwhile, and the next one looks too.
+  watch?: { failure?: Failure }
 }
 
-export async function findEngine(data: string, signal: AbortSignal, { version, again, problem, show, quitting, begin = launch }: Options) {
+export async function findEngine(data: string, signal: AbortSignal, { version, again, problem, show, quitting, begin = launch, watch = {} }: Options) {
   checkFormat(data, version)
   let backup = new Backup(performance.now()), asked = false
-  let why: ReturnType<typeof watchFailure> | undefined
   let told = false, last = -Infinity, child: ReturnType<typeof launch> | undefined
   let failure: string | undefined
   const tell = (text: string) => {
@@ -66,17 +67,18 @@ export async function findEngine(data: string, signal: AbortSignal, { version, a
       }
       if (signal.aborted) { found.socket.destroy(); return }
       whileOlder(data, version, found.socket, signal, quitting)
+      watch.failure = undefined
       trace('Engine connected.')
       return found
     }
     // This is final even if the user already heard that the engine was slow, or the child has exited.
-    const reason = why?.()
+    const reason = watch.failure?.()
     if (reason) throw new FolderError(reason + '\n\nDetails are in ' + join(data, 'engine.log'))
     if (found !== null) tell(found)
     else if (failure && !again) throw new StartupError(failure)
     else if (!child && performance.now() - last > 3000 && !engineLives(data)) {
       last = performance.now()
-      why ??= watchFailure(data)
+      watch.failure ??= watchFailure(data)
       child = begin(data)
       child.once('error', () => { failure = "Jetto's engine can't be started. Check that it is installed beside Jetto." })
       child.once('close', code => {

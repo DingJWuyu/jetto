@@ -1,4 +1,5 @@
 import { spawnSync } from 'node:child_process'
+import { area, click, scale, win32 } from '../window/desktop.mjs'
 import { assert, fact, windows } from './lib.mjs'
 
 const mac = process.platform === 'darwin'
@@ -48,4 +49,23 @@ export default [
     if (mac) await t.until('!!document.querySelector(".lights")', 'room for the three buttons again')
     await t.run('off()')
   }, { env: { JETTO_POS: undefined } }],
+
+  // A Mac shows its own three when the pointer goes to the top.
+  ...(mac ? [] : [['The three buttons are there in full screen too', async t => {
+    await t.wait(() => t.w.outside().includes('Window shown.'), 'the visible window')
+    const drawn = '[...document.querySelectorAll(".win")].filter(b => b.checkVisibility()).length'
+    assert.equal(await t.run(drawn), windows ? 0 : 3)
+    await t.key('F11')
+    await t.until(`!!document.querySelector(".title .clock") && ${drawn} === 3`, 'the buttons of the page')
+    const [x, y] = await area(t), [a, b] = await t.run(() => {
+      const r = document.querySelector('.win[aria-label=Maximise]').getBoundingClientRect()
+      return [(r.left + r.width / 2) * devicePixelRatio, (r.top + r.height / 2) * devicePixelRatio]
+    })
+    await click(t, Math.round(x + a), Math.round(y + b))
+    await t.until(`!document.querySelector(".clock") && ${drawn} === ${windows ? 0 : 3}`, 'the window as it was')
+    if (windows) {
+      const [left, top, width] = await area(t), k = await scale(t)
+      assert.equal(win32(t, 'hit', Math.round(left + width - 23 * k), Math.round(top + 20 * k)), 20, 'the Close button of Windows is back')
+    }
+  }, { env: { JETTO_POS: undefined } }]]),
 ]

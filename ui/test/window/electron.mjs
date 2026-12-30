@@ -62,7 +62,9 @@ export async function withElectron(web, use, env, seed, { programs, lost }) {
         throw new Error(`No DevTools port. Window status ${child.exitCode ?? child.signalCode ?? 'running'}. ${read(log)}`)
       }
       const lines = read(portFile).split('\n')
-      if (/^\d+$/.test(lines[0]) && lines[1]) { port = +lines[0]; break }
+      // A command to a page that is about to crash never gets an answer.
+      const there = !all.JETTO_TEST_CRASH || read(log).includes('Window shown.')
+      if (/^\d+$/.test(lines[0]) && lines[1] && there) { port = +lines[0]; break }
     }
     const page = await cdp(port, target => target.url === 'jetto://app/')
     await page.send('Emulation.setFocusEmulationEnabled', { enabled: true })

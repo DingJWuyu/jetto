@@ -1,9 +1,10 @@
 // One reader for each page. Keep the original JSON unchanged on the way to the page.
 import type { BackingUp } from '../../../ui/src/backing-up.ts'
 import type { Outcome, Push, Request } from '../../../ui/src/protocol.ts'
+import type { Failure } from './backup.ts'
 import { fromPage, ours, pageAck, type PageRequest, unavailable } from './contract.ts'
 import { StartupError } from './data.ts'
-import { findEngine } from './engine.ts'
+import { findEngine, type launch } from './engine.ts'
 import { frame } from './frames.ts'
 import { type Pipe, replyId } from './pipe.ts'
 import { Pending } from './quitting.ts'
@@ -34,20 +35,25 @@ export class Link {
   private controller = new AbortController()
   private ready: Promise<Pipe | undefined>
   private attached = false
+  // Nothing looks for the engine anymore, whatever the page does while the reason is on the screen.
+  over = false
   private met = false
   private backup?: BackingUp
   private show?: (state: BackingUp) => void
   private write?: (request: PageRequest) => void
   private readonly unsent: PageRequest[] = []
 
-  constructor(data: string, version: string, problem: (text: string) => void, failed = (e: StartupError) => problem(e.message)) {
+  constructor(data: string, version: string, problem: (text: string) => void, failed = (e: StartupError) => problem(e.message), begin?: typeof launch) {
     this.problem = problem
+    const watch: { failure?: Failure } = {}
     const show = (state: BackingUp) => {
       this.backup = state.on ? state : undefined
       this.show?.(state)
     }
-    this.connect = signal => findEngine(data, signal, { version, again: this.met, problem, show, quitting: this.quitting }).catch(e => {
-      if (!signal.aborted) failed(e instanceof StartupError ? e : new StartupError("Jetto can't connect to its engine."))
+    this.connect = signal => findEngine(data, signal, { version, again: this.met, problem, show, quitting: this.quitting, begin, watch }).catch(e => {
+      if (signal.aborted) return undefined
+      this.over = true
+      failed(e instanceof StartupError ? e : new StartupError("Jetto can't connect to its engine."))
       return undefined
     })
     // Start beside the page. The iterator is paused just after hello, even if the snapshot came in the same read.
@@ -55,6 +61,7 @@ export class Link {
   }
 
   attach(hear: (text: string) => void, show?: (state: BackingUp) => void) {
+    if (this.over) return
     if (this.attached || this.controller.signal.aborted) {
       this.close()
       this.controller = new AbortController()

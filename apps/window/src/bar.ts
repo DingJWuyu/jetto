@@ -15,26 +15,30 @@ export function beforeDrawing(bridge: Bridge) {
     if (zoom(saved) && saved !== webFrame.getZoomFactor()) webFrame.setZoomFactor(saved)
   } catch { /* The page can still open without its settings. */ }
 
-  // An outside press closes a menu. Its button keeps the focus that the menu hands back.
+  // A press on the bar takes the focus from nothing: neither from the message box nor from the button a closing menu hands it to.
   addEventListener('mousedown', event => {
-    if (event.target instanceof Element && event.target.matches('[data-tauri-drag-region]:not(h1)')) event.preventDefault()
+    if (event.target instanceof Element && event.target.matches('[data-tauri-drag-region]')) event.preventDefault()
   }, true)
   // A double click on the name of a chat edits it, so the system can't have that press. A drag moves the window from here.
   addEventListener('pointerdown', down => {
     if (down.button || !(down.target instanceof Element) || !down.target.matches('h1[data-tauri-drag-region]')) return
-    let first = true
-    const move = (now: PointerEvent) => {
-      if (!(now.buttons & 1)) return end()
-      if (first && Math.hypot(now.screenX - down.screenX, now.screenY - down.screenY) < 4) return
-      void bridge.call('window', { do: 'drag', first }).catch(() => {})
-      first = false
+    // The window notes at the press where it stands. One quick move can be all there is before the release.
+    const drag = (first: boolean) => void bridge.call('window', { do: 'drag', first }).catch(() => {})
+    let going = false
+    drag(true)
+    const follow = (now: PointerEvent) => {
+      if (going ||= Math.hypot(now.screenX - down.screenX, now.screenY - down.screenY) >= 4) drag(false)
     }
+    const move = (now: PointerEvent) => now.buttons & 1 ? follow(now) : end()
+    const up = (now: PointerEvent) => { follow(now); end() }
     const end = () => {
       removeEventListener('pointermove', move, true)
-      for (const over of ['pointerup', 'pointercancel']) removeEventListener(over, end, true)
+      removeEventListener('pointerup', up, true)
+      removeEventListener('pointercancel', end, true)
     }
     addEventListener('pointermove', move, true)
-    for (const over of ['pointerup', 'pointercancel']) addEventListener(over, end, true)
+    addEventListener('pointerup', up, true)
+    addEventListener('pointercancel', end, true)
   }, true)
   const ready = new MutationObserver(() => {
     const html = document.documentElement

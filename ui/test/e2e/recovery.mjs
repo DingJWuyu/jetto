@@ -48,7 +48,7 @@ export default [
     // A chat made the usual way, so the data is real.
     await t.say('hello from the old version')
     await t.wait(() => t.events().some((e) => e.type === 'turn.done'), 'the answer', 40_000)
-    const id = await t.task(), ev = t.events().length
+    const id = await t.wait(() => t.task(), 'the task in the sidebar'), ev = t.events().length
     // Now it is as 0.1.0 left it: the window is held, the engine ends, the marker says format 1.
     await t.w.pause(t.w.pid, 'suspend')
     try {

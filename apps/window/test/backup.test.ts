@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { ChildProcess } from 'node:child_process'
-import { mkdtempSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test, type TestContext } from 'node:test'
@@ -110,4 +110,37 @@ test('a torn marker is left to the engine unless the copy conflicts with the dat
   assert.throws(check, FolderError)
   writeFileSync(copy, '{"format":2}')
   check()
+})
+
+test('a byte that is not UTF-8 breaks a marker and a line, as it does for the engine', t => {
+  const data = folder(t), main = join(data, 'format.json'), copy = join(data, 'format-copy.json'), list = join(data, 'list.jsonl')
+  const check = () => checkFormat(data, '0.2.0')
+  const bad = (text: string) => Buffer.from(text.replace('?', '\xff'), 'latin1')
+  writeFileSync(main, bad('{"format":3,"by":"?"}'))
+  writeFileSync(list, bad('{}\n{"task":{"task":{"title":"?","send":null}}}\n'))
+  check()
+  writeFileSync(copy, '{"format":1}')
+  assert.throws(check, FolderError)
+  writeFileSync(list, '{}\n{"task":{"task":{"title":"\ufffd","send":null}}}\n')
+  check()
+  writeFileSync(main, '\ufeff{"format":3}')
+  check()
+  writeFileSync(copy, bad('{"format":2,"by":"?"}'))
+  assert.throws(check, FolderError)
+})
+
+test('a list that cannot be read is damage only when the marker is broken', t => {
+  const data = folder(t), main = join(data, 'format.json'), copy = join(data, 'format-copy.json')
+  const check = () => checkFormat(data, '0.2.0')
+  mkdirSync(join(data, 'list.jsonl'))
+  writeFileSync(copy, '{"format":2}')
+  writeFileSync(main, '{"format":2}')
+  check()
+  writeFileSync(main, '{')
+  assert.throws(check, FolderError)
+  rmSync(copy)
+  assert.throws(check, FolderError)
+  rmSync(main)
+  mkdirSync(main)
+  assert.throws(check, /^Error: Jetto couldn't read the version of your saved chats\. EISDIR/)
 })

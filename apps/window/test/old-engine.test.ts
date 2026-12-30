@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict'
 import { ChildProcess } from 'node:child_process'
-import { once } from 'node:events'
-import { closeSync, constants, existsSync, openSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import type { Socket } from 'node:net'
 import { join } from 'node:path'
 import { test, type TestContext } from 'node:test'
@@ -12,29 +11,13 @@ import { frame, messages } from '../src/frames.ts'
 import { engineLives } from '../src/locks.ts'
 import { madeRoom, version, whileOlder } from '../src/old-engine.ts'
 import { open } from '../src/pipe.ts'
-import { start } from '../src/process.ts'
 import { Pending } from '../src/quitting.ts'
-import { listen } from './listen.ts'
+import { hold, listen } from './listen.ts'
 
 const mine = '0.1.3'
 const done = { ok: { is: 'done' } }
 const reply = (id: number, result: unknown) => frame(JSON.stringify({ t: 'reply', id, result }))
 const snapshot = '{"t":"snapshot","snapshot":{"tasks":[]}}'
-
-// Use a real lock. On Linux /proc/locks must be able to find the process that took it.
-async function hold(data: string) {
-  const file = join(data, 'engine.lock')
-  if (process.platform === 'linux') {
-    const lock = start('flock', [file, 'cat'], { stdio: 'pipe' })
-    const closed = once(lock, 'close')
-    lock.stdin!.write('ready')
-    await once(lock.stdout!, 'data')
-    return async () => { lock.stdin!.end(); await closed }
-  }
-  const exclusive = process.platform === 'darwin' ? 0x20 | constants.O_NONBLOCK : 0x10000000
-  const fd = openSync(file, constants.O_CREAT | constants.O_RDWR | exclusive, 0o600)
-  return async () => closeSync(fd)
-}
 
 async function pretend(t: TestContext) {
   const sockets = new Set<Socket>()
