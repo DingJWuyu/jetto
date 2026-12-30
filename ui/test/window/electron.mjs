@@ -124,6 +124,27 @@ export async function withElectron(web, use, env, seed, { programs, lost }) {
         return w.main
       },
       swap: folder => w.again({ close: true, folder }),
+      // A window with a folder of its own that is told to end while it starts: so long after its engine began.
+      cutShort: async (folder, later) => {
+        const path = join(top, 'short.log')
+        rmSync(path, { force: true })
+        const short = spawn(program, ['--fake'], { env: { ...all, JETTO_DATA: folder, JETTO_TEST_LOG: path }, stdio: 'ignore' })
+        const exit = once(short, 'exit', { signal: AbortSignal.timeout(10_000) })
+        try {
+          while (!read(path).includes('Started engine')) {
+            if (short.exitCode !== null || short.signalCode) throw new Error('The window ended by itself.')
+            await sleep(2)
+          }
+          await sleep(later)
+          short.kill('SIGTERM')
+          const start = performance.now()
+          await exit
+          return { ms: Math.round(performance.now() - start), log: read(path) }
+        } finally {
+          short.kill('SIGKILL')
+          spawnSync(engine, ['--stop'], { env: { ...all, JETTO_DATA: folder }, windowsHide: true, timeout: 20_000, stdio: 'ignore' })
+        }
+      },
       // A second start that should finish without opening a window.
       second: () => read(duplicate),
       tryStart: (folder = data, args = []) => {

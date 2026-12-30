@@ -327,6 +327,16 @@ export default [
     await t.until('!!document.querySelector(".nav.task")', 'the task with its website')
   }, asks]] : []),
 
+  ...(windows ? [] : [['A signal while Jetto starts ends it without a question', async t => {
+    const times = []
+    for (const [n, later] of [0, 20, 30, 40, 45, 50, 55, 60, 80, 120, 250].entries()) {
+      const { ms, log } = await t.w.cutShort(join(t.top, 'short-' + n), later)
+      assert.ok(ms < 3000 && !log.includes('Question '), `${later} ms after its engine began it needed ${ms} ms: ` + log)
+      times.push(ms)
+    }
+    fact('A starting Jetto ended ' + times.join(', ') + ' ms after its signal.')
+  }]]),
+
   ...(mac ? [['A Mac sign-out asks only about work, accepts cancellation and ends even without an answer', async t => {
     await work(t)
     await t.say(draft, { send: false })
