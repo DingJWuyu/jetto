@@ -64,12 +64,11 @@ function rust() {
   }
   const walk = (target, place) => {
     const m = read('--filter-platform', target), nodes = new Map(m.resolve.nodes.map((n) => [n.id, n])), on = holds(target)
-    const seen = new Set(), next = m.workspace_members.slice()
-    if (electron) {
-      const roots = m.packages.filter(p => next.includes(p.id) && ['engine', 'dictation'].includes(p.name))
-      if (roots.length !== 2) throw Error('The engine and speech program must both be in the workspace.')
-      next.splice(0, next.length, ...roots.map(p => p.id))
-    }
+    const seen = new Set()
+    const next = electron
+      ? m.packages.filter(p => m.workspace_members.includes(p.id) && ['engine', 'dictation'].includes(p.name)).map(p => p.id)
+      : m.workspace_members.slice()
+    if (electron && next.length !== 2) throw Error('The engine and speech program must both be in the workspace.')
     while (next.length) {
       const id = next.pop()
       if (seen.has(id)) continue

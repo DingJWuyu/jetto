@@ -64,10 +64,11 @@ for (const name of PROGRAMS) {
 }
 for (const name of electron ? filesIn(from) : PROGRAMS) {
   const file = join(from, name), dest = join(app, name)
-  // What only a test installs may come from a quick build.
-  if (!trying && /\.(exe|dll|asar)$/i.test(name)) {
+  // A test may use a quick build of the programs. Neither archive needs a path from the build computer.
+  if (/\.asar$/i.test(name)) checkPaths(name, readFileSync(file))
+  if (!trying && /\.(exe|dll)$/i.test(name)) {
     const bytes = readFileSync(file)
-    if (!name.endsWith('.asar') && needsVisualCpp(bytes)) stop(`${name} needs Visual C++ files that not every computer has.`)
+    if (needsVisualCpp(bytes)) stop(`${name} needs Visual C++ files that not every computer has.`)
     checkPaths(name, bytes)
   }
   mkdirSync(dirname(dest), { recursive: true })

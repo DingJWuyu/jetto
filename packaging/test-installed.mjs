@@ -86,7 +86,7 @@ export async function normalWindow(dir, until) {
       await until(() => {
         assert(!existsSync(ran), 'the program ran a Node script')
         assert.equal(child.exitCode, null, 'the normal window ended before the engine started')
-        return existsSync(join(data, 'engine.address')) && existsSync(join(data, 'webview/chromium/Default/Local Storage'))
+        return existsSync(join(data, 'engine.address')) && existsSync(join(data, 'webview/chromium/Local Storage'))
       }, 'the installed window and its engine')
       assert(!existsSync(join(data, 'webview/chromium/DevToolsActivePort')))
       const connection = connect(port, '127.0.0.1')

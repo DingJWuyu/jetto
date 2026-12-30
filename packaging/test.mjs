@@ -36,6 +36,21 @@ const top = join(mkdtempSync(join(tmpdir(), 'jetto-setup-')), 'a é & b')
 const dir = join(top, 'program'), data = join(top, 'data'), project = join(top, 'my project'), busy = join(top, 'busy')
 const running = []
 const copy = (from, to) => { mkdirSync(dirname(to), { recursive: true }); copyFileSync(from, to) }
+function standIn(top, version) {
+  const csc = join(process.env.WINDIR, 'Microsoft.NET/Framework64/v4.0.30319/csc.exe')
+  const d = join(top, `v${version}`), source = join(top, 'stand-in.cs')
+  mkdirSync(d)
+  writeFileSync(source, readFileSync(join(here, 'stand-in.cs'), 'utf8').replace('0.0.0.0', version))
+  execFileSync(csc, ['/nologo', '/target:winexe', `/out:${join(d, 'jetto.exe')}`, source], { windowsHide: true })
+  for (const name of programs.slice(1)) copyFileSync(join(d, 'jetto.exe'), join(d, name))
+  writeFileSync(join(d, 'third-party.txt'), 'Stand-in notices')
+  return d
+}
+function build(from, number, data, useElectron) {
+  execFileSync(process.execPath, [join(here, 'build.mjs'), '--with', from, '--try', data, '--version', number, ...(useElectron ? ['--electron'] : [])],
+    { windowsHide: true, stdio: ['ignore', 'ignore', 'inherit'] })
+  return join(root, 'target/packaging/Jetto-' + number + '-setup-try.exe')
+}
 function contents(folder) {
   return readdirSync(folder, { withFileTypes: true }).flatMap(entry => {
     if (!entry.isDirectory()) return [entry.name]
@@ -45,30 +60,25 @@ function contents(folder) {
 }
 try {
   for (const d of [top, project]) mkdirSync(d, { recursive: true })
-  const csc = join(process.env.WINDIR, 'Microsoft.NET/Framework64/v4.0.30319/csc.exe')
-  const standIn = (version) => {
-    const d = join(top, `v${version}`), source = join(top, 'stand-in.cs')
-    mkdirSync(d)
-    writeFileSync(source, readFileSync(join(here, 'stand-in.cs'), 'utf8').replace('0.0.0.0', version))
-    execFileSync(csc, ['/nologo', '/target:winexe', `/out:${join(d, 'jetto.exe')}`, source], { windowsHide: true })
-    for (const name of programs.slice(1)) copyFileSync(join(d, 'jetto.exe'), join(d, name))
-    writeFileSync(join(d, 'third-party.txt'), 'Stand-in notices')
-    return d
-  }
   const version = /\nversion = "(\d+\.\d+\.\d+)/.exec(readFileSync(join(root, 'Cargo.toml'), 'utf8').replace(/\r/g, ''))[1]
-  const now = standIn(`${version}.0`), before = standIn('0.0.1.0'), later = standIn('99.0.0.0')
+  const now = standIn(top, `${version}.0`), before = standIn(top, '0.0.1.0'), later = standIn(top, '99.0.0.0')
   const extra = electron ? ['LICENSE', 'LICENSES.chromium.html', 'locales\\de.pak', 'locales\\en-GB.pak', 'resources\\app.asar', 'resources\\dictionaries\\COPYING', 'resources\\dictionaries\\de.bdic'] : []
   for (const name of extra) {
     const file = join(now, name)
     mkdirSync(dirname(file), { recursive: true })
     writeFileSync(file, 'Stand-in ' + name)
   }
-  const build = (from, number, useElectron) => {
-    execFileSync(process.execPath, [join(here, 'build.mjs'), '--with', from, '--try', data, '--version', number, ...(useElectron ? ['--electron'] : [])],
-      { windowsHide: true, stdio: ['ignore', 'ignore', 'inherit'] })
-    return join(root, 'target/packaging/Jetto-' + number + '-setup-try.exe')
-  }
-  const setup = build(now, version, electron)
+  if (electron) await step('a local path inside app.asar stops the build without printing it', async () => {
+    const file = join(now, 'resources/app.asar'), before = readFileSync(file)
+    writeFileSync(file, JSON.stringify({ source: join(now, 'private.ts') }))
+    const result = spawnSync(process.execPath, [join(here, 'build.mjs'), '--electron', '--with', now, '--try', data],
+      { windowsHide: true, encoding: 'utf8' })
+    assert.equal(result.status, 1)
+    assert.match(result.stderr, /app\.asar contains a local build path/)
+    assert(!(result.stdout + result.stderr).includes('private.ts'))
+    writeFileSync(file, before)
+  })
+  const setup = build(now, version, data, electron)
 
   const install = (...more) => start(setup, ['/S', ...more, `/D=${dir}`])
   const uninstall = (more = '') => start(join(dir, 'uninstall.exe'), ['/S', more])
@@ -109,7 +119,7 @@ try {
 
   if (electron) {
     await step('the six-file Tauri setup can be upgraded and cannot silently downgrade Electron', async () => {
-      const folder = join(top, 'from Tauri'), previous = build(before, '0.0.1', false)
+      const folder = join(top, 'from Tauri'), previous = build(before, '0.0.1', data, false)
       const putHere = file => start(file, ['/S', '/UPDATE', '/D=' + folder]).end
       assert.equal(await putHere(previous), 0)
       assert.deepEqual(contents(folder), ['LICENSE.txt', ...programs, 'third-party.txt', 'uninstall.exe'].sort())
@@ -180,7 +190,6 @@ try {
       unlinkSync(join(folder, 'resources'))
     })
   }
-
 
   for (const blocked of ['folder', 'marker', 'leftover', 'unpack']) await step(`an update restarts the previous tray app after blocked staging: ${blocked}`, async () => {
     const folder = join(top, 'blocked-' + blocked), fresh = join(folder, '.jetto-new')
@@ -640,7 +649,15 @@ async function realTest(setup) {
 async function openTest(setup) {
   const top = mkdtempSync(join(tmpdir(), 'jetto-open-')), dir = join(top, 'Jetto')
   try {
-    assert.equal(await start(setup, ['/S', '/D=' + dir]).end, 0)
+    const previous = build(standIn(top, '0.0.1.0'), '0.0.1', join(top, 'data'), false)
+    const install = file => start(file, ['/S', '/UPDATE', '/D=' + dir]).end
+    await step('upgrade a six-file installation, refuse the older setup and keep the installed test build', async () => {
+      assert.equal(await install(previous), 0)
+      assert.deepEqual(contents(dir), ['LICENSE.txt', ...programs, 'third-party.txt', 'uninstall.exe'].sort())
+      assert.equal(await install(setup), 0)
+      assert.equal(await install(previous), 4)
+      assert(existsSync(join(dir, 'resources/app.asar')))
+    })
     execFileSync(process.execPath, [join(root, 'ui/test/e2e/run.mjs'), dir, '--electron', '--only', 'open'],
       { windowsHide: true, stdio: 'inherit' })
   } finally {
@@ -648,6 +665,6 @@ async function openTest(setup) {
       start(join(dir, 'uninstall.exe'), ['/S'])
       await until(() => !existsSync(dir), 'the test build is gone')
     }
-    rmdirSync(top)
+    rmSync(top, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 })
   }
 }
