@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
@@ -27,6 +27,8 @@ test('a picture or a chat is saved whole or not at all', async t => {
   await put(path, 'one')
   await put(path, Buffer.from('two'))
   assert.equal(readFileSync(path, 'utf8'), 'two')
+  // In a shared folder others can read it, as far as the user lets them.
+  if (process.platform !== 'win32') assert.equal(statSync(path).mode & 0o777, 0o666 & ~process.umask())
   mkdirSync(folder)
   writeFileSync(join(folder, 'old'), 'kept')
   await assert.rejects(put(folder, Buffer.from('three')))

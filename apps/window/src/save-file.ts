@@ -20,7 +20,7 @@ const clean = (name: string) => name.split(/[\\/]/).at(-1)!.replace(/[\p{Cc}<>:"
 // Only the final rename replaces an existing file. A failed write removes just its own temporary file.
 export async function put(path: string, content: string | Uint8Array) {
   const half = join(dirname(path), '.jetto-' + randomUUID() + '.part')
-  const file = await open(half, 'wx', 0o600)
+  const file = await open(half, 'wx')
   try {
     try {
       await file.writeFile(content)
