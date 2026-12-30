@@ -23,7 +23,7 @@ mkdirSync(dest, { recursive: true })
 // Keep the relative links inside Electron Framework.framework.
 cpSync(mac ? resolve(dirname(electron), '../..') : dirname(electron), bundle, { recursive: true, verbatimSymlinks: true })
 renameSync(join(bin, (mac ? 'Electron' : 'electron') + end), program)
-copyFileSync(join(target, 'release', engine), join(bin, engine))
+copyFileSync(join(resolve(root, process.env.CARGO_TARGET_DIR ?? 'target'), 'release', engine), join(bin, engine))
 rmSync(join(resources, 'default_app.asar'), { force: true })
 
 const app = mkdtempSync(join(target, 'archive-'))

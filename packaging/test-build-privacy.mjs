@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { buildPrivacy } from './build-privacy.mjs'
+import { needsVisualCpp } from './windows-files.mjs'
 
 // In-memory fragments only. No local profile, files or build tools.
 const home = 'Z:\\People\\Zoë', root = home + '\\Projects\\Example', target = 'W:\\Custom Output'
@@ -28,4 +29,12 @@ test('check a separate workspace, prebuilt source directory and remapped paths',
   for (const path of ['d:/source/code', 'x:\\prebuilt\\debug.pdb'])
     assert.equal(separate.problem(Buffer.from(path)), 'contains a local build path')
   assert.equal(separate.problem(Buffer.from('~/lib.rs /workspace/main.rs /build/deps/')), null)
+})
+
+test('the runtime check catches the DLL names in binaries of any case or alignment', () => {
+  for (const name of ['VCRUNTIME140_1.dll', 'vcruntime140.DLL', 'MSVCP140_ATOMIC_WAIT.DLL', 'vcomp140.dll']) {
+    for (const encoding of ['utf8', 'utf16le'])
+      assert(needsVisualCpp(Buffer.concat([Buffer.alloc(65533), Buffer.from(name, encoding)])))
+  }
+  assert(!needsVisualCpp(Buffer.from('KERNEL32.dll MSVCRT.dll')))
 })

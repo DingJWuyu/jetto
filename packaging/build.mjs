@@ -1,6 +1,7 @@
 // Builds interface, engine, window and the program for speech, and makes the installer for Windows: target/packaging/Jetto-<version>-setup.exe
 // node packaging/build.mjs
-//   --with <folder>    uses jetto.exe, jetto-engine.exe and jetto-dictation.exe from there and builds nothing
+//   --electron         packs the Electron window instead of the Tauri window
+//   --with <folder>    use the three programs from there, and for Electron the whole unpacked application
 //   --try <folder>     an installer for tests: no registry, no start menu, and that folder in place of the user's chats
 //   --version <1.2.3>  with --try: another version than the one in Cargo.toml
 //   --sign <command>   signs the three programs, the uninstaller and the installer: this command gets the file at its end
@@ -8,32 +9,34 @@
 // Needs Rust, Node, CMake (Visual Studio has it), and NSIS: set MAKENSIS, or have the copy that Tauri keeps. It downloads nothing but packages of the lock files.
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, utimesSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { basename, join, resolve } from 'node:path'
+import { basename, dirname, join, resolve } from 'node:path'
 import { buildPrivacy } from './build-privacy.mjs'
 import { answers } from './speech.mjs'
 import { buildRust } from './windows-rust.mjs'
+import { filesIn, needsVisualCpp, payload } from './windows-files.mjs'
 
-const LIMIT = 40e6
+const electron = process.argv.includes('--electron'), trying = givenFolder('--try')
+const LIMIT = electron ? 160e6 : 40e6
 const PROGRAMS = ['jetto.exe', 'jetto-engine.exe', 'jetto-dictation.exe']
-const root = join(import.meta.dirname, '..'), out = join(root, 'target/packaging'), app = join(out, process.argv.includes('--try') ? 'app-try' : 'app')
-const given = (name) => { const i = process.argv.indexOf(name); return i > 0 ? resolve(process.argv[i + 1]) : undefined }
+const root = join(import.meta.dirname, '..'), out = join(root, 'target/packaging'), app = join(out, trying ? 'app-try' : 'app')
+function givenFolder(name) { const i = process.argv.indexOf(name); return i > 0 ? resolve(process.argv[i + 1]) : undefined }
 const stop = (why) => { console.error(`\nStopped: ${why}`); process.exit(1) }
-const run = (what, program, args, env = {}) => {
+const run = (what, program, args) => {
   console.log(`\n== ${what}`)
-  const r = spawnSync(program, args, { cwd: root, stdio: 'inherit', windowsHide: true, env: { ...process.env, ...env } })
+  const r = spawnSync(program, args, { cwd: root, stdio: 'inherit', windowsHide: true })
   if (r.error || r.status !== 0) stop(`${what} failed. ${r.error?.message ?? `Exit code ${r.status}`}`)
 }
 if (process.platform !== 'win32') stop('the installer is for Windows and is made on Windows.')
 
-const told = process.argv.indexOf('--version') > 0 && process.argv.includes('--try') ? process.argv[process.argv.indexOf('--version') + 1] : null
+const told = process.argv.indexOf('--version') > 0 && trying ? process.argv[process.argv.indexOf('--version') + 1] : null
 const version = told ?? /\[workspace\.package\][^[]*?\nversion = "(.+?)"/.exec(readFileSync(join(root, 'Cargo.toml'), 'utf8').replace(/\r/g, ''))?.[1]
 const numbers = /^\d+\.\d+\.\d+/.exec(version ?? '')?.[0] ?? stop('Cargo.toml has no version like 1.2.3.')
 const makensis = [process.env.MAKENSIS, join(process.env.LOCALAPPDATA ?? '', 'tauri/NSIS/makensis.exe'), 'C:/Program Files (x86)/NSIS/makensis.exe'].find((f) => f && existsSync(f))
 if (!makensis) stop('NSIS is missing. Set MAKENSIS to makensis.exe.')
 
-let from = given('--with')
+let from = givenFolder('--with')
 const target = resolve(root, process.env.CARGO_TARGET_DIR ?? 'target')
 const privacy = buildPrivacy(homedir(), root, target, from)
 const checkPaths = (name, bytes) => {
@@ -42,26 +45,35 @@ const checkPaths = (name, bytes) => {
 }
 if (!from) {
   // One line, because npm on Windows only starts through cmd. Nothing in it comes from outside.
-  const npm = (what, line) => run(what, process.env.ComSpec ?? 'cmd.exe', ['/d', '/s', '/c', `npm --prefix ui ${line}`])
-  if (process.env.CI || !existsSync(join(root, 'ui/node_modules'))) npm('Packages of the interface', 'ci --no-audit --no-fund')
-  npm('Interface', 'run build')
-  buildRust(true)
-  from = join(target, 'release')
+  const npm = (what, line) => run(what, process.env.ComSpec ?? 'cmd.exe', ['/d', '/s', '/c', `npm --prefix ${line}`])
+  if (process.env.CI || !existsSync(join(root, 'ui/node_modules'))) npm('Packages of the interface', 'ui ci --no-audit --no-fund')
+  npm('Interface', 'ui run build')
+  buildRust(!electron)
+  if (electron) {
+    if (process.env.CI || !existsSync(join(root, 'apps/window/node_modules'))) npm('Packages of the window', 'apps/window ci --no-audit --no-fund')
+    npm('Window', 'apps/window run pack')
+    from = join(root, 'target/window')
+    copyFileSync(join(target, 'release/jetto-dictation.exe'), join(from, 'jetto-dictation.exe'))
+  } else from = join(target, 'release')
 }
 
 rmSync(app, { recursive: true, force: true })
 mkdirSync(app, { recursive: true })
 for (const name of PROGRAMS) {
-  const file = join(from, name)
-  if (!existsSync(file)) stop(`${name} doesn't exist in the build folder.`)
-  const bytes = readFileSync(file), has = (text) => bytes.includes(text) || bytes.includes(Buffer.from(text, 'utf16le'))
-  // What only a test installs may come from a quick build.
-  if (process.argv.includes('--try')) { copyFileSync(file, join(app, name)); continue }
-  if (['VCRUNTIME140.dll', 'VCRUNTIME140_1.dll', 'MSVCP140.dll', 'VCOMP140.DLL'].some((dll) => has(dll))) stop(`${name} needs Visual C++ files that not every computer has.`)
-  checkPaths(name, bytes)
-  copyFileSync(file, join(app, name))
+  if (!existsSync(join(from, name))) stop(`${name} doesn't exist in the build folder.`)
 }
-if (!process.argv.includes('--try')) {
+for (const name of electron ? filesIn(from) : PROGRAMS) {
+  const file = join(from, name), dest = join(app, name)
+  // What only a test installs may come from a quick build.
+  if (!trying && /\.(exe|dll|asar)$/i.test(name)) {
+    const bytes = readFileSync(file)
+    if (!name.endsWith('.asar') && needsVisualCpp(bytes)) stop(`${name} needs Visual C++ files that not every computer has.`)
+    checkPaths(name, bytes)
+  }
+  mkdirSync(dirname(dest), { recursive: true })
+  copyFileSync(file, dest)
+}
+if (!trying) {
   try { await answers(join(app, 'jetto-dictation.exe')) } catch (e) { stop(`jetto-dictation.exe doesn't work: ${e.message}.`) }
 }
 // Signing changes a file, so this comes before anything that looks at it: first the programs, then the uninstaller while setup is
@@ -70,21 +82,27 @@ const i = process.argv.indexOf('--sign'), signer = i > 0 ? process.argv[i + 1] :
 const signed = (file) => { if (signer) { const r = spawnSync(`${signer} "${file}"`, { shell: true, stdio: 'inherit', windowsHide: true }); if (r.status !== 0) stop(`${basename(file)} couldn't be signed.`) } }
 for (const name of PROGRAMS) {
   signed(join(app, name))
-  if (signer && !process.argv.includes('--try')) checkPaths(name, readFileSync(join(app, name)))
+  if (signer && !trying) checkPaths(name, readFileSync(join(app, name)))
 }
 copyFileSync(join(root, 'LICENSE'), join(app, 'LICENSE.txt'))
-run('Licence texts', process.execPath, [join(import.meta.dirname, 'licences.mjs'), '--texts', join(app, 'third-party.txt')])
+const notices = join(app, 'third-party.txt')
+if (trying && existsSync(join(from, 'third-party.txt'))) copyFileSync(join(from, 'third-party.txt'), notices)
+else run('Licence texts', process.execPath, [join(import.meta.dirname, 'licences.mjs'), '--texts', notices, ...(electron ? ['--electron'] : [])])
+
+const { header, names } = payload(filesIn(app), electron)
+const list = app + '.nsh'
+writeFileSync(list, header)
+if (electron) writeFileSync(join(app, 'files.txt'), names.join('\r\n') + '\r\n')
 
 // NSIS keeps the time of each file it packs, and a checkout or copy gets a new one.
 const epoch = process.env.SOURCE_DATE_EPOCH
 if (epoch) {
   if (!/^\d+$/.test(epoch)) stop('SOURCE_DATE_EPOCH is not a number of seconds.')
-  for (const name of readdirSync(app)) utimesSync(join(app, name), Number(epoch), Number(epoch))
+  for (const name of names) if (name !== 'uninstall.exe') utimesSync(join(app, name), Number(epoch), Number(epoch))
 }
 
-const trying = given('--try')
 const setup = join(out, `Jetto-${version}-setup${trying ? '-try' : ''}.exe`)
-const set = { FILES: app, VERSION: version, NUMBERS: `${numbers}.0`, ICON: join(root, 'apps/desktop/icons/icon.ico'), OUT: setup, ...(signer && { SIGN: signer }), ...(trying && { TRY: 1, TRYDATA: trying }) }
+const set = { FILES: app, LIST: list, ...(electron && { ELECTRON: 1 }), VERSION: version, NUMBERS: `${numbers}.0`, ICON: join(root, 'apps/desktop/icons/icon.ico'), OUT: setup, ...(signer && { SIGN: signer }), ...(trying && { TRY: 1, TRYDATA: trying }) }
 run('Installer', makensis, ['/V2', '/WX', '/NOCONFIG', '/INPUTCHARSET', 'UTF8', ...Object.entries(set).map(([k, v]) => `/D${k}=${v}`), join(import.meta.dirname, 'setup.nsi')])
 
 signed(setup)
