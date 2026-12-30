@@ -13,7 +13,7 @@ import { tray } from './tray.ts'
 const mac = process.platform === 'darwin', linux = process.platform === 'linux'
 
 export function lifetime(win: BrowserWindow, data: string, link: Link, offscreen: boolean, visible: boolean,
-    firstShow: () => () => void) {
+    firstShow: () => () => void, over: () => void) {
   const session = win.webContents.session
   const drafts = new Drafts(() => win.isDestroyed() ? [] : [win.webContents])
   const { note, firstClose } = outside(data, offscreen)
@@ -73,6 +73,7 @@ export function lifetime(win: BrowserWindow, data: string, link: Link, offscreen
   function end(flushDrafts = false) {
     if (ending) return
     ending = true
+    over()
     save?.()
     const leave = () => {
       session.flushStorageData()

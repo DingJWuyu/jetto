@@ -76,6 +76,7 @@ async function offerFolder(data: string, text: string) {
 }
 
 function unexpected() {
+  if (ending) return
   if (!shown) return failed("The window can't open. Close Jetto and try again.")
   if (log) logError(log)
 }
@@ -123,6 +124,11 @@ function show(data: string, link: Link, theme: ReturnType<typeof appearance>, pa
     const save = atStart.remember(win)
     if (atStart.large) win.maximize()
     return save
+  }, () => {
+    // The page can still send a word while its window is taken down. Nothing that goes wrong from here on is worth a message:
+    // it would keep a Jetto without a window waiting for someone to close it.
+    ending = true
+    if (drive && process.env.JETTO_TEST_ERROR === 'end') process.nextTick(() => { throw new Error('Test while ending') })
   })
   const page = recover(win, link, present, failed, !!position)
   function remember(choice: Parameters<typeof theme.remember>[0]) {
@@ -135,7 +141,7 @@ function show(data: string, link: Link, theme: ReturnType<typeof appearance>, pa
   })
   const firstPaint = once(win, 'ready-to-show').then(() => trace('First paint.'))
   win.webContents.ipc.on('screen', async (event, composer: unknown, corner: unknown) => {
-    if (shown || !ours(win.webContents, event)) return
+    if (shown || ending || !ours(win.webContents, event)) return
     if (drive && typeof composer === 'number') trace('Composer ready at ' + composer + ' ms.')
     atStart.align(win, corner)
     if (drive && corner) trace('Outer corner ' + JSON.stringify(corner) + ', aligned ' + JSON.stringify(win.getBounds()) + '.')
