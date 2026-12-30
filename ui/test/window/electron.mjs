@@ -109,8 +109,8 @@ export async function withElectron(web, use, env, seed, { programs, lost }) {
           // Page.close bypasses the window's close event, including saving its size.
           if (close) void w.main.run('window.jetto.call("window", { do: "close" })').catch(() => {})
           else child.kill('SIGKILL')
-          const [code] = await exit
-          if (close && code !== 0) throw new Error('The window did not close normally')
+          const [code, signal] = await exit
+          if (close && code !== 0) throw new Error(`The window did not close normally (${signal ?? code})`)
         }
         const errors = await w.main.wrong()
         w.main.close()

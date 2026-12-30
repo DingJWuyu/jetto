@@ -92,6 +92,8 @@ function show(data: string, link: Link, theme: ReturnType<typeof appearance>, pa
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
   win.webContents.on('will-navigate', event => event.preventDefault())
   win.webContents.on('will-attach-webview', event => event.preventDefault())
+  // A quick close can beat Chromium's first write of local storage, even on a normal exit.
+  win.on('close', () => ses.flushStorageData())
   bridge(win, data, link, {
     ...controls(win, theme.remember), clock_hours: () => clock(systemPreferences), app_icon: icons(win, data, pale),
   })
@@ -164,7 +166,7 @@ function begin() {
     if (restore) app.once('ready', restore)
   }
   const link = new Link(data, report, text => shown ? report(text) : failed(text))
-  app.once('will-quit', () => { link.close(); closeSync(lock) })
+  app.once('will-quit', () => { link.close(); closeSync(lock); trace('Window quitting.') })
   app.on('window-all-closed', () => app.quit())
   // Windows needs its taskbar colour for the saved icon. Ask while Electron is starting.
   void Promise.all([app.whenReady(), lightTaskbar()]).then(([, pale]) => {
