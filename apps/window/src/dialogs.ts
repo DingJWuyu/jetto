@@ -3,12 +3,13 @@ import { basename, extname } from 'node:path'
 import { Refusal, unavailable } from './contract.ts'
 import type { Folders } from './folders.ts'
 import { outside } from './outside.ts'
+import { picked } from './picked.ts'
 import { keepChosen, picture } from './pictures.ts'
 import { onlyName, put, sameName } from './save-file.ts'
 import { drive, trace } from './test.ts'
 
 export function dialogs(win: BrowserWindow, folders: Folders, offscreen: boolean) {
-  const { data } = folders, { seen } = outside(data, offscreen)
+  const { data } = folders, { seen } = outside(data, offscreen), last = picked(data)
   if (drive && process.platform === 'darwin') win.on('sheet-begin', () => trace('Sheet on this window.'))
   const answers: { folder?: string; files?: string[]; save?: (string | null)[] } =
     drive && offscreen && process.env.JETTO_TEST_DIALOGS ? JSON.parse(process.env.JETTO_TEST_DIALOGS) : {}
@@ -35,13 +36,18 @@ export function dialogs(win: BrowserWindow, folders: Folders, offscreen: boolean
   return {
     async pick_folder() {
       if (offscreen) return answers.folder ?? null
-      const { canceled, filePaths } = await dialog.showOpenDialog(win, { properties: ['openDirectory'] })
-      return canceled ? null : filePaths[0] ?? null
+      // On a Mac `createDirectory` is the button New Folder. The other systems have one anyway.
+      const { canceled, filePaths: [path] } = await dialog.showOpenDialog(win, { defaultPath: last.from('folder'), properties: ['openDirectory', 'createDirectory'] })
+      if (canceled || !path) return null
+      last.keep('folder', path)
+      return path
     },
     async pick_files() {
       if (offscreen) return keepChosen(data, answers.files ?? [])
-      const { canceled, filePaths } = await dialog.showOpenDialog(win, { properties: ['openFile', 'multiSelections'] })
-      return canceled ? [] : keepChosen(data, filePaths)
+      const { canceled, filePaths } = await dialog.showOpenDialog(win, { defaultPath: last.from('files'), properties: ['openFile', 'multiSelections'] })
+      if (canceled || !filePaths[0]) return []
+      last.keep('files', filePaths[0])
+      return keepChosen(data, filePaths)
     },
     save_as(args: unknown) {
       if (!args || typeof args !== 'object' || !('name' in args) || typeof args.name !== 'string') throw unavailable

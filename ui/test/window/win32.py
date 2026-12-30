@@ -144,8 +144,15 @@ def escape_dialog(hwnd):
         return 'sent'
 
 
-def dialog(pid):
-    # Electron gives a question a thread and a window of its own.
+def program(name, file):
+    # Its process and whether Windows shows a window of it.
+    import psutil
+    for p in psutil.process_iter(['pid', 'name', 'cmdline']):
+        if (p.info['name'] or '').lower() == name and file in ' '.join(p.info['cmdline'] or []):
+            return [p.info['pid'], windows(p.info['pid'])]
+
+
+def windows(pid, kind=None):
     found = []
 
     @c.WINFUNCTYPE(w.BOOL, w.HWND, w.LPARAM)
@@ -153,7 +160,7 @@ def dialog(pid):
         owner, name = w.DWORD(), c.create_unicode_buffer(32)
         user.GetWindowThreadProcessId(w.HWND(hwnd), c.byref(owner))
         user.GetClassNameW(w.HWND(hwnd), name, 32)
-        if owner.value == pid and name.value == '#32770' and user.IsWindowVisible(w.HWND(hwnd)):
+        if owner.value == pid and kind in (None, name.value) and user.IsWindowVisible(w.HWND(hwnd)):
             found.append(hwnd)
         return True
 
@@ -176,7 +183,10 @@ if __name__ == '__main__':
     elif command == 'escape-dialog':
         print(json.dumps(escape_dialog(hwnd)))
     elif command == 'dialog':
-        print(json.dumps(dialog(int(pid))))
+        # Electron gives a question a thread and a window of its own.
+        print(json.dumps(windows(int(pid), '#32770')))
+    elif command == 'program':
+        print(json.dumps(program(*args)))
     elif command == 'session':
         # WM_QUERYENDSESSION, WM_ENDSESSION. Address only this test window.
         assert user.SendMessageW(hwnd, 0x11, 0, 0x80000000), 'Jetto allowed Windows to sign out'

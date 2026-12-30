@@ -39,6 +39,16 @@ async function pull(t, x, y, what) {
   assert.deepEqual((await area(t)).slice(2), [w, h])
 }
 
+// A Mac enlarges a window step by step. A place read on the way is already wrong when the pointer gets there.
+async function settled(t) {
+  let last, since
+  await t.wait(async () => {
+    const now = String(await area(t))
+    if (now !== last) { last = now; since = Date.now() }
+    return Date.now() - since > 300
+  }, 'the window standing still')
+}
+
 // Where the name of the chat stands on the desktop, with its middle.
 async function name(t) {
   const [left, top] = await area(t), k = await scale(t)
@@ -71,6 +81,7 @@ export default [
     await pull(t, x, y, 'the pointer')
     await click(t, ...await point(t), true)
     await t.until('innerHeight > 530', 'the first double click enlarges the window')
+    await settled(t)
     await click(t, ...await point(t), true)
     await t.until('innerWidth === 880 && innerHeight === 510', 'the second restores the window')
     const moved = await area(t)

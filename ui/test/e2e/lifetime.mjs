@@ -327,6 +327,20 @@ export default [
     await t.until('!!document.querySelector(".nav.task")', 'the task with its website')
   }, asks]] : []),
 
+  ...(windows ? [] : [['A signal while Jetto starts ends it without a question', async t => {
+    const times = []
+    for (const [n, later] of [0, 20, 30, 40, 45, 50, 55, 60, 80, 120, 250].entries()) {
+      const { ms, log } = await t.w.cutShort(join(t.top, 'short-' + n), later)
+      // A lost signal lets it run on until `cutShort` gives up after ten seconds. A busy Mac once needed 3.6 for a proper end.
+      assert.ok(!log.includes('Question '), `${later} ms after its engine began it asked: ` + log)
+      times.push(ms)
+    }
+    fact('A starting Jetto ended ' + times.join(', ') + ' ms after its signal.')
+    // The page can still say something while its window goes. That error once opened a message which held a Jetto without a window.
+    const { code, log } = await t.w.cutShort(join(t.top, 'short-error'), 250, { JETTO_TEST_ERROR: 'end' })
+    assert.equal(code, 0, 'an error during the end leaves the end alone: ' + log)
+  }]]),
+
   ...(mac ? [['A Mac sign-out asks only about work, accepts cancellation and ends even without an answer', async t => {
     await work(t)
     await t.say(draft, { send: false })
