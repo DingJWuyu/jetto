@@ -130,6 +130,13 @@ if __name__ == '__main__':
     elif command == 'menu':
         menu(args)
         print('true')
+    elif command == 'dialog':
+        user.GetForegroundWindow.restype = user.GetWindow.restype = w.HWND
+        child = w.HWND(user.GetForegroundWindow())
+        name = c.create_unicode_buffer(50)
+        user.GetClassNameW(child, name, len(name))
+        print(json.dumps(name.value == '#32770' and user.GetWindow(child, 4) == hwnd.value
+                         and not user.IsWindowEnabled(hwnd) and bool(user.IsWindowVisible(child))))
     elif command == 'session':
         # WM_QUERYENDSESSION, WM_ENDSESSION. Address only this test window.
         assert user.SendMessageW(hwnd, 0x11, 0, 0x80000000), 'Jetto allowed Windows to sign out'

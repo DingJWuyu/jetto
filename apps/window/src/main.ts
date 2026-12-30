@@ -7,8 +7,10 @@ import { appearance } from './appearance.ts'
 import { FolderError } from './backup.ts'
 import { bridge, ours } from './bridge.ts'
 import { clock } from './clock.ts'
+import { origin } from './contract.ts'
 import { controls } from './controls.ts'
 import { dataFolder, noAccess, profile, StartupError } from './data.ts'
+import { dialogs } from './dialogs.ts'
 import { icons, lightTaskbar } from './icons.ts'
 import { lifetime } from './lifetime.ts'
 import { Link } from './link.ts'
@@ -93,8 +95,6 @@ function unexpected() {
 function show(data: string, link: Link, theme: ReturnType<typeof appearance>, login: ReturnType<typeof startup>, pale: boolean, visible: boolean) {
   if (drive && (process.env.JETTO_TEST_THEME === 'dark' || process.env.JETTO_TEST_THEME === 'light')) nativeTheme.themeSource = process.env.JETTO_TEST_THEME
   const ses = session.defaultSession
-  ses.setPermissionRequestHandler((_, _permission, answer) => answer(false))
-  ses.setPermissionCheckHandler(() => false)
   ses.setSpellCheckerEnabled(false)
   ses.on('will-download', event => event.preventDefault())
   ses.webRequest.onBeforeRequest({ urls: ['http://*/*', 'https://*/*', 'ws://*/*', 'wss://*/*'] }, (_, done) => done({ cancel: true }))
@@ -128,6 +128,11 @@ function show(data: string, link: Link, theme: ReturnType<typeof appearance>, lo
     if (drive) trace('Requested ' + JSON.stringify(wanted) + ', created ' + JSON.stringify(bounds) + '.')
     if (bounds.width !== wanted.width || bounds.height !== wanted.height) win.setBounds(wanted)
   }
+  // The interface can copy a picture. Pasting is a user action and needs no clipboard read permission.
+  const copy = (page: Electron.WebContents | null, permission: string, main: boolean) =>
+    permission === 'clipboard-sanitized-write' && main && page === win.webContents && page.mainFrame.origin === origin
+  ses.setPermissionRequestHandler((page, permission, answer, details) => answer(copy(page, permission, details.isMainFrame)))
+  ses.setPermissionCheckHandler((page, permission, _, details) => copy(page, permission, details.isMainFrame))
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
   win.webContents.on('will-attach-webview', event => event.preventDefault())
   const life = lifetime(win, data, link, !!position, visible, () => {
@@ -146,6 +151,7 @@ function show(data: string, link: Link, theme: ReturnType<typeof appearance>, lo
       if (!args || typeof args !== 'object' || !('on' in args) || typeof args.on !== 'boolean') throw new Error()
       return login.set(args.on)
     },
+    ...dialogs(win, link.folders, !!position),
     ...controls(win, remember, () => screen.getCursorScreenPoint(), atStart.size),
     clock_hours: () => clock(systemPreferences), app_icon: icons(win, data, pale, life.colour),
   })

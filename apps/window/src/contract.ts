@@ -1,5 +1,6 @@
 // These two lists are checked against the contract at build time and on both sides of IPC at run time.
 import { at, type Calls, type Events } from '../../../ui/src/bridge.ts'
+import type { Problem } from '../../../ui/src/protocol.ts'
 import { maxFrame } from './frames.ts'
 
 export const origin = at.page.slice(0, -1)
@@ -21,6 +22,14 @@ export const isCall = (name: unknown): name is keyof Calls => typeof name === 's
 export const isEvent = (name: unknown): name is keyof Events => typeof name === 'string' && Object.hasOwn(events, name)
 export const unavailable = 'This is not available in this version of Jetto.'
 export const zoom = (n: unknown): n is number => typeof n === 'number' && n >= 0.6 && n <= 2
+
+// Only errors with words intended for the page can cross IPC. Other exceptions may contain private details.
+export class Refusal {
+  readonly problem: Problem
+  constructor(text: string, cause?: unknown) {
+    this.problem = { kind: 'other', text, detail: cause === undefined ? null : String(cause) }
+  }
+}
 
 // Zero is the hello. The window counts from here, leaving the last number for page.done.
 export const ours = 2 ** 50, pageAck = Number.MAX_SAFE_INTEGER

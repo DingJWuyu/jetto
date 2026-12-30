@@ -1,5 +1,5 @@
 // This is the whole surface of the isolated world. No IPC object or Electron event crosses it.
-import { contextBridge, ipcRenderer } from 'electron'
+import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import type { Answer, Bridge, Calls, Events } from '../../../ui/src/bridge.ts'
 import { beforeDrawing } from './bar.ts'
 import { fromPage, isCall, isEvent, origin, unavailable } from './contract.ts'
@@ -35,6 +35,20 @@ function expose() {
     full = value
     document.documentElement.toggleAttribute('data-full', full)
   })
+  function drop(files: File[]) {
+    if (!Array.isArray(files)) return false
+    const paths = files.map(file => webUtils.getPathForFile(file))
+    if (!paths.length || paths.some(path => !path)) return false
+    ipcRenderer.send('drop', paths)
+    return true
+  }
+  // A file from another program may have bytes but no path. The composer keeps those like a paste.
+  addEventListener('drop', event => {
+    if (event.dataTransfer && drop([...event.dataTransfer.files])) {
+      event.preventDefault()
+      event.stopImmediatePropagation()
+    }
+  }, true)
   const bridge: Bridge = {
     can: { browser: false, scripts: false },
     async call<K extends keyof Calls>(name: K, ...args: Calls[K]['args'] extends void ? [] : [Calls[K]['args']]) {
@@ -54,7 +68,7 @@ function expose() {
       if (name === 'full_screen') hear(full as Events[K])
       return () => { ipcRenderer.off(name, listener) }
     },
-    drop() { throw new Error(unavailable) },
+    drop(files) { drop(files) },
   }
   beforeDrawing(bridge)
   contextBridge.exposeInMainWorld('jetto', bridge)

@@ -171,9 +171,10 @@ function electron(b: Bridge): Link {
       void b.call('attach').catch(() => say('Couldn’t connect to the engine', { bad: true }))
     },
     send: request => b.send(JSON.stringify(request)),
-    pickFolder: () => b.call('pick_folder').catch(() => { unavailable(); return null }),
+    pickFolder: () => b.call('pick_folder').catch(() => { say('Couldn’t open the folder picker', { bad: true }); return null }),
     pickFiles: () => b.call('pick_files').catch(() => { unavailable(); return [] }),
     saveAs: name => b.call('save_as', { name }).catch(() => { unavailable(); return null }),
+    savePicture: src => b.call('save_picture', { src }), saveText: (name, text) => b.call('save_text', { name, text }),
     openUrl: (url, error) => b.call('open_url', { url }).then(() => true, () => { if (error !== 'inline') unavailable(); return false }),
     showFolder: at => b.call('show_in_folder', at),
     openEditor: at => b.call('open_in_editor', { ...at, with: keep.get<string | null>('editor', null) }),
