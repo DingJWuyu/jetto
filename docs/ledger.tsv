@@ -96,7 +96,7 @@ apps/desktop/src/link.rs::a_disconnected_page_stays_closed_after_reconnect	M11	-
 apps/desktop/src/link.rs::page_results_stay_with_their_original_pipe	M11	-	-	-
 apps/desktop/src/link.rs::page_acknowledgements_stay_private_on_both_pipes	M1	apps/window/src/link.ts, Link	Window on WML, engine.test.ts, Private replies stay on their pipe	-
 apps/desktop/src/link.rs::replies_are_recognised	M1	apps/window/src/link.ts, Link	Window on WML, engine.test.ts, Private replies stay on their pipe	-
-apps/desktop/src/linux_desktop.rs	M1	apps/window/src/main.ts, startup errors (Wayland in M2 and count in M4)	Window on Linux, open.mjs, denied data folder	-
+apps/desktop/src/linux_desktop.rs	M1	apps/window/src/main.ts and src/screen.ts, startup errors and Wayland (count in M4)	Window on Linux, open.mjs for a denied folder and place.mjs on Weston	-
 apps/desktop/src/linux_desktop.rs::the_dock_hears_how_many_wait	M4	-	-	-
 apps/desktop/src/linux_notify.rs	M8	-	-	-
 apps/desktop/src/linux_notify.rs::the_service_hears_the_words_the_sound_and_gives_the_click	M8	-	-	-
@@ -142,7 +142,7 @@ apps/desktop/src/mac_startup.rs::a_copy_that_goes_away_is_never_started_again	M4
 apps/desktop/src/mac_window.rs	M2	apps/window/src/controls.ts, src/icons.ts and the AppKit title bar	Window on Mac, bars.mjs measures the buttons on the desktop, drag.mjs uses them and icon.mjs checks the Dock image	-
 apps/desktop/src/mac_window.rs::a_double_click_does_what_the_mac_is_set_to	M2	apps/window/src/main.ts, native title with drag regions in ui/src/electron.css	Window on Mac, drag.mjs double clicks with Minimize, None, Maximize and Fill in the process defaults	-
 apps/desktop/src/mac_window.rs::the_dock_icon_has_an_empty_edge_and_multiplied_colours	M2	apps/window/src/icon.ts, bitmap	Window on WML, icon.test.ts, the Dock has an empty margin and the colours include alpha	-
-apps/desktop/src/main.rs	M1	apps/window/src/main.ts and src/data.ts (startup, frame in M2, lifetime in M4)	Window on WML, open.mjs and data.test.ts	-
+apps/desktop/src/main.rs	M1	apps/window/src/main.ts, src/data.ts and src/screen.ts, startup and frame (lifetime in M4)	Window on WML, open.mjs, place.mjs, paint.mjs, bars.mjs and data.test.ts	-
 apps/desktop/src/news.rs	M8	-	-	-
 apps/desktop/src/news.rs::a_no_on_macos_is_not_the_same_as_no_notification_centre	M8	-	-	-
 apps/desktop/src/news.rs::scheduled_arrival_review_and_cancellation_have_no_answer_to_announce	M8	-	-	-
@@ -377,7 +377,7 @@ packaging/mac/test-notices.mjs	M12	-	-	-
 packaging/mac/test-runner.mjs	M12	-	-	-
 packaging/mac/test.mjs	M12	-	-	-
 ui/public/stopped.html	M3	-	-	-
-ui/src/link.ts	M1	electron() alongside tauri()	Window on WML, open.mjs, attach and answer	-
+ui/src/link.ts	M1	electron() alongside tauri(), with window commands, events, clock and icon	Window on WML, open.mjs, controls.mjs, keys.mjs and icon.mjs	-
 ui/vite.config.ts	M16	-	-	-
 ui/test/agentpage.mjs	M11	-	-	-
 ui/test/as-webkit.mjs	M16	-	-	-
@@ -415,7 +415,7 @@ ui/test/e2e/edits.mjs	M16	-	-	-
 ui/test/e2e/files.mjs	M5	-	-	-
 ui/test/e2e/frames.mjs	M6	-	-	-
 ui/test/e2e/lib.mjs	M1	ui/test/e2e/lib.mjs, evidence in every successful flow	Window on WML, open.mjs	-
-ui/test/e2e/mac-linux-desktop.mjs	M1	ui/test/e2e/open.mjs, denied data folder (lifetime in M4)	Window on ML, open.mjs	-
+ui/test/e2e/mac-linux-desktop.mjs	M1	ui/test/e2e/open.mjs, bars.mjs, controls.mjs and drag.mjs (lifetime in M4)	Window on ML for a denied folder and on Mac for the three buttons and double click	-
 ui/test/e2e/mac-linux-engine.mjs	M3	-	-	-
 ui/test/e2e/mac-linux-page.mjs	M3	-	-	-
 ui/test/e2e/paid.mjs	M16	-	-	-

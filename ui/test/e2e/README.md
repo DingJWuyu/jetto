@@ -13,9 +13,13 @@ The driver in `ui/test/window/electron.mjs` starts the unpacked program with `--
 
 `open.mjs` checks the first screen and a visible reply, reuse of a running engine, two independent drafts and profiles, startup errors and the boundary between the page and its frames. It also asks a real engine to stop after the window connects and before it shows, then checks the answer from the next engine. A blocked profile and an engine that refuses the data must each give a reason and exit.
 
+The rest of the Window run needs a disposable desktop. It moves the mouse, uses the clipboard and takes pictures of the display. The workflow runs `--only open,place,controls,icon,drag,keys,paint,bars` on the hosted machines. On Linux `ui/test/window/linux.sh` uses Xvfb with Openbox, then runs `place` on headless Weston with no X display. Keep the desktop, clipboard and data of a personal session out of these tests.
+
+`place` checks the saved rectangle across launches. `controls`, `drag` and `keys` check the clock, full screen, the title bar, mouse and keyboard. `icon` compares the opaque pixels of the window icon or Dock image with the chosen colours. `paint` starts reading the display before the process starts. Each First frames file gives the previous colours, the changes, the sample count and the longest gap. `bars` reads the buttons from the desktop because a page screenshot leaves out native controls.
+
 Use `--only` with comma-separated file names and optional words from the flow names. Every named file and every word must match. `E2E_KEEP=1` saves a picture, page text and a window log for each successful flow too. The log records startup steps and process ids. With `JETTO_POS` it also records the message that would go to a system dialog. `E2E_OUT` chooses the output folder. The Window workflow keeps these files as artifacts.
 
-The driver gives the flow a page as soon as the interface mounts. Wait for the screen the flow needs. `w.again()` kills just the window and opens it again. `w.again({ close: true })` closes it normally first. `w.swap(folder)` opens another test build on the same data after the engine stops. `w.pause(pid, how)` accepts only this test's window or engine and needs Python with psutil on Windows. The Window workflow puts the three pretend programs in `target/window-test/examples`.
+The driver gives the flow a page as soon as the interface mounts. Wait for the screen the flow needs. `w.again()` kills just the window and opens it again. `w.again({ close: true })` closes it normally first. The optional `before` callback runs between launches and `args` supplies switches for the next launch. `w.swap(folder)` opens another test build on the same data after the engine stops. `w.pause(pid, how)` accepts only this test's window or engine and needs Python with psutil on Windows. The Window workflow puts the three pretend programs in `target/window-test/examples`.
 
 ## Tauri
 
