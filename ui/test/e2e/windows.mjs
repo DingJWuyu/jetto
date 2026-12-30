@@ -454,4 +454,34 @@ export default [
     assert.deepEqual(await a.main.wrong(), [])
   }],
 
+  ['While one chat waits for its page, another gets one window and keeps its last letters', async t => {
+    const first = await start(t, 'Apples.'), second = await start(t, 'Pears.')
+    const a = await detach(t, second)
+    const loads = () => [...t.w.outside().matchAll(new RegExp('^Chat ' + second + ' loaded in (\\d+)\\.$', 'gm'))].map(m => Number(m[1]))
+    const stop = async n => {
+      const pid = await t.wait(() => loads()[n - 1], 'the renderer of the second chat')
+      assert.ok(pid > 1 && ![t.w.pid, ...t.w.engines(), Number(t.w.outside().match(/Interface loaded in (\d+)\./)[1])].includes(pid))
+      process.kill(pid, 'SIGKILL')
+    }
+    for (let n = 1; n <= 2; n++) {
+      await stop(n)
+      await t.wait(() => loads()[n], 'the new renderer of the second chat')
+      await a.until(`${box} !== undefined`, 'the chat after the crash')
+    }
+    // The third time Jetto waits four seconds, and meanwhile this window has no page that can hear anything.
+    await stop(3)
+    await t.wait(() => t.w.outside().includes('Page stopped. Trying again after 4000 ms.'), 'the wait after the third crash')
+    await t.click(row(first))
+    await t.until(`!!document.querySelector('${row(first)}.on')`, 'the first chat')
+    const b = await detach(t, first)
+    assert.notEqual(await t.task(), first, 'the main window gave the chat away')
+    await b.say('The last plum', { send: false })
+    if (process.platform === 'win32') t.w.control('quit')
+    else process.kill(t.w.pid, 'SIGTERM')
+    await t.wait(() => t.w.exitCode === 0, 'the end of Jetto')
+    assert.equal(loads().length, 3, 'the page of the second chat was still away')
+    await t.w.again()
+    const again = await own(t, first)
+    await again.until(`${box} === 'The last plum'`, 'every letter')
+  }],
 ]

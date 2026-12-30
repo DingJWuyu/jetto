@@ -27,7 +27,7 @@ test('the main process ignores a child frame, another window, a foreign origin a
   let call!: (...args: unknown[]) => unknown, hear!: (text: string) => void
   const sent: unknown[] = [], calls: unknown[] = []
   const page = {
-    mainFrame: { origin, url: origin + '/' }, ipc, isDestroyed: () => false,
+    mainFrame: { origin, url: origin + '/' }, ipc, isDestroyed: () => false, isCrashed: () => false,
     send: (name: string, value: unknown) => sent.push([name, value]),
   }
   const link = { attach: (f: typeof hear) => { hear = f }, send: (text: string) => calls.push(text) }
