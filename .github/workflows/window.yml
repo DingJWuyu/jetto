@@ -8,7 +8,7 @@ on:
       flows:
         description: Flow files in ui/test/e2e, separated by commas
         required: true
-        default: open,place,controls
+        default: open,place,controls,icon
 
 permissions:
   contents: read
@@ -85,9 +85,21 @@ jobs:
           for name in pretend-services pretend-dictation pretend-acp; do
             cp "target/release/examples/$name$end" target/window-test/examples/
           done
+      - name: Install the picture tools for the disposable desktop
+        run: |
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            python -m venv .pictures
+            bin="$PWD/.pictures/Scripts"
+            cygpath -w "$bin" >> "$GITHUB_PATH"
+          else
+            python3 -m venv .pictures
+            bin="$PWD/.pictures/bin"
+            echo "$bin" >> "$GITHUB_PATH"
+          fi
+          "$bin/python" -m pip install --disable-pip-version-check --quiet Pillow==13.0.0
       - name: Run the real window with a fresh data folder for each flow
         env:
-          FLOWS: ${{ inputs.flows || 'open,place,controls' }}
+          FLOWS: ${{ inputs.flows || 'open,place,controls,icon' }}
           E2E_KEEP: '1'
           E2E_OUT: window-results
         run: |

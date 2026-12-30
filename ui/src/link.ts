@@ -182,6 +182,7 @@ function electron(b: Bridge): Link {
       onFullScreen: f => b.on('full_screen', f),
     },
     onDrop(f) { b.on('dropped', ({ files, folder }) => f(files, false, folder ?? undefined)) },
+    appIcon: pixels => b.call('app_icon', pixels),
     clockHours: () => b.call('clock_hours'), cameBack: () => b.call('came_back'),
     startup: () => b.call('startup'), setStartup: on => b.call('set_startup', { on }),
     onBackup(f) { b.on('backing-up', f) },

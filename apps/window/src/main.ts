@@ -6,6 +6,7 @@ import { at } from '../../../ui/src/bridge.ts'
 import { bridge, ours } from './bridge.ts'
 import { clock } from './clock.ts'
 import { dataFolder, noAccess, profile, StartupError } from './data.ts'
+import { icons } from './icons.ts'
 import { Link } from './link.ts'
 import { WindowInUse, windowLock } from './locks.ts'
 import { logError } from './log.ts'
@@ -57,6 +58,7 @@ function show(data: string, link: Link) {
   const atStart = place(data, screen, wayland, position ? { x: +position[1], y: +position[2] } : undefined)
   const win = new BrowserWindow({
     title: 'Jetto', ...atStart.bounds, ...smallest, skipTaskbar: !!position,
+    icon: join(app.getAppPath(), process.platform === 'win32' ? 'icon.ico' : 'icon.png'),
     show: false, backgroundColor: '#131416', titleBarStyle: 'hidden',
     ...(process.platform === 'darwin' ? { trafficLightPosition: { x: 14, y: 13 } } : { frame: false }),
     webPreferences: {
@@ -67,7 +69,7 @@ function show(data: string, link: Link) {
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
   win.webContents.on('will-navigate', event => event.preventDefault())
   win.webContents.on('will-attach-webview', event => event.preventDefault())
-  bridge(win, data, link, { clock_hours: () => clock(systemPreferences) })
+  bridge(win, data, link, { clock_hours: () => clock(systemPreferences), app_icon: icons(win, data) })
   const firstPaint = once(win, 'ready-to-show').then(() => trace('First paint.'))
   win.webContents.ipc.on('screen', async event => {
     if (shown || !ours(win.webContents, event)) return
@@ -102,6 +104,7 @@ function begin() {
   app.setPath('userData', here)
   app.setPath('sessionData', here)
   app.setAppUserModelId('dev.jetto.desktop')
+  if (process.platform === 'linux') app.setDesktopName('dev.jetto.desktop')
   // Chromium also says no when it cannot create its own lock. A running Jetto holds both.
   const primary = app.requestSingleInstanceLock()
   let lock: number

@@ -1,0 +1,54 @@
+import { copyFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { bytes, picture, sizes } from '../../../apps/window/src/icon.ts'
+import { desktop, win32 } from '../window/desktop.mjs'
+import { assert, fact, windows } from './lib.mjs'
+
+const mac = process.platform === 'darwin', out = process.env.E2E_OUT ?? join(import.meta.dirname, 'out')
+function image(t, name) {
+  mkdirSync(out, { recursive: true })
+  const file = join(out, 'Icon ' + name)
+  if (windows) {
+    const sizes = win32(t, 'icons', join(t.data, 'webview/chromium/Jetto.ico'), file)
+    assert.ok(sizes[0] > 0 && sizes[1] > sizes[0])
+    fact('Windows took both icon sizes, ' + sizes.join(' and ') + ' pixels.')
+    return readFileSync(file + '-large.png')
+  }
+  if (mac) copyFileSync(join(t.top, 'dock.png'), file + '.png')
+  else desktop('python', '-I', join(import.meta.dirname, '../window/icon.py'), t.w.pid, file + '.png')
+  return readFileSync(file + '.png')
+}
+
+export default [
+  ['The icon has the chosen colour on this start and the next', async t => {
+    const file = join(t.data, 'appicon.bin')
+    const old = await t.wait(() => existsSync(file) && readFileSync(file), 'the first icon from the page')
+    assert.equal(old.length, bytes)
+    const violet = image(t, 'Violet')
+    await t.key(',', { ctrl: true })
+    await t.click('.orb', 'Ocean')
+    const both = await t.wait(() => {
+      const now = readFileSync(file)
+      return !old.equals(now) && now
+    }, 'both new sets')
+    for (const side of sizes) {
+      const dark = picture(both, false, side), light = picture(both, true, side)
+      assert.notDeepEqual(dark, light)
+      for (const bar of [false, true]) assert.notDeepEqual(picture(old, bar, side), picture(both, bar, side))
+    }
+    await t.click('button', 'Background of the app icon')
+    await t.key('Escape')
+    await t.shot('App icon settings')
+    const ocean = image(t, 'Ocean')
+    assert.ok(ocean.length && !violet.equals(ocean), 'the native image changed')
+    for (const size of [0, bytes / 2, bytes + 1]) {
+      assert.equal(await t.run(size => window.jetto.call('app_icon', new Uint8Array(size)).then(() => false, () => true), size), true)
+    }
+    assert.deepEqual(readFileSync(file), both)
+    const before = t.w.outside()
+    await t.w.again({ close: true })
+    await t.wait(() => t.w.outside().slice(before.length).includes('Window shown.'), 'the second window')
+    assert.match(t.w.outside().slice(before.length), /Icon for (light|dark) taskbar\.[\s\S]+Window shown\./)
+    assert.deepEqual(image(t, 'on reopening'), ocean)
+  }, { env: { JETTO_POS: undefined } }],
+]

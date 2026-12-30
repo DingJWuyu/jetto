@@ -1,0 +1,49 @@
+import { app, type BrowserWindow, nativeImage, nativeTheme } from 'electron'
+import { join } from 'node:path'
+import { unavailable } from './contract.ts'
+import { bitmap, bytes, ico, picture, saved } from './icon.ts'
+import { read, replace } from './save.ts'
+import { dockPicture, drive, trace } from './test.ts'
+
+const mac = process.platform === 'darwin', windows = process.platform === 'win32'
+const light = () => windows && !nativeTheme.shouldUseDarkColorsForSystemIntegratedUI
+
+export function icons(win: BrowserWindow, data: string) {
+  const file = join(data, 'appicon.bin'), cache = join(app.getPath('userData'), 'Jetto.ico')
+  let both = saved(file), pale = light()
+
+  function show() {
+    if (!both) return
+    if (windows) {
+      const image = ico(both, pale)
+      if (!read(cache, image.length)?.equals(image)) replace(cache, image)
+      const icon = nativeImage.createFromPath(cache)
+      if (!icon.isEmpty()) win.setIcon(icon)
+    } else {
+      const { pixels, width, height } = bitmap(picture(both, false, 256), 256, mac ? 32 : 0)
+      const icon = nativeImage.createFromBitmap(pixels, { width, height })
+      if (mac) {
+        app.dock!.setIcon(icon)
+        if (drive) dockPicture(icon)
+      } else win.setIcon(icon)
+    }
+    if (drive) trace('Icon for ' + (pale ? 'light' : 'dark') + ' taskbar.')
+  }
+
+  if (mac && !both) app.dock!.setIcon(join(app.getAppPath(), 'icon.png'))
+  show()
+  if (windows) {
+    const changed = () => {
+      if (pale !== light()) { pale = light(); show() }
+    }
+    nativeTheme.on('updated', changed)
+    win.once('closed', () => nativeTheme.off('updated', changed))
+  }
+  return (pixels: unknown) => {
+    if (!(pixels instanceof Uint8Array) || pixels.length !== bytes) throw unavailable
+    if (both?.equals(pixels)) return
+    both = Buffer.from(pixels)
+    show()
+    replace(file, both)
+  }
+}
