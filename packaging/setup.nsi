@@ -601,14 +601,15 @@ FunctionEnd
   FunctionEnd
 
   Function Obsolete
-    !insertmacro IfCurrent keep
-    ; A different version can finish the previous swap. Keep files its installed list still uses.
     ${If} $Retry = 1
+      ; Finish the committed install against its own list, even if this setup brings a file back.
       StrCpy $Manifest "$INSTDIR\${INVENTORY}"
       Call Listed
       ${If} $Found = 1
         Return
       ${EndIf}
+    ${Else}
+      !insertmacro IfCurrent keep
     ${EndIf}
     StrCpy $Base "$INSTDIR"
     Call RemoveFile
@@ -670,10 +671,18 @@ Function CheckName
       Call Listed
       ${If} $Found = 0
       ${AndIf} $Retry = 1
-      ${AndIf} ${FileExists} "${NEW}\jetto.exe"
       ${AndIfNot} ${FileExists} "${NEW}\$R0"
-        StrCpy $Manifest "${NEW}\${INVENTORY}"
-        Call Listed
+        ${If} ${FileExists} "${NEW}\${INVENTORY}"
+          ; A new name moved ahead of the inventory.
+          ${If} ${FileExists} "${NEW}\jetto.exe"
+            StrCpy $Manifest "${NEW}\${INVENTORY}"
+            Call Listed
+          ${EndIf}
+        ${ElseIf} ${FileExists} "$INSTDIR\${INVENTORY}"
+          ; The inventory moved, but an obsolete name can still await removal.
+          StrCpy $Manifest "${OLD}\${INVENTORY}"
+          Call Listed
+        ${EndIf}
       ${EndIf}
       ${If} $Found = 0
         Goto conflict
@@ -1303,8 +1312,6 @@ Section
   ${ElseIf} ${FileExists} "${NEW}\jetto.exe"
     !ifdef ELECTRON
       Call UndoUpgrade
-      ; The restored installation can have fewer names than the interrupted one.
-      Call CheckDestination
     !else
       !insertmacro Each Mend
       Call CheckRestored
@@ -1325,6 +1332,14 @@ Section
     StrCpy $Failed 1
     Call CheckStaging
   ${EndIf}
+
+  !ifdef ELECTRON
+    ${If} $Retry = 1
+    ${AndIf} $9 = 1
+      ; Recovery can restore or retire files. Approve the resulting names before backing up.
+      Call CheckDestination
+    ${EndIf}
+  !endif
 
   ; First everything next to the old programs, then change them in one go. If that fails, the old version is put back.
   ClearErrors
