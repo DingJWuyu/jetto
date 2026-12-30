@@ -12,6 +12,7 @@ const panel = join(import.meta.dirname, '../window/panel.py')
 const labels = ['Open Jetto', 'New task', '', 'Quit Jetto']
 const seen = (t, text, n = 1) => t.wait(() => t.w.outside().split('\n').filter(s => s === text).length === n, text)
 const start = t => t.until('!!document.querySelector(".start textarea")', 'the box in New task')
+const restored = t => t.until('!!document.querySelector(".nav.task")', 'the previous chat in the sidebar')
 const close = t => t.run('window.jetto.call("window", { do: "close" })')
 const closed = t => t.wait(() => t.w.exitCode === 0 && !engineLives(t.data), 'the window and the engine ended')
 async function chat(t) {
@@ -31,15 +32,20 @@ async function stop(child) {
 }
 
 async function dbus(t) {
+  await seen(t, 'Window shown.')
+  await t.w.again({ end: true, args: ['--tray'] })
+  await seen(t, 'Quiet start.')
   const host = spawn('/usr/bin/python3', ['-I', panel], { stdio: ['ignore', 'pipe', 'inherit'] })
   let lines = ''
   host.stdout.on('data', b => { lines += b })
   try {
     await t.wait(() => lines.startsWith('ready\n'), 'our panel on the session bus')
-    await t.w.again({ end: true })
-    await chat(t)
     const address = JSON.parse(await t.wait(() => lines.split('\n')[1], 'an icon registered with the panel'))
     const choose = action => assert.deepEqual(JSON.parse(desktop('/usr/bin/python3', '-I', panel, ...address, action)), labels)
+    await seen(t, 'Window shown.')
+    choose('Open Jetto')
+    await seen(t, 'Window shown.', 2)
+    await chat(t)
     await hide(t)
     choose('Open Jetto')
     await seen(t, 'Window back.')
@@ -49,18 +55,35 @@ async function dbus(t) {
     await seen(t, 'Window back.', 2)
     await start(t)
     fact('The panel found an image, Open Jetto, New task and Quit Jetto.')
-    await t.click('.nav.task')
+    const gate = join(t.data, 'wait-for-desk')
+    writeFileSync(gate, '')
+    await t.say('first: echo apple\nsay: All done.')
+    await t.wait(() => t.events().filter(e => e.type === 'turn.started').length === 2, 'active work before using the tray')
+    choose('Quit Jetto')
+    await seen(t, 'Question ' + str(['Jetto', 'Quit the window', 'Cancel']))
+    await t.wait(() => {
+      const id = desktop('xprop', '-root', '_NET_ACTIVE_WINDOW').match(/0x[1-9a-f][a-f0-9]*/i)?.[0]
+      if (!id) return false
+      const props = desktop('xprop', '-id', id, '_NET_WM_PID', '_NET_WM_WINDOW_TYPE')
+      return props.includes('_NET_WM_WINDOW_TYPE_DIALOG') && props.includes('= ' + t.w.pid)
+    }, 'the system dialog of this Jetto')
+    desktop('xdotool', 'key', 'Escape')
+    await seen(t, 'Quit cancelled.')
+    rmSync(gate)
+    await t.until('[...document.querySelectorAll("[data-chat] .md p")].some(p => p.innerText === "All done.")', 'the agent finished after Cancel')
+    await t.wait(() => t.events().filter(e => e.type === 'turn.done').length === 2, 'the second turn ended')
     choose('Quit Jetto')
     await closed(t)
     await t.w.again()
-    await start(t)
+    await restored(t)
     await seen(t, 'Tray on panel.', 2)
+    await seen(t, 'Window shown.', 3)
   } finally { await stop(host) }
   // The panel went away after we started. Close must ask again whether the icon is reachable.
   await close(t)
   await closed(t)
   await t.w.again()
-  await start(t)
+  await restored(t)
 }
 
 async function x11(t) {
@@ -88,10 +111,14 @@ async function x11(t) {
 
 async function neither(t) {
   await start(t)
+  await seen(t, 'Window shown.')
   await close(t)
   await closed(t)
   assert.ok(!existsSync(join(t.data, 'closed.once')))
-  await t.w.again()
+  await t.w.again({ args: ['--tray'] })
+  await seen(t, 'Quiet start.')
+  await seen(t, 'Window shown.')
+  await t.wait(() => t.w.outside().split('Window shown.').length === 3, 'a visible window when no panel appeared', 45_000)
   await start(t)
   assert.ok(!t.w.outside().includes('Tray on '))
 }
@@ -139,7 +166,7 @@ async function system(t) {
   else keys(12, 36)
   await closed(t)
   await t.w.again()
-  await start(t)
+  await restored(t)
 }
 
 async function menus(t) {
@@ -158,9 +185,15 @@ async function menus(t) {
   const before = t.w.outside()
   chord(t, 'w')
   await t.wait(() => t.w.outside().slice(before.length).includes('Window hidden.'), 'Close Window')
-  // Launch Services sends the same reopen event as a click in the Dock. Use the exact test bundle.
   const current = t.w.outside()
-  desktop('/usr/bin/open', '-a', join(t.w.bin, '../..'))
+  if (apple("ObjC.import('ApplicationServices'); $.AXIsProcessTrusted()") === 'true') {
+    desktop('/usr/bin/osascript', '-e', 'tell application "System Events" to tell process "Dock" to click UI element "Jetto" of list 1')
+    fact('The Dock accepted a click on Jetto.')
+  } else {
+    // Launch Services delivers the same reopen event when the runner denies UI scripting.
+    desktop('/usr/bin/open', '-a', join(t.w.bin, '../..'))
+    fact('This Mac denied UI scripting. Launch Services sent the Dock reopen request.')
+  }
   await t.wait(() => t.w.outside().slice(current.length).includes('Dock reopen.'), 'the Dock asked to reopen')
   await focus()
   await start(t)
@@ -187,7 +220,8 @@ async function menus(t) {
 
 export default [
   ...(process.platform === 'linux' ? [
-    ['The panel reads the icon and uses its menus over D-Bus', dbus, options],
+    ['A late panel reads the icon and uses its menus over D-Bus', dbus,
+      { env: { ...options.env, JETTO_FAKE_COMMAND_GATE: '1' } }],
     ['An X11 tray can open Jetto and start a task', x11, options],
     ['With neither a panel nor an X11 tray Close quits', neither, options],
   ] : [

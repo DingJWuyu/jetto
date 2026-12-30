@@ -71,7 +71,8 @@ export default [
     assert.deepEqual(t.w.started(), [engine])
     await answer(t)
     await t.w.again({ close: true })
-    await ready(t)
+    await hear(t, 'Window shown.', 2)
+    await t.until('!!document.querySelector(".nav.task")', 'the chat after a restart')
     await close(t)
     await hear(t, 'Window hidden.', 3)
     again(t)
@@ -90,9 +91,13 @@ export default [
     await hear(t, 'Window shown.')
     await ready(t)
     assert.equal(t.w.started().length, 1)
+    if (!windows) assert.equal(readFileSync(join(t.data, 'window.lock'), 'utf8'), 'keep')
     await t.say('new draft', { send: false })
     assert.equal(await t.run('document.querySelector(".start textarea").value'), 'new draft')
-  }, { env: { JETTO_TEST_TRAY: '1' } }],
+  }, {
+    env: { JETTO_TEST_TRAY: '1' },
+    seed: ({ data }) => { if (!windows) writeFileSync(join(data, 'window.lock'), 'keep', { mode: 0o600 }) },
+  }],
 
   ['Quit saves the last letter and stops the idle engine', async t => {
     const [first] = t.w.engines()
@@ -178,6 +183,21 @@ export default [
     assert.deepEqual(t.w.started(), [engine])
   }, asks],
 
+  ['A session end still gets through a hung page and a pending Quit', async t => {
+    await hear(t, 'Window shown.')
+    await t.main.send('Debugger.enable')
+    await t.main.send('Debugger.pause')
+    t.w.control('quit')
+    await hear(t, 'quit blocked by draft')
+    if (windows) win32(t, 'session')
+    else process.kill(t.w.pid, 'SIGTERM')
+    await waitForExit(t, 5000)
+    assert.equal(questions(t).length, 1)
+    assert.ok(engineLives(t.data))
+    await t.w.again()
+    await ready(t)
+  }, asks],
+
   ...(windows ? [['Quit asks about a website after its agent is done', async t => {
     const address = createServer()
     await new Promise(resolve => address.listen(0, '127.0.0.1', resolve))
@@ -202,7 +222,7 @@ export default [
     assert.ok(engineLives(t.data))
     assert.equal(await visit(), 'The shop')
     await t.w.again()
-    await ready(t)
+    await t.until('!!document.querySelector(".nav.task")', 'the task with its website')
   }, asks]] : []),
 
   ...(mac ? [['A Mac sign-out asks only about work, accepts cancellation and ends even without an answer', async t => {

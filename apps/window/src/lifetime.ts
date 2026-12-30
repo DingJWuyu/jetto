@@ -27,7 +27,12 @@ export function lifetime(win: BrowserWindow, data: string, link: Link, offscreen
     change++
     visible = true
     if (where) go = where
-    if (!painted) return
+    if (painted) present()
+  }
+
+  // Only a new request to come forward can cancel a pending Close. The first paint can arrive during that check.
+  function present() {
+    if (ending || win.isDestroyed()) return
     if (mac && !offscreen && app.isHidden()) app.show()
     const back = !win.isVisible() && !!save
     save ??= firstShow()
@@ -57,6 +62,7 @@ export function lifetime(win: BrowserWindow, data: string, link: Link, offscreen
     const hide = await icon.available()
     if (at !== change || ending || link.quitting.taken || win.isDestroyed()) return
     if (!hide) { app.quit(); return }
+    visible = false
     win.hide()
     firstClose()
   }
@@ -126,15 +132,14 @@ export function lifetime(win: BrowserWindow, data: string, link: Link, offscreen
   }
 
   win.on('close', event => {
-    if (ending) return
     event.preventDefault()
+    if (ending) return
     session.flushStorageData()
     void close()
   })
   app.on('before-quit', event => {
-    if (ending) return
     event.preventDefault()
-    void request()
+    if (!ending) void request()
   })
   if (mac) app.on('activate', (_, any) => {
     trace('Dock reopen.')
@@ -163,7 +168,7 @@ export function lifetime(win: BrowserWindow, data: string, link: Link, offscreen
     front,
     ready() {
       painted = true
-      if (visible) front()
+      if (visible) present()
       else trace('Quiet start.')
     },
     updates(what: unknown) {
