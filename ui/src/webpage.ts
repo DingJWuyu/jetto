@@ -54,7 +54,9 @@ export class Page {
     this.restoring = !this.alive && !!this.picture
     this.set({ opening: true, error: null, loading: true, ...(at.path !== undefined ? { file: at.path, url: this.file === at.path ? this.url : '' } : { file: null, url: at.url! }) })
     const scroll = this.scroll; this.scroll = undefined
-    void ask(this.task, { do: 'open', ...at, at: bounds, scroll }).then((r) => { this.set({ opening: false, alive: r !== undefined, ...(r === undefined ? { loading: false, restoring: false, error: 'other' } : {}) }) })
+    void ask(this.task, { do: 'open', ...at, at: bounds, scroll }).then((r) => {
+      if (this.opening) this.set({ opening: false, alive: r !== undefined, ...(r === undefined ? { loading: false, restoring: false, error: 'other' } : {}) })
+    })
   }
   /// Takes over a page that the agent opened before this tab was there. False: there is none.
   async adopt(): Promise<boolean> {
@@ -86,7 +88,12 @@ export class Page {
   hear(h: Heard) {
     switch (h.is) {
       case 'page':
-        if (!h.url || h.url === 'about:blank') return
+        if (!h.url) return
+        if (h.url === 'about:blank') {
+          // With no committed page, Load again must retry the typed address.
+          if (window.jetto && !h.loading && this.loading) this.set({ opening: false, alive: false, loading: false, restoring: false, picture: null })
+          return
+        }
         if (h.loading) this.find = 0
         else this.restoring = false
         this.set({ url: h.url, file: h.file, title: h.title, loading: h.loading, error: h.error, back: h.back, forward: h.forward })
@@ -104,7 +111,7 @@ export class Page {
         return
       case 'rests':
         this.read = undefined
-        this.set({ alive: false, loading: false, restoring: false, picture: null, lines: [] })
+        this.set({ opening: false, alive: false, loading: false, restoring: false, picture: null, lines: [] })
         return
       case 'crashed': this.set({ alive: false, loading: false, error: 'crashed', lines: [] }); return
       case 'over': this.set({ lines: this.lines.filter((l) => l.id !== h.id) }); return

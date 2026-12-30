@@ -36,7 +36,7 @@ export async function visit(t, path = '/cart') {
 }
 
 export async function loaded(t, page, path) {
-  await t.until(`document.querySelector('.web-a input')?.value === ${str(t.w.at.slice(7) + path)} && !document.querySelector('.web-a.busy')`, 'the address of ' + path)
+  await t.until(`document.querySelector('.web-a input')?.value === ${str(t.w.at.slice(7) + path)} && !document.querySelector('.web-a[aria-busy=true]')`, 'the address of ' + path)
   await page.until(`location.pathname === ${str(path)} && !!document.querySelector('h1')`, 'the page in the tab')
 }
 
@@ -150,7 +150,7 @@ export default [
     writeFileSync(join(top, 'site/worker.js'), 'fetch("data.json").then(r => r.json()).then(d => postMessage(d.name))')
     writeFileSync(join(top, 'site/data.json'), '{"name":"Mint"}')
     await go(t, 'site/a #2.html')
-    await t.until('document.querySelector(".web-a input").value === "site/a #2.html" && !document.querySelector(".web-a.busy")', 'the name of the file')
+    await t.until('document.querySelector(".web-a input").value === "site/a #2.html" && !document.querySelector(".web-a[aria-busy=true]")', 'the name of the file')
     await page.until('document.title === "Mint"', 'a worker reads its own data file')
     assert.equal(await page.run('location.href'), 'http://' + task.toLowerCase() + '.files.localhost/site/a%20%232.html')
     assert.deepEqual(await page.run('[getComputedStyle(document.querySelector("h1")).color, window.library]'), ['rgb(1, 2, 3)', 3])

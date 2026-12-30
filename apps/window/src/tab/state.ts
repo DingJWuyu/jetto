@@ -17,7 +17,7 @@ function reason(code: number) {
 }
 
 export function state(page: WebContents, task: string, project: PageFolder, send: Send) {
-  let zoom = 1, scheme = '', loading = false, left = false
+  let zoom = 1, scheme = '', loading = false, left = false, started = false
   let error: string | null = null, failed = '', scroll: [number, number] | undefined
   function now() {
     const url = failed || page.getURL(), address = URL.parse(url), history = page.navigationHistory
@@ -27,7 +27,8 @@ export function state(page: WebContents, task: string, project: PageFolder, send
     }
   }
   function show() {
-    if (!page.isDestroyed()) send(now())
+    // Only the blank document left by a cancelled visit matters to the address bar.
+    if (started && !page.isDestroyed()) send(now())
   }
   function colour(value: string) {
     scheme = value
@@ -36,6 +37,7 @@ export function state(page: WebContents, task: string, project: PageFolder, send
   }
   page.on('did-start-navigation', event => {
     if (!event.isMainFrame || event.isSameDocument) return
+    if (event.url !== 'about:blank') started = true
     loading = true
     failed = ''
     error = null
@@ -63,7 +65,9 @@ export function state(page: WebContents, task: string, project: PageFolder, send
     show()
   })
   page.on('did-stop-loading', () => {
+    if (page.isDestroyed()) return
     loading = false
+    if (page.getURL() === 'about:blank') scroll = undefined
     show()
   })
   page.on('did-finish-load', () => {

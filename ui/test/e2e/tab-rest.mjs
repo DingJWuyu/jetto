@@ -1,7 +1,7 @@
 // These are pictures of the interface. tab-place also checks the native view on the runner's desktop.
 import { assert } from './lib.mjs'
 import { drawn } from './things.mjs'
-import { loaded, openTab, shop, tab, visit, web } from './tab.mjs'
+import { go, loaded, openTab, shop, tab, visit, web } from './tab.mjs'
 
 const shade = [28, 107, 120]
 const bounds = t => t.w.outside().split('\n').filter(line => line.startsWith('Browser bounds '))
@@ -36,8 +36,58 @@ export async function reopen(t, task) {
 // A wide cart fits in one row. Widening the hidden page would discard its scroll position.
 const cart = shop + `<style>@media(min-width:1000px){body{height:auto;background:#7647a3}}</style>
   <script>window.firstSize = [innerWidth, innerHeight]</script>`
+
+let signIn = 0, redirect, stopped, empty
+function cancelled(url, req, res, body) {
+  if (url.pathname === '/cart' && ++signIn === 2) { redirect = res; return }
+  if (url.pathname === '/stop' && !stopped) { stopped = res; return }
+  if (url.pathname === '/empty' && !empty) { empty = true; res.writeHead(204).end(); return }
+  return web(url, req, res, body)
+}
+
+async function retry(t) {
+  const { task, project } = await tab(t)
+  const call = name => t.run(args => window.jetto.call('browser', args), { task, project, what: { do: name } })
+  async function again(path) {
+    await t.wait(async () => (await call('now'))?.loading === false, 'the request ended for ' + path)
+    await t.until(`!document.querySelector('.web-i, [aria-label="Stop loading"], .web-a[aria-busy=true]')`, 'the picture and Stop are gone for ' + path)
+    await t.click('.web-a input')
+    assert.equal(await t.run('document.activeElement.value'), t.w.at.slice(7) + path)
+    await t.click('.web-h .b', 'Load again')
+    const page = await t.w.page(x => x.url === t.w.at + path)
+    await loaded(t, page, path)
+    page.close()
+    await call('close')
+    await t.wait(async () => await t.w.pages() === 1, 'a fresh tab for the next request')
+  }
+
+  const cart = await visit(t)
+  cart.close()
+  await t.click('[data-tab=changes]')
+  await t.wait(async () => await call('now') === null, 'the cart rested')
+  await openTab(t)
+  await t.wait(() => redirect, 'the returning cart')
+  await t.until(saved, 'the picture during the pending request')
+  redirect.writeHead(302, { location: 'https://example.invalid/sign-in' }).end()
+  await t.click('.web-q .b', 'Close')
+  await again('/cart')
+  assert.doesNotMatch(t.w.outside(), /^url /m)
+
+  await go(t, t.w.at + '/stop')
+  await t.wait(() => stopped, 'the server received the first request')
+  await t.click('.web-a input')
+  assert.ok(await t.run('document.activeElement.matches(".web-a[aria-busy=true] input")'))
+  await t.click('.web-h .b', 'Stop loading')
+  await again('/stop')
+  await go(t, t.w.at + '/empty')
+  await t.wait(() => empty, 'the server sent no content')
+  await again('/empty')
+}
+
 let hold = false, waiting
 export default [
+  ['A first request can be retried after a redirect, Stop or HTTP 204', retry,
+    { env: { JETTO_BROWSER_REST: '1500' }, web: cancelled }],
   ['A menu covers a picture until the same page comes back', async t => {
     await tab(t)
     const page = await visit(t)
