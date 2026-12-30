@@ -1,5 +1,6 @@
 // All programs started by the window leave the desktop alone, including console programs on Windows.
 import { spawn, spawnSync, type SpawnOptions } from 'node:child_process'
+import { join } from 'node:path'
 
 const gtk = process.env.GTK_THEME
 
@@ -17,6 +18,22 @@ export function start(program: string, args: string[], options: SpawnOptions) {
   // A concurrently starting engine must inherit the user's theme, including when no override was set.
   if (process.env.GTK_THEME !== gtk) options = { ...options, env: { ...options.env ?? process.env, GTK_THEME: gtk } }
   return spawn(program, args, { ...options, windowsHide: true, shell: false })
+}
+
+export function answer(program: string, args: string[]) {
+  return new Promise<string>(done => {
+    const child = start(program, args, { stdio: ['ignore', 'pipe', 'ignore'], timeout: 3000 })
+    let said = ''
+    child.stdout!.on('data', bytes => { said += bytes })
+    child.on('error', () => done(''))
+    child.on('close', code => done(code === 0 ? said.trim() : ''))
+  })
+}
+
+export async function registry(key: string, name: string) {
+  const reg = join(process.env.SystemRoot!, 'System32', 'reg.exe')
+  const text = await answer(reg, ['query', 'HKCU\\' + key, '/v', name])
+  return /\sREG_(?:SZ|DWORD)\s+([^\r\n]+)/i.exec(text)?.[1] ?? ''
 }
 
 // Linux flock locks the open file description. File 3 in the child is our descriptor, so the lock

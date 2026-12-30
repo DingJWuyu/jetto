@@ -64,7 +64,12 @@ export default [
       try {
         change(previous ? 0 : 1)
         await wait(!previous)
-        assert.notDeepEqual(image(t, 'Ocean after switching taskbar colour'), ocean)
+        const other = image(t, 'Ocean after switching taskbar colour')
+        assert.notDeepEqual(other, ocean)
+        const before = t.w.outside().length
+        await t.w.again({ close: true })
+        await t.wait(() => t.w.outside().slice(before).includes('Window shown.'), 'a new window with the other taskbar')
+        assert.deepEqual(image(t, 'Ocean reopened on the other taskbar'), other)
       } finally { change(previous) }
       await wait(previous)
       assert.deepEqual(image(t, 'Ocean after restoring taskbar colour'), ocean)
