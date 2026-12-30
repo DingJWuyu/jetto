@@ -5,7 +5,7 @@
 import './test-downgrade.mjs'
 import { execFileSync, spawn, spawnSync } from 'node:child_process'
 import assert from 'node:assert/strict'
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmdirSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmdirSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { answers } from './speech.mjs'
@@ -165,7 +165,7 @@ try {
       writeFileSync(mine, 'mine')
       // An edited installed list must not control the uninstaller.
       writeFileSync(join(folder, 'files.txt'), 'locales\\mine.txt\r\n')
-      rmSync(join(folder, 'resources'), { recursive: true })
+      renameSync(join(folder, 'resources'), join(top, 'replaced-resources'))
       symlinkSync(project, join(folder, 'resources'), 'junction')
       start(join(folder, 'uninstall.exe'), ['/S'])
       await until(() => !existsSync(join(folder, 'jetto.exe')), 'the window is gone')
