@@ -49,6 +49,14 @@ function expose() {
       event.stopImmediatePropagation()
     }
   }, true)
+  // A middle click follows the same checks as a left click, including the question for a new site.
+  addEventListener('auxclick', event => {
+    if (event.button !== 1 || event.defaultPrevented || !(event.target instanceof Element)) return
+    const link = event.target.closest<HTMLAnchorElement>('a[href]')
+    if (!link) return
+    event.preventDefault()
+    if (['http:', 'https:', 'mailto:'].includes(link.protocol)) link.click()
+  })
   const bridge: Bridge = {
     can: { browser: false, scripts: false },
     async call<K extends keyof Calls>(name: K, ...args: Calls[K]['args'] extends void ? [] : [Calls[K]['args']]) {

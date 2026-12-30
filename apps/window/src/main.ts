@@ -11,6 +11,7 @@ import { origin } from './contract.ts'
 import { controls } from './controls.ts'
 import { dataFolder, noAccess, profile, StartupError } from './data.ts'
 import { dialogs } from './dialogs.ts'
+import { fileActions } from './file-actions.ts'
 import { icons, lightTaskbar } from './icons.ts'
 import { lifetime } from './lifetime.ts'
 import { Link } from './link.ts'
@@ -133,7 +134,6 @@ function show(data: string, link: Link, theme: ReturnType<typeof appearance>, lo
     permission === 'clipboard-sanitized-write' && main && page === win.webContents && page.mainFrame.origin === origin
   ses.setPermissionRequestHandler((page, permission, answer, details) => answer(copy(page, permission, details.isMainFrame)))
   ses.setPermissionCheckHandler((page, permission, _, details) => copy(page, permission, details.isMainFrame))
-  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
   win.webContents.on('will-attach-webview', event => event.preventDefault())
   const life = lifetime(win, data, link, !!position, visible, () => {
     const save = atStart.remember(win)
@@ -152,6 +152,7 @@ function show(data: string, link: Link, theme: ReturnType<typeof appearance>, lo
       return login.set(args.on)
     },
     ...dialogs(win, link.folders, !!position),
+    ...fileActions(win.webContents, link.folders, !!position),
     ...controls(win, remember, () => screen.getCursorScreenPoint(), atStart.size),
     clock_hours: () => clock(systemPreferences), app_icon: icons(win, data, pale, life.colour),
   })

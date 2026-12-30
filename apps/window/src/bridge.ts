@@ -23,7 +23,7 @@ export function tell<K extends keyof Events>(page: WebContents, name: K, value: 
 type Handlers = { [K in keyof Calls]?: (args: unknown) => Calls[K]['gives'] | Promise<Calls[K]['gives']> }
 const object = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object'
 
-type Desktop = Pick<Required<Handlers>, 'came_back' | 'clock_hours' | 'app_icon' | 'window' | 'title_bar' | 'startup' | 'set_startup'> & Pick<Handlers, 'updates'>
+type Desktop = Pick<Required<Handlers>, 'came_back' | 'clock_hours' | 'app_icon' | 'window' | 'title_bar' | 'startup' | 'set_startup'> & Handlers
 
 export function bridge(win: BrowserWindow, data: string, link: Link, desktop: Desktop) {
   const page = win.webContents
@@ -35,7 +35,6 @@ export function bridge(win: BrowserWindow, data: string, link: Link, desktop: De
     },
     data_folder: () => data,
     ...desktop,
-    editors: () => [],
     windows: what => {
       if (object(what) && what.do === 'list') return []
       throw unavailable

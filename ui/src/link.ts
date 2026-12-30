@@ -175,9 +175,10 @@ function electron(b: Bridge): Link {
     pickFiles: () => b.call('pick_files').catch(() => { unavailable(); return [] }),
     saveAs: name => b.call('save_as', { name }).catch(() => { unavailable(); return null }),
     savePicture: src => b.call('save_picture', { src }), saveText: (name, text) => b.call('save_text', { name, text }),
-    openUrl: (url, error) => b.call('open_url', { url }).then(() => true, () => { if (error !== 'inline') unavailable(); return false }),
+    openUrl: (url, error) => b.call('open_url', { url }).then(() => true, () => { if (error !== 'inline') say('Couldn’t open this link', { bad: true }); return false }),
     showFolder: at => b.call('show_in_folder', at),
     openEditor: at => b.call('open_in_editor', { ...at, with: keep.get<string | null>('editor', null) }),
+    editors: () => b.call('editors'),
     picture: (file, task) => address(file, task)?.replace('http://pic.localhost/', at.pictures) ?? null,
     window: {
       minimise: () => action({ do: 'minimise' }), maximise: () => action({ do: 'maximise' }), close: () => action({ do: 'close' }),
