@@ -202,6 +202,15 @@ test('0.2.0 with the first key: SIGN.cmd asks once, and every file gets one list
   assert.deepEqual(readdirSync(join(d, 'signed')).filter((f) => f.endsWith('.txt')).sort(), ['linux-x64-appimage.txt', 'linux-x64-deb.txt', 'linux-x64.txt', 'macos-arm64.txt', 'macos-x64.txt', 'windows-x64.txt'])
   assert.equal(readdirSync(join(d, 'signed')).length, 12); for (const f of readdirSync(join(d, 'signed')).filter((f) => f.endsWith('.txt'))) assert.ok(signedBy(d, old.half, f), f)
 })
+test('the very first release is made ready only when the owner says that it is', () => {
+  const root = checkout('first of all', '0.2.0', old.half), d = releaseFolder('first of all release', root), ready = (...more) => node(root, 'owner.mjs', ['ready', d, ...more])
+  unlinkSync(join(site, 'windows-x64.txt'))
+  try {
+    const r = ready(); assert.ok(!r.good); assert.match(r.said, /it answers 404.*add --first-release/); assert.ok(!existsSync(join(d, 'SIGN.cmd')))
+    assert.ok(!ready('--first').good); assert.ok(ready('--first-release').good); assert.ok(existsSync(join(d, 'SIGN.cmd')))
+  } finally { released(site, '0.1.2') }
+  const late = ready('--first-release'); assert.ok(!late.good); assert.match(late.said, /0\.1\.2 is out already/)
+})
 test('0.2.0 with the first key: what changed after it was made ready isn’t signed', () => {
   const root = checkout('one key later', '0.2.0', old.half), d = releaseFolder('one key later release', root), ready = () => node(root, 'owner.mjs', ['ready', d])
   assert.ok(ready().good)

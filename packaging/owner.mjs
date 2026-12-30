@@ -1,6 +1,7 @@
 // What the holder of the update key does with a double-click. The work itself is in release.mjs. Nothing is uploaded.
 //   node packaging/owner.mjs new-key          what NEW-KEY.cmd runs: makes a new key in a folder of choice
-//   node packaging/owner.mjs ready <folder>   puts SIGN.cmd in a release folder, which holds builds/, sign-in/ and news.txt
+//   node packaging/owner.mjs ready <folder>   puts SIGN.cmd in a release folder, which holds builds/, sign-in/ and news.txt.
+//                                             With --first-release after the folder when no version of Jetto is out yet
 //   node packaging/owner.mjs sign <folder>    what that SIGN.cmd runs: makes signed/ in the release folder
 // JETTO_PICK is what a test chose, instead of the windows, with | between them. The password goes from the keyboard to release.mjs and nowhere else.
 import { execFileSync, spawnSync } from 'node:child_process'
@@ -9,7 +10,7 @@ import { join, resolve } from 'node:path'
 import { check } from './check-release.mjs'
 
 const here = import.meta.dirname, release = join(here, 'release.mjs'), system = join(process.env.SystemRoot ?? 'C:\\Windows', 'System32')
-const [what, folder] = process.argv.slice(2), test = process.env.JETTO_PICK?.split('|')
+const [what, folder, extra] = process.argv.slice(2), firstRelease = extra === '--first-release', test = process.env.JETTO_PICK?.split('|')
 /// The last line: did it work or not.
 const end = (good, line) => { console.log(`\n${good ? '' : 'NOT '}${what === 'new-key' ? 'MADE' : 'SIGNED'}. ${line}`); process.exit(good ? 0 : 1) }
 function pick(kind, title) {
@@ -44,7 +45,7 @@ async function ready() {
   // Of an earlier try, when something else was in the folder.
   if (existsSync(file)) unlinkSync(file)
   for (const f of ['sign-in', 'news.txt']) if (!existsSync(join(dir, f))) end(false, `${dir} has no ${f}.`)
-  await right('sign-in', dir, 'This release isn’t ready to sign, so there is no SIGN.cmd.')
+  await right('sign-in', dir, 'This release isn’t ready to sign, so there is no SIGN.cmd.', { firstRelease })
   const [version, ...keys] = which(), quote = (s) => `"${s.replaceAll('%', '%%')}"`
   writeFileSync(file, ['@echo off', 'chcp 65001 >nul', `title SIGN Jetto ${version}`, `${quote(process.execPath)} ${quote(import.meta.filename)} sign "%~dp0."`, 'if errorlevel 2 echo NOT SIGNED. The program for signing did not start.', 'echo.', 'pause', ''].join('\r\n'))
   console.log(`${file} signs Jetto ${version} with the ${keys.join(' and the ')}.`)
@@ -71,5 +72,5 @@ async function sign() {
 }
 
 const all = { 'new-key': newKey, ready, sign }
-if (!Object.hasOwn(all, what) || (what !== 'new-key' && !folder)) { console.error('new-key, ready <folder> or sign <folder>. The first lines of packaging/owner.mjs say how.'); process.exit(1) }
+if (!Object.hasOwn(all, what) || (what !== 'new-key' && !folder) || (extra && (!firstRelease || what !== 'ready'))) { console.error('new-key, ready <folder> or sign <folder>. The first lines of packaging/owner.mjs say how.'); process.exit(1) }
 try { await all[what]() } catch (e) { end(false, e.message) }

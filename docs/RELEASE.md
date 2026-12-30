@@ -10,6 +10,7 @@ Jetto has no published release, update key or configured release address yet. `R
 2. `node packaging/release.mjs trust <public half>` puts the public half in `KEYS`.
 3. Set `RELEASES` to `https://github.com/<owner>/<repository>/releases/latest/download/`, `REPO` in `ui/src/repo.ts` to `<owner>/<repository>`, and `REPO` in `packaging/mac/install.sh` to the same.
 4. In the commands below, replace `OWNER/jetto` with it.
+5. For the very first release add `--first-release` after the folder in `owner.mjs ready` and in the steps `upload` and `draft` of `check-release.mjs`. The check asks GitHub which version is out, and before the first one GitHub answers 404. A mistyped address gives the same answer, so look at `RELEASES` once more before.
 
 The workflows **Self-update**, **Self-update of this version** and **Real window** start from versions that are already out (`before`, `TAGS`). They can only pass once there are such versions here.
 

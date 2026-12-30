@@ -106,7 +106,14 @@ wrong('nothing in news.txt', 'sign-in', ({ p }) => writeFileSync(p('news.txt'), 
 wrong('news with a line that is too long', 'sign-in', ({ p }) => writeFileSync(p('news.txt'), 'x'.repeat(201)), /news\.txt needs 1 to 12 lines/)
 wrong('this version is out already', 'sign-in', () => released(site, V), /Version 0\.2\.0 isn’t newer than 0\.2\.0/)
 wrong('a newer version is out', 'upload', () => released(site, '0.10.0'), /Version 0\.2\.0 isn’t newer than 0\.10\.0/)
-wrong('nobody can say which version is out', 'sign-in', () => unlinkSync(join(site, 'windows-x64.txt')), /isn’t known which version is out now: it answers 404/)
+wrong('nobody can say which version is out', 'sign-in', () => unlinkSync(join(site, 'windows-x64.txt')), /isn’t known which version is out now: it answers 404.*add --first-release/)
+test('the first release is right when nothing is out, and only then', async () => {
+  released(site, '0.1.2'); unlinkSync(join(site, 'windows-x64.txt'))
+  for (const stage of ['sign-in', 'upload', 'draft']) { assert.deepEqual(await check(stage, good, { firstRelease: true }), [], stage); const r = tool(root, 'check-release.mjs', stage, good, '--first-release'); assert.ok(r.good, r.said) }
+  for (const stage of ['signed', 'published']) assert.ok(!tool(root, 'check-release.mjs', stage, good, '--first-release').good, stage)
+  released(site, '0.1.2'); assert.deepEqual(await check('sign-in', good, { firstRelease: true }), ['Version 0.1.2 is out already, so this isn’t the first release. Leave out --first-release.'])
+  writeFileSync(join(site, 'windows-x64.txt'), 'x'); assert.match((await check('sign-in', good, { firstRelease: true })).join(), /isn’t known which version is out now/)
+})
 
 // ---------- after signing
 for (const platform of ['windows-x64', 'macos-arm64', 'macos-x64', 'linux-x64', 'linux-x64-appimage', 'linux-x64-deb']) for (const end of ['.txt', '.2.txt']) {

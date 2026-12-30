@@ -6,6 +6,7 @@
 //   node packaging/check-release.mjs published <folder>   and what everybody gets now. It downloads that itself, without signing in
 // `--no-old-mac-lists` after the folder, for the last three: macos-arm64.txt and macos-x64.txt are left out. See docs/RELEASE.md.
 // Not for a version that has the first key itself: its own Macs read those two.
+// `--first-release` after the folder, for sign-in, upload and draft: nothing is out yet, so nobody can say which version is.
 // Run it in a clean checkout of the commit that was built. The release folder holds:
 //   builds/     what the three runs on GitHub made, each in a folder with the name that GitHub gives it
 //   sign-in/, news.txt, signed/, upload/, draft/
@@ -23,7 +24,7 @@ const opened = (hex) => createPublicKey({ key: { kty: 'EC', crv: 'P-256', x: Buf
 const newer = (a, b) => { const [x, y] = [a, b].map((v) => v.split('.').map(Number)), i = x.findIndex((n, i) => n !== y[i]); return i >= 0 && x[i] > y[i] }
 async function get(url) {
   const answer = await fetch(url, { headers: { 'cache-control': 'no-cache' }, signal: AbortSignal.timeout(600_000) })
-  if (!answer.ok) throw Error(`it answers ${answer.status}`)
+  if (!answer.ok) throw Object.assign(Error(`it answers ${answer.status}`), { status: answer.status })
   return answer
 }
 
@@ -41,8 +42,8 @@ function macFile(archive, file) {
 }
 
 /// Every reason why it isn't right, in plain sentences: none is good. `signed`: another folder than signed/, for signing itself.
-/// `offline`: without the question which version is out now. `noOldMac`: the lists for a Mac that knows only the first key don't go to GitHub.
-export async function check(stage, folder, { signed = join(folder, 'signed'), offline = false, noOldMac = false } = {}) {
+/// `offline`: without the question which version is out now. `firstRelease`: the answer has to be that there is none. `noOldMac`: the lists for a Mac that knows only the first key don't go to GitHub.
+export async function check(stage, folder, { signed = join(folder, 'signed'), offline = false, noOldMac = false, firstRelease = false } = {}) {
   const wrong = new Set(), no = (line) => { wrong.add(line) }, until = STAGES.indexOf(stage)
   const text = (file) => readFileSync(join(root, file), 'utf8').replaceAll('\r', '')
   const source = text('apps/window/src/source.ts'), NEW = /^export const KEYS: readonly string\[\] = \['([0-9a-f]{128})'\]$/m.exec(source)?.[1], LIST = /^export const LIST = '([.\w]+)'$/m.exec(source)?.[1]
@@ -142,7 +143,14 @@ export async function check(stage, folder, { signed = join(folder, 'signed'), of
   if (!news.length || news.length > 12 || news.some((l) => l.length > 200)) no('news.txt needs 1 to 12 lines of at most 200 letters.')
   if (!offline && stage !== 'signed' && stage !== 'published') {
     // What an installed Jetto compares with.
-    try { const out = JSON.parse((await (await get(`${RELEASES}windows-x64.txt`)).text()).slice(129)).version; if (!newer(version, out)) no(`Version ${version} isn’t newer than ${out}, which is out now.`) } catch (e) { no(`It isn’t known which version is out now: ${e.message}.`) }
+    try {
+      const out = JSON.parse((await (await get(`${RELEASES}windows-x64.txt`)).text()).slice(129)).version
+      if (firstRelease) no(`Version ${out} is out already, so this isn’t the first release. Leave out --first-release.`)
+      else if (!newer(version, out)) no(`Version ${version} isn’t newer than ${out}, which is out now.`)
+    } catch (e) {
+      // A mistyped address gives the same answer, so only the owner can say that there is none yet.
+      if (e.status !== 404 || !firstRelease) no(`It isn’t known which version is out now: ${e.message}.${e.status === 404 ? ` If Jetto has no release yet and ${RELEASES} is right, add --first-release.` : ''}`)
+    }
   }
 
   // ---------- after signing
@@ -185,9 +193,9 @@ export async function check(stage, folder, { signed = join(folder, 'signed'), of
 }
 
 if (import.meta.main) {
-  const [stage, folder, extra, ...rest] = process.argv.slice(2), noOldMac = extra === '--no-old-mac-lists'
-  if (!STAGES.includes(stage) || !folder || rest.length || (extra && (!noOldMac || STAGES.indexOf(stage) < 2))) { console.error(`${STAGES.join(', ')}, and then the release folder. The first lines of packaging/check-release.mjs say more.`); process.exit(1) }
-  const wrong = await check(stage, resolve(folder), { noOldMac })
+  const [stage, folder, ...extra] = process.argv.slice(2), noOldMac = extra.includes('--no-old-mac-lists'), firstRelease = extra.includes('--first-release')
+  if (!STAGES.includes(stage) || !folder || extra.length !== noOldMac + firstRelease || (noOldMac && STAGES.indexOf(stage) < 2) || (firstRelease && ['signed', 'published'].includes(stage))) { console.error(`${STAGES.join(', ')}, and then the release folder. The first lines of packaging/check-release.mjs say more.`); process.exit(1) }
+  const wrong = await check(stage, resolve(folder), { noOldMac, firstRelease })
   console.log(wrong.length ? `NOT READY\n${wrong.map((l) => `- ${l}`).join('\n')}` : `READY: ${stage} is right${noOldMac ? ', without the lists for a Mac that knows only the first key' : ''}.`)
   process.exitCode = wrong.length ? 1 : 0
 }
