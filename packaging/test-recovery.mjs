@@ -121,14 +121,19 @@ export async function recovery({ top, setup, smaller, previous, contents, start,
 
   const mend = join(top, 'mend.exe')
   execFileSync('rustc', ['+stable', '--edition=2024', join(import.meta.dirname, 'test-mend.rs'), '-o', mend], { windowsHide: true })
-  const full = join(top, 'complete'), less = join(top, 'one less')
+  const full = join(top, 'complete'), less = join(top, 'one less'), six = join(top, 'six')
+  assert.equal(await install(previous, six), 0)
   assert.equal(await install(setup, full), 0)
   assert.equal(await install(smaller, less), 0)
-  const verify = (folder, reference, what) => {
+  const verify = (folder, reference, what, duringRecovery = false) => {
     const expected = contents(reference)
-    assert.deepEqual(contents(folder), expected, what)
+    if (!duringRecovery) assert.deepEqual(contents(folder), expected, what)
     for (const name of expected)
       assert(readFileSync(join(folder, name)).equals(readFileSync(join(reference, name))), what + ', ' + name)
+  }
+  const openTauri = (folder, what, committed = false) => {
+    execFileSync(mend, [folder], { windowsHide: true })
+    verify(folder, committed ? full : six, what + ', after mend', true)
   }
 
   let n = 0
@@ -140,12 +145,39 @@ export async function recovery({ top, setup, smaller, previous, contents, start,
         const folder = join(top, 'move ' + ++n), what = label + ', cut at ' + cut
         assert.equal(await install(initial, folder), 0, what)
         assert.equal(await install(setup, folder, cut), 88, what)
-        if (initial === previous) execFileSync(mend, [folder], { windowsHide: true })
+        if (initial === previous) openTauri(folder, what, cut === 'jetto.exe')
         assert.equal(await install(retry, folder), 0, what)
         verify(folder, retry === setup ? full : less, what)
       }
     })
   }
+
+  const phases = ['writing', 'record', 'backup:uninstall.exe', 'undo:jetto-engine.exe', 'undo:LICENSE',
+    'clean:old', 'clean:record', 'clean:marker']
+  for (const open of [false, true]) {
+    await step('cut during preparation, undo and cleanup' + (open ? ', then run Tauri recovery' : ''), async () => {
+      for (const phase of phases) {
+        const folder = join(top, 'phase ' + ++n)
+        assert.equal(await install(previous, folder), 0)
+        if (/^(undo|clean):/.test(phase)) assert.equal(await install(setup, folder, 'locales\\en-GB.pak'), 88)
+        assert.equal(await install(setup, folder, phase), 88, phase)
+        if (open) openTauri(folder, phase)
+        assert.equal(await install(smaller, folder), 0, phase)
+        verify(folder, less, phase)
+      }
+    })
+  }
+  await step('a retry finishes retiring files even when the next package brings one back', async () => {
+    const folder = join(top, 'retiring'), list = join(folder, 'jetto-files.txt')
+    assert.equal(await install(setup, folder), 0)
+    writeFileSync(join(folder, 'older'), 'old')
+    writeFileSync(list, readFileSync(list, 'utf8') + 'older\r\n')
+    assert.equal(await install(smaller, folder, 'retire:locales\\de.pak'), 88)
+    assert(!existsSync(join(folder, 'locales/de.pak')))
+    assert(existsSync(join(folder, 'older')))
+    assert.equal(await install(setup, folder), 0)
+    verify(folder, full, 'after retiring')
+  })
 
   await step('a locked file interrupts cleanup and the next setup finishes it', async () => {
     const folder = join(top, 'cleanup'), stage = join(folder, '.jetto-new'), held = join(top, 'held-cleanup')

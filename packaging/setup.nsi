@@ -359,7 +359,23 @@ UninstPage custom un.WaitPage
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE English
 
+!ifdef TRY
+  Var Cut
+!endif
+!macro Cut point
+  !ifdef TRY
+    ${If} $Failed = 0
+    ${AndIf} $Cut == "${point}"
+      SetErrorLevel 88
+      Quit
+    ${EndIf}
+  !endif
+!macroend
+
 Function .onInit
+  !ifdef TRY
+    ReadEnvStr $Cut "JETTO_TEST_CUT_AFTER"
+  !endif
   SetRegView 64
   ${GetParameters} $0
   ClearErrors
@@ -723,6 +739,15 @@ Function CheckDestination
   StrCpy $StageCheck "checking"
   !insertmacro CheckStage "${NEW}"
   !insertmacro CheckStage "${OLD}"
+  !ifdef ELECTRON
+    ; Just before writing the marker or just after deleting it, both here and in mend.rs.
+    ${If} $Retry = 1
+    ${AndIf} $0 = -1
+      System::Call 'shlwapi::PathIsDirectoryEmptyW(w "${NEW}") i .r0'
+      StrCmp $0 0 +2
+      StrCpy $Retry 0
+    ${EndIf}
+  !endif
   ${If} $Retry = 1
     ; Check ownership before inspecting any files under either directory.
       System::Call 'kernel32::GetFileAttributesW(w "${NEW}\installing") i .r0'
@@ -993,6 +1018,7 @@ FunctionEnd
     IfErrors bad
     FileWrite $Record "Jetto setup 1$\r$\n"
     !insertmacro Failure
+    !insertmacro Cut "writing"
     !insertmacro Each RecordName
     !insertmacro Visit "$INSTDIR\${INVENTORY}" RecordOld
     System::Call 'kernel32::FlushFileBuffers(p $Record) i .r0'
@@ -1001,6 +1027,7 @@ FunctionEnd
     StrCmp $Failed 1 bad
     StrCmp $Conflict 1 bad
     !insertmacro Move "${NEW}\.writing" "${RECORD}" 8
+    !insertmacro Cut "record"
     Return
     bad:
       StrCpy $Failed 1
@@ -1042,6 +1069,7 @@ Function Keep
         !insertmacro Move "${OLD}\copy" "${OLD}\$R0" 9
       ${EndIf}
     ${EndIf}
+    !insertmacro Cut "backup:$R0"
   ${EndIf}
 FunctionEnd
 Function Swap
@@ -1076,14 +1104,7 @@ Function Swap
         Delete "${NEW}\jetto.exe"
       ${EndIf}
     !endif
-    !ifdef TRY
-      ReadEnvStr $0 "JETTO_TEST_CUT_AFTER"
-      ${If} $Failed = 0
-      ${AndIf} $0 == "$R0"
-        SetErrorLevel 88
-        Quit
-      ${EndIf}
-    !endif
+    !insertmacro Cut "$R0"
   ${EndIf}
 FunctionEnd
 ; A present file with neither staging name has already been restored by setup or Tauri.
@@ -1107,14 +1128,17 @@ Function PutBack
     ${EndIf}
   ${EndIf}
   !ifdef ELECTRON
+    !insertmacro Cut "undo:$R0"
     done:
   !endif
 FunctionEnd
 
 !ifdef ELECTRON
   Function Retire
-    StrCmp $WasHere "!" 0 +2
+    StrCmp $WasHere "!" 0 done
     Call RemoveFile
+    !insertmacro Cut "retire:$R0"
+    done:
   FunctionEnd
 
   Function Recover
@@ -1204,8 +1228,10 @@ Function CleanStage
       IfErrors done
       Delete "${RECORD}"
       IfErrors done
+      !insertmacro Cut "clean:record"
     !endif
     Delete "${NEW}\installing"
+    !insertmacro Cut "clean:marker"
     RMDir "${NEW}"
   done:
 FunctionEnd
@@ -1217,6 +1243,7 @@ Function CleanAll
   Pop $1
   ${If} $0 = -1
   ${AndIf} $1 = 2
+    !insertmacro Cut "clean:old"
     StrCpy $Base "${NEW}"
     Call CleanStage
   ${EndIf}
@@ -1328,11 +1355,7 @@ Section
   !endif
   !ifdef TRY
     ; Simulate interruption after backups, before the first move.
-    ReadEnvStr $0 "JETTO_TEST_CUT_AFTER"
-    ${If} $0 == "before"
-      SetErrorLevel 88
-      Quit
-    ${EndIf}
+    !insertmacro Cut "before"
     System::Call 'kernel32::CopyFileW(w "${TRYDATA}\arriving-backed-up", w "$INSTDIR\LICENSE.txt", i 1) i .r0'
   !endif
   StrCpy $Staging 0
