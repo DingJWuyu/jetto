@@ -65,7 +65,8 @@ async function stop(child, dir, env) {
     child.kill()
     await done
   }
-  run(join(dir, 'jetto-engine.exe'), ['--stop'], env)
+  const data = env.JETTO_DATA ?? join(env.LOCALAPPDATA, 'Jetto')
+  if (existsSync(join(data, 'engine.address'))) run(join(dir, 'jetto-engine.exe'), ['--stop'], env)
 }
 
 export async function normalWindow(dir, until) {
@@ -85,7 +86,7 @@ export async function normalWindow(dir, until) {
     try {
       await until(() => {
         assert(!existsSync(ran), 'the program ran a Node script')
-        assert.equal(child.exitCode, null, 'the normal window ended before the engine started')
+        assert.equal(child.exitCode ?? child.signalCode, null, 'the normal window ended before the engine started')
         return existsSync(join(data, 'engine.address')) && existsSync(join(data, 'webview/chromium/Local Storage'))
       }, 'the installed window and its engine')
       assert(!existsSync(join(data, 'webview/chromium/DevToolsActivePort')))
