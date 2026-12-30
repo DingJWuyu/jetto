@@ -10,7 +10,7 @@ The [Window packages workflow](../../.github/workflows/window-packages.yml) buil
 | Ubuntu 24.04 host with restricted user namespaces | The ordinary Deb runs with the root-owned mode 4755 sandbox helper. The test checks for a renderer with `Seccomp: 2` and checks the process tree for `--no-sandbox`. A supplied Node script leaves no file with `ELECTRON_RUN_AS_NODE=1`. A connection to the requested debugging port is refused. |
 | Ubuntu 24.04 host, test build | The Deb, unpacked folder and mounted AppImage run the `open` flows, which look for the pretend agent's answer in the visible chat. The Deb and folder use the XDG entry from Settings. The AppImage test checks the path for sign-in, quits while a command waits, lets the command finish and checks that the mount goes away after the engine stops. |
 
-The containers use `APPIMAGE_EXTRACT_AND_RUN=1`. The workflow allows user namespaces on their disposable hosts and gives Docker the permissions Chromium needs to set up its own sandbox. The desktop job tests the Deb with Ubuntu's restriction in force before allowing user namespaces for portable copies. Leave your computer's settings alone.
+The containers use `APPIMAGE_EXTRACT_AND_RUN=1`. The workflow allows user namespaces on their disposable hosts and gives Docker the permissions Chromium needs to set up its own sandbox. The desktop job tests the Deb with Ubuntu's restriction in force before allowing user namespaces for portable copies. On the disposable runner, `/opt` starts with mode 777. The job restores the usual 755 so the sign-in entry points to a trusted directory. Leave your computer's settings alone.
 
 ## Get the ordinary downloads
 

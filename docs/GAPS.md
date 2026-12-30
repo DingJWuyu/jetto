@@ -675,6 +675,8 @@ The notification CLSID needs M8b and the dictionaries need M9. The next setup ha
 
 Portable copies on a system that blocks user namespaces need the permission question in M13b. These builds precede the spelling dictionaries in M9. Check all four sizes and the AppImage start again once those files are present. Signed updates belong to M14 and M15.
 
+On CachyOS, sending SIGTERM after Chromium created local storage but before the first window appeared left Jetto running 15 seconds later. The sandbox test now checks that the installed window is visible before it inspects the renderer and asks the window to end. Handling a signal that early in startup remains open.
+
 ### The unpacked Electron window, 30 December 2026
 
 The Window workflow uses a fresh folder and the pretend agent on Windows, macOS and Linux. The test archive alone opens a DevTools port. The tests check the startup error and exit status through `JETTO_POS`. On Xvfb the ordinary Linux program kept its debugging port closed and showed native dialogs for a read-only folder, a blocked profile, a link with a non-UTF-8 name and an engine that refused the data. The file system on the Mac runner refused to create a link with a non-UTF-8 name, so only Linux ran that test. The native dialogs on Windows and macOS, Windows account permissions beyond a blocked or read-only lock file, and recovery after a failed update remain untested.

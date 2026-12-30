@@ -181,7 +181,7 @@ The Mac bundle builder and checker accept `--reviewed` to collect locked runtime
 
 In the archive, both the menu and sign-in command run `Jetto/jetto`. That script starts `Jetto/app/jetto` in the same process. Sign-in checks the permissions of both files. In the AppImage, `AppRun` stays up while its own engine runs. The test quits during a turn, finishes the turn without a window and checks that the mount disappears after the engine stops.
 
-The AppImage uses 256 KiB blocks. With 1 MiB blocks, it took a median 1,340 ms to type and copy back the first letter on a private X11 display on CachyOS (five starts after one warm-up, with fresh data and the pretend agent).
+Using 256 KiB blocks in the AppImage brought the median time to type and copy back the first letter from 1,340 ms with 1 MiB blocks to 895 ms. Each run on a private X11 display on CachyOS used fresh data and the pretend agent. The five starts after one warm-up took 895, 881, 866, 942 and 913 ms. The smaller blocks added 5.64 MB to the download.
 
 The Tauri packager reads the exact dependency versions and licences from the reviewed build graph. When the dlopen2, dlopen2_derive or libappindicator-sys archive lacks its workspace licence files, the packager checks the package name, version and licence before including the matching files from packaging/attribution. A missing file, changed text or unknown version stops packaging. Run `python3 -B -E -s -S packaging/linux/test_package.py` to exercise the notice output with temporary inputs.
 
