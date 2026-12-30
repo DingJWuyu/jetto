@@ -2,11 +2,32 @@
 import ctypes as c
 from ctypes import wintypes as w
 import json
+import os
 import sys
 import time
 
 user = c.windll.user32
 user.SetProcessDpiAwarenessContext(c.c_void_p(-4))
+
+
+def taskbar(choice=None):
+    import winreg
+    if os.environ.get('RUNNER_ENVIRONMENT') != 'github-hosted' or os.environ.get('RUNNER_OS') != 'Windows':
+        raise RuntimeError('Changing the taskbar needs a disposable Windows desktop')
+    key = r'Software\Microsoft\Windows\CurrentVersion\Themes\Personalize'
+    name = 'SystemUsesLightTheme'
+    with winreg.OpenKey(winreg.HKEY_CURRENT_USER, key, 0, winreg.KEY_READ | winreg.KEY_SET_VALUE) as handle:
+        if choice is None:
+            try:
+                return winreg.QueryValueEx(handle, name)[0]
+            except FileNotFoundError:
+                return None
+        if choice == 'null':
+            winreg.DeleteValue(handle, name)
+        else:
+            winreg.SetValueEx(handle, name, 0, winreg.REG_DWORD, int(choice))
+    # WM_SETTINGCHANGE goes to the hidden system observers too.
+    user.SendMessageTimeoutW(w.HWND(0xffff), 0x1a, 0, c.c_wchar_p('ImmersiveColorSet'), 2, 1500, None)
 
 
 def area(hwnd):
@@ -88,6 +109,8 @@ if __name__ == '__main__':
         print(user.SendMessageW(hwnd, 0x84, 0, (y << 16) | (x & 65535)))
     elif command == 'icons':
         print(json.dumps(icons(hwnd, *args)))
+    elif command == 'taskbar':
+        print(json.dumps(taskbar(*args)))
     elif command == 'area':
         print(json.dumps(area(hwnd)))
     elif command in ('placement', 'border'):

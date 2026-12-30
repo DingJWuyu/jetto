@@ -50,6 +50,25 @@ export default [
     await t.shot('App icon settings')
     const ocean = image(t, 'Ocean')
     assert.ok(ocean.length && !violet.equals(ocean), 'the native image changed')
+    if (windows) {
+      const previous = win32(t, 'taskbar')
+      let at
+      const change = value => {
+        at = t.w.outside().length
+        win32(t, 'taskbar', value)
+      }
+      const wait = value => {
+        const message = 'Icon for ' + (value ? 'light' : 'dark') + ' taskbar.'
+        return t.wait(() => t.w.outside().slice(at).includes(message), message)
+      }
+      try {
+        change(previous ? 0 : 1)
+        await wait(!previous)
+        assert.notDeepEqual(image(t, 'Ocean after switching taskbar colour'), ocean)
+      } finally { change(previous) }
+      await wait(previous)
+      assert.deepEqual(image(t, 'Ocean after restoring taskbar colour'), ocean)
+    }
     for (const size of [0, bytes / 2, bytes + 1]) {
       assert.equal(await t.run(size => window.jetto.call('app_icon', new Uint8Array(size)).then(() => false, () => true), size), true)
     }
