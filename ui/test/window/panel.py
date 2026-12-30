@@ -1,4 +1,5 @@
 # A panel for one private session bus. Inspect the icon and choose a command as a real host would.
+import base64
 import json
 import sys
 
@@ -37,6 +38,13 @@ def watch():
                 'RegisteredStatusNotifierItems': GLib.Variant('as', items),
                 'ProtocolVersion': GLib.Variant('i', 0)}[key]
 
+    def count(conn, sender, path, iface, signal, args):
+        who, what = args.unpack()
+        if who == 'application://dev.jetto.desktop' and what['count-visible'] == (what['count'] > 0):
+            print('count', what['count'], flush=True)
+
+    bus.signal_subscribe(None, 'com.canonical.Unity.LauncherEntry', 'Update', '/dev/jetto/desktop',
+                         None, Gio.DBusSignalFlags.NONE, count)
     bus.register_object('/StatusNotifierWatcher', info.interfaces[0], register, get)
     dbus = 'org.freedesktop.DBus'
     assert call(dbus, '/org/freedesktop/DBus', dbus, 'RequestName', '(su)', watcher, 4) == (1,)
@@ -50,6 +58,11 @@ def inspect(name, path, action):
     assert icon or props.get('IconName'), 'No image in the registered icon'
     _, (_, _, rows) = call(name, props['Menu'], menu, 'GetLayout', '(iias)', 0, -1, [])
     labels = [row.get('label', '') for _, row, _ in rows]
+    if action == '--details':
+        pixels = [[w, h, base64.b64encode(bytes(p)).decode()] for w, h, p in props.get('IconPixmap', [])]
+        tip = props.get('ToolTip', ['', [], '', ''])
+        print(json.dumps(dict(labels=labels, images=pixels, tip=tip[2:], title=props.get('Title', ''))))
+        return
     print(json.dumps(labels))
     if action:
         index = labels.index(action)

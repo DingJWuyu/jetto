@@ -14,6 +14,20 @@ export function replyId(text: string) {
 export type Pipe = { socket: Socket; incoming: AsyncGenerator<string> }
 export const slow = "Jetto's engine doesn't answer."
 
+// A private pipe has no page reading its snapshot and replies. Only this request can finish the wait.
+export async function ask(pipe: Pipe, id: number, cmd: 'engine.calm' | 'engine.stopForUpdate') {
+  const call: Request = { id, cmd, args: {} }
+  pipe.socket.write(frame(JSON.stringify(call)))
+  for (;;) {
+    const line = await pipe.incoming.next()
+    if (line.done) return
+    if (replyId(line.value) !== id) continue
+    const reply: Push = JSON.parse(line.value)
+    if (reply.t === 'reply') return reply.result
+    return
+  }
+}
+
 // An unanswered or refused hello is different from a missing engine. Neither is a reason to start a second one.
 export async function open(data: string, timeout = 5000): Promise<Pipe | string | null> {
   let socket: Socket | undefined, clock: NodeJS.Timeout | undefined, stalled = false

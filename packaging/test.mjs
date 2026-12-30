@@ -2,7 +2,6 @@
 // It runs in a temporary folder with stand-ins for the programs, and never touches the registry, the start menu or your chats.
 // --electron          runs the same tests on a payload with resources and locales
 // --open <setup-try.exe>  runs the open flows against the installed Electron test build on GitHub
-// --startup           with --real and --electron, check the real sign-in entry once M4b is present
 // --real <setup.exe>  installs the real one for this account, and removes it and its data again. Only on GitHub's computers.
 import './test-downgrade.mjs'
 import { execFileSync, spawn, spawnSync } from 'node:child_process'
@@ -654,11 +653,10 @@ async function realTest(setup) {
     const t = Date.now(), p = start(setup, ['/S'])
     assert.equal(await engine.end, 0); assert.equal(await p.end, 0); assert(Date.now() - t < 20000, 'it should not wait for the idle time')
   })
-  const startup = electron && process.argv.includes('--startup')
-  if (startup) await step('Windows starts the installed copy at sign-in', () => signIn(dir, until))
+  if (electron) await step('Windows starts the installed copy at sign-in', () => signIn(dir, until))
   await step('uninstall keeps the data', async () => {
     start(join(dir, 'uninstall.exe'), ['/S']); await until(() => !existsSync(dir) && !listed() && !existsSync(link), 'it is gone'); assert(existsSync(data))
-    if (startup) assert.equal(signInEntry(), null, 'uninstall removed the entry for sign-in')
+    if (electron) assert.equal(signInEntry(), null, 'uninstall removed the entry for sign-in')
   })
   await step('uninstall with the data', async () => {
     assert.equal(await start(setup, ['/S']).end, 0); start(join(dir, 'uninstall.exe'), ['/S', '/DELETECHATS'])

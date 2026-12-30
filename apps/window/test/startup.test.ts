@@ -1,0 +1,108 @@
+import assert from 'node:assert/strict'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { test, type TestContext } from 'node:test'
+import { launchAgent, stays } from '../src/mac-startup.ts'
+import { answer } from '../src/process.ts'
+import { choice, startup } from '../src/startup.ts'
+import { registered, refused } from '../src/windows-startup.ts'
+
+function folder(t: TestContext) {
+  const dir = mkdtempSync(join(tmpdir(), 'jetto-sign-in-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  return dir
+}
+
+test('either test override uses startup.txt, off until chosen, following a move and leaving nothing behind', async t => {
+  const dir = folder(t), apps = join(dir, 'my apps'), file = join(dir, 'startup.txt')
+  mkdirSync(apps)
+  for (const env of [{ JETTO_DATA: dir }, { JETTO_POS: '-6000,60' }, { JETTO_POS: '' }, { JETTO_DATA: '' }]) {
+    const first = join(apps, 'jetto.exe'), next = join(dir, 'other.exe')
+    const here = startup(dir, env, first), there = startup(dir, env, next)
+    writeFileSync(first, '')
+    here.follow()
+    assert.equal(await here.on(), false)
+    await here.set(true)
+    assert.equal(await here.on(), true)
+    assert.equal(readFileSync(file, 'utf8'), `"${first}" --tray`)
+    there.follow()
+    assert.equal(readFileSync(file, 'utf8'), `"${first}" --tray`)
+    rmSync(first)
+    there.follow()
+    assert.equal(readFileSync(file, 'utf8'), `"${next}" --tray`)
+    await there.set(false)
+    await there.set(false)
+    assert.equal(await there.on(), false)
+    assert.deepEqual(readdirSync(dir), ['my apps'])
+  }
+})
+
+test('Windows recognises our quoted command, other entries and a refusal in Task Manager', () => {
+  const exe = 'C:\\Program Files\\Jetto\\jetto.exe'
+  const run = (line: string) => registered('HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Run\r\n    Jetto    REG_SZ    ' + line + '\r\n')
+  assert.equal(run(`"${exe}" --tray`), exe)
+  assert.equal(registered(''), undefined)
+  for (const line of [exe, `"${exe}" --other`, '"C:\\Other.exe" --tray', '"jetto.exe" --tray']) assert.equal(run(line), null)
+  assert.equal(registered('    Jetto    REG_EXPAND_SZ    %PROGRAMFILES%'), null)
+  assert.equal(refused(''), false)
+  for (const [n, off] of [['02', false], ['03', true], ['0b', true], ['0C', false]] as const) {
+    assert.equal(refused('    Jetto    REG_BINARY    ' + n + '0000000000000000000000'), off)
+  }
+})
+
+const mac = '/Applications/Jetto & <co>.app/Contents/MacOS/jetto'
+const plist = (home: string) => join(home, 'Library/LaunchAgents/dev.jetto.desktop.plist')
+
+test('a Mac writes a launch agent only after a yes, and takes it away after a no', async t => {
+  const home = folder(t), file = plist(home), entry = launchAgent(home), login = choice(entry, mac)
+  assert.equal(login.on(), false)
+  login.set(false)
+  assert.ok(!existsSync(join(home, 'Library')))
+  login.set(true)
+  assert.ok(login.on())
+  assert.equal(entry.read(), `"${mac}" --tray`)
+  const text = readFileSync(file, 'utf8')
+  assert.ok(text.includes('<string>/Applications/Jetto &amp; &lt;co&gt;.app/Contents/MacOS/jetto</string>'))
+  assert.ok(text.includes('<key>AbandonProcessGroup</key>\n\t<true/>'))
+  if (process.platform === 'darwin') {
+    assert.match(await answer('/usr/bin/plutil', ['-lint', file]), /: OK$/)
+    assert.equal(await answer('/usr/bin/plutil', ['-extract', 'ProgramArguments.0', 'raw', '-o', '-', file]), mac)
+  }
+  login.set(false)
+  assert.ok(!existsSync(file) && !login.on())
+})
+
+test('a Mac follows a program that moved, leaving one that is still there alone', { skip: process.platform === 'win32' }, t => {
+  const home = folder(t), first = join(home, 'first'), entry = launchAgent(home)
+  writeFileSync(first, '')
+  choice(entry, first).set(true)
+  const other = choice(entry, mac)
+  other.follow()
+  assert.equal(entry.read(), `"${first}" --tray`)
+  rmSync(first)
+  other.follow()
+  assert.equal(entry.read(), `"${mac}" --tray`)
+})
+
+test('a launch agent with different contents stays untouched', t => {
+  const home = folder(t), file = plist(home), login = choice(launchAgent(home), mac)
+  mkdirSync(join(home, 'Library/LaunchAgents'), { recursive: true })
+  writeFileSync(file, 'mine')
+  assert.equal(login.on(), false)
+  assert.throws(() => login.set(true))
+  login.set(false)
+  login.uninstall()
+  assert.equal(readFileSync(file, 'utf8'), 'mine')
+})
+
+test('a temporary Mac copy cannot start at sign-in and launchd gets one absolute program', t => {
+  assert.ok(stays(mac))
+  assert.ok(!stays('/Volumes/Jetto/Jetto.app/Contents/MacOS/jetto'))
+  assert.ok(!stays('/private/var/folders/x/T/AppTranslocation/1/d/Jetto.app/Contents/MacOS/jetto'))
+  const entry = launchAgent(folder(t))
+  for (const bad of ['jetto" --tray', '"rel/jetto" --tray', '"/a\nb" --tray', '"/a"']) assert.throws(() => entry.keep(bad))
+  const unsupported = choice(undefined, mac)
+  assert.equal(unsupported.on(), null)
+  assert.throws(() => unsupported.set(true))
+})

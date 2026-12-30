@@ -9,6 +9,7 @@ import { outside } from './outside.ts'
 import { type Question, quit } from './quitting.ts'
 import { commands, drive, trace } from './test.ts'
 import { tray } from './tray.ts'
+import { waiting } from './waiting.ts'
 
 const mac = process.platform === 'darwin', linux = process.platform === 'linux'
 
@@ -17,7 +18,8 @@ export function lifetime(win: BrowserWindow, data: string, link: Link, offscreen
   const session = win.webContents.session
   const drafts = new Drafts(() => win.isDestroyed() ? [] : [win.webContents])
   const { note, firstClose } = outside(data, offscreen)
-  const icon = tray(front, () => app.quit(), offscreen)
+  const icon = tray(win, front, () => app.quit(), offscreen)
+  link.observe = waiting(tasks => offscreen ? note('waiting ' + tasks.length) : icon.waiting(tasks))
   let painted = false, ending = false, change = 0
   let save: (() => void) | undefined, go: Events['jetto-go'] | undefined
   let answer: ((yes: boolean) => void) | undefined, deadline: NodeJS.Timeout | undefined
@@ -46,13 +48,16 @@ export function lifetime(win: BrowserWindow, data: string, link: Link, offscreen
     if (drive && back && win.isVisible()) trace('Window back.')
   }
 
-  // The panel may start later than Jetto at sign-in. After half a minute the user must be able to find the window.
+  // Neither a late panel nor an X11 tray can reach an icon created before it was ready.
+  // Only a quiet start needs the window brought forward when neither appears.
   async function begin() {
-    for (let attempt = 0; ; attempt++) {
-      if (await icon.available() || visible || ending) return
-      if (!linux || attempt === 15) { front(); return }
+    for (let attempt = 0; !ending; attempt++) {
+      if (await icon.available()) return
+      if (!linux || attempt === 15) {
+        if (!visible) front()
+        return
+      }
       await wait(2000)
-      if (visible || ending) return
     }
   }
 
@@ -146,8 +151,20 @@ export function lifetime(win: BrowserWindow, data: string, link: Link, offscreen
     if (!any || !win.isVisible() || win.isMinimized()) front()
   })
   if (process.platform === 'win32') {
-    win.on('query-session-end', () => { session.flushStorageData(); void drafts.check() })
-    win.on('session-end', () => end(true))
+    win.on('query-session-end', () => {
+      session.flushStorageData()
+      void drafts.ask().then(() => session.flushStorageData())
+    })
+    win.on('session-end', () => {
+      // Electron can terminate the process as soon as this handler returns. The renderer and
+      // Chromium's storage service run independently, but a promise on this thread cannot finish.
+      const pause = new Int32Array(new SharedArrayBuffer(4))
+      void drafts.ask()
+      Atomics.wait(pause, 0, 0, 500)
+      session.flushStorageData()
+      Atomics.wait(pause, 0, 0, 250)
+      end()
+    })
   } else {
     for (const signal of ['SIGTERM', 'SIGINT', 'SIGHUP'] as const) process.on(signal, () => end(true))
     powerMonitor.on('shutdown', shutdown)
@@ -155,6 +172,11 @@ export function lifetime(win: BrowserWindow, data: string, link: Link, offscreen
   Menu.setApplicationMenu(mac ? Menu.buildFromTemplate(macMenu(front, () => app.quit())) : null)
   if (drive) {
     win.on('hide', () => trace('Window hidden.'))
+    if (mac) {
+      win.on('show', () => trace('Window visible.'))
+      win.on('focus', () => trace('Window focused.'))
+      win.on('blur', () => trace('Window lost focus.'))
+    }
     commands(command => {
       if (command === 'quit') app.quit()
       if (command === 'end') end()
@@ -166,6 +188,7 @@ export function lifetime(win: BrowserWindow, data: string, link: Link, offscreen
   void begin()
   return {
     front,
+    colour: offscreen || mac ? undefined : icon.colour,
     ready() {
       painted = true
       if (visible) present()

@@ -112,7 +112,7 @@ def tray(pid, action):
 
 def menu(keys):
     for key in keys:
-        code = {'Home': 0x24, 'Down': 0x28, 'Enter': 0x0d, 'Escape': 0x1b}[key]
+        code = {'Home': 0x24, 'End': 0x23, 'Up': 0x26, 'Down': 0x28, 'Enter': 0x0d, 'Escape': 0x1b}[key]
         user.keybd_event(code, 0, 0, 0)
         user.keybd_event(code, 0, 2, 0)
         time.sleep(.06)

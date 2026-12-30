@@ -12,6 +12,9 @@ function image(t, name) {
   if (windows) {
     const sizes = win32(t, 'icons', join(t.data, 'webview/chromium/Jetto.ico'), file)
     assert.ok(sizes[0] > 0 && sizes[1] > sizes[0])
+    // WM_SETTINGCHANGE must switch the tray and taskbar to the same set of colours.
+    paths.push(file + '-tray.png')
+    copyFileSync(join(t.top, 'tray.png'), paths[2])
     fact('Windows took both icon sizes, ' + sizes.join(' and ') + ' pixels.')
   }
   if (mac) copyFileSync(join(t.top, 'dock.png'), paths[0])

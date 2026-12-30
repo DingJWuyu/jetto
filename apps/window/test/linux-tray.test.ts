@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict'
+import { once } from 'node:events'
 import { hostname } from 'node:os'
 import { test } from 'node:test'
-import { cookie, oldTray, panel } from '../src/linux-tray.ts'
+import { cookie, launcher, oldTray, panel } from '../src/linux-tray.ts'
+import { start } from '../src/process.ts'
 
 test('a watcher needs a real host. Either system command can ask', async () => {
   for (const host of [false, true]) {
@@ -29,4 +31,38 @@ test('the X11 connection uses only a matching local display', async () => {
   assert.equal(cookie(records, '4'), undefined)
   assert.equal(cookie(records.subarray(0, -1), '2'), undefined)
   for (const display of ['', 'remote:1', ':1/../../file', 'localhost:10.0']) assert.equal(await oldTray(display), false)
+})
+
+test('the dock hears how many wait and when to clear the number', { skip: process.platform !== 'linux' }, async t => {
+  const options = { stdio: 'pipe' as const, timeout: 8000 }
+  const bus = start('dbus-daemon', ['--session', '--nofork', '--print-address'], options)
+  t.after(() => { bus.kill() })
+  const old = process.env.DBUS_SESSION_BUS_ADDRESS
+  t.after(() => {
+    if (old === undefined) delete process.env.DBUS_SESSION_BUS_ADDRESS
+    else process.env.DBUS_SESSION_BUS_ADDRESS = old
+  })
+  const [address] = await once(bus.stdout!, 'data')
+  process.env.DBUS_SESSION_BUS_ADDRESS = address.toString().trim()
+  const dock = start('dbus-monitor', ['--session', "type='signal',interface='com.canonical.Unity.LauncherEntry'"], options)
+  t.after(() => { dock.kill() })
+  let heard = '', sent = false
+  for await (const part of dock.stdout!) {
+    heard += part
+    if (!sent && heard.includes('NameAcquired')) {
+      sent = true
+      const count = launcher()
+      await Promise.all([count(3), count(0)])
+    }
+    if (heard.includes('boolean false')) break
+  }
+  const updates = heard.split('path=/dev/jetto/desktop; interface=com.canonical.Unity.LauncherEntry; member=Update').slice(1)
+  assert.equal(updates.length, 2, heard)
+  for (const [i, line] of updates.entries()) {
+    assert.match(line, /string "application:\/\/dev\.jetto\.desktop"/)
+    assert.match(line, /string "count"\s+variant\s+int64 /)
+    assert.match(line, /string "count-visible"\s+variant\s+boolean /)
+    assert.ok(line.includes(i ? 'int64 0' : 'int64 3'))
+    assert.ok(line.includes(i ? 'boolean false' : 'boolean true'))
+  }
 })

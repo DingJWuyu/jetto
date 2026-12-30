@@ -286,3 +286,29 @@ test('a timed out quit cannot stop the next engine. Reconnecting waits for Cance
     assert.equal(received.length, 3, 'the page heard neither private reply')
   } finally { link.close() }
 })
+
+test('Quit waits for the address of a live engine but never resends a stop on a broken pipe', { timeout: 5000 }, async t => {
+  const calls: string[] = []
+  const { data, address } = await listen(t, async socket => {
+    for await (const json of messages(socket)) {
+      const { cmd } = JSON.parse(json)
+      calls.push(cmd)
+      if (cmd === 'hello') socket.write(Buffer.concat([frame(greet), frame(snapshot)]))
+      else socket.end()
+    }
+  })
+  rmSync(join(data, 'engine.address'))
+  const release = await hold(data)
+  const link = new Link(data, '0.2.0', assert.fail, assert.fail, () => assert.fail('Quit started an engine'))
+  const cancel = link.quitting.claim()!
+  try {
+    try {
+      const waiting = link.stopEngine(1500)
+      address('first')
+      assert.equal(await waiting, undefined)
+      assert.deepEqual(calls, ['hello', 'engine.stopForUpdate'])
+    } finally { await release() }
+    assert.equal(await link.stopEngine(), undefined)
+    assert.equal(calls.length, 2, 'without an engine the stale address is left alone')
+  } finally { link.close(); cancel() }
+})

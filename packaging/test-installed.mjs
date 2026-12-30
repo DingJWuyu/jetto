@@ -110,12 +110,12 @@ export function signInEntry() {
   return result.status === 0 ? result.stdout.trim().split(/REG_SZ\s+/).at(-1) : null
 }
 
-// M4b follows a moved copy. Seed an entry that points nowhere and let the installed window correct it.
+// The window follows a moved copy. Seed an entry that points nowhere and let the installed window correct it.
 export async function signIn(dir, until) {
   const program = join(dir, 'jetto.exe')
   assert.equal(signInEntry(), null)
   assert(!process.env.JETTO_DATA && !process.env.JETTO_POS)
-  run('reg.exe', ['add', key, '/v', 'Jetto', '/t', 'REG_SZ', '/d', '"' + join(dir, 'moved.exe') + '" --tray', '/f'])
+  run('reg.exe', ['add', key, '/v', 'Jetto', '/t', 'REG_SZ', '/d', '"' + join(dir, 'moved', 'jetto.exe') + '" --tray', '/f'])
   const child = spawn(program, ['--fake', '--tray'], { stdio: 'ignore', windowsHide: true })
   try {
     await until(() => signInEntry() === '"' + program + '" --tray' && existsSync(join(process.env.LOCALAPPDATA, 'Jetto/engine.address')), 'the installed copy in the Run key')

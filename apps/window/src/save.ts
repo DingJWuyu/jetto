@@ -9,12 +9,14 @@ export function read(file: string, bytes?: number) {
 }
 
 // These are preferences. If the disk is full, keep the last complete file.
-export function replace(file: string, content: string | Uint8Array) {
+export function replace(file: string, content: string | Uint8Array, flush = false) {
   const next = file + '.' + randomUUID()
   try {
-    writeFileSync(next, content, { mode: 0o600, flag: 'wx' })
+    writeFileSync(next, content, { mode: 0o600, flag: 'wx', flush })
     renameSync(next, file)
+    return true
   } catch {
     try { rmSync(next, { force: true }) } catch { /* The folder is not writable. */ }
+    return false
   }
 }
