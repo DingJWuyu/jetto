@@ -669,6 +669,12 @@ The Windows Server 2025 runner has development tools. A clean Windows 10 install
 
 The notification CLSID needs M8b and the dictionaries need M9. The next setup handles an interruption. Starting that setup automatically and updating from a released copy belong to M15.
 
+### Finding a new version in Electron, 30 December 2026
+
+The test release is local and uses a temporary key. The ordinary build has no address or key. Tests use installation marks in a temporary folder. A read-only bundle and archive exercise manual updates. Windows setup has no manual mode, so the Windows test supplies that kind of copy. The Windows and Linux tests check which proxy Chromium chooses for HTTPS. A Mac proxy, proxy authentication, a real HTTPS download, GitHub redirects and a real release remain untested. The memory reading covers the Linux main process.
+
+M14a ends with the offer. Asking the other windows, waiting and cancelling belong to M14b. Starting the helper, checking the installer again immediately before that start and having root check its own Debian package belong to M15. On Windows a same-user process can still write the file between verification and start. The release workflows still build Tauri. The Electron release builds must provide `programs/app.asar` and its checksum on Windows and Linux.
+
 ### The unpacked Electron window, 30 December 2026
 
 The Window workflow uses a fresh folder and the pretend agent on Windows, macOS and Linux. The test archive alone opens a DevTools port. The tests check the startup error and exit status through `JETTO_POS`. On Xvfb the ordinary Linux program kept its debugging port closed and showed native dialogs for a read-only folder, a blocked profile, a link with a non-UTF-8 name and an engine that refused the data. The file system on the Mac runner refused to create a link with a non-UTF-8 name, so only Linux ran that test. The native dialogs on Windows and macOS, Windows account permissions beyond a blocked or read-only lock file, and recovery after a failed update remain untested.

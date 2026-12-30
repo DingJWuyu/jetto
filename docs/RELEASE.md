@@ -4,7 +4,7 @@
 
 ## Before the first release
 
-Jetto has no release, no update key and no public repository yet. `RELEASES` and `KEYS` in `apps/window/src/source.ts` and `REPO` in `ui/src/repo.ts` are empty. So no copy looks for a new version, and the app shows no link to GitHub for help or feedback. A build works without any of this. To give builds to others and let them update themselves:
+Jetto has no published release, update key or configured release address yet. `RELEASES` and `KEYS` in `apps/window/src/source.ts` and `REPO` in `ui/src/repo.ts` are empty. So no copy looks for a new version, and the app shows no link to GitHub for help or feedback. A build works without any of this. To give builds to others and let them update themselves:
 
 1. Make the key with `node packaging/release.mjs key <file>`, outside this folder. Keep it offline, with a backup.
 2. `node packaging/release.mjs trust <public half>` puts the public half in `KEYS`.

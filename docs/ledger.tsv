@@ -217,8 +217,8 @@ apps/desktop/src/startup.rs	M4	apps/window/src/startup.ts, src/windows-startup.t
 apps/desktop/src/startup.rs::it_is_off_until_chosen_and_leaves_nothing_behind	M4	apps/window/src/startup.ts, choice	Window on WML, startup.test.ts, either test override uses startup.txt, off until chosen, following a move and leaving nothing behind	-
 apps/desktop/src/system.rs	M2	apps/window/src/main.ts and src/controls.ts, native window, buttons and snap area, with src/lifetime.ts for close and quit (spelling in M9)	Window on WML, drag.mjs, keys.mjs, lifetime.mjs and tray.mjs. On Windows bars.mjs checks the system hit codes	-
 apps/desktop/src/toast.rs	M8	-	-	-
-apps/desktop/src/update.rs	M14	-	-	-
-apps/desktop/src/update.rs::update_checks_both_download_and_install_drives_when_known	M14	-	-	-
+apps/desktop/src/update.rs	M14	apps/window/src/updates.ts and update-state.ts for discovery and the saved offer. Restart decisions follow in M14b	Window on WML, updates.test.ts, download.test.ts, engine.test.ts and news-of-jetto.mjs	-
+apps/desktop/src/update.rs::update_checks_both_download_and_install_drives_when_known	M14	apps/window/src/download.ts, shortOnSpace	Window on WML, download.test.ts checks the two drives separately and when space is unknown	-
 apps/desktop/src/update.rs::a_restart_keeps_the_engine_from_coming_back_until_jetto_is_gone	M14	-	-	-
 apps/desktop/src/update.rs::a_restart_that_is_not_needed_or_not_possible_now_lets_go	M14	-	-	-
 apps/desktop/src/update.rs::a_setup_that_does_not_start_lets_go	M15	-	-	-
@@ -227,7 +227,7 @@ apps/desktop/src/update.rs::a_setup_that_refuses_lets_go	M15	-	-	-
 apps/desktop/src/update.rs::a_draft_at_the_last_moment_lets_go_and_calls_setup_off	M15	-	-	-
 apps/desktop/src/update.rs::a_restart_during_quitting_leaves_that_alone	M14	-	-	-
 apps/desktop/src/update.rs::restart_while_quitting_says_so_and_a_waiting_restart_stays_queued	M14	-	-	-
-apps/desktop/src/update.rs::a_missing_version_list_is_not_up_to_date_on_a_manual_check	M14	-	-	-
+apps/desktop/src/update.rs::a_missing_version_list_is_not_up_to_date_on_a_manual_check	M14	apps/window/src/update-state.ts, checked	Window on WML, updates.test.ts checks looked and seen separately, news-of-jetto.mjs gets a real 404	-
 apps/desktop/src/update.rs::pending_saves_or_missing_replies_block_even_an_explicit_restart	M14	-	-	-
 apps/desktop/src/update.rs::delayed_restart_stops_naming_finished_work_while_typing	M14	-	-	-
 apps/desktop/src/update.rs::completed_drafts_keep_the_existing_typing_policy	M14	-	-	-
@@ -236,31 +236,31 @@ apps/desktop/src/update.rs::windows_quit_distinguishes_a_missing_page_from_an_un
 apps/desktop/src/update.rs::mac_quit_requires_a_fresh_save_from_every_window	M14	apps/window/src/drafts.ts, numbered checks for the whole set of pages	Window on WML, drafts.test.ts, a reply from each page for the current check	-
 apps/desktop/src/update.rs::detached_draft_save_counts_until_the_next_complete_probe	M14	apps/window/src/drafts.ts, numbered checks for the whole set of pages	Window on WML, drafts.test.ts, one page still saving and both saved on a new check	-
 apps/desktop/src/update.rs::typed_replies_accept_absent_saving_but_require_boolean_when_present	M14	apps/window/src/drafts.ts, numbered checks for the whole set of pages	Window on WML, drafts.test.ts, a missing flag and invalid flags	-
-apps/desktop/src/update.rs::update_preference_save_failure_can_be_retried_without_reenabling_checks	M14	-	-	-
+apps/desktop/src/update.rs::update_preference_save_failure_can_be_retried_without_reenabling_checks	M14	apps/window/src/updates.ts, save and on	Window on WML, updates.test.ts retries the save after removing a file in the way	-
 apps/desktop/src/update.rs::cancelling_while_checking_cannot_restart_or_resume_waiting	M14	-	-	-
 apps/desktop/src/update.rs::quiet_restart_never_becomes_a_user_requested_retry	M14	-	-	-
 apps/desktop/src/update.rs::a_website_at_the_final_stop_returns_to_the_warning	M14	-	-	-
 apps/desktop/src/update.rs::postponed_restart_still_warns_about_a_website	M14	-	-	-
 apps/desktop/src/update.rs::wait_for_every_window_and_ignore_old_or_duplicate_replies	M14	apps/window/src/drafts.ts, numbered checks for the whole set of pages	Window on WML, drafts.test.ts, old, duplicate and unknown senders	-
-apps/desktop/src/update.rs::every_failed_check_names_its_kind	M14	-	-	-
+apps/desktop/src/update.rs::every_failed_check_names_its_kind	M14	apps/window/src/update-state.ts, checked	Window on WML, updates.test.ts checks each kind and when a background check stays quiet	-
 apps/desktop/src/update.rs::every_refused_restart_names_its_kind	M14	-	-	-
 apps/desktop/src/update.rs::the_reason_of_setup_is_told_once	M15	-	-	-
 apps/desktop/src/update.rs::a_setup_that_ends_before_jetto_gave_up	M15	-	-	-
 apps/desktop/src/update.rs::every_setup_failure_names_its_kind	M15	-	-	-
-apps/desktop/src/update.rs::kind_travels_next_to_problem_and_old_pages_keep_reading_problem	M14	-	-	-
-apps/desktop/src/update.rs::the_page_hears_from_the_start_how_this_copy_installs	M14	-	-	-
-apps/desktop/src/update.rs::a_copy_that_was_not_installed_says_so_without_a_problem	M14	-	-	-
+apps/desktop/src/update.rs::kind_travels_next_to_problem_and_old_pages_keep_reading_problem	M14	apps/window/src/update-state.ts and ui/src/updates.ts, Kind and problem	Window on WML, updates.test.ts checks each reason and its words, news-of-jetto.mjs checks the bridge	-
+apps/desktop/src/update.rs::the_page_hears_from_the_start_how_this_copy_installs	M14	apps/window/src/copy.ts and updates.ts, manual and admin	Window on WML, updates.test.ts checks the first state of each kind of installation	-
+apps/desktop/src/update.rs::a_copy_that_was_not_installed_says_so_without_a_problem	M14	apps/window/src/updates.ts, can and uninstalled	Window on WML, updates.test.ts and news-of-jetto.mjs distinguish uninstalled and no address	-
 apps/desktop/src/update/deb.rs	M15	-	-	-
-apps/desktop/src/update/deb.rs::only_a_program_that_dpkg_lists_belongs_to_the_package	M15	-	-	-
-apps/desktop/src/update/deb.rs::the_tools_come_from_system_folders_only	M15	-	-	-
+apps/desktop/src/update/deb.rs::only_a_program_that_dpkg_lists_belongs_to_the_package	M15	apps/window/src/copy.ts	Window on WML, copy.test.ts, dpkg must name this executable	-
+apps/desktop/src/update/deb.rs::the_tools_come_from_system_folders_only	M15	apps/window/src/copy.ts	Window on WML, copy.test.ts, only the two system folders count	-
 apps/desktop/src/update/deb.rs::apt_gets_exactly_roots_own_file	M15	-	-	-
 apps/desktop/src/update/deb.rs::root_keeps_only_the_signed_bytes_of_a_newer_version	M15	-	-	-
 apps/desktop/src/update/deb.rs::root_refuses_everything_that_was_not_signed	M15	-	-	-
 apps/desktop/src/update/deb.rs::a_file_that_is_there_already_is_never_written_through	M15	-	-	-
-apps/desktop/src/update/deb.rs::a_program_that_a_user_can_change_never_becomes_root	M15	-	-	-
-apps/desktop/src/update/here.rs	M14	-	-	-
-apps/desktop/src/update/here.rs::a_signature_of_node_counts_and_nothing_else	M14	-	-	-
-apps/desktop/src/update/here.rs::it_fetches_whole_files_and_tells_what_went_wrong	M14	-	-	-
+apps/desktop/src/update/deb.rs::a_program_that_a_user_can_change_never_becomes_root	M15	apps/window/src/copy.ts	Window on WML, copy.test.ts, a user-owned executable fails the root check	-
+apps/desktop/src/update/here.rs	M14	apps/window/src/release.ts, fetch.ts and download.ts, with the app version from build.ts	Window on WML, release.test.ts, fetch.test.ts, download.test.ts and news-of-jetto.mjs	-
+apps/desktop/src/update/here.rs::a_signature_of_node_counts_and_nothing_else	M14	apps/window/src/release.ts, readRelease	Window on WML, release.test.ts checks correct, wrong and truncated signatures from Node	-
+apps/desktop/src/update/here.rs::it_fetches_whole_files_and_tells_what_went_wrong	M14	apps/window/src/fetch.ts and download.ts	Window on WML, fetch.test.ts and news-of-jetto.mjs check the headers, errors and full download	-
 apps/desktop/src/update/mend.rs	M15	-	-	-
 apps/desktop/src/update/mend.rs::staging_conflict_preserves_the_complete_install_and_unrelated_files	M15	-	-	-
 apps/desktop/src/update/mend.rs::staging_conflict_with_locked_marker_does_not_prevent_startup	M15	-	-	-
@@ -270,26 +270,26 @@ apps/desktop/src/update/mend.rs::cleanup_can_retry_after_the_old_version_is_unlo
 apps/desktop/src/update/mend.rs::recovery_never_cleans_a_linked_folder	M15	-	-	-
 apps/desktop/src/update/mend.rs::a_failed_restore_keeps_both_versions_until_retry	M15	-	-	-
 apps/desktop/src/update/mend.rs::wherever_setup_was_cut_off_all_files_are_of_one_version	M15	-	-	-
-apps/desktop/src/update/portable.rs	M15	-	-	-
-apps/desktop/src/update/portable.rs::a_signature_of_node_counts_here_too	M15	-	-	-
-apps/desktop/src/update/portable.rs::only_the_signing_key_and_the_same_bytes_count	M15	-	-	-
-apps/desktop/src/update/portable.rs::the_other_value_of_s_counts_as_on_windows	M15	-	-	-
-apps/desktop/src/update/portable.rs::sums_are_sha256	M15	-	-	-
-apps/desktop/src/update/release.rs	M14	-	-	-
-apps/desktop/src/update/release.rs::versions_are_three_numbers	M14	-	-	-
-apps/desktop/src/update/release.rs::only_a_signed_list_for_this_program_counts	M14	-	-	-
-apps/desktop/src/update/release.rs::each_system_takes_only_its_own_list_and_file	M14	-	-	-
-apps/desktop/src/update/source.rs	M14	-	-	-
-apps/desktop/src/update/source.rs::a_deb_reads_its_own_list	M14	-	-	-
-apps/desktop/src/update/source.rs::the_address_and_the_key_come_together	M14	-	-	-
-apps/desktop/src/update/source.rs::this_program_trusts_one_real_key_at_most	M14	-	-	-
-apps/desktop/src/update/source.rs::an_old_copy_goes_to_any_newer_version_with_the_old_key_only	M14	-	-	-
-apps/desktop/src/update/source.rs::a_new_copy_takes_only_what_the_new_key_signed	M14	-	-	-
-apps/desktop/src/update/source.rs::the_same_or_an_older_version_installs_nothing	M14	-	-	-
-apps/desktop/src/update/source.rs::a_changed_list_counts_for_nothing	M14	-	-	-
+apps/desktop/src/update/portable.rs	M15	apps/window/src/release.ts and download.ts use node:crypto on every system	Window on WML, release.test.ts and download.test.ts	-
+apps/desktop/src/update/portable.rs::a_signature_of_node_counts_here_too	M15	apps/window/src/release.ts, readRelease	Window on WML, release.test.ts and news-of-jetto.mjs use lists signed by Node	-
+apps/desktop/src/update/portable.rs::only_the_signing_key_and_the_same_bytes_count	M15	apps/window/src/release.ts, readRelease	Window on WML, release.test.ts changes the key and the signed bytes separately	-
+apps/desktop/src/update/portable.rs::the_other_value_of_s_counts_as_on_windows	M15	apps/window/src/release.ts, IEEE P1363 verification	Window on WML, release.test.ts verifies signatures with both high and low s	-
+apps/desktop/src/update/portable.rs::sums_are_sha256	M15	apps/window/src/download.ts, download and whole	Window on WML, download.test.ts checks a known SHA-256 in pieces and from disk	-
+apps/desktop/src/update/release.rs	M14	apps/window/src/release.ts and version.ts	Window on WML, release.test.ts checks the signed list and the six package names	-
+apps/desktop/src/update/release.rs::versions_are_three_numbers	M14	apps/window/src/version.ts, version and newer	Window on WML, release.test.ts checks decimal comparison and malformed versions	-
+apps/desktop/src/update/release.rs::only_a_signed_list_for_this_program_counts	M14	apps/window/src/release.ts, readRelease	Window on WML, release.test.ts checks signed data, the program name and unsafe file names	-
+apps/desktop/src/update/release.rs::each_system_takes_only_its_own_list_and_file	M14	apps/window/src/release.ts, endings and readRelease	Window on WML, release.test.ts tests all six platforms against each other, including tar.xz	-
+apps/desktop/src/update/source.rs	M14	apps/window/src/source.ts, source and platform	Window on WML, release.test.ts and news-of-jetto.mjs, including the ordinary build	-
+apps/desktop/src/update/source.rs::a_deb_reads_its_own_list	M14	apps/window/src/source.ts, version.ts and release.ts	Window on WML, release.test.ts, the processor and installation select linux-x64-deb	-
+apps/desktop/src/update/source.rs::the_address_and_the_key_come_together	M14	apps/window/src/source.ts, version.ts and release.ts	Window on WML, release.test.ts, the address and number of keys agree	-
+apps/desktop/src/update/source.rs::this_program_trusts_one_real_key_at_most	M14	apps/window/src/source.ts, version.ts and release.ts	Window on WML, release.test.ts, one valid P-256 point when the release address is set	-
+apps/desktop/src/update/source.rs::an_old_copy_goes_to_any_newer_version_with_the_old_key_only	M14	apps/window/src/source.ts, version.ts and release.ts	Window on WML, release.test.ts, the first key accepts higher versions signed with it	-
+apps/desktop/src/update/source.rs::a_new_copy_takes_only_what_the_new_key_signed	M14	apps/window/src/source.ts, version.ts and release.ts	Window on WML, release.test.ts, each generation verifies with its own key	-
+apps/desktop/src/update/source.rs::the_same_or_an_older_version_installs_nothing	M14	apps/window/src/source.ts, version.ts and release.ts	Window on WML, release.test.ts, the installed and the offered versions are lower bounds, also in download.test.ts	-
+apps/desktop/src/update/source.rs::a_changed_list_counts_for_nothing	M14	apps/window/src/source.ts, version.ts and release.ts	Window on WML, release.test.ts, changed bytes and a different signature are rejected	-
 apps/desktop/src/update/swap.rs	M15	-	-	-
-apps/desktop/src/update/swap.rs::a_mac_bundle_is_found_from_its_program	M15	-	-	-
-apps/desktop/src/update/swap.rs::linux_copies_are_told_apart	M15	-	-	-
+apps/desktop/src/update/swap.rs::a_mac_bundle_is_found_from_its_program	M15	apps/window/src/copy.ts	Window on WML, copy.test.ts, a bundle with Info.plist is writable or manual	-
+apps/desktop/src/update/swap.rs::linux_copies_are_told_apart	M15	apps/window/src/copy.ts	Window on WML, copy.test.ts, the archive, a loose program and the AppImage mount	-
 apps/desktop/src/update/swap.rs::names_beside_the_target	M15	-	-	-
 apps/desktop/src/update/swap.rs::a_mac_that_is_too_old_keeps_its_version_and_hears_why	M15	-	-	-
 apps/desktop/src/update/swap.rs::a_bundle_is_unpacked_beside_and_swapped_in	M15	-	-	-
@@ -300,10 +300,10 @@ apps/desktop/src/update/swap.rs::an_appimage_is_copied_checked_and_renamed	M15	-
 apps/desktop/src/update/swap.rs::leftovers_go_only_when_old	M15	-	-	-
 apps/desktop/src/update/swap.rs::the_system_swaps_two_folders_in_one_step	M15	-	-	-
 apps/desktop/src/update/swap.rs::tar_unpacks_a_real_archive	M15	-	-	-
-apps/desktop/src/update/unix.rs	M15	-	-	-
-apps/desktop/src/update/unix.rs::only_https_and_nothing_of_the_user	M15	-	-	-
-apps/desktop/src/update/unix.rs::what_curl_says_becomes_a_miss	M15	-	-	-
-apps/desktop/src/update/unix.rs::it_fetches_with_curl_and_tells_what_went_wrong	M15	-	-	-
+apps/desktop/src/update/unix.rs	M15	apps/window/src/fetch.ts, update-window.ts and download.ts replace curl and the disk query	Window on WML, fetch.test.ts, download.test.ts and news-of-jetto.mjs	-
+apps/desktop/src/update/unix.rs::only_https_and_nothing_of_the_user	M15	apps/window/src/fetch.ts and update-window.ts	Window on WML, fetch.test.ts covers addresses and redirects, news-of-jetto.mjs checks headers and cookies	-
+apps/desktop/src/update/unix.rs::what_curl_says_becomes_a_miss	M15	apps/window/src/fetch.ts, Miss	Window on WML, fetch.test.ts distinguishes status codes, silence and disconnection	-
+apps/desktop/src/update/unix.rs::it_fetches_with_curl_and_tells_what_went_wrong	M15	apps/window/src/fetch.ts, requests	Window on WML, news-of-jetto.mjs downloads from a local server and checks each failure	-
 apps/desktop/tauri.conf.json	M1	apps/window/build.ts, src/main.ts and src/page.ts	Window on WML, pack and open.mjs, origin and first paint	-
 .github/workflows/checks.yml	M16	-	-	-
 .github/workflows/linux-build.yml	M13	-	-	-
@@ -323,25 +323,25 @@ apps/desktop/tauri.conf.json	M1	apps/window/build.ts, src/main.ts and src/page.t
 packaging/build-info.mjs	M12	-	-	-
 packaging/build-privacy.mjs	M12	packaging/build-privacy.mjs, also for DLLs and the application archive	Window packages on Windows, test-build-privacy.mjs and test.mjs with a local path in app.asar	-
 packaging/build.mjs	M12	packaging/build.mjs --electron, windows-rust.mjs and windows-files.mjs	Window packages on Windows builds the normal and test setups and checks the size	-
-packaging/check-release.mjs	M14	-	-	-
+packaging/check-release.mjs	M14	packaging/check-release.mjs and release-file.mjs	Window packages on Linux, test-check-release.mjs checks app.asar, archive headers, versions, hashes and both keys	-
 packaging/licences.mjs	M12	packaging/licences.mjs --texts with --electron, and --check for both npm lock files	Window packages on Windows, --check and test-installed.mjs compare the installed notices	-
-packaging/made-up-release.mjs	M14	-	-	-
-packaging/owner.mjs	M14	-	-	-
+packaging/made-up-release.mjs	M14	packaging/made-up-release.mjs with the Electron package layouts	Window packages on Linux, test-check-release.mjs and test-release-day.mjs, plus news-of-jetto.mjs in Window on WML	-
+packaging/owner.mjs	M14	packaging/owner.mjs calls check-release.mjs and release.mjs	Window packages on Linux, test-owner.mjs on Linux and Windows, including SIGN.cmd on Windows	-
 packaging/pack-for-test.sh	M12	-	-	This script builds packages for Mac and Linux update tests only. Windows uses packaging/build.mjs --try and test.mjs --open.
 packaging/pick.ps1	M12	-	-	-
-packaging/release.mjs	M14	-	-	-
+packaging/release.mjs	M14	packaging/release.mjs and release-file.mjs use source.ts and hash in blocks	Window packages on Linux, test-release-all.mjs signs all six types, test-check-release.mjs signs and checks 160 MB	-
 packaging/setup.nsi	M12	packaging/setup.nsi with the list from windows-files.mjs for each window	Window packages on Windows, test.mjs with both layouts, --real and --open	-
 packaging/speech.mjs	M12	-	-	-
 packaging/stand-in.cs	M12	packaging/stand-in.cs for both layouts	Window packages on Windows, test.mjs holds the locks and a nested file, then checks recovery	-
 packaging/test-agent-updates.mjs	M15	-	-	-
 packaging/test-build-privacy.mjs	M12	packaging/test-build-privacy.mjs and the app.asar case in test.mjs	Window packages on Windows, byte fragments and refusal of an archive with a build path	-
-packaging/test-check-release.mjs	M14	-	-	-
+packaging/test-check-release.mjs	M14	packaging/test-check-release.mjs	Window packages on Linux, the five stages, missing and changed files and key changes	-
 packaging/test-downgrade.mjs	M15	-	-	-
 packaging/test-migration.mjs	M15	-	-	-
-packaging/test-owner.mjs	M14	-	-	-
-packaging/test-release-all.mjs	M14	-	-	-
-packaging/test-release-day.mjs	M14	-	-	-
-packaging/test-release-path.mjs	M14	-	-	-
+packaging/test-owner.mjs	M14	packaging/test-owner.mjs	Window packages on Linux, the owner flow on Linux and Windows with disposable keys and a real Windows picker	-
+packaging/test-release-all.mjs	M14	packaging/test-release-all.mjs	Window packages on Linux, all six packages, missing platforms, format, version, key and output folder	-
+packaging/test-release-day.mjs	M14	packaging/test-release-day.mjs and docs/RELEASE.md	Window packages on Linux, both release days using the commands in the guide and a local server	-
+packaging/test-release-path.mjs	M14	packaging/test-release-path.mjs	Window packages on Linux, unsafe names and in-project key paths are refused before signing	-
 packaging/test-self-update.mjs	M15	-	-	-
 packaging/test-speech.mjs	M12	-	-	-
 packaging/test-update.mjs	M15	-	-	-
