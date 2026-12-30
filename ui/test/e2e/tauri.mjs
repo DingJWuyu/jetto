@@ -59,5 +59,6 @@ export default [
     assert.deepEqual(world.autos[0], JSON.parse(readFileSync(join(folder, 'auto/list.json'), 'utf8'))[0].a)
     await t.click(`.nav.task[data-key="${chat.id}"]`)
     await t.until(`[...document.querySelectorAll('[data-chat] .md p')].some(p => p.checkVisibility() && p.innerText === 'The green leaf matches the notes.')`, 'the answer next to the attachments')
+    await t.until(`[...document.querySelectorAll('[data-chat] img')].some(i => i.checkVisibility() && i.src.endsWith('/leaf.png') && i.naturalWidth === 8)`, 'the picture from the old window')
   }, { seed }],
 ]

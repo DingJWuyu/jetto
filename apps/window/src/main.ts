@@ -7,14 +7,18 @@ import { appearance } from './appearance.ts'
 import { FolderError } from './backup.ts'
 import { bridge, ours } from './bridge.ts'
 import { clock } from './clock.ts'
+import { origin } from './contract.ts'
 import { controls } from './controls.ts'
 import { dataFolder, noAccess, profile, StartupError } from './data.ts'
+import { dialogs } from './dialogs.ts'
+import { fileActions } from './file-actions.ts'
 import { icons, lightTaskbar } from './icons.ts'
 import { lifetime } from './lifetime.ts'
 import { Link } from './link.ts'
 import { WindowInUse, windowLock } from './locks.ts'
 import { logError } from './log.ts'
 import { serve } from './page.ts'
+import { servePicture } from './pictures.ts'
 import { recover } from './recover.ts'
 import { place, smallest } from './screen.ts'
 import { startup } from './startup.ts'
@@ -35,7 +39,11 @@ for (const name of ['remote-debugging-port', 'remote-debugging-pipe', 'remote-de
 // can end without a word, and then the last sentences of a draft are gone. With this it writes a second after a change.
 app.commandLine.appendSwitch('enable-aggressive-domstorage-flushing')
 app.enableSandbox()
-protocol.registerSchemesAsPrivileged([{ scheme: 'jetto', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } }])
+const privileges = { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true }
+protocol.registerSchemesAsPrivileged([
+  { scheme: 'jetto', privileges },
+  { scheme: 'pic', privileges: { ...privileges, stream: true } },
+])
 
 function report(text: string) {
   // An unsafe folder cannot even be used for outside.txt.
@@ -92,12 +100,11 @@ function unexpected() {
 function show(data: string, link: Link, theme: ReturnType<typeof appearance>, login: ReturnType<typeof startup>, pale: boolean, visible: boolean) {
   if (drive && (process.env.JETTO_TEST_THEME === 'dark' || process.env.JETTO_TEST_THEME === 'light')) nativeTheme.themeSource = process.env.JETTO_TEST_THEME
   const ses = session.defaultSession
-  ses.setPermissionRequestHandler((_, _permission, answer) => answer(false))
-  ses.setPermissionCheckHandler(() => false)
   ses.setSpellCheckerEnabled(false)
   ses.on('will-download', event => event.preventDefault())
   ses.webRequest.onBeforeRequest({ urls: ['http://*/*', 'https://*/*', 'ws://*/*', 'wss://*/*'] }, (_, done) => done({ cancel: true }))
   const root = join(app.getAppPath(), 'ui')
+  ses.protocol.handle('pic', request => servePicture(link.folders, request))
   ses.protocol.handle('jetto', request => {
     if (drive) {
       // Chromium leaves local protocol requests out of the page's resource timing entries.
@@ -126,7 +133,11 @@ function show(data: string, link: Link, theme: ReturnType<typeof appearance>, lo
     if (drive) trace('Requested ' + JSON.stringify(wanted) + ', created ' + JSON.stringify(bounds) + '.')
     if (bounds.width !== wanted.width || bounds.height !== wanted.height) win.setBounds(wanted)
   }
-  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+  // The interface can copy a picture. Pasting is a user action and needs no clipboard read permission.
+  const copy = (page: Electron.WebContents | null, permission: string, main: boolean) =>
+    permission === 'clipboard-sanitized-write' && main && page === win.webContents && page.mainFrame.origin === origin
+  ses.setPermissionRequestHandler((page, permission, answer, details) => answer(copy(page, permission, details.isMainFrame)))
+  ses.setPermissionCheckHandler((page, permission, _, details) => copy(page, permission, details.isMainFrame))
   win.webContents.on('will-attach-webview', event => event.preventDefault())
   const life = lifetime(win, data, link, !!position, visible, () => {
     const save = atStart.remember(win)
@@ -149,6 +160,8 @@ function show(data: string, link: Link, theme: ReturnType<typeof appearance>, lo
       if (!args || typeof args !== 'object' || !('on' in args) || typeof args.on !== 'boolean') throw new Error()
       return login.set(args.on)
     },
+    ...dialogs(win, link.folders, !!position),
+    ...fileActions(win.webContents, link.folders, !!position),
     ...controls(win, remember, () => screen.getCursorScreenPoint(), atStart.size),
     clock_hours: () => clock(systemPreferences), app_icon: icons(win, data, pale, life.colour),
   })

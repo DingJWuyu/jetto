@@ -1,8 +1,10 @@
 import type { BrowserWindow, IpcMainEvent, IpcMainInvokeEvent, WebContents, WebFrameMain } from 'electron'
+import { isAbsolute } from 'node:path'
 import type { Answer, Calls, Events } from '../../../ui/src/bridge.ts'
 import type { Problem } from '../../../ui/src/protocol.ts'
-import { isCall, isEvent, origin, unavailable } from './contract.ts'
+import { isCall, isEvent, origin, Refusal, unavailable } from './contract.ts'
 import type { Link } from './link.ts'
+import { dropped } from './pictures.ts'
 
 // An entry in the page's history can change the fragment without changing the document.
 const isInterface = (frame: WebFrameMain) => frame.origin === origin && new URL(frame.url).pathname === '/'
@@ -21,7 +23,7 @@ export function tell<K extends keyof Events>(page: WebContents, name: K, value: 
 type Handlers = { [K in keyof Calls]?: (args: unknown) => Calls[K]['gives'] | Promise<Calls[K]['gives']> }
 const object = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object'
 
-type Desktop = Pick<Required<Handlers>, 'came_back' | 'clock_hours' | 'app_icon' | 'window' | 'title_bar' | 'startup' | 'set_startup'> & Pick<Handlers, 'updates'>
+type Desktop = Pick<Required<Handlers>, 'came_back' | 'clock_hours' | 'app_icon' | 'window' | 'title_bar' | 'startup' | 'set_startup'> & Handlers
 
 export function bridge(win: BrowserWindow, data: string, link: Link, desktop: Desktop) {
   const page = win.webContents
@@ -33,7 +35,6 @@ export function bridge(win: BrowserWindow, data: string, link: Link, desktop: De
     },
     data_folder: () => data,
     ...desktop,
-    editors: () => [],
     windows: what => {
       if (object(what) && what.do === 'list') return []
       throw unavailable
@@ -47,6 +48,7 @@ export function bridge(win: BrowserWindow, data: string, link: Link, desktop: De
       return { can: false, settings: false, models: [], mic: false, getting: null, trouble: null }
     },
   }
+  const refused = (e: unknown) => ({ no: e instanceof Refusal ? e.problem : unavailable })
   const missing: Problem = { kind: 'other', text: unavailable, detail: null }
   win.on('enter-full-screen', () => tell(page, 'full_screen', true))
   win.on('leave-full-screen', () => tell(page, 'full_screen', false))
@@ -57,8 +59,16 @@ export function bridge(win: BrowserWindow, data: string, link: Link, desktop: De
     if (!handler) return { no: missing }
     try {
       const result = handler(args)
-      return result instanceof Promise ? result.then(yes => ({ yes }), () => ({ no: unavailable })) : { yes: result }
-    } catch { return { no: unavailable } }
+      return result instanceof Promise ? result.then(yes => ({ yes }), refused) : { yes: result }
+    } catch (e) { return refused(e) }
+  })
+  // No page call takes paths for a drop. Only the isolated preload can use this channel.
+  page.ipc.on('drop', async (event, paths: unknown) => {
+    if (!ours(page, event) || !Array.isArray(paths) || !paths.length ||
+        !paths.every(p => typeof p === 'string' && isAbsolute(p) && !p.includes('\0'))) return
+    const frame = event.senderFrame
+    const kept = await dropped(data, paths)
+    if (!page.isDestroyed() && page.mainFrame === frame) tell(page, 'dropped', kept)
   })
   page.ipc.on('send', (event, text: unknown) => { if (ours(page, event)) link.send(text) })
 }

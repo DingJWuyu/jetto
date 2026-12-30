@@ -2,6 +2,7 @@
 import { appendFileSync, lstatSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { soundLabels, type SoundChoices } from '../../../ui/src/sound-choices.ts'
+import { Refusal } from './contract.ts'
 import { read } from './save.ts'
 
 // The old one-byte switch and incomplete choices leave this alert silent, as in sounds.rs.
@@ -26,10 +27,15 @@ export function trayToast(data: string) {
 }
 
 export function outside(data: string, offscreen: boolean) {
-  function note(line: string) {
-    if (!offscreen) return
+  function seen(line: string) {
+    if (!offscreen) return false
     try { appendFileSync(join(data, 'outside.txt'), line + '\n', { mode: 0o600 }) }
-    catch { /* The data folder is no longer writable. */ }
+    catch (e) { throw new Refusal("Jetto can't write in its own folder.", e) }
+    return true
+  }
+
+  function note(line: string) {
+    try { seen(line) } catch { /* The data folder is no longer writable. */ }
   }
 
   function firstClose() {
@@ -39,5 +45,5 @@ export function outside(data: string, offscreen: boolean) {
     if (offscreen && process.platform === 'win32') note('tray ' + trayToast(data))
   }
 
-  return { note, firstClose }
+  return { seen, note, firstClose }
 }

@@ -6,6 +6,7 @@ import type { Failure } from './backup.ts'
 import { fromPage, ours, pageAck, type PageRequest, unavailable } from './contract.ts'
 import { StartupError } from './data.ts'
 import { findEngine, type launch } from './engine.ts'
+import { Folders } from './folders.ts'
 import { frame } from './frames.ts'
 import { engineLives } from './locks.ts'
 import { ask, open, type Pipe, replyId } from './pipe.ts'
@@ -53,6 +54,7 @@ async function stopRunning(data: string, id: number, timeout: number): Promise<O
 export class Link {
   private readonly data: string
   readonly quitting = new Pending()
+  readonly folders: Folders
   observe?: (push: Push) => void
   private next = ours
   private stopping?: { id: number; finish: (result?: Outcome) => void }
@@ -71,6 +73,7 @@ export class Link {
 
   constructor(data: string, version: string, problem: (text: string) => void, failed = (e: StartupError) => problem(e.message), begin?: typeof launch) {
     this.data = data
+    this.folders = new Folders(data)
     this.problem = problem
     const watch: { failure?: Failure } = {}
     const show = (state: BackingUp) => {
@@ -138,12 +141,17 @@ export class Link {
             }
             waiting.delete(id)
           }
+          // Read each list once for the folders and the tray. Most changes are pieces of an answer.
+          const snapshot = json.startsWith('{"t":"snapshot",')
+          const changes = json.startsWith('{"t":"changes",')
+          const tasks = snapshot || (changes && json.includes('{"is":"task'))
+          const read = tasks || (changes && json.includes('{"is":"project'))
+          const push: Push | undefined = read ? JSON.parse(json) : undefined
+          if (push) this.folders.learn(push)
           hear(json)
-          // Most changes are pieces of an answer. Only lists and task changes concern the tray.
-          if (this.observe && (json.startsWith('{"t":"snapshot",') ||
-              (json.startsWith('{"t":"changes",') && json.includes('{"is":"task')))) {
+          if (tasks && push && this.observe) {
             // A desktop that refuses an icon must not interrupt the conversation.
-            try { this.observe(JSON.parse(json)) }
+            try { this.observe(push) }
             catch { trace('Could not update waiting tasks.') }
           }
         }

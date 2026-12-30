@@ -28,12 +28,16 @@ Settings, General can start Jetto quietly at sign-in. The Run value, XDG desktop
 
 The tray lists waiting tasks by name under **Needs you**. Windows and Linux take the tray image from the same set of colours as the taskbar. On a Mac the number sits beside a template image. Linux keeps a session bus connection open for docks that understand Unity launcher counts.
 
+## Files and links
+
+The interface can ask about a file by task id and a relative path. The engine supplies the roots. The preload reads dropped paths from Chromium. The main process owns the system dialogs, the picture handler and the choice of external programs. Linux uses `gio mime` and `gio` for the plain text editor. If it cannot open the file as text, Jetto shows it in its folder.
+
 ## Check a change
 
 ```
 npm --prefix apps/window run check
 npm --prefix apps/window test
-node apps/window/ledger.ts 4
+node apps/window/ledger.ts 5
 npm --prefix apps/window run pack -- --test
 node ui/test/e2e/run.mjs target/window-test --electron --only open,recovery,backup,tauri,crash,lifetime
 node ui/test/e2e/run.mjs target/window-test --electron --only startup,waiting 'sign-in switch' 'Two waiting tasks survive'
@@ -45,4 +49,4 @@ Both forms of `pack` use the existing `ui/dist` and `target/release/jetto-engine
 
 `node apps/window/ledger.ts --list` reads the old files and tests from commit `c2d56bd0` and adds the paths listed in the script. A shallow checkout needs `git fetch --no-tags --depth=1 origin c2d56bd0d28440b67ece840a04eb07231da2ff84` first.
 
-For every source, [ledger.tsv](../../docs/ledger.tsv) gives its milestone, replacement and evidence, or a reason for retiring it. A dash marks an unused field. Only later milestones may leave all three fields open. The check now goes through M4. At 16 the whole list must be complete.
+For every source, [ledger.tsv](../../docs/ledger.tsv) gives its milestone, replacement and evidence, or a reason for retiring it. A dash marks an unused field. Only later milestones may leave all three fields open. The check now goes through M5. At 16 the whole list must be complete.
