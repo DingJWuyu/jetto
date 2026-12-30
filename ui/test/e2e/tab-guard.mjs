@@ -94,8 +94,35 @@ async function profiles(t) {
   await call(t, second, { do: 'clear' })
   assert.deepEqual(await cookies(b), [])
   assert.deepEqual(await cookies(a), ['apples'])
+  // Removing a project retires its pages even when no tab is there to close them.
+  const count = await t.w.pages()
+  await t.engine('project.remove', { project: first.project })
+  await t.until(`!document.querySelector('.nav.task[data-key="${first.task}"]')`, 'the first project left the sidebar')
+  await t.wait(async () => await t.w.pages() === count - 1, 'the hidden page of the removed project closed')
+  await assert.rejects(a.run('true'), /The page closed/)
+  assert.equal(await b.run('location.pathname'), '/two')
+  await t.engine('project.remove', { project: second.project })
+  await t.wait(async () => await t.w.pages() === 1, 'the visible page and its hidden host closed')
   a.close()
   b.close()
+}
+
+async function changedFolder(t) {
+  const who = await tab(t), page = await visit(t)
+  await t.click('.title .place-b', 'shop')
+  await t.click('.menu .mi', 'Take the folder away')
+  await sees(t, 'This chat has no folder anymore', '.toast')
+  await t.click('[data-tab=changes]')
+  await t.click('aside[aria-label=Tasks] .nav', 'New task')
+  await t.until('document.querySelector(".start textarea")', 'the new message box')
+  await t.wait(async () => await t.w.pages() === 1, 'the old website closed when the folder changed')
+  await assert.rejects(page.run('document.visibilityState'), /The page closed/)
+  await call(t, who, { do: 'place', at: null })
+  await call(t, who, { do: 'close' })
+  await assert.rejects(call(t, who, { do: 'open', url: t.w.at + '/wrong' }))
+  await assert.rejects(call(t, who, { do: 'place', at: { x: 0, y: 0, width: 200, height: 100 } }))
+  assert.equal(await call(t, { ...who, project: who.task }, { do: 'now' }), null)
+  page.close()
 }
 
 // This runs as the file's own script. It can see what a real page sees, without any help from the driver.
@@ -145,7 +172,7 @@ async function hostile(file, server) {
 }
 
 async function guard(t) {
-  const { task, top } = await tab(t)
+  const { task, project, top } = await tab(t)
   const write = (name, value) => writeFileSync(join(top, name), value)
   mkdirSync(join(top, 'site/parts'), { recursive: true })
   mkdirSync(join(top, 'site/.private'))
@@ -187,11 +214,18 @@ async function guard(t) {
   assert.equal(await page.run('location.href'), site(task) + '/site/check.html')
   await t.click('[data-tab=changes]')
   await t.until('!document.querySelector(".web")', 'the tab closes')
+  // The engine keeps a deleted task for Undo. Its page must lose access immediately.
+  await t.engine('task.delete', { task })
+  await t.until('document.querySelector(".start textarea")', 'the task was deleted')
+  await assert.rejects(call(t, { task, project }, { do: 'open', path: 'site/ok.json' }))
+  await t.wait(async () => await t.w.pages() === before, 'the deleted task gave its page back')
+  await assert.rejects(page.run('true'), /The page closed/)
   page.close()
 }
 
 export default [
   ['The tab asks before a page or a redirect opens another site', links, { web: webLinks }],
   ['Two projects and the interface keep their own cookies', profiles, { web }],
+  ['Taking the folder away closes the website before the next chat', changedFolder, { web }],
   ['A hostile page cannot leave its tab or read private files', guard, { web }],
 ]

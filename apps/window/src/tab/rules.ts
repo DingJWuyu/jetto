@@ -77,11 +77,15 @@ function action(a: unknown): a is Do {
   }
 }
 
+export function puttingAway(what: Do) {
+  return what.do === 'close' || what.do === 'aside' || (what.do === 'place' && what.at === null)
+}
+
 export function request(folders: Folders, args: unknown): Calls['browser']['args'] {
   if (!object(args)) throw unavailable
   const { task, project, what } = args
   if (typeof task !== 'string' || !isId(task) || typeof project !== 'string' || !isId(project) ||
-      folders.profile(task) !== project || !action(what)) throw unavailable
+      !action(what) || (!puttingAway(what) && folders.profile(task) !== project)) throw unavailable
   return { task, project, what }
 }
 

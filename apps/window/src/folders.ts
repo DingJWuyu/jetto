@@ -9,13 +9,24 @@ export class Folders {
   private readonly projects = new Map<string, string>()
   private readonly profiles = new Map<string, string>()
   private readonly tasks = new Map<string, string>()
+  private readonly watching = new Map<string, () => void>()
 
   constructor(data: string) { this.data = data }
 
   private learnTask(task: Task) {
-    this.profiles.set(task.id, task.project || task.id)
+    if (task.deleted) this.profiles.delete(task.id)
+    else this.profiles.set(task.id, task.project || task.id)
     if (task.folder) this.tasks.set(task.id, task.folder)
     else this.tasks.delete(task.id)
+  }
+
+  // Each open page belongs to the project and folder the engine gave it at creation.
+  watchTask(id: string, close: () => void) {
+    const project = this.profile(id), folder = this.tasks.get(id)
+    this.watching.set(id, () => {
+      if (this.profile(id) !== project || this.tasks.get(id) !== folder) close()
+    })
+    return () => this.watching.delete(id)
   }
 
   learn(push: Push) {
@@ -25,10 +36,18 @@ export class Folders {
       this.profiles.clear()
       for (const p of push.snapshot.projects) this.projects.set(p.id, p.folder)
       for (const t of push.snapshot.tasks) this.learnTask(t)
+      for (const check of this.watching.values()) check()
     } else if (push.t === 'changes') {
       for (const c of push.changes) {
-        if (c.is === 'task') this.learnTask(c.task)
-        if (c.is === 'task_gone') { this.tasks.delete(c.id); this.profiles.delete(c.id) }
+        if (c.is === 'task') {
+          this.learnTask(c.task)
+          this.watching.get(c.task.id)?.()
+        }
+        if (c.is === 'task_gone') {
+          this.tasks.delete(c.id)
+          this.profiles.delete(c.id)
+          this.watching.get(c.id)?.()
+        }
         if (c.is === 'project') this.projects.set(c.project.id, c.project.folder)
         if (c.is === 'project_gone') this.projects.delete(c.id)
       }

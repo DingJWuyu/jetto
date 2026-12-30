@@ -79,7 +79,7 @@ function usePlace(task: Task, p: Page, el: React.RefObject<HTMLDivElement | null
       document.removeEventListener('pointerdown', warm, true); p.follow = null
       void ask(task, { do: 'place', at: null }); s.sent = ''
     }
-  }, [task.id])
+  }, [task.id, task.project, task.folder])
   useLayoutEffect(() => { p.follow?.() })
   return still
 }

@@ -11,7 +11,7 @@ import { last, picture, remember, sweep } from './last.ts'
 import { menu } from './menu.ts'
 import { navigation } from './navigation.ts'
 import { profile, ProjectFiles } from './project.ts'
-import { address, mayGo, PageUses, request } from './rules.ts'
+import { address, mayGo, PageUses, puttingAway, request } from './rules.ts'
 import { type Send, state } from './state.ts'
 
 const tabs = new Map<string, ReturnType<typeof make>>()
@@ -25,12 +25,13 @@ function make(win: BrowserWindow, folders: Folders, offscreen: boolean, task: st
     devTools: true, spellcheck: true, navigateOnDragDrop: false,
   } })
   const page = view.webContents, uses = new PageUses()
+  let timer: NodeJS.Timeout | undefined, closed = false
   const send: Send = what => {
+    if (closed && what.is !== 'rests') return
     if (!owner.isDestroyed() && !owner.isCrashed()) tell(owner, 'browser', { task, ...what })
   }
   const files = new ProjectFiles(folders, task, page)
   const current = state(page, task, files.folder, send)
-  let timer: NodeJS.Timeout | undefined, closed = false
   const place = display(win, view, out => {
     clearTimeout(timer)
     timer = undefined
@@ -46,6 +47,8 @@ function make(win: BrowserWindow, folders: Folders, offscreen: boolean, task: st
   function close() {
     if (closed) return
     closed = true
+    unwatch()
+    files.close()
     clearTimeout(timer)
     if (!win.isDestroyed()) win.off('closed', close)
     tabs.delete(task)
@@ -54,6 +57,7 @@ function make(win: BrowserWindow, folders: Folders, offscreen: boolean, task: st
     if (!tabs.size) finished()
     send({ is: 'rests' })
   }
+  const unwatch = folders.watchTask(task, close)
   win.once('closed', close)
   page.once('destroyed', close)
   const ready = files.start().then(keys.watchWheel).catch(() => {
@@ -63,7 +67,7 @@ function make(win: BrowserWindow, folders: Folders, offscreen: boolean, task: st
 
   async function act(what: Do, url?: URL) {
     await ready
-    if (page.isDestroyed() || win.isDestroyed()) return null
+    if (closed || page.isDestroyed() || win.isDestroyed()) return null
     switch (what.do) {
       case 'open':
         if (what.at) place.place(what.at)
@@ -98,7 +102,7 @@ export async function browser(win: BrowserWindow, folders: Folders, offscreen: b
   const { task, project, what } = request(folders, args)
   if (what.do === 'last') return last(folders.data, task)
   let tab = tabs.get(task), url
-  if (tab && (tab.win !== win || tab.project !== project)) throw unavailable
+  if (tab && (tab.win !== win || (tab.project !== project && !puttingAway(what)))) throw unavailable
   if (what.do === 'open') {
     url = what.url !== undefined ? URL.parse(what.url) : address(task, what.path!)
     if (!url || !mayGo(task, url)) throw new Refusal("This address isn't on this computer.")

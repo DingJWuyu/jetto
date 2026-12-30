@@ -3,7 +3,7 @@ import { linkSync, mkdirSync, mkdtempSync, realpathSync, rmSync, truncateSync, w
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { test, type TestContext } from 'node:test'
-import type { Push } from '../../../ui/src/protocol.ts'
+import type { Push, Task, World } from '../../../ui/src/protocol.ts'
 import { unavailable } from '../src/contract.ts'
 import { Folders } from '../src/folders.ts'
 import { known, lineOf, site } from '../src/site.ts'
@@ -68,8 +68,31 @@ test('page use markers are private and each task has the profile the engine gave
   refused(() => call(what, task, 'P2'))
   refused(() => call(what, '../', project))
   refused(() => call(what, task, '../'))
+  folders.learn({ t: 'changes', changes: [{ is: 'task', task: { id: task, project: 'P2' } }] } as Push)
+  for (const what of [{ do: 'place', at: null }, { do: 'aside' }, { do: 'close' }]) assert.deepEqual(call(what).what, what)
+  refused(() => call({ do: 'place', at: { x: 1, y: 2, width: 3, height: 4 } }))
+  refused(() => call({ do: 'open', path: 'index.html' }))
+  refused(() => call({ do: 'clear' }))
   folders.learn({ t: 'changes', changes: [{ is: 'task_gone', id: task }] })
   refused(() => call(what))
+  assert.equal(call({ do: 'close' }).what.do, 'close')
+})
+
+test('reconnecting keeps a page only while its task has the same folder and project', () => {
+  const folders = new Folders('data')
+  const task = { id: 'T', project: 'P', folder: 'shop' } as Task
+  const snapshot = (...tasks: Task[]) => folders.learn({ t: 'snapshot', snapshot: { projects: [{ id: 'P', folder: 'shop' }], tasks } as World })
+  for (const next of [[], [{ ...task, deleted: '2026-12-30' }], [{ ...task, folder: 'other' }], [{ ...task, project: 'Q' }]]) {
+    snapshot(task)
+    assert.equal(folders.profile(task.id), task.project)
+    let closed = 0
+    const stop = folders.watchTask(task.id, () => { closed++; stop() })
+    snapshot(task)
+    assert.equal(closed, 0)
+    snapshot(...next)
+    snapshot()
+    assert.equal(closed, 1)
+  }
 })
 
 test('only this computer is local', () => {

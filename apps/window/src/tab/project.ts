@@ -63,13 +63,13 @@ type Paused = {
 }
 
 export class ProjectFiles {
-  private readonly folders: Folders
+  private readonly top?: string
   private readonly task: string
   private readonly page: WebContents
   readonly folder: PageFolder
 
   constructor(folders: Folders, task: string, page: WebContents) {
-    this.folders = folders
+    this.top = folders.task(task)
     this.task = task
     this.page = page
     this.folder = new PageFolder(task)
@@ -79,11 +79,16 @@ export class ProjectFiles {
     })
   }
 
+  close() {
+    addresses.delete(this.page)
+    pictures.delete(this.page)
+  }
+
   async start() {
     const page = this.page
     // The debugger has no target until the first document has loaded.
     await page.loadURL('about:blank')
-    if (page.isDestroyed()) return
+    if (page.isDestroyed() || !addresses.has(page)) return
     page.debugger.attach('1.3')
     page.debugger.on('message', (_event, method, params) => {
       if (method === 'Fetch.requestPaused') void this.serve(params).catch(() => {
@@ -97,16 +102,16 @@ export class ProjectFiles {
 
   private async serve({ requestId, resourceType, request }: Paused) {
     const page = this.page
-    if (page.isDestroyed()) return
+    if (page.isDestroyed() || !addresses.has(page)) return
     const url = new URL(request.url), document = resourceType === 'Document'
     // A first image can need its folder before the navigation notice. getURL reports the committed document.
     const base = this.folder.forPage(document ? request.url : page.getURL())
-    const top = this.folders.task(this.task)
+    const top = this.top
     const range = new Headers(request.headers).get('range')
     // Fetch.fulfillRequest takes the whole answer in one message. Even an open range must fit in one piece.
     const response = request.method === 'GET' && top && base !== undefined && url.origin === ownSite(this.task)
       ? await site(top, base, url.pathname, range, false) : nothing()
-    if (page.isDestroyed()) return
+    if (page.isDestroyed() || !addresses.has(page)) return
     const { bytes, status, headers } = response
     if (!Buffer.isBuffer(bytes)) throw new Error()
     await page.debugger.sendCommand('Fetch.fulfillRequest', {
