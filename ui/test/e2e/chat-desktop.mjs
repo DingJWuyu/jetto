@@ -26,12 +26,16 @@ async function at(t, expected) {
 
 // A failure can be in the box itself, the shared profile, or the handover on Quit.
 async function draft(main, chat, id, text, when) {
-  try { await chat.until(box + ' === ' + str(text), when) }
+  try {
+    await chat.until(box + ' === ' + str(text), when)
+    assert.equal(await chat.run('localStorage.getItem("first-start")'), 'yes')
+  }
   catch (error) {
     const state = t => t.run((id, text) => ({
       saved: localStorage.getItem('draft:' + id) === JSON.stringify(text),
       drafts: Object.keys(localStorage).filter(k => k.startsWith('draft:')).length,
       marked: localStorage.getItem('first-start') === 'yes',
+      entries: localStorage.length,
       boxes: [...document.querySelectorAll('.box textarea')].map(e => e.value.length),
     }), id, text)
     fact(when + ' in the main window ' + str(await state(main)) + ' and the chat ' + str(await state(chat)))
