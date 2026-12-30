@@ -44,13 +44,12 @@ export function open(kept: Kept | undefined, main: Monitor, all: Monitor[]) {
 
 // On a fractional scale Chromium answers with other numbers than it was given. Taken for a move, they would make the window
 // wander and grow with each start. It rounds on the way there and on the way back, so up to two units keep what was there.
-export function noted(kept: Kept, seen: Rectangle, scale: number): Kept {
+// `first` is what it opened with: a window manager can name another place for a moment before it puts the window where it was asked.
+export function noted(kept: Kept, seen: Rectangle, scale: number, first: Rectangle = kept): Kept {
   const least = Number.isInteger(scale) ? 0 : 2, corner = Math.ceil(least * scale)
-  const either = (old: number, now: number, most: number) => Math.abs(now - old) <= most ? old : now
-  return {
-    ...kept, x: either(kept.x, seen.x, corner), y: either(kept.y, seen.y, corner),
-    width: either(kept.width, seen.width, least), height: either(kept.height, seen.height, least),
-  }
+  const either = (of: keyof Rectangle, most: number) =>
+    [first[of], kept[of]].find(old => Math.abs(seen[of] - old) <= most) ?? seen[of]
+  return { ...kept, x: either('x', corner), y: either('y', corner), width: either('width', least), height: either('height', least) }
 }
 
 function monitor(screen: Screen, display: Display): Monitor {
@@ -74,7 +73,8 @@ export function place(data: string, screen: Screen, wayland: boolean, test?: Poi
     height: Math.min(main.workAreaSize.height, Math.max(smallest.minHeight, Math.round(old?.height ?? 860))),
   } : { ...open(old, monitor(screen, main), screen.getAllDisplays().map(d => monitor(screen, d))), ...test }
   const large = !test && !!old?.maximised
-  let kept: Kept = { x: old?.x ?? 0, y: old?.y ?? 0, width: bounds.width, height: bounds.height, maximised: large }
+  const first: Kept = { x: old?.x ?? 0, y: old?.y ?? 0, width: bounds.width, height: bounds.height, maximised: large }
+  let kept = { ...first }
   let left = 0, top = 0
 
   // Tauri saves GetWindowRect and the client size. Electron leaves the resize border out of its
@@ -100,10 +100,10 @@ export function place(data: string, screen: Screen, wayland: boolean, test?: Poi
       const r = win.getBounds(), here = monitor(screen, screen.getDisplayMatching(r))
       if (maximised) {
         // Keep the size to restore, but move its corner if maximised on another screen.
-        kept = noted({ ...kept, maximised }, { ...kept, ...corner(open(kept, here, [here]), here) }, here.scale)
+        kept = noted({ ...kept, maximised }, { ...kept, ...corner(open(kept, here, [here]), here) }, here.scale, first)
       } else {
         const [width, height] = win.getContentSize()
-        kept = noted({ ...kept, maximised }, { ...corner({ x: r.x - left, y: r.y - top }, here), width, height }, here.scale)
+        kept = noted({ ...kept, maximised }, { ...corner({ x: r.x - left, y: r.y - top }, here), width, height }, here.scale, first)
       }
     }
     moved()

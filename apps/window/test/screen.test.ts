@@ -57,6 +57,10 @@ test('starting again on a fractional scale changes nothing, and a real move is k
   const was = { x: 111, y: 75, width: 623, height: 425, maximised: false }
   assert.deepEqual(noted(was, { x: 109, y: 74, width: 625, height: 427 }, 1.75), was)
   assert.deepEqual(noted(was, { x: 140, y: 75, width: 624, height: 500 }, 1.75), { ...was, x: 140, height: 500 })
+  // A place on the way there is forgotten when the window arrives.
+  const between = noted(was, { x: 60, y: 20, width: 624, height: 426 }, 1.75, was)
+  assert.equal(between.x, 60)
+  assert.deepEqual(noted(between, { x: 109, y: 74, width: 625, height: 427 }, 1.75, was), was)
   for (const scale of [1, 2]) assert.deepEqual(noted(was, { x: 110, y: 76, width: 624, height: 426 }, scale), { ...was, x: 110, y: 76, width: 624, height: 426 })
 })
 
