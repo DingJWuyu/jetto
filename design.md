@@ -20,7 +20,7 @@ Measured on 30 December 2026 with a throwaway window that ran the unchanged inte
 
 ### What the engine expects of the window
 
-The engine changes in one place only: `crates/engine/src/task.rs:480` gives the tool for the browser tab to agents on Windows and to the pretend agent everywhere. It gives it on every system now, or real agents on a Mac and Linux would never hear of the tab while every test passes. With the tool comes its reading of the user's own terminals, under the same questions as on Windows.
+The engine changes in one condition only. It gives the tool for the browser tab to agents on Windows and to the pretend agent everywhere, and stands in two places: `crates/engine/src/task.rs:480` for an agent that starts, and `crates/engine/src/spare.rs:212` for one that is started ahead. Both give it on every system now, or real agents on a Mac and Linux would never hear of the tab while every test passes. With only one of them changed, the agent that was started ahead would never be used. With the tool comes its reading of the user's own terminals, under the same questions as on Windows.
 
 Everything else stays, so the window keeps to this:
 
@@ -118,7 +118,7 @@ The helper is the program itself, started for this one job: it does it before Ch
 | No to notifications on a Mac | Nothing is shown another way. Where macOS gives an error without a reason, that counts as a no. The plain way is only for a copy outside an app bundle | Showing private words after a no |
 | Size of the Linux packages | The archive is `.tar.xz` instead of `.tar.gz`: 124 MB instead of 170, which is over the limit. The `.rpm` leaves gzip for the same reason. The AppImage gets a stronger zstd: 145 MB instead of 158 with today's setting. Its start is measured with that setting | Leaving out dictionaries still leaves the archive at the limit |
 | Tests in the real window | One driver for three systems: the DevTools protocol of Chromium | Today there are three (WebView2's port, WebKitWebDriver, a library for the Mac) |
-| Agents in tests | Besides the pretend agent, one check runs the engine without `--fake` and reads which tools an agent is offered | The pretend agent gets things that a real one doesn't, and hid the line in the engine |
+| Agents in tests | Besides the pretend agent, one check runs the engine without `--fake`, against a stand-in for an agent's program, and reads which tools the agent is offered and whether the one that was started ahead is used | The pretend agent gets things that a real one doesn't, and hid the condition in the engine |
 
 ## Interface
 

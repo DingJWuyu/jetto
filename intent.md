@@ -51,7 +51,7 @@ We accept the price: a larger download, more memory, and security fixes of Chrom
 
 ## Constraints
 
-- The Rust engine, the messages between window and engine, and the format of the data folder stay as they are. The speech program stays too. One line of the engine is the exception: it gives the tool for the browser tab, and with it the reading of the user's own terminals under the same questions, to agents on every system instead of on Windows only.
+- The Rust engine, the messages between window and engine, and the format of the data folder stay as they are. The speech program stays too. One condition in the engine is the exception, in the two places where it stands: it gives the tool for the browser tab, and with it the reading of the user's own terminals under the same questions, to agents on every system instead of on Windows only.
 - The interface keeps its looks, words and shortcuts. What a user can see change stands in [design.md](design.md#interface).
 - At the end there is one window program. The Tauri one is gone, and no Rust is left in the window.
 - The app makes no network connection that the Tauri version doesn't make. On Windows and Linux, for example, Electron fetches its lists of words for the spelling check from Google unless told otherwise.

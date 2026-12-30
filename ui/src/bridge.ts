@@ -55,6 +55,9 @@ export interface Calls {
   notification_sounds: Call<{ edit: SoundEdit | null }, SoundChoices | null>
   news_sound: Call<{ kinds: News['kind'][] }>
 
+  /// Only where `can` says false: asks the user again to let the system allow the sandbox. True: allowed, and it is on from the next start.
+  allow_sandbox: Call<void, boolean>
+
   // Speaking a message
   /// `run`: a new number for each message that is spoken, chosen by the page. `id` in here is only the model. What belongs to another run,
   /// or to a run of a page that was loaded again, is thrown away.

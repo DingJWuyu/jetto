@@ -1,0 +1,196 @@
+# Task: build the Electron window
+
+The ledger of the build. What it has to be stands in [intent.md](intent.md), what is decided in [design.md](design.md), what the old window can do in [docs/parity.md](docs/parity.md). This file says how far we are, what shows it, and what was decided on the way. Only the orchestrator changes it.
+
+## How it is worked
+
+| Role | Who | Does |
+| --- | --- | --- |
+| Orchestrator | Claude Opus 5.6 | Cuts the work, briefs, checks the evidence, judges the findings, keeps this file, opens the pull requests |
+| Builder | `gpt-6.3-astra`, persistent | Builds one milestone with its tests |
+| Reviewers | `gpt-6.3-astra`, high, and `claude-opus-5-6`, high, each with a fresh context every round | Check a finished milestone, apart from each other. Change nothing |
+| Advisers | `gpt-6.3-astra`, high. `gemini-4-carbon`, high | The first reads the first draft of this file. The second looks once when a serious problem is left after three rounds, and only then: its quota is small |
+| Owner | The user | Reviews and merges the pull requests. Isn't asked anything before that |
+
+**A milestone is done when**
+
+1. each of its rows in docs/parity.md names its evidence for each system in it, and the evidence is a run, a picture or a recording of the real Electron window, or a unit test where the row asks for no more;
+2. the workflow **Window** is green on Windows, macOS and Linux for the commit that is reviewed, and it really ran what it was asked: a flow, a frame or a file that isn't there is a failure;
+3. each file and unit test of the old window that belongs to it has its line in the ledger, and the tests elsewhere that read or drive that part of the old window have a version for the new one. The old ones stay beside them until M17;
+4. the old window still builds and passes the tests that the milestone could touch (not M17);
+5. both reviewers have looked, and no serious finding is open. At most three rounds. What is left then gets `[!]` here and in the pull request;
+6. it is pushed on its own branch with its own pull request, on top of the one before.
+
+`[!]` can't stand on something that intent.md asks for under Verification. That is worked on until it holds, or the reason why it can't goes to the owner in the pull request.
+
+**What a test may not hide.** With `JETTO_POS` or `JETTO_DATA` the old window writes the tray, notifications and the start at sign-in into files instead of using the system. The new one keeps that for tests, so M4, M8, M12 and M13 also need one ordinary start on a machine of GitHub that is thrown away, where the system itself is asked. An answer counts when its words stand in the chat on the screen, not when a file says that the turn is done. What such a machine can't show goes into docs/GAPS.md.
+
+**The reviewers** get the intent, the design, the rows, the commit range and the way to run it, and not the builder's own account. First they compare the old source with the new one without the list, and write down what is missing. Then they look at acceptance, code and security. A finding needs a case in which a user, their data or the next milestone is hurt. Taste, more process, and attackers who already run code as the user are left out.
+
+Status: `[ ]` open, `[~]` in work, `[?]` in review, `[x]` done, `[!]` done with an open problem.
+
+## Milestones
+
+The order is the order of the pull requests. Putting packages together (M12, M13) can begin after M1 in a worktree of its own, and is finished in its turn.
+
+### [x] M0. The design is settled
+
+- **Goal:** what an agent must not guess is decided and approved by the owner, and this plan is checked.
+- **Evidence:** intent.md, design.md, `ui/src/bridge.ts` (checked by `tsc`), docs/adr, docs/parity.md. Approved on 30 December 2026.
+- **Review:** The design, by `gpt-6.3-astra` high: six blockers and two suggestions. All were checked. Five were taken over as proposed; the three about recovery after an update, the unlocked Mac and the sandbox were solved in another way (design.md, ADR 2). This plan, by `gpt-6.3-astra` high: ten findings, all checked against the source and taken over (decisions 6 to 10).
+
+### [ ] M1. Jetto opens in Electron and answers
+
+- **Goal:** On all three systems an unpacked Jetto (Electron, interface, engine beside it) opens the unchanged interface on a fresh data folder, starts the engine or finds a running one, and the words of the pretend agent's answer stand in the chat. What the rest stands on is there: the layout of the program, `window.lock`, the bridge with its checks on both sides, one driver for the real window over the DevTools protocol, the workflow **Window** on every pull request, and the ledger with its script.
+- **Rows:** S1, S6 (without the failed restore of an update), S7, S12, C1.
+- **Depends on:** M0.
+- **Evidence:**
+- **Review:**
+
+### [ ] M2. The window behaves like Jetto's
+
+- **Goal:** Place, size, title bar, zoom, full screen, keys, icon, colours and times are as before on each system.
+- **Rows:** S2, S11, W1 to W10 (W8 without the tray).
+- **Depends on:** M1.
+- **Evidence:**
+- **Review:**
+
+### [ ] M3. The engine and the page may fall over
+
+- **Goal:** A killed engine, a page that crashes, a backup, an older engine and a data folder of the Tauri version lose nothing. The folder is made once by the old window at `c2d56bd0`, with made-up content, and its projects, tasks, chats and engine settings are compared one by one.
+- **Rows:** C2, C3, C4, C5, C9, C10 (main window).
+- **Depends on:** M1.
+- **Evidence:**
+- **Review:**
+
+### [ ] M4. It stays, and it comes back
+
+- **Goal:** Closing, quitting, signing out, a second start and the start at sign-in work as before, with the tray, the Dock and the menus of a Mac.
+- **Rows:** S3, S5, S8, S9, S10, O6, O7 (without chats in windows), O8, W8 (tray).
+- **Depends on:** M2, M3.
+- **Evidence:**
+- **Review:**
+
+### [ ] M5. Files go in and out
+
+- **Goal:** Picking, dropping, pasting, showing, opening and saving files, and links.
+- **Rows:** F1 to F9.
+- **Depends on:** M4.
+- **Evidence:**
+- **Review:**
+
+### [ ] M6. What stands beside a chat
+
+- **Goal:** PDF, web page, sound, film, charts, visuals and Office files. A hostile page in each frame reaches nothing, and one that never ends leaves the page answering within 50 ms, on all three systems. Run scripts asks `can` first.
+- **Rows:** F10 to F14, X1 (frames).
+- **Depends on:** M5.
+- **Evidence:**
+- **Review:**
+
+### [ ] M7. Chats in windows of their own
+
+- **Goal:** They open, come back, close with their draft kept, and have no right that isn't theirs.
+- **Rows:** C6 (without its browser page), C7, C8, C10 (their windows), O7 (their entries), X2 (without updates).
+- **Depends on:** M4, M6.
+- **Evidence:**
+- **Review:**
+
+### [ ] M8. News
+
+- **Goal:** Notifications with their buttons and sounds, once each, and nothing after a no.
+- **Rows:** O1 to O5, O9.
+- **Depends on:** M7.
+- **Evidence:**
+- **Review:**
+
+### [ ] M9. Writing and speaking
+
+- **Goal:** Spelling without a connection, the menu of a text box, input methods, and speaking a message with its own download and check of a model.
+- **Rows:** T1 to T4.
+- **Depends on:** M5, M7.
+- **Evidence:**
+- **Review:**
+
+### [ ] M10. The browser tab, for the user
+
+- **Goal:** The user opens a page on Windows, macOS and Linux, uses it, points at an element, and no page gets out of the tab.
+- **Rows:** B1, B2, B4 to B9, X1 (tab), C6 (its browser page).
+- **Depends on:** M6, M7.
+- **Evidence:**
+- **Review:**
+
+### [ ] M11. The browser tab, for agents
+
+- **Goal:** A real agent is offered the tool on every system and uses it. The condition in the engine changes here, with the check of an engine without `--fake`.
+- **Rows:** B3.
+- **Depends on:** M10.
+- **Evidence:**
+- **Review:**
+
+### [ ] M12. Packages for Windows and Mac
+
+- **Goal:** `setup.exe` and `.dmg` are built from the Electron window on GitHub, are at most 160 MB, and install, open, answer and go away on a clean system. The switches of Electron are off, and the licences of what is inside are named.
+- **Rows:** U6, U8, S5 (installed).
+- **Depends on:** M9, M11.
+- **Evidence:**
+- **Review:**
+
+### [ ] M13. Packages for Linux, and the sandbox
+
+- **Goal:** AppImage, `.deb`, `.rpm` and `.tar.xz`, with the same demands. On an Ubuntu that blocks the sandbox a yes, a no, asking again in Settings and a moved file do what design.md says.
+- **Rows:** S5 (installed).
+- **Depends on:** M12.
+- **Evidence:**
+- **Review:**
+
+### [ ] M14. Updates are found, trusted and agreed on
+
+- **Goal:** The tools that make and sign a release know the new packages. The window finds a release, checks it, asks agents and every window, and can still be called off at the last draft. Ordinary builds keep their empty addresses and keys.
+- **Rows:** U1, U2, U3, U7, X2 (updates).
+- **Depends on:** M7, M12, M13.
+- **Evidence:**
+- **Review:**
+
+### [ ] M15. Updates are put in
+
+- **Goal:** Two really different Electron versions with a test key inside: each kind that updates itself today goes from one to the other, keeps drafts and looks, and is stopped at each step without leaving a mix.
+- **Rows:** S4, S6 (failed restore), U4, U5.
+- **Depends on:** M14.
+- **Evidence:**
+- **Review:**
+
+### [ ] M16. Side by side
+
+- **Goal:** Both windows are compared on copies of the same data, the old one as built from `c2d56bd0`. The whole suite runs with the new window, click tests in the Chromium of this Electron, the ledger has no open line, and the numbers of intent.md under "It stays fast" are measured in the same way for both, over all their processes, with 5 and with 5,000 tasks. What is slower or missing is repaired here.
+- **Rows:** I1, I2, and every row that is still empty.
+- **Depends on:** M15.
+- **Evidence:**
+- **Review:**
+
+### [ ] M17. The old window goes
+
+- **Goal:** `apps/desktop` and everything that only served it is gone from code, packages, workflows, checks of licences and documents. No Rust is left in the window. PARTS, GAPS, RELEASE, README, AGENTS and the guide say what is true now. A last review looks at the whole: the seams between the milestones, and `main` against the end of the stack.
+- **Depends on:** M16.
+- **Evidence:**
+- **Review:**
+
+## Decisions
+
+What was decided during the build, by the orchestrator. The design wins over this list. Where the design turned out to be wrong, the line says so, and the pull request names it for the owner.
+
+| # | Decision | Left out, and why |
+| --- | --- | --- |
+| 1 | `gpt-6.3-astra` builds. A fresh `gpt-6.3-astra` and a fresh Opus 5.6 review, as the owner asked | One reviewer of the builder's own model: it tends to miss what the builder missed, so Opus is the second pair of eyes. Gemini 4 Carbon for each milestone: its quota is too small |
+| 2 | The new window lives in `apps/window`. Until M17 both windows can be built, and `ui/src/link.ts` takes the bridge when `window.jetto` is there, else Tauri | A long branch without the old window: then nothing can be compared side by side |
+| 3 | A new workflow **Window** runs on each pull request, with the engine built once per system and kept in the cache | The existing workflows: they are made for the old window, run on `test/next` and on the default branch only, and take hours. They are changed over in M12 to M17 |
+| 4 | Pull requests in one stack, each based on the one before. The owner merges from the bottom | One large pull request; separate ones on `main` that conflict with each other |
+| 5 | The ledger is one file of tab-separated lines: `path` or `path::test` at `c2d56bd0`, the milestone, what replaces it, its evidence, or why it isn't needed. A script makes the list from Git: 63 files and 243 tests under `apps/desktop`, and a written list of the tests, scripts and workflows elsewhere that read or drive the old window. Lines of later milestones may be open, none in M16 | The Rust tests alone: tests in `ui/test` and `packaging` hold rules of the old window too. Asking `cargo` for its tests: it only knows those of one system |
+| 6 | The engine changes in two places, not one: the condition for the browser tool stands in `task.rs:480` and in `spare.rs:212`. **Corrects the design.** It is the same condition that the owner allowed to change | Only the first one: an agent that was started ahead would be thrown away each time on a Mac and Linux, without a word |
+| 7 | 17 milestones instead of 11. The large ones are cut where one half can be used without the other, and cases that need a later part are finished with that part | Few large pull requests: nobody can judge them |
+| 8 | `allow_sandbox` is added to the bridge. **Adds to the design**, which has the question in Settings but had no call for it | |
+| 9 | Old data and an update are two different things to show. M3 opens a folder of the Tauri version (without its drafts, as intent.md says). M15 goes from Electron to Electron, with drafts and looks | The old flow for updates: it needs published releases, and Jetto has none |
+| 10 | Tests move over with the part they test | All of them in M16: then half the suite would still test the old window until the end |
+
+## Open problems
+
+None yet.
