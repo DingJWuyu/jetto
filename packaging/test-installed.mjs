@@ -2,15 +2,45 @@
 import assert from 'node:assert/strict'
 import { execFileSync, spawn, spawnSync } from 'node:child_process'
 import { once } from 'node:events'
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { connect, createServer } from 'node:net'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { filesIn } from './windows-files.mjs'
 
 const root = join(import.meta.dirname, '..')
 const run = (file, args, env = process.env) => execFileSync(file, args, { env, encoding: 'utf8', windowsHide: true, timeout: 30_000 }).trim()
+
+export async function shortcuts(dir, menu, install) {
+  const pin = join(process.env.APPDATA, 'Microsoft/Internet Explorer/Quick Launch/User Pinned/TaskBar/Jetto.lnk')
+  const shell = (script, env) => run('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
+    "$ErrorActionPreference = 'Stop'\n" + script], { ...process.env, ...env })
+  const id = link => shell(`
+    $folder = (New-Object -ComObject Shell.Application).NameSpace($env:JETTO_FOLDER)
+    $folder.ParseName('Jetto.lnk').ExtendedProperty('System.AppUserModel.ID')
+  `, { JETTO_FOLDER: dirname(link) })
+  const pinTo = target => shell(`
+    $link = (New-Object -ComObject WScript.Shell).CreateShortcut($env:JETTO_PIN)
+    $link.TargetPath = $env:JETTO_TARGET
+    $link.Arguments = '--tray'
+    $link.Save()
+  `, { JETTO_PIN: pin, JETTO_TARGET: target })
+
+  assert.equal(id(menu), 'dev.jetto.desktop')
+  assert(!existsSync(pin))
+  mkdirSync(dirname(pin), { recursive: true })
+  try {
+    pinTo(join(dir, 'jetto.exe'))
+    assert.equal(await install(), 0)
+    assert.equal(id(pin), 'dev.jetto.desktop')
+    rmSync(pin)
+    pinTo(process.execPath)
+    const other = readFileSync(pin)
+    assert.equal(await install(), 0)
+    assert.deepEqual(readFileSync(pin), other)
+  } finally { rmSync(pin, { force: true }) }
+}
 
 export function installedFiles(dir) {
   const program = join(dir, 'jetto.exe')

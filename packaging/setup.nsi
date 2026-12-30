@@ -82,6 +82,7 @@ Var HeldBox
 Var Left        ; what couldn't be deleted
 Var Failed
 Var Staging ; 1 only while unpacking over a verified install, before any swap
+Var Unpacking ; "new" if setup made the program folder, "existing" if it was already there
 Var StageCheck ; checking staging paths, or blocked and checking only the original files
 Var Retry       ; the staging folders belong to setup, independently of the destination files
 Var Accepted    ; one + or - for each file, in order, as approved by the last CheckDestination
@@ -90,7 +91,7 @@ Var Conflict
 Var Base
 !ifdef ELECTRON
   Var FromTauri
-  Var Found
+  Var Record
   Var Manifest
   Var List
 !endif
@@ -359,7 +360,23 @@ UninstPage custom un.WaitPage
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE English
 
+!ifdef TRY
+  Var Cut
+!endif
+!macro Cut point
+  !ifdef TRY
+    ${If} $Failed = 0
+    ${AndIf} $Cut == "${point}"
+      SetErrorLevel 88
+      Quit
+    ${EndIf}
+  !endif
+!macroend
+
 Function .onInit
+  !ifdef TRY
+    ReadEnvStr $Cut "JETTO_TEST_CUT_AFTER"
+  !endif
   SetRegView 64
   ${GetParameters} $0
   ClearErrors
@@ -495,155 +512,137 @@ FunctionEnd
 !ifdef ELECTRON
   !insertmacro RemoveFile "" "$Base"
 
-  ; Only a regular file with the exact heading identifies an inventory. Missing is normal for Tauri.
-  ; When present but unreadable or foreign, it blocks setup before a single file can change.
+  !define RECORD "${NEW}\.record"
+  !define BACKED "${NEW}\.backed"
+  !define UNDONE "${NEW}\.undone"
+  !define WINDOW "${NEW}\.window"
+
+  !macro RemoveWindowAt point
+    !ifdef TRY
+      ReadEnvStr $0 "JETTO_TEST_REMOVE_WINDOW"
+      StrCmp $0 "${point}" 0 +2
+      Delete "${WINDOW}"
+      ClearErrors
+    !endif
+  !macroend
+
+  ; Missing is normal for Tauri. Reject foreign headings and links before changing anything.
   Function OpenList
     StrCpy $List ""
     System::Call 'kernel32::GetFileAttributesW(w "$Manifest") i .r0 ?e'
     Pop $1
     ${If} $0 = -1
-      ${If} $1 = 2
-      ${OrIf} $1 = 3
-        Return
+      ${If} $Manifest == "${RECORD}"
+        IfFileExists "${BACKED}" bad
       ${EndIf}
-      Goto bad
+      StrCmp $1 2 done
+      StrCmp $1 3 done bad
     ${EndIf}
     IntOp $0 $0 & 0x410
-    ${If} $0 <> 0
-      Goto bad
-    ${EndIf}
+    StrCmp $0 0 0 bad
     ClearErrors
     FileOpen $List "$Manifest" r
-    ${If} ${Errors}
-      Goto bad
-    ${EndIf}
+    IfErrors bad
     FileRead $List $0
     ${TrimNewLines} $0 $0
-    StrCmpS $0 "${HEADING}" good
+    ${If} $Manifest == "${RECORD}"
+      StrCmpS $0 "Jetto setup 1" done
+    ${Else}
+      StrCmpS $0 "${HEADING}" done
+    ${EndIf}
     FileClose $List
     bad:
       StrCpy $List ""
       StrCpy $Conflict 1
-    good:
+      StrCpy $Failed 1
+    done:
   FunctionEnd
 
-  ; A Tauri setup owns its six original names. Extra files belong to an installed or interrupted list.
   Function Listed
-    StrCpy $Found 0
-    Call OpenList
-    ${If} $List == ""
-      Return
+    StrCpy $Manifest "$INSTDIR\${INVENTORY}"
+    ${If} $Retry = 1
+    ${AndIf} ${FileExists} "${RECORD}"
+      StrCpy $Manifest "${RECORD}"
     ${EndIf}
-    ${Do}
+    Call OpenList
+    StrCmp $List "" unknown
+    next:
       ClearErrors
       FileRead $List $1
-      ${If} ${Errors}
-        ${ExitDo}
-      ${EndIf}
+      IfErrors end
       ${TrimNewLines} $1 $1
-      ${If} $1 == "$R0"
-        StrCpy $Found 1
-        ${ExitDo}
-      ${EndIf}
-    ${Loop}
-    FileClose $List
+      StrCmp $Manifest "${RECORD}" 0 +2
+      StrCpy $1 $1 "" 1
+      StrCmp $1 $R0 0 next
+      FileClose $List
+      Return
+    end:
+      FileClose $List
+    unknown:
+      StrCpy $Conflict 1
   FunctionEnd
 
-  ; Only names the packer can write are eligible. In particular a line cannot name another
-  ; drive, a parent, a stream, a wildcard, or either staging folder.
+  ; Only relative names the packer can write. No parent, stream, wildcard or staging name.
   Function VisitName
-    ${If} $R0 == "${INVENTORY}"
-    ${OrIf} $R0 == "installing"
-    ${OrIf} $R0 == "copy"
-      Return
-    ${EndIf}
+    StrCmp $R0 "installing" skip
+    StrCmp $R0 "copy" skip
     StrLen $0 "$R0"
     StrLen $1 "${NEW}\"
     IntOp $0 $0 + $1
-    ${If} $0 >= ${NSIS_MAX_STRLEN}
-      Return
-    ${EndIf}
+    IntCmp $0 ${NSIS_MAX_STRLEN} skip 0 skip
     ${StrStr} $0 "$R0" ".."
-    ${If} $0 != ""
-      Return
-    ${EndIf}
+    StrCmp $0 "" 0 skip
     StrCpy $0 0
-    StrCpy $1 ""
-    ${Do}
+    StrCpy $1 "\"
+    loop:
       StrCpy $2 "$R0" 1 $0
-      ${If} $2 == ""
-        ${ExitDo}
-      ${EndIf}
+      StrCmp $2 "" end
       ${If} $2 == "\"
-        ${If} $1 == ""
-        ${OrIf} $1 == "."
-          Return
-        ${EndIf}
-        StrCpy $1 ""
+        StrCmp $1 "\" skip
+        StrCmp $1 "." skip
       ${Else}
-        ${If} $1 == ""
-        ${AndIf} $2 == "."
-          Return
+        ${If} $1 == "\"
+          StrCmp $2 "." skip
         ${EndIf}
         ${StrStr} $3 "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-." "$2"
-        ${If} $3 == ""
-          Return
-        ${EndIf}
-        StrCpy $1 "$2"
+        StrCmp $3 "" skip
       ${EndIf}
+      StrCpy $1 $2
       IntOp $0 $0 + 1
-    ${Loop}
-    ${If} $1 == ""
-    ${OrIf} $1 == "."
-      Return
-    ${EndIf}
-    Call $R3
+      Goto loop
+    end:
+      StrCmp $1 "\" skip
+      StrCmp $1 "." skip
+      Call $R3
+    skip:
   FunctionEnd
 
-  Function Obsolete
-    ${If} $Retry = 1
-      ; Finish the committed install against its own list, even if this setup brings a file back.
-      StrCpy $Manifest "$INSTDIR\${INVENTORY}"
-      Call Listed
-      ${If} $Found = 1
-        Return
-      ${EndIf}
-    ${Else}
-      !insertmacro IfCurrent keep
-    ${EndIf}
-    StrCpy $Base "$INSTDIR"
-    Call RemoveFile
-    keep:
-  FunctionEnd
-
-  ; Keep the handle in $R2. A visitor can look up another list with Listed.
-  !macro Visit folder how
-    StrCpy $Manifest "${folder}\${INVENTORY}"
+  !macro Visit path how
+    StrCpy $Manifest "${path}"
     GetFunctionAddress $R3 ${how}
     Call VisitList
   !macroend
   Function VisitList
     Call OpenList
-    ${If} $List == ""
-      Return
-    ${EndIf}
-    StrCpy $R2 $List
-    ${Do}
+    StrCmp $List "" done
+    next:
       ClearErrors
-      FileRead $R2 $R0
-      ${If} ${Errors}
-        ${ExitDo}
-      ${EndIf}
-      ; A line that filled the buffer might be only part of a name.
+      FileRead $List $R0
+      IfErrors end
+      ; Stop at a line that may be only part of a name.
       StrLen $0 "$R0"
       IntOp $0 $0 + 1
-      ${If} $0 >= ${NSIS_MAX_STRLEN}
-        ${ExitDo}
-      ${EndIf}
+      IntCmp $0 ${NSIS_MAX_STRLEN} end 0 end
       ${TrimNewLines} $R0 $R0
+      ${If} $Manifest == "${RECORD}"
+        StrCpy $WasHere $R0 1
+        StrCpy $R0 $R0 "" 1
+      ${EndIf}
       Call VisitName
-    ${Loop}
-    FileClose $R2
+      Goto next
+    end:
+      FileClose $List
+    done:
   FunctionEnd
 !endif
 
@@ -662,31 +661,10 @@ Function CheckName
         Goto conflict
       ${EndIf}
       Call CheckMoved
-      ${If} ${Errors}
-        Goto conflict
-      ${EndIf}
+      IfErrors conflict
     !ifdef ELECTRON
     ${ElseIf} $FromTauri = 0
-      StrCpy $Manifest "$INSTDIR\${INVENTORY}"
       Call Listed
-      ${If} $Found = 0
-      ${AndIf} $Retry = 1
-      ${AndIfNot} ${FileExists} "${NEW}\$R0"
-        ${If} ${FileExists} "${NEW}\${INVENTORY}"
-          ; A new name moved ahead of the inventory.
-          ${If} ${FileExists} "${NEW}\jetto.exe"
-            StrCpy $Manifest "${NEW}\${INVENTORY}"
-            Call Listed
-          ${EndIf}
-        ${ElseIf} ${FileExists} "$INSTDIR\${INVENTORY}"
-          ; The inventory moved, but an obsolete name can still await removal.
-          StrCpy $Manifest "${OLD}\${INVENTORY}"
-          Call Listed
-        ${EndIf}
-      ${EndIf}
-      ${If} $Found = 0
-        Goto conflict
-      ${EndIf}
     !endif
     ${EndIf}
     StrCpy $Accepted "$Accepted+"
@@ -717,15 +695,21 @@ FunctionEnd
   ${EndIf}
 !macroend
 
+!macro CheckFolder dir
+  !insertmacro CheckDirectory "$INSTDIR\${dir}"
+  ${If} $Retry = 1
+    !insertmacro CheckDirectory "${NEW}\${dir}"
+    !insertmacro CheckDirectory "${OLD}\${dir}"
+  ${EndIf}
+!macroend
+
 !ifdef ELECTRON
-  ; A name that was dropped from this release can have parents missing from Folders.
-  Function CheckEarlierName
+  ; A previous package may have directories absent from the current one.
+  Function CheckPath
     !insertmacro IfCurrent done
     ${GetParent} "$R0" $R1
     ${DoWhile} $R1 != ""
-      !insertmacro CheckDirectory "$INSTDIR\$R1"
-      !insertmacro CheckDirectory "${NEW}\$R1"
-      !insertmacro CheckDirectory "${OLD}\$R1"
+      !insertmacro CheckFolder "$R1"
       ${GetParent} "$R1" $R1
     ${Loop}
     Return
@@ -734,14 +718,6 @@ FunctionEnd
     done:
   FunctionEnd
 !endif
-
-!macro CheckFolder dir
-  !insertmacro CheckDirectory "$INSTDIR\${dir}"
-  ${If} $Retry = 1
-    !insertmacro CheckDirectory "${NEW}\${dir}"
-    !insertmacro CheckDirectory "${OLD}\${dir}"
-  ${EndIf}
-!macroend
 
 !macro CheckStage dir
   !insertmacro CheckDirectory "${dir}"
@@ -775,50 +751,50 @@ Function CheckDestination
   StrCpy $StageCheck "checking"
   !insertmacro CheckStage "${NEW}"
   !insertmacro CheckStage "${OLD}"
+  !ifdef ELECTRON
+    ; Just before writing the marker or just after deleting it, both here and in mend.rs.
+    ${If} $Retry = 1
+    ${AndIf} $0 = -1
+      System::Call 'shlwapi::PathIsDirectoryEmptyW(w "${NEW}") i .r0'
+      StrCmp $0 0 +2
+      StrCpy $Retry 0
+    ${EndIf}
+  !endif
   ${If} $Retry = 1
     ; Check ownership before inspecting any files under either directory.
-      System::Call 'kernel32::GetFileAttributesW(w "${NEW}\installing") i .r0'
-      IntOp $0 $0 & 0x410
-      ${If} $0 <> 0
-        Goto conflict
-      ${EndIf}
-      ClearErrors
-      FileOpen $0 "${NEW}\installing" r
-      ${If} ${Errors}
-        Goto conflict
-      ${EndIf}
-      FileSeek $0 0 END $2
-      FileSeek $0 0 SET
-      FileRead $0 $1
-      FileClose $0
-      ${If} $2 <> 11
-        Goto conflict
-      ${EndIf}
-      StrCmpS $1 "Jetto setup" +2
-      Goto conflict
+    System::Call 'kernel32::GetFileAttributesW(w "${NEW}\installing") i .r0'
+    IntOp $0 $0 & 0x410
+    StrCmp $0 0 0 conflict
+    ClearErrors
+    FileOpen $0 "${NEW}\installing" r
+    IfErrors conflict
+    FileSeek $0 0 END $2
+    FileSeek $0 0 SET
+    FileRead $0 $1
+    FileClose $0
+    StrCmp $2 11 0 conflict
+    StrCmpS $1 "Jetto setup" 0 conflict
   ${EndIf}
   StrCpy $StageCheck ""
   identify:
   !insertmacro Folders CheckFolder
   !ifdef ELECTRON
     StrCpy $Conflict 0
-    StrCpy $Manifest "$INSTDIR\${INVENTORY}"
-    Call OpenList
-    ${If} $List != ""
+    ${If} $Retry = 1
+      ; Check the inventories for conflicts too. Only the record directs recovery.
+      !insertmacro Visit "${RECORD}" CheckPath
+      !insertmacro Visit "$INSTDIR\${INVENTORY}" CheckPath
+      ${If} ${FileExists} "${BACKED}"
+        !insertmacro Visit "${NEW}\${INVENTORY}" CheckPath
+        !insertmacro Visit "${OLD}\${INVENTORY}" CheckPath
+      ${EndIf}
+    ${Else}
+      StrCpy $Manifest "$INSTDIR\${INVENTORY}"
+      Call OpenList
+      StrCmp $List "" +2
       FileClose $List
     ${EndIf}
-    ${If} $Retry = 1
-      !insertmacro Visit "${NEW}" CheckEarlierName
-      !insertmacro Visit "${OLD}" CheckEarlierName
-      ${If} ${FileExists} "${NEW}\jetto.exe"
-      ${AndIfNot} ${FileExists} "${NEW}\${INVENTORY}"
-        ; The interrupted list may have moved just before the window.
-        !insertmacro Visit "$INSTDIR" CheckEarlierName
-      ${EndIf}
-    ${EndIf}
-    ${If} $Conflict = 1
-      Goto conflict
-    ${EndIf}
+    StrCmp $Conflict 1 conflict
   !endif
   ; A marker only identifies the staging folders. Establish ownership of the
   ; destination independently, even on a retry.
@@ -919,7 +895,16 @@ FunctionEnd
 
 Function Unpack
   StrCpy $Base "$OUTDIR"
-  File "${FILES}\jetto.exe"
+  !ifdef ELECTRON
+    ; Tauri looks for jetto.exe and may delete it. Only our last move consumes .window.
+    File "/oname=.window" "${FILES}\jetto.exe"
+    FileOpen $0 "$OUTDIR\jetto.exe" w
+    FileClose $0
+    !insertmacro RemoveWindowAt unpack
+  !else
+    File "${FILES}\jetto.exe"
+  !endif
+  !insertmacro UnpackFiles
   !ifdef TRY
     ReadEnvStr $0 "JETTO_TEST_ABORT_UNPACK"
     ${If} $0 == "1"
@@ -927,7 +912,6 @@ Function Unpack
     ${EndIf}
     ClearErrors
   !endif
-  !insertmacro UnpackFiles
   WriteUninstaller "$OUTDIR\uninstall.exe"
 FunctionEnd
 
@@ -935,44 +919,27 @@ FunctionEnd
 ; Compare the bytes without running anything in the destination.
 Function CheckMoved
   ClearErrors
-  ${IfNot} ${FileExists} "${NEW}\jetto.exe"
-    SetErrors
-    Return
-  ${EndIf}
+  IfFileExists "${NEW}\jetto.exe" 0 failed
   InitPluginsDir
   ${IfNot} ${FileExists} "$PLUGINSDIR\payload\jetto.exe"
     SetOutPath "$PLUGINSDIR\payload"
-    ${If} ${Errors}
-      SetErrors
-      Return
-    ${EndIf}
+    IfErrors failed
     Call Unpack
-    ${If} ${Errors}
-      SetErrors
-      Return
-    ${EndIf}
+    IfErrors failed
   ${EndIf}
   StrCpy $1 "$PLUGINSDIR\payload\$R0"
   !ifdef ELECTRON
-    ; These two depend on the exact set of files in the interrupted installer.
+    ; The two generated files depend on the exact set of names in the interrupted setup.
     ${If} $R0 == "uninstall.exe"
     ${OrIf} $R0 == "${INVENTORY}"
-      ${If} ${FileExists} "${NEW}\.$R0"
-        System::Call 'kernel32::GetFileAttributesW(w "${NEW}\.$R0") i .r0'
-        IntOp $0 $0 & 0x410
-        ${If} $0 <> 0
-          SetErrors
-          Return
-        ${EndIf}
-        StrCpy $1 "${NEW}\.$R0"
-      ${EndIf}
+      StrCpy $1 "${NEW}\.$R0"
+      System::Call 'kernel32::GetFileAttributesW(w r1) i .r0'
+      IntOp $0 $0 & 0x410
+      StrCmp $0 0 0 failed
     ${EndIf}
   !endif
   FileOpen $0 "$1" r
-  ${If} ${Errors}
-    SetErrors
-    Return
-  ${EndIf}
+  IfErrors failed
   FileOpen $1 "$INSTDIR\$R0" r
   ${If} ${Errors}
     FileClose $0
@@ -1010,9 +977,10 @@ Function CheckMoved
   System::Free $3
   FileClose $0
   FileClose $1
-  ${If} $7 = 0
+  StrCmp $7 1 done
+  failed:
     SetErrors
-  ${EndIf}
+  done:
 FunctionEnd
 ; Asking for ${Errors} also clears it, so a failure is kept in $Failed.
 !macro Failure
@@ -1036,12 +1004,58 @@ FunctionEnd
     StrCpy $Failed 1
   ${EndIf}
 !macroend
+!ifdef ELECTRON
+  ; + was present, - is new, ! retires only after the window has moved.
+  Function RecordOld
+    !insertmacro IfCurrent skip
+    StrCpy $WasHere "!"
+    Call RecordName
+    skip:
+  FunctionEnd
+  Function RecordName
+    FileWrite $Record "$WasHere$R0$\r$\n"
+    !insertmacro Failure
+  FunctionEnd
+
+  ; Publish a complete record before even unpacking. Tauri's mend leaves it alone.
+  Function WriteRecord
+    ClearErrors
+    FileOpen $Record "${NEW}\.writing" w
+    IfErrors bad
+    FileWrite $Record "Jetto setup 1$\r$\n"
+    !insertmacro Failure
+    !insertmacro Cut "writing"
+    !insertmacro Each RecordName
+    !insertmacro Visit "$INSTDIR\${INVENTORY}" RecordOld
+    System::Call 'kernel32::FlushFileBuffers(p $Record) i .r0'
+    FileClose $Record
+    StrCmp $0 0 bad
+    StrCmp $Failed 1 bad
+    !insertmacro Move "${NEW}\.writing" "${RECORD}" 8
+    !insertmacro Cut "record"
+    Return
+    bad:
+      StrCpy $Failed 1
+  FunctionEnd
+
+  !macro Mark name
+    ClearErrors
+    FileOpen $0 "${name}" w
+    !insertmacro Failure
+    FileClose $0
+  !macroend
+!endif
+
 ; A second name for the old file costs nothing. Not every kind of disk can do that, and then it's a copy, which only gets its
 ; name when it's whole.
 Function Keep
   ${If} $Failed = 0
   ${AndIf} $WasHere == "+"
   ${AndIf} ${FileExists} "$INSTDIR\$R0"
+    !ifdef ELECTRON
+      ${GetParent} "${OLD}\$R0" $0
+      CreateDirectory "$0"
+    !endif
     !ifdef TRY
       ReadEnvStr $0 "JETTO_TEST_COPY_BACKUP"
       ${If} $0 == "1"
@@ -1060,17 +1074,20 @@ Function Keep
         !insertmacro Move "${OLD}\copy" "${OLD}\$R0" 9
       ${EndIf}
     ${EndIf}
+    !insertmacro Cut "backup:$R0"
   ${EndIf}
 FunctionEnd
 Function Swap
   ${If} $Failed = 0
+    StrCpy $R1 "${NEW}\$R0"
     !ifdef ELECTRON
-      ; A first install has no backup. Keep independent copies of the two generated files
-      ; until the window moves, so a different setup can still check them byte for byte.
-      ${If} $9 = 0
+      ${If} $R0 == "jetto.exe"
+        !insertmacro RemoveWindowAt swap
+        StrCpy $R1 "${WINDOW}"
+      ${ElseIf} $9 = 0
         ${If} $R0 == "uninstall.exe"
         ${OrIf} $R0 == "${INVENTORY}"
-          System::Call 'kernel32::CopyFileW(w "${NEW}\$R0", w "${NEW}\.$R0", i 1) i .r0'
+          System::Call 'kernel32::CopyFileW(w "$R1", w "${NEW}\.$R0", i 1) i .r0'
           ${If} $0 = 0
             StrCpy $Failed 1
             Return
@@ -1079,100 +1096,90 @@ Function Swap
       ${EndIf}
     !endif
     ${If} ${FileExists} "${OLD}\$R0"
-      !insertmacro Move "${NEW}\$R0" "$INSTDIR\$R0" 9
+      !insertmacro Move "$R1" "$INSTDIR\$R0" 9
     ${Else}
       ; WRITE_THROUGH without REPLACE_EXISTING. A file that arrived meanwhile belongs to someone else.
-      !insertmacro Move "${NEW}\$R0" "$INSTDIR\$R0" 8
+      !insertmacro Move "$R1" "$INSTDIR\$R0" 8
       ${If} $Failed = 1
         StrCpy $Restart 0
       ${EndIf}
     ${EndIf}
-    !ifdef TRY
-      ReadEnvStr $0 "JETTO_TEST_CUT_AFTER"
-      ${If} $Failed = 0
-      ${AndIf} $0 == "$R0"
-        SetErrorLevel 88
-        Quit
+    !ifdef ELECTRON
+      ${If} $R0 == "jetto.exe"
+      ${AndIf} $Failed = 0
+        Delete "${NEW}\jetto.exe"
       ${EndIf}
     !endif
+    !insertmacro Cut "$R0"
   ${EndIf}
 FunctionEnd
-; What had no old one goes away.
+; A present file with neither staging name has already been restored by setup or Tauri.
 Function PutBack
+  !ifdef ELECTRON
+    StrCmp $WasHere "!" done
+  !endif
   ${IfNot} ${FileExists} "${NEW}\$R0"
+  ${OrIfNot} ${FileExists} "$INSTDIR\$R0"
     ${If} ${FileExists} "${OLD}\$R0"
       !insertmacro Move "${OLD}\$R0" "$INSTDIR\$R0" 9
+    !ifdef ELECTRON
+    ${ElseIf} $WasHere == "-"
+    ${AndIf} ${FileExists} "$INSTDIR\$R0"
+    !else
     ${Else}
+    !endif
       ClearErrors
       Delete "$INSTDIR\$R0"
       !insertmacro Failure
     ${EndIf}
   ${EndIf}
+  !ifdef ELECTRON
+    !insertmacro Cut "undo:$R0"
+    done:
+  !endif
 FunctionEnd
-; A backup can still be waiting next to its original if the swap did not reach that file.
-Function Mend
-  ${IfNot} ${FileExists} "${NEW}\$R0"
-  ${AndIf} ${FileExists} "${OLD}\$R0"
-    !insertmacro Move "${OLD}\$R0" "$INSTDIR\$R0" 9
-  ${EndIf}
-FunctionEnd
-; On a first install, CheckMoved verified these files byte for byte. Return them
-; to their empty staging slots before removing the marker. Another interruption
-; then leaves the same recoverable layout, with no previous version to back up.
-Function ReturnMoved
-  ${If} $WasHere == "+"
-    Call ReturnFile
-  ${EndIf}
-FunctionEnd
-Function ReturnFile
-  ${GetParent} "${NEW}\$R0" $0
-  CreateDirectory "$0"
-  !insertmacro Move "$INSTDIR\$R0" "${NEW}\$R0" 8
-  Call CheckRestored
-FunctionEnd
+
 !ifdef ELECTRON
-  ; The last backup, jetto.exe, exists only after all original files have a second name.
-  ; A file missing from both staging folders was introduced by that swap.
-  Function ReturnAdded
-    ${IfNot} ${FileExists} "${OLD}\$R0"
-    ${AndIfNot} ${FileExists} "${NEW}\$R0"
-    ${AndIf} ${FileExists} "$INSTDIR\$R0"
-      Call ReturnFile
-    ${EndIf}
+  Function Retire
+    StrCmp $WasHere "!" 0 done
+    Call RemoveFile
+    !insertmacro Cut "retire:$R0"
+    done:
   FunctionEnd
 
-  Function UndoUpgrade
-    ${If} ${FileExists} "${OLD}\jetto.exe"
-    ${AndIf} ${FileExists} "$INSTDIR\jetto.exe"
-      ${If} ${FileExists} "${NEW}\${INVENTORY}"
-        !insertmacro Visit "${NEW}" ReturnAdded
-      ${ElseIf} ${FileExists} "$INSTDIR\${INVENTORY}"
-        ; The list moved next to last. Return it too if the previous version was Tauri.
-        !insertmacro Visit "$INSTDIR" ReturnAdded
-        StrCpy $R0 "${INVENTORY}"
-        Call ReturnAdded
-      ${EndIf}
-      ; The window itself hasn't moved. Drop its backup before restoring anything else.
-      ; A retry must not mistake a restored original for an addition.
-      ClearErrors
-      Delete "${OLD}\jetto.exe"
-      !insertmacro Failure
+  Function Recover
+    IfFileExists "${BACKED}" 0 done
+    IfFileExists "${UNDONE}" done
+    ${If} ${FileExists} "${WINDOW}"
+      !insertmacro Visit "${RECORD}" PutBack
+      Call CheckRestored
+      !insertmacro Mark "${UNDONE}"
+      Call CheckRestored
+    ${Else}
+      StrCpy $Base "$INSTDIR"
+      !insertmacro Visit "${RECORD}" Retire
+      Call CheckStaging
+    ${EndIf}
+    done:
+  FunctionEnd
+!else
+  Function Mend
+    ${If} ${FileExists} "${OLD}\$R0"
+    ${AndIfNot} ${FileExists} "${NEW}\$R0"
+      !insertmacro Move "${OLD}\$R0" "$INSTDIR\$R0" 9
+    ${EndIf}
+  FunctionEnd
+  Function ReturnMoved
+    ${If} $WasHere == "+"
+      !insertmacro Move "$INSTDIR\$R0" "${NEW}\$R0" 8
       Call CheckRestored
     ${EndIf}
-    ; A different installer might no longer carry a file that needs restoring.
-    !insertmacro Visit "${OLD}" Mend
-    !insertmacro Each Mend
-    Call CheckRestored
+  FunctionEnd
+  Function CleanStaged
+    Delete "$Base\$R0"
   FunctionEnd
 !endif
 
-Function CleanStaged
-  Delete "$Base\$R0"
-FunctionEnd
-
-!macro StageFolder dir
-  RMDir "$Base\${dir}"
-!macroend
 !macro EmptyFolder dir
   RMDir "$INSTDIR\${dir}"
 !macroend
@@ -1180,69 +1187,63 @@ FunctionEnd
   ClearErrors
   CreateDirectory "$INSTDIR\${dir}"
   !insertmacro Failure
-  ; Empty backup folders would make an interrupted first install look like an update.
-  ${If} $9 = 1
-    CreateDirectory "${OLD}\${dir}"
-    !insertmacro Failure
-  ${EndIf}
 !macroend
 
-; A retry may carry fewer files. Use the interrupted installer's names where available.
+; Clear both recovery folders by the same record. Locked and unknown files keep it for a retry.
 Function CleanStage
   !ifdef ELECTRON
-    ${If} ${FileExists} "$Base\${INVENTORY}"
-      !insertmacro Visit "$Base" RemoveFile
-    ${Else}
+    !insertmacro Visit "${RECORD}" RemoveFile
+    StrCmp $Conflict 1 done
+  !else
+    !insertmacro Each CleanStaged
   !endif
-      !insertmacro Each CleanStaged
-  !ifdef ELECTRON
-    ${EndIf}
-  !endif
-  !insertmacro Folders StageFolder
   ${If} $Base == "${OLD}"
-    Delete "$Base\copy"
-  !ifdef ELECTRON
-  ${Else}
-    Delete "$Base\.uninstall.exe"
-    Delete "$Base\.${INVENTORY}"
-  !endif
-  ${EndIf}
-
-  ; A locked or unexpected file keeps the inventory and the marker for a later attempt.
-  ClearErrors
-  FindFirst $0 $1 "$Base\*.*"
-  ${If} ${Errors}
+    Delete "${OLD}\copy"
+    RMDir "${OLD}"
     Return
   ${EndIf}
-  ${DoWhile} $1 != ""
-    ${If} $1 != "."
-    ${AndIf} $1 != ".."
-    !ifdef ELECTRON
-    ${AndIf} $1 != "${INVENTORY}"
-    !endif
-      ${If} $Base != "${NEW}"
-      ${OrIf} $1 != "installing"
-        FindClose $0
-        Return
-      ${EndIf}
-    ${EndIf}
-    FindNext $0 $1
-  ${Loop}
-  FindClose $0
   !ifdef ELECTRON
-    ClearErrors
-    Delete "$Base\${INVENTORY}"
-    ${If} ${Errors}
-      Return
-    ${EndIf}
+    Delete "${NEW}\.writing"
+    Delete "${NEW}\.uninstall.exe"
+    Delete "${NEW}\.${INVENTORY}"
+    Delete "${WINDOW}"
   !endif
-  ${If} $Base == "${NEW}"
-    Delete "$Base\installing"
-  ${EndIf}
-  RMDir "$Base"
+  ClearErrors
+  FindFirst $0 $1 "${NEW}\*.*"
+  IfErrors done
+  next:
+    StrCmp $1 "" empty
+    StrCmp $1 "." more
+    StrCmp $1 ".." more
+    StrCmp $1 "installing" more
+    !ifdef ELECTRON
+      StrCmp $1 ".record" more
+      StrCmp $1 ".backed" more
+      StrCmp $1 ".undone" more
+    !endif
+    FindClose $0
+    Return
+    more:
+      FindNext $0 $1
+      Goto next
+  empty:
+    FindClose $0
+    !ifdef ELECTRON
+      ClearErrors
+      Delete "${BACKED}"
+      IfErrors done
+      Delete "${UNDONE}"
+      IfErrors done
+      Delete "${RECORD}"
+      IfErrors done
+      !insertmacro Cut "clean:record"
+    !endif
+    Delete "${NEW}\installing"
+    !insertmacro Cut "clean:marker"
+    RMDir "${NEW}"
+  done:
 FunctionEnd
 
-; Keep the marker until the backup folder is gone as well.
 Function CleanAll
   StrCpy $Base "${OLD}"
   Call CleanStage
@@ -1250,6 +1251,7 @@ Function CleanAll
   Pop $1
   ${If} $0 = -1
   ${AndIf} $1 = 2
+    !insertmacro Cut "clean:old"
     StrCpy $Base "${NEW}"
     Call CleanStage
   ${EndIf}
@@ -1267,6 +1269,15 @@ Function CheckRestored
 FunctionEnd
 
 Function StagingFailed
+  ${If} $Unpacking != ""
+    ; Leave both the staging folder and its parent so Windows can remove them.
+    SetOutPath "$TEMP"
+    Call CleanAll
+    ${If} $Unpacking == "new"
+      RMDir "$INSTDIR"
+    ${EndIf}
+    StrCpy $Unpacking ""
+  ${EndIf}
   Call Release
   !insertmacro Tell "files"
   ${If} $Staging = 1
@@ -1277,7 +1288,7 @@ Function StagingFailed
 FunctionEnd
 
 Function .onInstFailed
-  ${If} $Staging = 1
+  ${If} $Unpacking != ""
     Call StagingFailed
   ${EndIf}
 FunctionEnd
@@ -1290,58 +1301,85 @@ Function CheckStaging
   ${EndIf}
 FunctionEnd
 
+!ifdef ELECTRON
+  !ifndef TRY
+    !include Win\COM.nsh
+    !include Win\Propkey.nsh
+    ; Windows groups the running window with its shortcut by this ID. A pin may belong to another copy.
+    Function SetAppId
+      IfFileExists "$R0" 0 done
+      !insertmacro ComHlpr_CreateInProcInstance ${CLSID_ShellLink} ${IID_IShellLink} r0 ""
+      StrCmp $0 0 done
+      ${IUnknown::QueryInterface} $0 '("${IID_IPersistFile}",.r1)'
+      StrCmp $1 0 link
+      ${IPersistFile::Load} $1 '("$R0",${STGM_READWRITE}).r2'
+      StrCmp $2 0 0 file
+      ${IShellLink::GetPath} $0 '(.r2,${NSIS_MAX_STRLEN},0,0).r3'
+      StrCmp $3 0 0 file
+      StrCmp $2 "$INSTDIR\jetto.exe" 0 file
+      ${IUnknown::QueryInterface} $0 '("${IID_IPropertyStore}",.r2)'
+      StrCmp $2 0 file
+      System::Call '*${SYSSTRUCT_PROPERTYKEY}(${PKEY_AppUserModel_ID})p.r3'
+      System::Call '*(&w${NSIS_MAX_STRLEN} "dev.jetto.desktop")p.r4'
+      System::Call '*${SYSSTRUCT_PROPVARIANT}(${VT_LPWSTR},,r4)p.r5'
+      ${IPropertyStore::SetValue} $2 '($3,$5).r6'
+      System::Free $5
+      System::Free $4
+      System::Free $3
+      ${If} $6 = 0
+        ${IPropertyStore::Commit} $2 ""
+        ${IPersistFile::Save} $1 '("$R0",1)'
+      ${EndIf}
+      ${IUnknown::Release} $2 ""
+      file:
+        ${IUnknown::Release} $1 ""
+      link:
+        ${IUnknown::Release} $0 ""
+      done:
+    FunctionEnd
+  !endif
+!endif
+
 Section
   ${If} ${Silent}
     Call CheckDestination
     Call WaitSilently
   ${EndIf}
 
-  ; A setup that was cut off halfway.
   Call CheckDestination
   StrCpy $Failed 0
-  ${If} $9 = 0
-  ${AndIf} $Retry = 1
-    !insertmacro Each ReturnMoved
+  StrCpy $Staging $9
+  ${If} $Retry = 1
     !ifdef ELECTRON
-      ; This copy also proves unpacking was complete. Return any earlier name this setup lacks.
-      ${If} ${FileExists} "${NEW}\.uninstall.exe"
-        !insertmacro Visit "${NEW}" ReturnAdded
+      Call Recover
+    !else
+      ${If} $9 = 0
+        !insertmacro Each ReturnMoved
+      ${ElseIf} ${FileExists} "${NEW}\jetto.exe"
+        !insertmacro Each Mend
+        Call CheckRestored
       ${EndIf}
     !endif
-    StrCpy $Accepted ""
-  ${ElseIf} ${FileExists} "${NEW}\jetto.exe"
-    !ifdef ELECTRON
-      Call UndoUpgrade
-    !else
-      !insertmacro Each Mend
-      Call CheckRestored
-    !endif
-  !ifdef ELECTRON
-  ${ElseIf} $Retry = 1
-  ${AndIf} ${FileExists} "$INSTDIR\${INVENTORY}"
-    ; The window moved last. Finish cleanup before CleanAll discards the previous list.
-    !insertmacro Visit "${OLD}" Obsolete
-  !endif
-  ${EndIf}
-  Call CleanAll
-  ; CheckDestination leaves $9 set only for a recognized installation.
-  StrCpy $Staging $9
-  ; A locked staging file must not be mistaken for part of a new attempt.
-  ${If} ${FileExists} "${OLD}\*.*"
-  ${OrIf} ${FileExists} "${NEW}\*.*"
-    StrCpy $Failed 1
-    Call CheckStaging
-  ${EndIf}
-
-  !ifdef ELECTRON
-    ${If} $Retry = 1
-    ${AndIf} $9 = 1
-      ; Recovery can restore or retire files. Approve the resulting names before backing up.
-      Call CheckDestination
+    Call CleanAll
+    ${If} ${FileExists} "${OLD}\*.*"
+    ${OrIf} ${FileExists} "${NEW}\*.*"
+      StrCpy $Failed 1
+      Call CheckStaging
     ${EndIf}
-  !endif
+    !ifdef ELECTRON
+      ; Approve the restored installation before backing it up.
+      Call CheckDestination
+    !else
+      ${If} $9 = 0
+        StrCpy $Accepted ""
+      ${EndIf}
+    !endif
+  ${EndIf}
 
   ; First everything next to the old programs, then change them in one go. If that fails, the old version is put back.
+  StrCpy $Unpacking "existing"
+  IfFileExists "$INSTDIR\*.*" +2
+  StrCpy $Unpacking "new"
   ClearErrors
   SetOutPath "${NEW}"
   !insertmacro Failure
@@ -1353,10 +1391,20 @@ Section
   FileClose $0
   !insertmacro Failure
   Call CheckStaging
+  !ifdef ELECTRON
+    Call WriteRecord
+    Call CheckStaging
+  !endif
   Call Unpack
   !insertmacro Failure
+  !ifdef ELECTRON
+    ; Don't begin a swap without its last file.
+    IfFileExists "${WINDOW}" +2
+    StrCpy $Failed 1
+  !endif
   Call CheckStaging
   SetOutPath "$INSTDIR"
+  StrCpy $Unpacking ""
   CreateDirectory "${OLD}"
   !insertmacro Failure
   !insertmacro Folders PrepareFolder
@@ -1365,37 +1413,40 @@ Section
     System::Call 'kernel32::CopyFileW(w "${TRYDATA}\arriving-unpacked", w "$INSTDIR\LICENSE.txt", i 1) i .r0'
   !endif
   !insertmacro Each Keep
+  !ifdef ELECTRON
+    ${If} $Failed = 0
+      !insertmacro Mark "${BACKED}"
+    ${EndIf}
+  !endif
   !ifdef TRY
     ; Simulate interruption after backups, before the first move.
-    ${If} ${FileExists} "${TRYDATA}\cut-before-swap"
-      SetErrorLevel 88
-      Quit
-    ${EndIf}
+    !insertmacro Cut "before"
     System::Call 'kernel32::CopyFileW(w "${TRYDATA}\arriving-backed-up", w "$INSTDIR\LICENSE.txt", i 1) i .r0'
   !endif
   StrCpy $Staging 0
   ${If} $Failed = 0
     !insertmacro Each Swap
-    ${If} $Failed = 1
+    !ifdef ELECTRON
+      ; A scanner may have removed the window. Keep the failed swap pending even if undo is interrupted.
+      ${If} $Failed = 1
+      ${AndIfNot} ${FileExists} "${WINDOW}"
+        !insertmacro Mark "${WINDOW}"
+        IfFileExists "${WINDOW}" +2
+        Call CheckRestored
+      ${EndIf}
+      Push $Failed
       StrCpy $Failed 0
-      !ifdef ELECTRON
-        ${If} $9 = 1
-          Call UndoUpgrade
-        ${Else}
-      !endif
-          !insertmacro Each PutBack
-          Call CheckRestored
-      !ifdef ELECTRON
-        ${EndIf}
-      !endif
-      StrCpy $Failed 1
-    ${EndIf}
+      Call Recover
+      Pop $Failed
+    !else
+      ${If} $Failed = 1
+        StrCpy $Failed 0
+        !insertmacro Each PutBack
+        Call CheckRestored
+        StrCpy $Failed 1
+      ${EndIf}
+    !endif
   ${EndIf}
-  !ifdef ELECTRON
-    ${If} $Failed = 0
-      !insertmacro Visit "${OLD}" Obsolete
-    ${EndIf}
-  !endif
   Call CleanAll
   ${If} $Failed = 1
     !insertmacro Folders EmptyFolder
@@ -1409,6 +1460,12 @@ Section
 
   !ifndef TRY
     CreateShortcut "$SMPROGRAMS\Jetto.lnk" "$INSTDIR\jetto.exe"
+    !ifdef ELECTRON
+      StrCpy $R0 "$SMPROGRAMS\Jetto.lnk"
+      Call SetAppId
+      StrCpy $R0 "$APPDATA\Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar\Jetto.lnk"
+      Call SetAppId
+    !endif
     WriteRegStr HKCU "${UNINSTALL}" "DisplayName" "Jetto"
     WriteRegStr HKCU "${UNINSTALL}" "DisplayVersion" "${VERSION}"
     WriteRegStr HKCU "${UNINSTALL}" "DisplayIcon" "$INSTDIR\jetto.exe"

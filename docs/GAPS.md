@@ -667,6 +667,9 @@ Still untested in the Tauri version under the new name are Windows and macOS, ev
 
 The Windows Server 2025 runner has development tools. A clean Windows 10 installation and interference by a virus scanner still need a trial. Silent setup refuses an older version. Choosing to go back to Tauri by hand leaves Electron's extra files behind because Tauri knows only its six names. If Windows locks an obsolete file during removal, it can stay behind because the new inventory no longer names it.
 
+If someone replaces a file between an interruption and a retry, setup can remove the replacement without checking its contents when the new package omits that name.
+Retrying an interrupted upgrade with a smaller package can leave an empty folder in the installation.
+
 The notification CLSID needs M8b and the dictionaries need M9. The next setup handles an interruption. Starting that setup automatically and updating from a released copy belong to M15.
 
 ### Finding a new version in Electron, 30 December 2026
