@@ -3,13 +3,20 @@ import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSyn
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { onlyName, put } from '../src/save-file.ts'
+import { onlyName, put, sameName } from '../src/save-file.ts'
 
 test('a new file gets just a name, without a path, control characters or a stream', () => {
   for (const [given, name] of [
     ['Fix the login.md', 'Fix the login.md'], ['..\\..\\Startup\\x.md', 'x.md'], ['C:/a/b.md', 'b.md'],
     ['a:b\n"c".md', 'abc.md'], ['..', 'Chat.md'], ['', 'Chat.md'], ['  .x?.md. ', 'x.md'], ['花'.repeat(125), '花'.repeat(120)],
   ]) assert.equal(onlyName(given), name)
+})
+
+test('a file is saved under the name it has', () => {
+  const long = 'a'.repeat(140) + '.json'
+  for (const [given, name] of [
+    ['src/.editorconfig', '.editorconfig'], [long, long], ['C:\\a\\b.md', 'b.md'], ['..', 'Chat.md'], ['.git', 'git'], ['', 'Chat.md'],
+  ]) assert.equal(sameName(given), name)
 })
 
 test('a picture or a chat is saved whole or not at all', async t => {

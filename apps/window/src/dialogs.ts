@@ -4,7 +4,7 @@ import { Refusal, unavailable } from './contract.ts'
 import type { Folders } from './folders.ts'
 import { outside } from './outside.ts'
 import { keepChosen, picture } from './pictures.ts'
-import { onlyName, put } from './save-file.ts'
+import { onlyName, put, sameName } from './save-file.ts'
 import { drive, trace } from './test.ts'
 
 export function dialogs(win: BrowserWindow, folders: Folders, offscreen: boolean) {
@@ -45,7 +45,7 @@ export function dialogs(win: BrowserWindow, folders: Folders, offscreen: boolean
     },
     save_as(args: unknown) {
       if (!args || typeof args !== 'object' || !('name' in args) || typeof args.name !== 'string') throw unavailable
-      return choose(onlyName(args.name))
+      return choose(sameName(args.name))
     },
     async save_picture(args: unknown) {
       if (!args || typeof args !== 'object' || !('src' in args) || typeof args.src !== 'string') throw unavailable

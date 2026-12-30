@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, truncateSync, unlinkSync, writeFileSync } from 'node:fs'
+import { appendFileSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, truncateSync, unlinkSync, writeFileSync } from 'node:fs'
 import { open } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import { test, type TestContext } from 'node:test'
 import { at } from '../../../ui/src/bridge.ts'
 import type { Push } from '../../../ui/src/protocol.ts'
-import { checked, find, ordinary, plain } from '../src/files.ts'
+import { checked, find, opened, ordinary, plain, whole } from '../src/files.ts'
 import { Folders } from '../src/folders.ts'
 import { dropped, keepChosen, largestPicture, part, picture, servePicture } from '../src/pictures.ts'
 
@@ -117,6 +117,18 @@ test('a huge picture is refused before reading it', async t => {
   assert.equal(await get('files/01AB/big.png'), undefined)
   truncateSync(file, largestPicture)
   assert.equal((await get('files/01AB/big.png'))?.bytes.length, 25 << 20)
+})
+
+test('a picture that an agent is still writing is read to its end, up to the limit', async t => {
+  const { top, write } = folder(t)
+  const path = write('copies/T1/chart.png', 'first')
+  const file = await opened(top, ['chart.png'])
+  assert.ok(file)
+  t.after(() => file.handle.close())
+  appendFileSync(path, ' and the rest')
+  assert.equal(file.size, 5)
+  assert.equal((await whole(file.handle, 18))?.toString(), 'first and the rest')
+  assert.equal(await whole(file.handle, 17), undefined)
 })
 
 test('Save as takes only the last decoded name of a picture', async t => {

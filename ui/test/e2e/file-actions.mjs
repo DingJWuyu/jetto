@@ -17,7 +17,7 @@ async function at(t, selector) {
 export default [
   ['Show a task file and open a picture, a script and a line of code', async t => {
     const colour = [28, 107, 120]
-    const dir = await chat(t, { 'Sign.png': makePng(320, 200, colour), 'run.bat': '@echo off', 'page.html': '<p>Hi</p>' })
+    const dir = await chat(t, { 'Sign.png': makePng(320, 200, colour), 'run.bat': '@echo off', 'page.html': '<p>Hi</p>', 'app.asar': 'An archive' })
     const task = await t.task()
     const data = t.list().get(task)
     const top = data.folder || join(t.data, 'copies', task)
@@ -42,6 +42,8 @@ export default [
     await edit({ path: 'src/cart.js', line: 12, column: 3, with: 'vscode' })
     await edit({ path: 'run.bat', own: true })
     await edit({ path: 'page.html', own: true })
+    // Electron itself would call this a folder.
+    await edit({ path: 'app.asar' })
     const editors = await t.run('window.jetto.call("editors")')
     for (const pair of editors) {
       assert.equal(pair.length, 2)
@@ -62,7 +64,8 @@ export default [
     }, task)
     assert.deepEqual(no, ["This project or task isn't there.", ...Array(4).fill("This file isn't there anymore.")])
     assert.deepEqual(actions(t), ['show ' + sign, 'own ' + sign, 'show ' + dir,
-      'edit notepad ' + join(top, 'src/cart.js') + ' at 12:3', 'edit notepad ' + join(top, 'run.bat'), 'own ' + join(top, 'page.html')])
+      'edit notepad ' + join(top, 'src/cart.js') + ' at 12:3', 'edit notepad ' + join(top, 'run.bat'), 'own ' + join(top, 'page.html'),
+      'edit notepad ' + join(top, 'app.asar')])
   }],
 
   ['A click, a modified click and a middle click each open the link once outside', async t => {

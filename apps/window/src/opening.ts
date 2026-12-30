@@ -1,6 +1,6 @@
 // The agent may have written the file. Its usual program can be allowed to show it, never to run it.
-import { realpath } from 'node:fs/promises'
 import { extname, relative, sep } from 'node:path'
+import { realpath } from './disk.ts'
 import { find, first, opened, plain } from './files.ts'
 
 const letters = new Set(['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'pdf', 'docx', 'xlsx', 'pptx'])

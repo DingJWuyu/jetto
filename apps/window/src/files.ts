@@ -1,7 +1,8 @@
 // The page can name a file relative to a folder the engine knows. It cannot choose the folder itself.
 import { constants } from 'node:fs'
-import { lstat, open, readlink, realpath, stat, type FileHandle } from 'node:fs/promises'
+import type { FileHandle } from 'node:fs/promises'
 import { isAbsolute, join, parse, relative, resolve, sep } from 'node:path'
+import { lstat, open, readlink, realpath, stat } from './disk.ts'
 
 const windows = process.platform === 'win32'
 
@@ -86,12 +87,23 @@ export async function opened(top: string, parts: string[]) {
   await handle?.close()
 }
 
-// The file can grow after stat. Never read past the size we accepted.
-export async function first(file: FileHandle, size: number) {
+// An agent can still be writing the file, so its size is what it holds now, not what stat said a moment ago.
+export async function whole(file: FileHandle, most: number) {
+  const parts: Buffer[] = []
+  for (let size = 0; size <= most;) {
+    const part = await first(file, 1 << 20, size)
+    if (!part.length) return Buffer.concat(parts)
+    parts.push(part)
+    size += part.length
+  }
+}
+
+// The file can shrink after stat, and then there is less.
+export async function first(file: FileHandle, size: number, from = 0) {
   const bytes = Buffer.alloc(size)
   let used = 0
   while (used < size) {
-    const { bytesRead } = await file.read(bytes, used, size - used, used)
+    const { bytesRead } = await file.read(bytes, used, size - used, from + used)
     if (!bytesRead) break
     used += bytesRead
   }
