@@ -5,7 +5,7 @@ import { open, statfs } from 'node:fs/promises'
 import { join } from 'node:path'
 import { type Get, Miss } from './fetch.ts'
 import { longestList, readRelease, type Release } from './release.ts'
-import { read, replace } from './save.ts'
+import { read, replaceOrThrow } from './save.ts'
 import { LIST, type Source } from './source.ts'
 import { newer } from './version.ts'
 
@@ -118,7 +118,7 @@ export async function download(folder: string, source: Source, release: Release,
     const ready = { release, file }
     if (!await whole(ready)) throw new Miss('unsigned')
     if (signal.aborted) throw new Miss('broken')
-    if (!replace(join(folder, 'ready.txt'), list, true)) throw new Miss('save')
+    replaceOrThrow(join(folder, 'ready.txt'), list, true)
     tidy(folder, release.file)
     return ready
   } catch (error) {

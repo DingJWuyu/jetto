@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
-import { linkSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import fs, { linkSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { syncBuiltinESMExports } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test, type TestContext } from 'node:test'
@@ -153,4 +154,27 @@ test('switching off a transfer stops it at once and removes its partial file', a
   assert.equal(s.kind, null)
   assert.equal(s.ready, null)
   assert.deepEqual(readdirSync(folder), ['state.json'])
+})
+
+test('running out of room while saving ready.txt leaves only the update state', async t => {
+  const { root, folder } = data(t)
+  const complete = Promise.withResolvers<Updates>()
+  const write = fs.writeFileSync
+  const fault = t.mock.method(fs, 'writeFileSync', (...args: Parameters<typeof write>) => {
+    if (String(args[0]).startsWith(join(folder, 'ready.txt.'))) throw Object.assign(new Error('full'), { code: 'ENOSPC' })
+    return write(...args)
+  })
+  syncBuiltinESMExports()
+  t.after(() => { fault.mock.restore(); syncBuiltinESMExports() })
+  const u = new Updater(root, '1.0.0', { kind: 'folder', target: root }, source, {
+    get: async (url, take) => { await take(url.endsWith(LIST) ? list : Buffer.from('abc')) },
+    calm: async () => undefined, tell: s => { if (!s.doing && s.looked) complete.resolve(s) },
+  })
+  u.answer({ do: 'look' })
+  const s = await complete.promise
+  assert.equal(s.kind, 'room')
+  assert.match(s.problem!, /not enough room/)
+  assert.equal(s.ready, null)
+  assert.deepEqual(readdirSync(folder), ['state.json'])
+  u.answer({ do: 'on', on: false })
 })
