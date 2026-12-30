@@ -86,6 +86,8 @@ async function leave(t) {
   await t.w.again()
   await t.until(`document.querySelector('.start textarea')?.value === ${str(draft)}`, 'the draft after the session')
   if (process.platform === 'linux') return
+  // The page is ready before its window is on the screen, and only a window that is there can be closed.
+  await seen(t, 'Window shown.', 2)
   // Without a window on the screen a Mac shows a dialog that holds the whole program.
   await t.main.send('Debugger.enable')
   await hide(t)

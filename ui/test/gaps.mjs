@@ -70,7 +70,8 @@ export const gaps = (p, folder) => ({
   begin: async () => assert.deepEqual(await p.run(watch), [], 'everything is there before it begins'),
   end: async (name) => {
     const r = await p.run(() => window.gaps.end()), long = r.all.map((x, i) => ({ ...x, i })).filter((x) => x.ms > MOST), pictures = []
-    assert.ok(r.frames > 10 && r.ms / r.frames < 60, `${name}: only ${r.frames} frames in ${r.ms} ms were looked at`)
+    // Too few frames say nothing about what was away. A caller can look once more.
+    if (r.frames <= 10 || r.ms / r.frames >= 60) throw Object.assign(new Error(`${name}: only ${r.frames} frames in ${r.ms} ms were looked at`), { slow: true })
     for (const x of long.filter((x, n) => long.findIndex((y) => y.at === x.at) === n)) {
       mkdirSync(folder, { recursive: true }); await p.run((i) => window.gaps.show(i), x.i); await new Promise((r) => setTimeout(r, 100))
       const f = join(folder, `${name.replace(/\W+/g, '-')}-${x.at}ms.png`), picture = await p.shot(f); if (picture) writeFileSync(f, picture); pictures.push(f)
