@@ -1,4 +1,4 @@
-import { app, type BrowserWindow, dialog, Menu, powerMonitor, shell, type WebContents } from 'electron'
+import { app, type BrowserWindow, dialog, Menu, Notification, powerMonitor, shell, type WebContents } from 'electron'
 import { setTimeout as wait } from 'node:timers/promises'
 import type { Events } from '../../../ui/src/bridge.ts'
 import { tell } from './bridge.ts'
@@ -6,6 +6,9 @@ import { Drafts } from './drafts.ts'
 import type { Link } from './link.ts'
 import { macMenu } from './menus.ts'
 import { inside, News } from './news.ts'
+import { type Act, type Notifications, plainly } from './notify.ts'
+import { macNotifications } from './notify-mac.ts'
+import { register, windowsNotifications } from './notify-win.ts'
 import { outside } from './outside.ts'
 import { play } from './play.ts'
 import { type Question, quit } from './quitting.ts'
@@ -16,11 +19,22 @@ import type { windows } from './windows.ts'
 
 const mac = process.platform === 'darwin', linux = process.platform === 'linux'
 
+function notifications(data: string, act: Act): Notifications | undefined {
+  if (process.platform === 'win32') return windowsNotifications(Notification, act, register(data, app.getAppPath()))
+  const plain = plainly(() => { void play(false, () => shell.beep()) })
+  if (mac) return macNotifications(Notification, act, () => powerMonitor.getSystemIdleState(1) === 'locked',
+    /\.app\/Contents\/MacOS\/[^/]+$/.test(process.execPath), plain)
+}
+
 export function lifetime(win: BrowserWindow, data: string, link: Link, chats: ReturnType<typeof windows>, offscreen: boolean, visible: boolean,
     firstShow: () => () => void, over: () => void) {
   const page = win.webContents, session = page.session
   const drafts = new Drafts(() => [...chats.all.values()].filter(w => !w.page.isDestroyed()).map(w => w.page))
-  const { note, firstClose, sounds, announce, actions } = outside(data, offscreen)
+  let painted = false, ending = false, change = 0
+  const desktop = offscreen ? undefined : notifications(data, what => {
+    if (!ending && !win.isDestroyed()) act(what)
+  })
+  const { note, firstClose, sounds, announce, actions } = outside(data, offscreen, desktop)
   const act = actions(chats.go, (task, question, choice) => link.answer(task, question, choice))
   const icon = tray(() => [...chats.all.values()].map(w => w.win), act, () => app.quit(), offscreen)
   const count = waiting(tasks => offscreen ? note('waiting ' + tasks.length) : icon.waiting(tasks))
@@ -38,7 +52,6 @@ export function lifetime(win: BrowserWindow, data: string, link: Link, chats: Re
     }
     count(push)
   }
-  let painted = false, ending = false, change = 0
   let save: (() => void) | undefined, go: Events['jetto-go'] | undefined
   let answer: ((yes: boolean) => void) | undefined, deadline: NodeJS.Timeout | undefined
 
@@ -106,11 +119,14 @@ export function lifetime(win: BrowserWindow, data: string, link: Link, chats: Re
       // A hung page cannot be allowed to stop the choice to discard, or the end of a session.
       app.exit(0)
     }
+    const cleared = desktop?.clear()
     if (!painted || now) return leave()
     session.flushStorageData()
     // The last word can still be in the composer's delayed save, also after the checks of Quit.
     // The answer of a page can overtake what it wrote just before: the two go to Chromium's store by different ways.
-    void drafts.ask(1000, true).then(() => setTimeout(leave, 250))
+    const saved = drafts.ask(1000, true).then(() => wait(250))
+    // Give the service at most one second, alongside the last save.
+    void Promise.allSettled([saved, cleared && Promise.race([cleared, wait(1000)])]).then(leave)
   }
 
   async function ask({ title, message, buttons, line }: Question) {
