@@ -4,15 +4,7 @@ import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-export async function recovery({ top, data, setup, smaller, previous, contents, start, step, order, running, until }) {
-  const install = async (which, folder, cut = '') => {
-    const flag = join(data, 'cut-before-swap')
-    if (cut === 'before') writeFileSync(flag, '')
-    try {
-      return await start(which, ['/S', '/D=' + folder], { ...process.env, JETTO_TEST_CUT_AFTER: cut }).end
-    } finally { if (cut === 'before') unlinkSync(flag) }
-  }
-
+export async function recovery({ top, setup, smaller, previous, contents, start, step, order, running, until, install }) {
   await step('upgrading Tauri leaves a directory listing and the notes it names alone', async () => {
     const folder = join(top, 'my inventory')
     assert.equal(await install(previous, folder), 0)
@@ -59,7 +51,7 @@ export async function recovery({ top, data, setup, smaller, previous, contents, 
     assert.equal(await install(smaller, folder), 5)
     assert.equal(readFileSync(join(fresh, 'mine.txt'), 'utf8'), 'keep')
     assert.equal(readFileSync(join(fresh, 'installing'), 'utf8'), 'Jetto setup')
-    assert(existsSync(join(fresh, 'jetto-files.txt')))
+    assert(existsSync(join(fresh, '.record')))
     unlinkSync(join(fresh, 'mine.txt'))
     assert.equal(await install(smaller, folder), 0)
     assert(!existsSync(fresh))
@@ -140,7 +132,6 @@ export async function recovery({ top, data, setup, smaller, previous, contents, 
   }
 
   let n = 0
-  const failures = []
   for (const [initial, retry] of [[smaller, smaller], [previous, setup], [previous, smaller]]) {
     const label = (initial === smaller ? 'a smaller Electron install' : 'Tauri followed by mend') +
       (retry === smaller ? ', retry with fewer files' : ', retry with the same files')
@@ -150,13 +141,11 @@ export async function recovery({ top, data, setup, smaller, previous, contents, 
         assert.equal(await install(initial, folder), 0, what)
         assert.equal(await install(setup, folder, cut), 88, what)
         if (initial === previous) execFileSync(mend, [folder], { windowsHide: true })
-        const result = await install(retry, folder)
-        if (result) { failures.push(what + ' returned ' + result); continue }
+        assert.equal(await install(retry, folder), 0, what)
         verify(folder, retry === setup ? full : less, what)
       }
     })
   }
-  assert.deepEqual(failures, [])
 
   await step('a locked file interrupts cleanup and the next setup finishes it', async () => {
     const folder = join(top, 'cleanup'), stage = join(folder, '.jetto-new'), held = join(top, 'held-cleanup')
@@ -169,7 +158,7 @@ export async function recovery({ top, data, setup, smaller, previous, contents, 
     try {
       assert.equal(await install(smaller, folder), 5)
       assert(existsSync(file))
-      assert(existsSync(join(stage, 'installing')))
+      for (const name of ['installing', '.record', '.undone']) assert(existsSync(join(stage, name)), name)
     } finally { unlinkSync(held); assert.equal(await hold.end, 0) }
     assert.equal(await install(smaller, folder), 0)
     verify(folder, less, 'after cleanup')
