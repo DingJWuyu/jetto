@@ -1,0 +1,97 @@
+name: Tauri title bars for M2
+on:
+  push:
+    branches: [feat/electron-2-window]
+    paths: [.github/workflows/window-reference.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  reference:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    env:
+      E2E_OUT: old-window
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: c2d56bd0d28440b67ece840a04eb07231da2ff84
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Build the reference and run its window tests
+        run: |
+          rustup toolchain install "$(grep '^channel =' rust-toolchain.toml | cut -d '"' -f 2)" --profile minimal
+          npm --prefix ui ci --no-audit --no-fund
+          npm --prefix ui run build
+          cargo build --release --locked -j 4 -p engine -p jetto --bins
+          cargo test --release --locked -j 4 -p jetto -- screen:: clock:: icon:: mac_window::
+      - name: Start the old driver on the disposable desktop
+        run: |
+          if [[ "$RUNNER_OS" == macOS ]]; then
+            echo "TMPDIR=$(mktemp -d /private/tmp/jet-tests.XXXXXXXX)" >> "$GITHUB_ENV"
+            clang -Wall -Wextra -Wno-unused-parameter -fobjc-arc -dynamiclib -framework WebKit -framework AppKit \
+              -o "$RUNNER_TEMP/drive.dylib" ui/test/window/mac-drive.m
+            echo "JETTO_DRIVE_LIBRARY=$RUNNER_TEMP/drive.dylib" >> "$GITHUB_ENV"
+          else
+            python -m pip install --disable-pip-version-check --quiet psutil Pillow
+            powershell -NoProfile -Command 'Set-DisplayResolution -Width 1920 -Height 1080 -Force' || true
+          fi
+      - name: Keep the same four title bars as the new window
+        run: |
+          node --input-type=module - target/release <<'JS'
+          import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+          import { execFileSync } from 'node:child_process'
+          import { join } from 'node:path'
+          import { withWindow, sleep, hosted, windows } from './ui/test/window/kit.mjs'
+          import { assert, helpers } from './ui/test/e2e/lib.mjs'
+
+          assert.ok(hosted)
+          const dir = process.env.E2E_OUT
+          mkdirSync(dir, { recursive: true })
+          const where = ({ data }) => writeFileSync(join(data, 'window.json'), JSON.stringify({ x: 46, y: 92, width: 1050, height: 630, maximised: false }))
+          await withWindow(() => {}, async w => {
+            const t = helpers(w)
+            await t.until('!!document.querySelector(".start textarea")', 'a new chat')
+            for (const z of [100, 130]) {
+              if (z > 100) {
+                for (let i = 0; i < 3; i++) await t.key('+', { ctrl: true })
+                await t.until('Number(localStorage.getItem("zoom")) === 1.3', 'the saved zoom')
+              }
+              for (const label of ['Dark', 'Light']) {
+                await t.key(',', { ctrl: true })
+                await t.until('!!document.querySelector(".skin")', 'the choices')
+                await t.run(name => [...document.querySelectorAll('.skin')].find(b => b.innerText.trim() === name).click(), label)
+                await t.until(`document.documentElement.dataset.theme === '${label.toLowerCase()}'`, 'the colour of Jetto')
+                await t.key('Escape')
+                await t.until('!!document.querySelector(".start textarea")', 'return to the chat')
+                await sleep(450)
+                const file = join(dir, 'Tauri ' + label + ' ' + z + '.png')
+                if (process.platform === 'darwin') {
+                  const rect = await t.run('[screenX, screenY, outerWidth, 80].join(",")')
+                  execFileSync('screencapture', ['-x', '-R' + rect, file])
+                } else if (windows) await w.shot(file)
+                else execFileSync('python', ['-I', '-c', 'from PIL import ImageGrab; import sys; ImageGrab.grab((46,92,1096,172)).save(sys.argv[1])', file])
+                assert.ok(readFileSync(file).length > 500)
+                console.log(label, z, await t.run('[innerWidth, innerHeight, screenX, screenY, outerWidth, devicePixelRatio]'))
+              }
+            }
+            assert.deepEqual(await t.main.wrong(), [])
+          }, { JETTO_POS: '46,92' }, where)
+          JS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: tauri-${{ matrix.os }}
+          path: old-window
+          if-no-files-found: error
