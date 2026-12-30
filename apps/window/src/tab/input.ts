@@ -1,5 +1,6 @@
 // A text box in the site keeps its editing keys. Jetto gets the same commands as when the chat has focus.
 import type { BrowserWindow, WebContents } from 'electron'
+import type { Do } from '../../../../ui/src/webpage.ts'
 import { drive, driveKeys } from '../test.ts'
 import type { Send } from './state.ts'
 
@@ -95,11 +96,22 @@ export function input(win: BrowserWindow, page: WebContents, send: Send, seen: (
   page.on('found-in-page', (_event, r) => {
     if (r.requestId === request && r.finalUpdate) send({ is: 'found', at: r.activeMatchOrdinal, of: r.matches })
   })
-  function find(text?: string, back?: boolean) {
+  // Chromium moves focus from the text box to the document when it finds a match.
+  // Keep the element in the page's isolated world so its contents stay there.
+  function inPage(code: string) {
+    void page.executeJavaScriptInIsolatedWorld(1, [{ code }]).catch(() => {})
+  }
+  function find({ text, back, focus }: Extract<Do, { do: 'find' }>) {
+    if (focus === 'remember') return inPage('globalThis.beforeFind = document.activeElement; void 0')
     if (text) request = page.findInPage(text, { forward: !back, findNext: back === undefined })
     else {
       request = 0
       page.stopFindInPage('clearSelection')
+      if (focus === 'restore' && visible() && win.isFocused()) {
+        // The renderer can receive this script before it hears that its view has focus.
+        page.focus()
+        inPage('globalThis.beforeFind?.focus({preventScroll:true}); delete globalThis.beforeFind')
+      } else if (text === undefined) inPage('delete globalThis.beforeFind')
     }
   }
   return { find, tools, print, step, watchWheel }

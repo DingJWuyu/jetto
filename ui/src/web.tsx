@@ -221,19 +221,22 @@ function Begin({ task, html, programs, go, fixes, needs }: { task: Task; html: s
 export { setLast }
 
 function PageFind({ p }: { p: Page }) {
-  const input = useRef<HTMLInputElement>(null), [text, write] = useState('')
-  const close = () => p.set({ find: 0 })
+  const input = useRef<HTMLInputElement>(null), [text, write] = useState(''), focus = useRef(false)
+  const close = () => { focus.current = true; p.set({ find: 0 }) }
   useLayer(close, true)
   useLayoutEffect(() => { input.current?.focus(); input.current?.select() }, [p.find])
-  useLayoutEffect(() => () => {
-    p.find = 0
-    p.match = null
-    void ask(p.task, { do: 'find' })
+  useLayoutEffect(() => {
+    void ask(p.task, { do: 'find', focus: 'remember' })
+    return () => {
+      p.find = 0
+      p.match = null
+      if (p.alive) void ask(p.task, { do: 'find', focus: focus.current ? 'restore' : undefined })
+    }
   }, [p])
   const start = (s: string) => {
     write(s)
     p.set({ match: null })
-    void ask(p.task, { do: 'find', text: s || undefined })
+    void ask(p.task, { do: 'find', text: s })
   }
   const step = (back: boolean) => { if (text) void ask(p.task, { do: 'find', text, back }) }
   const says = !text ? '' : !p.match ? 'Looking' : p.match.of ? `${p.match.at} of ${p.match.of.toLocaleString('en')}` : 'Nothing found'

@@ -150,10 +150,15 @@ async function native(t) {
     const r = document.querySelector('.web-v').getBoundingClientRect()
     return [r.left * devicePixelRatio, r.top * devicePixelRatio]
   })
-  const [dx, dy] = await page.run(() => {
-    const r = document.querySelector('#box').getBoundingClientRect()
+  const centre = e => {
+    const r = e.getBoundingClientRect()
     return [(r.left + r.width / 2) * devicePixelRatio, (r.top + r.height / 2) * devicePixelRatio]
-  })
+  }
+  const [dx, dy] = await page.run(`(${centre})(document.querySelector("#box"))`)
+  const clickButton = async (selector, label) => {
+    const [cx, cy] = await t.run(`(${centre})(${t.find(selector, label)})`)
+    await click(t, x + cx, y + cy)
+  }
   const [win] = desktop('xdotool', 'search', '--onlyvisible', '--pid', t.w.pid).split('\n')
   desktop('xdotool', 'windowfocus', win)
   await click(t, x + left + dx, y + top + dy)
@@ -170,6 +175,47 @@ async function native(t) {
     await page.until('visits.length >= ' + expected.length, 'mouse button ' + button)
     assert.deepEqual(await page.run('visits'), expected)
   }
+
+  const key = name => desktop('xdotool', 'key', name)
+  const type = text => desktop('xdotool', 'type', text)
+  const site = () => page.run('document.querySelector("#box").value')
+  const chat = () => t.run('document.querySelector(".box textarea").value')
+  const open = async (menu = false) => {
+    if (menu) {
+      await clickButton('.web-h .b', 'More')
+      await t.until('document.querySelector(".web-m")', 'the page menu')
+      await clickButton('.web-m .mi', 'Find in the page')
+    } else key('ctrl+f')
+    await t.until('document.activeElement.matches(".web .finder input")', 'the keyboard in Find')
+    type('leaf')
+    await t.until('document.querySelector(".web .finder small")?.innerText === "1 of 3"', 'the first leaf')
+  }
+  await click(t, x + left + dx, y + top + dy)
+  type('fern')
+  await page.until('document.querySelector("#box").value === "fern"', 'typing in the site')
+  for (const [how, word] of [['Escape', 'seed'], ['button', 'tree']]) {
+    const before = await site()
+    if (how === 'button') key('Left')
+    const after = how === 'button' ? before.slice(0, -1) + word + before.at(-1) : before + word
+    await open(how === 'button')
+    if (how === 'Escape') key(how)
+    else await clickButton('.web .finder .b', 'Close')
+    await t.until('!document.querySelector(".web .finder")', 'Find closed with ' + how)
+    type(word)
+    await t.wait(async () => (await site()).length >= after.length || await chat(), 'typing after closing Find with ' + how)
+    assert.equal(await chat(), '', 'nothing goes into the chat after ' + how)
+    assert.equal(await site(), after)
+  }
+  key('F5')
+  await t.wait(() => t.w.heard.includes('GET /step5'), 'F5 reloads the site after Find')
+  await page.until('!window.visits && document.querySelector("#box")', 'a new document after F5')
+  await loaded(t, page, '/step5')
+  await click(t, x + left + dx, y + top + dy)
+  await open()
+  await clickButton('aside[aria-label=Tasks] .nav', 'New task')
+  await t.until('document.querySelector(".start textarea")', 'the new task takes the keyboard')
+  type('newtask')
+  await t.until('document.querySelector(".start textarea").value === "newtask"', 'the old page left the keyboard alone')
   page.close()
 }
 
@@ -243,7 +289,7 @@ export default [
   ['Jetto shortcuts in a text box of the page', keys, { web }],
   ['Reload, history, mouse buttons, zoom, tools and print in the page', browserKeys, { web }],
   ...(hosted && process.platform === 'linux' && process.env.DISPLAY ? [
-    ['Side buttons in the browser tab on X11', native, { web }],
+    ['Side buttons and typing after Find in the browser tab on X11', native, { web }],
   ] : []),
   ['Right clicking on text, a link and a picture in the tab', context, { web, env: { JETTO_TEST_TAB_SAVE: '1' } }],
 ]

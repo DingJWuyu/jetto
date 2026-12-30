@@ -7,10 +7,10 @@ import { say } from './ui'
 /// What is known of the page of each task, as the window tells it. It stays when you look at another tab or task.
 
 export type Area = { x: number; y: number; width: number; height: number }
-/// A find without text closes the search. With a direction it moves to the next or previous match.
+/// Find remembers the focused control on opening. Empty text clears the matches, absent text closes the search.
 export type Do =
   | { do: 'open'; url?: string; path?: string; at?: Area; scroll?: [number, number] } | { do: 'place'; at: Area | null } | { do: 'reload'; fresh: boolean } | { do: 'zoom'; to: number } | { do: 'scheme'; scheme: string }
-  | { do: 'find'; text?: string; back?: boolean }
+  | { do: 'find'; text?: string; back?: boolean; focus?: 'remember' | 'restore' }
   | { do: 'aside' | 'back' | 'forward' | 'stop' | 'tools' | 'picture' | 'last' | 'clear' | 'marks' | 'close' | 'now' }
   | { do: 'where'; sel: string; tag: string; words: string } | { do: 'scroll'; x: number; y: number } | { do: 'answer'; id: number; yes: boolean; path?: string }
 /// What the page did or asks. Its words come from the page or from another site: only ever shown as text.

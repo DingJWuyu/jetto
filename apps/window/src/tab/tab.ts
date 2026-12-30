@@ -86,7 +86,7 @@ function make(win: BrowserWindow, folders: Folders, offscreen: boolean, task: st
       case 'scroll':
         await page.executeJavaScriptInIsolatedWorld(1, [{ code: `scrollBy({left:${what.x},top:${what.y},behavior:'instant'})` }])
         break
-      case 'find': keys.find(what.text, what.back); break
+      case 'find': keys.find(what); break
       case 'tools': keys.tools(); break
       case 'picture': return picture(page)
       case 'clear': await page.session.clearData(); break

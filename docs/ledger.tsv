@@ -6,7 +6,7 @@ apps/desktop/capabilities/main.json	M1	apps/window/src/bridge.ts and src/preload
 apps/desktop/icons/icon.ico	M2	apps/window/build.ts and src/window.ts, shared default before a first choice	Window on Windows, pack and icon.mjs	-
 apps/desktop/icons/icon.png	M2	apps/window/build.ts and src/window.ts, shared default before a first choice	Window on Mac and Linux, pack and icon.mjs	-
 apps/desktop/manifest.xml	M12	-	-	-
-apps/desktop/src/browser.rs	M10	apps/window/src/tab/tab.ts and rules.ts	Window on WML, tab.mjs, tab-guard.mjs, tab-rest.mjs, tab-place.mjs and tab-keys.mjs in the real window	-
+apps/desktop/src/browser.rs	M10	apps/window/src/tab/tab.ts and rules.ts	Window on WML, tab.mjs, tab-guard.mjs, tab-rest.mjs, tab-place.mjs and tab-keys.mjs in the real window. X11 also checks native side buttons and focus after Find	-
 apps/desktop/src/browser.rs::only_the_last_page_use_can_start_cleanup	M10	apps/window/test/tab.test.ts	Window on WML, overlapping uses and late releases	-
 apps/desktop/src/browser.rs::page_use_markers_are_private	M10	apps/window/test/tab.test.ts	Window on WML, private actions, task and profile checks, folder changes and reconnects	-
 apps/desktop/src/browser/agent.js	M11	-	-	-
