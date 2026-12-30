@@ -6,7 +6,7 @@
 import './test-downgrade.mjs'
 import { execFileSync, spawn, spawnSync } from 'node:child_process'
 import assert from 'node:assert/strict'
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmdirSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmdirSync, rmSync, statSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { answers } from './speech.mjs'
@@ -333,11 +333,14 @@ try {
     for (const f of extra) copy(join(now, f), join(before, f))
     const earlier = build(before, '0.0.1', data, electron)
     assert.equal(await installIn(earlier, folder, 'jetto-engine.exe'), 88)
-    const files = contents(folder), bytes = files.map(name => readFileSync(join(folder, name)))
+    const snapshot = () => contents(folder).map(name => {
+      const file = join(folder, name)
+      return [name, statSync(file).isFile() ? readFileSync(file) : null]
+    })
+    const original = snapshot()
     const update = () => start(setup, ['/S', '/UPDATE', '/D=' + folder]).end
     assert.equal(await update(), 6)
-    assert.deepEqual(contents(folder), files)
-    assert.deepEqual(files.map(name => readFileSync(join(folder, name))), bytes)
+    assert.deepEqual(snapshot(), original)
     assert.equal(await installIn(earlier, folder), 0)
     assert.equal(await update(), 0)
     assert.deepEqual(contents(folder), all)
