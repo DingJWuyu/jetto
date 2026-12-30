@@ -2,6 +2,7 @@
 import ctypes as c
 import subprocess
 import sys
+from pathlib import Path
 from PIL import Image
 
 
@@ -22,6 +23,37 @@ def x11(pid):
     return Image.frombytes('RGBA', (width, height), pixels, 'raw', 'BGRA')
 
 
+def light_taskbar():
+    if sys.platform != 'win32':
+        return False
+    import winreg
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r'Software\Microsoft\Windows\CurrentVersion\Themes\Personalize') as key:
+            return bool(winreg.QueryValueEx(key, 'SystemUsesLightTheme')[0])
+    except FileNotFoundError:
+        return False
+
+
+def check(path, both, light):
+    sizes = (16, 20, 24, 32, 48, 64, 256)
+    pic = Image.open(path).convert('RGBA')
+    if sys.platform == 'darwin':
+        assert pic.size == (320, 320) and pic.getpixel((0, 0))[3] == 0
+        pic = pic.crop((32, 32, 288, 288))
+    side = pic.width
+    assert side in sizes and pic.height == side
+    offset = (len(both) // 2 if light else 0) + sum(4 * s * s for s in sizes if s < side)
+    want = both[offset:offset + 4 * side * side]
+    got = pic.tobytes()
+    # A translucent edge may lose a shade in the round trip to premultiplied colour.
+    solid = [i for i in range(0, len(want), 4) if want[i + 3] == 255]
+    assert solid and all(got[i:i + 4] == want[i:i + 4] for i in solid), f'The {side} pixel icon must have the chosen colours'
+
+
 if __name__ == '__main__':
-    pid, path = sys.argv[1:]
-    x11(pid).save(path)
+    pid, saved, *paths = sys.argv[1:]
+    if sys.platform == 'linux':
+        x11(pid).save(paths[0])
+    both = Path(saved).read_bytes()
+    for path in paths:
+        check(path, both, light_taskbar())

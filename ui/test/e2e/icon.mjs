@@ -8,15 +8,15 @@ const mac = process.platform === 'darwin', out = process.env.E2E_OUT ?? join(imp
 function image(t, name) {
   mkdirSync(out, { recursive: true })
   const file = join(out, 'Icon ' + name)
+  const paths = windows ? [file + '-large.png', file + '-small.png'] : [file + '.png']
   if (windows) {
     const sizes = win32(t, 'icons', join(t.data, 'webview/chromium/Jetto.ico'), file)
     assert.ok(sizes[0] > 0 && sizes[1] > sizes[0])
     fact('Windows took both icon sizes, ' + sizes.join(' and ') + ' pixels.')
-    return readFileSync(file + '-large.png')
   }
-  if (mac) copyFileSync(join(t.top, 'dock.png'), file + '.png')
-  else desktop('python', '-I', join(import.meta.dirname, '../window/icon.py'), t.w.pid, file + '.png')
-  return readFileSync(file + '.png')
+  if (mac) copyFileSync(join(t.top, 'dock.png'), paths[0])
+  desktop('python', '-I', join(import.meta.dirname, '../window/icon.py'), t.w.pid, join(t.data, 'appicon.bin'), ...paths)
+  return readFileSync(paths[0])
 }
 
 export default [
@@ -36,8 +36,17 @@ export default [
       assert.notDeepEqual(dark, light)
       for (const bar of [false, true]) assert.notDeepEqual(picture(old, bar, side), picture(both, bar, side))
     }
-    await t.click('button', 'Background of the app icon')
-    await t.key('Escape')
+    for (const choice of ['White', 'Dark', 'Automatic']) {
+      await t.click('button', 'Background of the app icon')
+      await t.click('.menu button', choice)
+      await t.wait(() => {
+        const now = readFileSync(file)
+        if (choice === 'Automatic') return now.equals(both)
+        const expected = picture(both, choice === 'Dark', 256)
+        return picture(now, true, 256).equals(expected) && picture(now, false, 256).equals(expected)
+      }, 'the ' + choice + ' background at both taskbar colours')
+      if (choice !== 'Automatic') image(t, 'Ocean on ' + choice)
+    }
     await t.shot('App icon settings')
     const ocean = image(t, 'Ocean')
     assert.ok(ocean.length && !violet.equals(ocean), 'the native image changed')
