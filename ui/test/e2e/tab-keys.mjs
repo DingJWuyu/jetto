@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { mac } from '../window/desktop.mjs'
+import { area, click, desktop, mac } from '../window/desktop.mjs'
+import { hosted } from '../window/kit.mjs'
 import { assert, str } from './lib.mjs'
 import { makePng } from './things.mjs'
 import { go, item, loaded, press, shop, tab, visit } from './tab.mjs'
@@ -138,6 +139,40 @@ async function browserKeys(t) {
   page.close()
 }
 
+// On X11 the window sees a command at the press and the page sees the button at release.
+async function native(t) {
+  await tab(t)
+  const page = await visit(t)
+  await t.until('!document.querySelector(".web-i,.toast")', 'the page in front')
+  await page.until('innerWidth > 200 && innerHeight > 100', 'the live page')
+  const [x, y] = await area(t)
+  const [left, top] = await t.run(() => {
+    const r = document.querySelector('.web-v').getBoundingClientRect()
+    return [r.left * devicePixelRatio, r.top * devicePixelRatio]
+  })
+  const [dx, dy] = await page.run(() => {
+    const r = document.querySelector('#box').getBoundingClientRect()
+    return [(r.left + r.width / 2) * devicePixelRatio, (r.top + r.height / 2) * devicePixelRatio]
+  })
+  const [win] = desktop('xdotool', 'search', '--onlyvisible', '--pid', t.w.pid).split('\n')
+  desktop('xdotool', 'windowfocus', win)
+  await click(t, x + left + dx, y + top + dy)
+  await page.until('document.hasFocus() && document.activeElement.id === "box"', 'the real pointer in the page')
+  await page.run(() => {
+    window.visits = []
+    addEventListener('popstate', e => visits.push(e.state))
+    for (let i = 1; i <= 5; i++) history.pushState(i, '', '/step' + i)
+  })
+  const expected = []
+  for (const [button, step] of [[8, 4], [8, 3], [9, 4], [9, 5]]) {
+    desktop('xdotool', 'click', button)
+    expected.push(step)
+    await page.until('visits.length >= ' + expected.length, 'mouse button ' + button)
+    assert.deepEqual(await page.run('visits'), expected)
+  }
+  page.close()
+}
+
 async function context(t) {
   const { top } = await tab(t)
   const page = await visit(t)
@@ -207,5 +242,8 @@ export default [
   ['Find in a page from the keyboard and the menu', find, { web }],
   ['Jetto shortcuts in a text box of the page', keys, { web }],
   ['Reload, history, mouse buttons, zoom, tools and print in the page', browserKeys, { web }],
+  ...(hosted && process.platform === 'linux' && process.env.DISPLAY ? [
+    ['Side buttons in the browser tab on X11', native, { web }],
+  ] : []),
   ['Right clicking on text, a link and a picture in the tab', context, { web, env: { JETTO_TEST_TAB_SAVE: '1' } }],
 ]

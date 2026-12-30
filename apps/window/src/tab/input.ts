@@ -83,18 +83,13 @@ export function input(win: BrowserWindow, page: WebContents, send: Send, seen: (
     event.preventDefault()
   })
   page.on('before-mouse-event', (event, e) => {
-    // Chromium reports side buttons too, though Electron's type only lists left, middle and right.
+    // Chromium reports side buttons even though Electron's type omits them. On Linux
+    // handling the window's app-command as well would take a second step at the press.
     const button: string | undefined = e.button
     if ((button !== 'back' && button !== 'forward') || !visible()) return
     event.preventDefault()
     if (e.type === 'mouseUp') step(button === 'back')
   })
-  function command(_event: Electron.Event, command: string) {
-    if (!visible() || !page.isFocused()) return
-    if (command === 'browser-backward' || command === 'browser-forward') step(command === 'browser-backward')
-  }
-  win.on('app-command', command)
-  page.once('destroyed', () => { if (!win.isDestroyed()) win.off('app-command', command) })
 
   let request = 0
   page.on('found-in-page', (_event, r) => {
