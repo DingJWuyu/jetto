@@ -90,7 +90,10 @@ function show(data: string, link: Link) {
   })
   win.webContents.on('preload-error', () => failed("Jetto can't open its page."))
   win.webContents.on('render-process-gone', () => { if (!shown) failed("Jetto can't open its page.") })
-  if (drive) win.once('show', () => trace('Window shown.'))
+  if (drive) win.once('show', () => {
+    if (process.platform === 'win32') trace('Window handle ' + win.getNativeWindowHandle().readBigUInt64LE() + '.')
+    trace('Window shown.')
+  })
   app.on('second-instance', (_, args) => {
     if (!shown || position || args.includes('--tray')) return
     win.show()

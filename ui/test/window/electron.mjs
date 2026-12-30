@@ -51,7 +51,8 @@ export async function withElectron(web, use, env, seed, { programs, lost }) {
   }
   async function begin() {
     rmSync(portFile, { force: true })
-    child = spawn(program, ['--fake'], { env: all, windowsHide: true, stdio: 'ignore' })
+    // On Windows STARTF_USESHOWWINDOW with SW_HIDE also hides the first GUI window.
+    child = spawn(program, ['--fake'], { env: all, windowsHide: !hosted || !!all.JETTO_POS, stdio: 'ignore' })
     let error
     child.once('error', e => { error = e })
     for (const t = Date.now(); ; await sleep(25)) {

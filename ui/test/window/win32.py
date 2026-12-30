@@ -8,22 +8,6 @@ user = c.windll.user32
 user.SetProcessDpiAwarenessContext(c.c_void_p(-4))
 
 
-def window(pid):
-    found = []
-
-    @c.WINFUNCTYPE(w.BOOL, w.HWND, w.LPARAM)
-    def each(hwnd, _):
-        owner, rect = w.DWORD(), w.RECT()
-        user.GetWindowThreadProcessId(w.HWND(hwnd), c.byref(owner))
-        if owner.value == pid and user.IsWindowVisible(w.HWND(hwnd)):
-            user.GetClientRect(w.HWND(hwnd), c.byref(rect))
-            found.append((rect.right * rect.bottom, hwnd))
-        return True
-
-    user.EnumWindows(each, 0)
-    return w.HWND(max(found)[1])
-
-
 def area(hwnd):
     # GetWindowRect and window.screenX include the invisible borders for resizing.
     top, rect = w.POINT(), w.RECT()
@@ -67,8 +51,11 @@ def icons(hwnd, ico, image):
 
 
 if __name__ == '__main__':
-    command, pid, *args = sys.argv[1:]
-    hwnd = window(int(pid))
+    command, pid, handle, *args = sys.argv[1:]
+    hwnd = w.HWND(int(handle))
+    owner = w.DWORD()
+    assert user.GetWindowThreadProcessId(hwnd, c.byref(owner)) and owner.value == int(pid), 'the window belongs to this launch'
+    assert user.IsWindowVisible(hwnd), 'Windows shows the test window'
     if command == 'icons':
         print(json.dumps(icons(hwnd, *args)))
     elif command == 'area':
