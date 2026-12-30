@@ -5,7 +5,7 @@ import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realp
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { cdp, exe, hosted, screen, sleep, windows } from './kit.mjs'
+import { cdp, exe, gone, hosted, screen, sleep, windows } from './kit.mjs'
 
 const mac = process.platform === 'darwin'
 const read = file => {
@@ -140,6 +140,6 @@ export async function withElectron(web, use, env, seed, { programs, lost }) {
     process.off('exit', stop)
     stop()
     if (child?.pid && child.exitCode === null && !child.signalCode) await once(child, 'exit')
-    rmSync(top, { recursive: true, force: true, maxRetries: 20, retryDelay: 50 })
+    await gone(top)
   }
 }
