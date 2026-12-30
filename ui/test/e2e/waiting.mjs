@@ -22,6 +22,7 @@ async function answer(t, task, title) {
   await sleep(700) // A question ignores clicks in its first 600 ms.
   await t.click('section.card .acts button', 'Allow once')
   await t.until(`[...document.querySelectorAll('[data-chat] .md p')].some(p => p.checkVisibility() && p.innerText.includes(${str('Finished with ' + title + '.')}))`, 'the answer in ' + title)
+  await t.until(`!${t.find('section.card h2', 'Run this command?')}`, 'the answered question left the screen')
 }
 
 async function offscreen(t) {

@@ -22,6 +22,9 @@ async function settings(t, on) {
 async function change(t, on) {
   await t.click(toggle)
   await checked(t, on)
+  await t.run(async selector => {
+    await Promise.allSettled(document.querySelector(selector).getAnimations({ subtree: true }).map(a => a.finished))
+  }, toggle)
   assert.equal(await t.run('window.jetto.call("startup")'), on)
 }
 

@@ -133,6 +133,12 @@ export async function withElectron(web, use, env, seed, { programs, lost }) {
       second: () => read(duplicate),
       tryStart: (folder = data, args = []) => {
         const env = { ...all, JETTO_DATA: folder === data ? all.JETTO_DATA : folder, JETTO_TEST_LOG: folder === data ? duplicate : log }
+        // An uninstaller has no need of a display. Starting Chromium here would fail.
+        if (process.platform === 'linux' && args.includes('--uninstall')) {
+          delete env.DISPLAY
+          delete env.WAYLAND_DISPLAY
+          delete env.WAYLAND_SOCKET
+        }
         const result = spawnSync(program, ['--fake', ...args], { env, windowsHide: true, timeout: 20_000, stdio: 'ignore' })
         if (result.error) throw result.error
         return result.status
