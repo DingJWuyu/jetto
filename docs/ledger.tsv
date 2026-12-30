@@ -77,7 +77,7 @@ apps/desktop/src/files.rs::a_chosen_picture_is_kept_and_can_be_shown	M5	-	-	-
 apps/desktop/src/files.rs::a_path_without_the_marks_of_windows	M5	-	-	-
 apps/desktop/src/files.rs::a_picture_is_saved_whole_or_not_at_all	M5	-	-	-
 apps/desktop/src/files.rs::only_plain_kinds_open_with_their_own_program	M5	-	-	-
-apps/desktop/src/icon.rs	M2	apps/window/src/icon.ts and src/icons.ts, both sets of colours and the native images (tray in M4)	Window on WML, icon.mjs checks the change of colour and reopening	-
+apps/desktop/src/icon.rs	M2	apps/window/src/icon.ts, src/icons.ts and src/tray.ts, both sets of colours and the native images	Window on WML, icon.mjs and waiting.mjs check changes of colour, reopening and the tray	-
 apps/desktop/src/icon.rs::every_size_is_found_for_both_taskbars	M2	apps/window/src/icon.ts, picture	Window on WML, icon.test.ts, each size has the right pixels for each taskbar	-
 apps/desktop/src/icon.rs::only_a_whole_one_is_taken_from_the_last_time	M2	apps/window/src/icon.ts, saved	Window on WML, icon.test.ts, only a whole icon comes back from the last time	-
 apps/desktop/src/icon.rs::windows_takes_every_size	M2	apps/window/src/icon.ts, ico	Window on Windows, icon.mjs and win32.py ask LoadImageW for every size and WM_GETICON for both system sizes	-
@@ -96,27 +96,27 @@ apps/desktop/src/link.rs::a_disconnected_page_stays_closed_after_reconnect	M11	-
 apps/desktop/src/link.rs::page_results_stay_with_their_original_pipe	M11	-	-	-
 apps/desktop/src/link.rs::page_acknowledgements_stay_private_on_both_pipes	M1	apps/window/src/link.ts, Link	Window on WML, engine.test.ts, Private replies stay on their pipe	-
 apps/desktop/src/link.rs::replies_are_recognised	M1	apps/window/src/link.ts, Link	Window on WML, engine.test.ts, Private replies stay on their pipe	-
-apps/desktop/src/linux_desktop.rs	M1	apps/window/src/main.ts and src/screen.ts, startup errors and Wayland (count in M4)	Window on Linux, open.mjs for a denied folder and place.mjs on Weston	-
-apps/desktop/src/linux_desktop.rs::the_dock_hears_how_many_wait	M4	-	-	-
+apps/desktop/src/linux_desktop.rs	M1	apps/window/src/main.ts, src/screen.ts and src/linux-tray.ts, startup errors, Wayland and the dock count	Window on Linux, open.mjs for a denied folder, place.mjs on Weston and waiting.mjs on the session bus	-
+apps/desktop/src/linux_desktop.rs::the_dock_hears_how_many_wait	M4	apps/window/src/linux-tray.ts, launcher	Window on Linux, linux-tray.test.ts, the dock hears how many wait and when to clear the number	-
 apps/desktop/src/linux_notify.rs	M8	-	-	-
 apps/desktop/src/linux_notify.rs::the_service_hears_the_words_the_sound_and_gives_the_click	M8	-	-	-
 apps/desktop/src/linux_notify.rs::markup_characters_are_text	M8	-	-	-
 apps/desktop/src/linux_reopen.rs	M4	apps/window/src/main.ts, second-instance on the Chromium profile	Window on Linux, open.mjs and lifetime.mjs, two hidden profiles and quiet starts	-
 apps/desktop/src/linux_reopen.rs::a_second_launch_wakes_only_the_locked_profile_without_changing_its_contents	M4	apps/window/src/main.ts and src/locks.ts	Window on Linux, open.mjs and lifetime.mjs, only the requested window comes back	-
 apps/desktop/src/linux_reopen.rs::a_missing_lock_does_not_create_a_listener	M4	-	-	Electron delivers a second start through the Chromium profile. Jetto no longer creates an inotify listener for window.lock.
-apps/desktop/src/linux_startup.rs	M4	-	-	-
-apps/desktop/src/linux_startup.rs::only_trusted_owners_and_permissions	M4	-	-	-
-apps/desktop/src/linux_startup.rs::writable_folders_and_entry_are_refused_in_place	M4	-	-	-
-apps/desktop/src/linux_startup.rs::login_cannot_target_a_replaceable_program	M4	-	-	-
-apps/desktop/src/linux_startup.rs::unsafe_xdg_root_does_not_redirect_or_fall_back_to_home	M4	-	-	-
-apps/desktop/src/linux_startup.rs::an_appimage_starts_by_its_own_file_and_is_followed	M4	-	-	-
-apps/desktop/src/linux_startup.rs::only_the_appimage_that_this_program_runs_from_counts	M4	-	-	-
-apps/desktop/src/linux_startup.rs::config_is_absolute_and_per_user	M4	-	-	-
-apps/desktop/src/linux_startup.rs::an_explicit_choice_only_and_a_single_quoted_program	M4	-	-	-
-apps/desktop/src/linux_startup.rs::paths_cannot_add_fields_arguments_or_replacements	M4	-	-	-
-apps/desktop/src/linux_startup.rs::interrupted_publish_and_stale_temporary_file	M4	-	-	-
-apps/desktop/src/linux_startup.rs::desktop_overrides_and_foreign_files_survive	M4	-	-	-
-apps/desktop/src/linux_startup.rs::no_redirected_writes_or_deletion_of_a_link	M4	-	-	-
+apps/desktop/src/linux_startup.rs	M4	apps/window/src/linux-startup.ts, the XDG entry and the AppImage path	Window on Linux, startup.mjs, desktop-file-validate and the command from Exec	-
+apps/desktop/src/linux_startup.rs::only_trusted_owners_and_permissions	M4	apps/window/src/linux-startup.ts	Window on Linux, linux-startup.test.ts, only trusted owners and permissions	-
+apps/desktop/src/linux_startup.rs::writable_folders_and_entry_are_refused_in_place	M4	apps/window/src/linux-startup.ts	Window on Linux, linux-startup.test.ts, writable folders and entry are refused in place	-
+apps/desktop/src/linux_startup.rs::login_cannot_target_a_replaceable_program	M4	apps/window/src/linux-startup.ts	Window on Linux, linux-startup.test.ts, login cannot target a replaceable program	-
+apps/desktop/src/linux_startup.rs::unsafe_xdg_root_does_not_redirect_or_fall_back_to_home	M4	apps/window/src/linux-startup.ts	Window on Linux, linux-startup.test.ts, an unsafe XDG root does not redirect or fall back to home	-
+apps/desktop/src/linux_startup.rs::an_appimage_starts_by_its_own_file_and_is_followed	M4	apps/window/src/linux-startup.ts	Window on Linux, linux-startup.test.ts, an AppImage starts by its own file and is followed	-
+apps/desktop/src/linux_startup.rs::only_the_appimage_that_this_program_runs_from_counts	M4	apps/window/src/linux-startup.ts	Window on Linux, linux-startup.test.ts, only the AppImage that this program runs from counts	-
+apps/desktop/src/linux_startup.rs::config_is_absolute_and_per_user	M4	apps/window/src/linux-startup.ts	Window on Linux, linux-startup.test.ts, config is absolute and per user	-
+apps/desktop/src/linux_startup.rs::an_explicit_choice_only_and_a_single_quoted_program	M4	apps/window/src/linux-startup.ts	Window on Linux, linux-startup.test.ts, an explicit choice only and a single quoted program	-
+apps/desktop/src/linux_startup.rs::paths_cannot_add_fields_arguments_or_replacements	M4	apps/window/src/linux-startup.ts	Window on Linux, linux-startup.test.ts, paths cannot add fields, arguments or replacements	-
+apps/desktop/src/linux_startup.rs::interrupted_publish_and_stale_temporary_file	M4	apps/window/src/linux-startup.ts	Window on Linux, linux-startup.test.ts, an interrupted publish can leave a stale temporary file	-
+apps/desktop/src/linux_startup.rs::desktop_overrides_and_foreign_files_survive	M4	apps/window/src/linux-startup.ts	Window on Linux, linux-startup.test.ts, desktop overrides and foreign files survive	-
+apps/desktop/src/linux_startup.rs::no_redirected_writes_or_deletion_of_a_link	M4	apps/window/src/linux-startup.ts	Window on Linux, linux-startup.test.ts, no redirected writes or deletion of a link	-
 apps/desktop/src/linux_tray.rs	M4	apps/window/src/linux-tray.ts and src/tray.ts, host or X11 selection owner	Window on Linux, tray.mjs, D-Bus, stalonetray and neither	-
 apps/desktop/src/linux_tray.rs::a_window_only_hides_where_a_panel_shows_the_icon	M4	apps/window/src/linux-tray.ts, shown at startup and on each close	Window on Linux, linux-tray.test.ts and tray.mjs, including a late panel and a panel that leaves	-
 apps/desktop/src/linux_tray.rs::missing_providers_skip_the_tray_without_querying_symbols	M4	-	-	Electron supplies the StatusNotifierItem and GTK tray implementations. Jetto loads no AppIndicator symbols. tray.mjs checks both implementations on Linux.
@@ -134,11 +134,11 @@ apps/desktop/src/mac_quit.rs::quit_asks_first_and_the_end_of_the_session_is_neve
 apps/desktop/src/mac_quit.rs::no_event_means_that_the_session_goes_on	M4	apps/window/src/lifetime.ts, an ordinary quit unless shutdown arrived	Window on Mac, tray.mjs, Cmd Q and the request sent by the Dock	-
 apps/desktop/src/mac_reopen.rs	M4	apps/window/src/main.ts, second-instance on the Chromium profile	Window on Mac, open.mjs and lifetime.mjs, two hidden profiles and quiet starts	-
 apps/desktop/src/mac_reopen.rs::only_a_second_start_in_the_same_profile_wakes_the_owner	M4	apps/window/src/main.ts and src/locks.ts	Window on Mac, open.mjs and lifetime.mjs, only the requested window comes back	-
-apps/desktop/src/mac_startup.rs	M4	-	-	-
-apps/desktop/src/mac_startup.rs::only_a_yes_makes_the_file_and_a_no_takes_it_away	M4	-	-	-
-apps/desktop/src/mac_startup.rs::it_follows_a_program_that_moved	M4	-	-	-
-apps/desktop/src/mac_startup.rs::a_file_that_is_not_ours_stays	M4	-	-	-
-apps/desktop/src/mac_startup.rs::a_copy_that_goes_away_is_never_started_again	M4	-	-	-
+apps/desktop/src/mac_startup.rs	M4	apps/window/src/mac-startup.ts, the LaunchAgent	Window on Mac, startup.mjs, plutil and ProgramArguments	-
+apps/desktop/src/mac_startup.rs::only_a_yes_makes_the_file_and_a_no_takes_it_away	M4	apps/window/src/mac-startup.ts and src/startup.ts	Window on Mac, startup.test.ts, a Mac writes a launch agent only after a yes, and takes it away after a no	-
+apps/desktop/src/mac_startup.rs::it_follows_a_program_that_moved	M4	apps/window/src/mac-startup.ts and src/startup.ts	Window on Mac, startup.test.ts, a Mac follows a program that moved, leaving one that is still there alone	-
+apps/desktop/src/mac_startup.rs::a_file_that_is_not_ours_stays	M4	apps/window/src/mac-startup.ts and src/startup.ts	Window on Mac, startup.test.ts, a launch agent with different contents stays untouched	-
+apps/desktop/src/mac_startup.rs::a_copy_that_goes_away_is_never_started_again	M4	apps/window/src/mac-startup.ts and src/startup.ts	Window on Mac, startup.test.ts, a temporary Mac copy cannot start at sign-in and launchd gets one absolute program	-
 apps/desktop/src/mac_window.rs	M2	apps/window/src/controls.ts, src/icons.ts and the AppKit title bar	Window on Mac, bars.mjs measures the buttons on the desktop, drag.mjs uses them and icon.mjs checks the Dock image	-
 apps/desktop/src/mac_window.rs::a_double_click_does_what_the_mac_is_set_to	M2	apps/window/src/main.ts, native title with drag regions in ui/src/electron.css	Window on Mac, drag.mjs double clicks with Minimize, None, Maximize and Fill in the process defaults	-
 apps/desktop/src/mac_window.rs::the_dock_icon_has_an_empty_edge_and_multiplied_colours	M2	apps/window/src/icon.ts, bitmap	Window on WML, icon.test.ts, the Dock has an empty margin and the colours include alpha	-
@@ -162,7 +162,7 @@ apps/desktop/src/news.rs::cards_match_the_windows_notification_and_route_clicks	
 apps/desktop/src/news.rs::a_button_answers_only_its_own_question_and_once	M8	-	-	-
 apps/desktop/src/news.rs::work_in_your_own_folder_is_simply_done	M8	-	-	-
 apps/desktop/src/news.rs::a_finished_chat_names_its_agent	M8	-	-	-
-apps/desktop/src/news.rs::the_number_can_be_read	M8	-	-	-
+apps/desktop/src/news.rs::the_number_can_be_read	M4	apps/window/src/badge.ts, the circle and digits in the tray and Windows overlay	Window on WML, waiting.test.ts, the number can be read, with two digits at most, and leaves the other corner of the icon untouched	-
 apps/desktop/src/news.rs::allow_only_for_what_can_be_read_whole	M8	-	-	-
 apps/desktop/src/news/history.rs	M8	-	-	-
 apps/desktop/src/news/history.rs::reconnects_suppress_only_the_exact_occurrence	M8	-	-	-
@@ -198,7 +198,7 @@ apps/desktop/src/see.rs::sound_and_film_come_in_parts	M6	-	-	-
 apps/desktop/src/see.rs::a_pdf_comes_whole_or_says_why	M6	-	-	-
 apps/desktop/src/see/page.js	M6	-	-	-
 apps/desktop/src/see/policy.txt	M6	-	-	-
-apps/desktop/src/shell.rs	M4	apps/window/src/tray.ts, src/outside.ts, src/lifetime.ts and src/quitting.ts (waiting tasks in M4b, notifications in M8)	Window on WML, tray.mjs, lifetime.mjs and outside.test.ts, first close, menu and quit	-
+apps/desktop/src/shell.rs	M4	apps/window/src/tray.ts, src/waiting.ts, src/outside.ts, src/lifetime.ts and src/quitting.ts (notifications in M8)	Window on WML, tray.mjs, waiting.mjs, lifetime.mjs and outside.test.ts, first close, menus, count and quit	-
 apps/desktop/src/shell.rs::quitting_without_a_stop_confirmation_skips_update	M4	apps/window/src/quitting.ts, only a confirmed stop after the second check returns stopped	Window on WML, quitting.test.ts and engine.test.ts, timeout and busy work	-
 apps/desktop/src/shell.rs::a_title_never_becomes_an_option_of_osascript	M8	-	-	-
 apps/desktop/src/shell.rs::the_page_hears_what_no_notification_says	M8	-	-	-
@@ -213,8 +213,8 @@ apps/desktop/src/sounds.rs::damaged_or_unreadable_preferences_keep_the_notice_qu
 apps/desktop/src/spelling.rs	M9	-	-	-
 apps/desktop/src/spelling.rs::the_best_of_each_language_comes_first	M9	-	-	-
 apps/desktop/src/spelling.rs::windows_knows_better	M9	-	-	-
-apps/desktop/src/startup.rs	M4	-	-	-
-apps/desktop/src/startup.rs::it_is_off_until_chosen_and_leaves_nothing_behind	M4	-	-	-
+apps/desktop/src/startup.rs	M4	apps/window/src/startup.ts, src/windows-startup.ts and src/main.ts	Window on WML, startup.mjs, Settings, the system entry, a quiet start and uninstall	-
+apps/desktop/src/startup.rs::it_is_off_until_chosen_and_leaves_nothing_behind	M4	apps/window/src/startup.ts, choice	Window on WML, startup.test.ts, either test override uses startup.txt, off until chosen, following a move and leaving nothing behind	-
 apps/desktop/src/system.rs	M2	apps/window/src/main.ts and src/controls.ts, native window, buttons and snap area, with src/lifetime.ts for close and quit (spelling in M9)	Window on WML, drag.mjs, keys.mjs, lifetime.mjs and tray.mjs. On Windows bars.mjs checks the system hit codes	-
 apps/desktop/src/toast.rs	M8	-	-	-
 apps/desktop/src/update.rs	M14	-	-	-
