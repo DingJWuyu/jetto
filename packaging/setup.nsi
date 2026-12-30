@@ -527,17 +527,6 @@ FunctionEnd
     good:
   FunctionEnd
 
-  !macro CheckList folder
-    StrCpy $Manifest "${folder}\${INVENTORY}"
-    Call OpenList
-    ${If} $Conflict = 1
-      Goto conflict
-    ${EndIf}
-    ${If} $List != ""
-      FileClose $List
-    ${EndIf}
-  !macroend
-
   ; A Tauri setup owns its six original names. Extra files belong to an installed or interrupted list.
   Function Listed
     StrCpy $Found 0
@@ -804,15 +793,22 @@ Function CheckDestination
   !insertmacro Folders CheckFolder
   !ifdef ELECTRON
     StrCpy $Conflict 0
-    !insertmacro CheckList "$INSTDIR"
+    StrCpy $Manifest "$INSTDIR\${INVENTORY}"
+    Call OpenList
+    ${If} $List != ""
+      FileClose $List
+    ${EndIf}
     ${If} $Retry = 1
-      !insertmacro CheckList "${NEW}"
-      !insertmacro CheckList "${OLD}"
       !insertmacro Visit "${NEW}" CheckEarlierName
       !insertmacro Visit "${OLD}" CheckEarlierName
-      ${If} $Conflict = 1
-        Goto conflict
+      ${If} ${FileExists} "${NEW}\jetto.exe"
+      ${AndIfNot} ${FileExists} "${NEW}\${INVENTORY}"
+        ; The interrupted list may have moved just before the window.
+        !insertmacro Visit "$INSTDIR" CheckEarlierName
       ${EndIf}
+    ${EndIf}
+    ${If} $Conflict = 1
+      Goto conflict
     ${EndIf}
   !endif
   ; A marker only identifies the staging folders. Establish ownership of the
@@ -1086,11 +1082,14 @@ FunctionEnd
 ; then leaves the same recoverable layout, with no previous version to back up.
 Function ReturnMoved
   ${If} $WasHere == "+"
-    ${GetParent} "${NEW}\$R0" $0
-    CreateDirectory "$0"
-    !insertmacro Move "$INSTDIR\$R0" "${NEW}\$R0" 8
-    Call CheckRestored
+    Call ReturnFile
   ${EndIf}
+FunctionEnd
+Function ReturnFile
+  ${GetParent} "${NEW}\$R0" $0
+  CreateDirectory "$0"
+  !insertmacro Move "$INSTDIR\$R0" "${NEW}\$R0" 8
+  Call CheckRestored
 FunctionEnd
 !ifdef ELECTRON
   ; The last backup, jetto.exe, exists only after all original files have a second name.
@@ -1099,8 +1098,7 @@ FunctionEnd
     ${IfNot} ${FileExists} "${OLD}\$R0"
     ${AndIfNot} ${FileExists} "${NEW}\$R0"
     ${AndIf} ${FileExists} "$INSTDIR\$R0"
-      StrCpy $WasHere "+"
-      Call ReturnMoved
+      Call ReturnFile
     ${EndIf}
   FunctionEnd
 
@@ -1167,7 +1165,11 @@ Function CleanStage
   ${EndIf}
 
   ; A locked or unexpected file keeps the inventory and the marker for a later attempt.
+  ClearErrors
   FindFirst $0 $1 "$Base\*.*"
+  ${If} ${Errors}
+    Return
+  ${EndIf}
   ${DoWhile} $1 != ""
     ${If} $1 != "."
     ${AndIf} $1 != ".."

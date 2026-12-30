@@ -1,6 +1,6 @@
 // Two installers share the same programs. Only one includes the German translation.
 import assert from 'node:assert/strict'
-import { existsSync, readFileSync, readdirSync, renameSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 export async function recovery({ top, data, setup, smaller, previous, contents, start, step }) {
@@ -84,6 +84,21 @@ export async function recovery({ top, data, setup, smaller, previous, contents, 
       } finally { if (existsSync(link)) unlinkSync(link) }
     })
   }
+  await check('a junction on a path found only in the interrupted inventory blocks recovery', async () => {
+    const folder = join(top, 'list moved'), target = join(top, 'another folder')
+    assert.equal(await install(previous, folder), 0)
+    assert.equal(await install(setup, folder, 'jetto-files.txt'), 88)
+    const list = join(folder, 'jetto-files.txt')
+    writeFileSync(list, readFileSync(list, 'utf8') + 'retired\\mine.txt\r\n')
+    mkdirSync(target)
+    writeFileSync(join(target, 'mine.txt'), 'keep')
+    const link = join(folder, 'retired')
+    symlinkSync(target, link, 'junction')
+    try {
+      assert.equal(await install(smaller, folder), 6)
+      assert.equal(readFileSync(join(target, 'mine.txt'), 'utf8'), 'keep')
+    } finally { unlinkSync(link) }
+  })
   await check('two cuts while upgrading the six files leave no orphaned LICENSE', async () => {
     const folder = join(top, 'Tauri interrupted twice')
     assert.equal(await install(previous, folder), 0)
