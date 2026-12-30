@@ -1,9 +1,10 @@
 // Two installers share the same programs. Only one includes the German translation.
 import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-export async function recovery({ top, data, setup, smaller, previous, contents, start, step }) {
+export async function recovery({ top, data, setup, smaller, previous, contents, start, step, order, running, until }) {
   const install = async (which, folder, cut = '') => {
     const flag = join(data, 'cut-before-swap')
     if (cut === 'before') writeFileSync(flag, '')
@@ -126,17 +127,56 @@ export async function recovery({ top, data, setup, smaller, previous, contents, 
     })
   }
 
-  const cuts = ['before', 'LICENSE', 'locales\\en-GB.pak', 'jetto-files.txt', 'jetto.exe']
-  let n = 0
-  for (const retry of [setup, smaller]) {
-    const reference = join(top, retry === setup ? 'complete' : 'one less')
-    assert.equal(await install(retry, reference), 0)
+  const mend = join(top, 'mend.exe')
+  execFileSync('rustc', ['+stable', '--edition=2024', join(import.meta.dirname, 'test-mend.rs'), '-o', mend], { windowsHide: true })
+  const full = join(top, 'complete'), less = join(top, 'one less')
+  assert.equal(await install(setup, full), 0)
+  assert.equal(await install(smaller, less), 0)
+  const verify = (folder, reference, what) => {
     const expected = contents(reference)
-    const files = expected.map(name => [name, readFileSync(join(reference, name))])
-    const verify = (folder, what) => {
-      assert.deepEqual(contents(folder), expected, what)
-      for (const [name, bytes] of files) assert(readFileSync(join(folder, name)).equals(bytes), what + ', ' + name)
-    }
+    assert.deepEqual(contents(folder), expected, what)
+    for (const name of expected)
+      assert(readFileSync(join(folder, name)).equals(readFileSync(join(reference, name))), what + ', ' + name)
+  }
+
+  let n = 0
+  const failures = []
+  for (const [initial, retry] of [[smaller, smaller], [previous, setup], [previous, smaller]]) {
+    const label = (initial === smaller ? 'a smaller Electron install' : 'Tauri followed by mend') +
+      (retry === smaller ? ', retry with fewer files' : ', retry with the same files')
+    await step('cut after every move from ' + label, async () => {
+      for (const cut of order) {
+        const folder = join(top, 'move ' + ++n), what = label + ', cut at ' + cut
+        assert.equal(await install(initial, folder), 0, what)
+        assert.equal(await install(setup, folder, cut), 88, what)
+        if (initial === previous) execFileSync(mend, [folder], { windowsHide: true })
+        const result = await install(retry, folder)
+        if (result) { failures.push(what + ' returned ' + result); continue }
+        verify(folder, retry === setup ? full : less, what)
+      }
+    })
+  }
+  assert.deepEqual(failures, [])
+
+  await step('a locked file interrupts cleanup and the next setup finishes it', async () => {
+    const folder = join(top, 'cleanup'), stage = join(folder, '.jetto-new'), held = join(top, 'held-cleanup')
+    assert.equal(await install(smaller, folder), 0)
+    assert.equal(await install(setup, folder, 'LICENSE'), 88)
+    const file = join(stage, 'locales/de.pak')
+    const hold = start(join(full, 'jetto.exe'), ['--hold', '"' + file + '"', '"' + held + '"'])
+    running.push(hold)
+    await until(() => existsSync(held), 'the staged translation is held')
+    try {
+      assert.equal(await install(smaller, folder), 5)
+      assert(existsSync(file))
+      assert(existsSync(join(stage, 'installing')))
+    } finally { unlinkSync(held); assert.equal(await hold.end, 0) }
+    assert.equal(await install(smaller, folder), 0)
+    verify(folder, less, 'after cleanup')
+  })
+
+  const cuts = ['before', 'LICENSE', 'locales\\en-GB.pak', 'jetto-files.txt', 'jetto.exe']
+  for (const retry of [setup, smaller]) {
     // The smaller list is already installed but de.pak still belongs to the previous list.
     if (retry === setup) for (const cut of ['jetto-files.txt', 'jetto.exe']) {
       await step('the full installer can return after the smaller one moved ' + cut, async () => {
@@ -146,7 +186,7 @@ export async function recovery({ top, data, setup, smaller, previous, contents, 
         assert(existsSync(join(folder, 'locales/de.pak')))
         assert(!readFileSync(join(folder, 'jetto-files.txt'), 'utf8').includes('locales\\de.pak'))
         assert.equal(await install(setup, folder), 0)
-        verify(folder, cut)
+        verify(folder, full, cut)
       })
     }
     for (const upgrade of [true, false]) {
@@ -158,7 +198,7 @@ export async function recovery({ top, data, setup, smaller, previous, contents, 
           assert.equal(await install(setup, folder, first), 88, 'first cut: ' + what)
           assert.equal(await install(retry, folder, second), 88, 'second cut: ' + what)
           assert.equal(await install(retry, folder), 0, 'final setup: ' + what)
-          verify(folder, what)
+          verify(folder, retry === setup ? full : less, what)
         }
       })
     }

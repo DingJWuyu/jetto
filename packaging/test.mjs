@@ -126,7 +126,7 @@ try {
 
   if (electron) {
     const previous = build(before, '0.0.1', data, false)
-    await recovery({ top, data, setup, smaller, previous, contents, start, step })
+    await recovery({ top, data, setup, smaller, previous, contents, start, step, order, running, until })
     await step('the six-file Tauri setup can be upgraded and cannot silently downgrade Electron', async () => {
       const folder = join(top, 'from Tauri')
       const putHere = file => start(file, ['/S', '/UPDATE', '/D=' + folder]).end
