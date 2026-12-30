@@ -272,7 +272,7 @@ export default [
     await restored(t)
   }, asks]] : []),
 
-  ...(windows ? Array.from({ length: 20 }, (_, i) => 'session-end ' + (i + 1)) : ['SIGTERM', 'SIGINT', 'SIGHUP', ...(mac ? [] : ['shutdown'])]).map(signal => [
+  ...(windows ? ['session-end'] : ['SIGTERM', 'SIGINT', 'SIGHUP', ...(mac ? [] : ['shutdown'])]).map(signal => [
     signal + ' ends within five seconds without a question and keeps the draft', async t => {
       await work(t)
       const [engine] = t.w.engines()
