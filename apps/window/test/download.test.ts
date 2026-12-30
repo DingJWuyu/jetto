@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict'
+import { spawn } from 'node:child_process'
+import { once } from 'node:events'
 import { linkSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import fs from 'node:fs/promises'
 import { syncBuiltinESMExports } from 'node:module'
@@ -94,6 +96,23 @@ test('the sum of pieces and the sum on disk are SHA-256 of the same bytes', asyn
   tidy(folder)
   assert.deepEqual(readdirSync(folder), ['state.json'])
 })
+
+for (const name of [release.file, 'ready.txt']) {
+  test(`a download finishes while another program has ${name} open for a moment`, async t => {
+    const { folder, file } = data(t)
+    const held = join(folder, name)
+    writeFileSync(held, 'old')
+    const other = spawn(process.execPath, ['-e',
+      'require("fs").openSync(process.argv[1]); console.log("open"); setTimeout(() => {}, 400)', held], { windowsHide: true })
+    const ended = once(other, 'exit')
+    try {
+      await once(other.stdout, 'data')
+      const get: Get = async (_, take) => { await take(Buffer.from('abc')) }
+      await download(folder, source, release, list, get, signal, nothing)
+      assert.deepEqual(await onDisk(folder, source, '1.0.0'), { file, release })
+    } finally { await ended }
+  })
+}
 
 test('a broken, wrong or interrupted file leaves no list, download or part', async t => {
   const { folder } = data(t)

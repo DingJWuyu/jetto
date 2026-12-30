@@ -1,11 +1,11 @@
 // Only the signed list fits in memory. A package goes straight to a new file, then is checked from disk.
 import { createHash, randomUUID } from 'node:crypto'
-import { lstatSync, mkdirSync, readdirSync, renameSync, unlinkSync } from 'node:fs'
-import { open, rename, statfs, unlink, writeFile } from 'node:fs/promises'
+import { lstatSync, mkdirSync, readdirSync, unlinkSync } from 'node:fs'
+import { open, statfs, unlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { type Get, Miss } from './fetch.ts'
 import { longestList, readRelease, type Release } from './release.ts'
-import { read } from './save.ts'
+import { read, renameWhenFree } from './save.ts'
 import { LIST, type Source } from './source.ts'
 import { newer } from './version.ts'
 
@@ -94,7 +94,7 @@ async function saveList(file: string, list: Buffer, signal: AbortSignal) {
   try {
     await writeFile(next, list, { mode: 0o600, flag: 'wx', flush: true })
     if (signal.aborted) throw new Miss('broken')
-    await rename(next, file)
+    await renameWhenFree(next, file, signal)
   } catch (error) {
     try { await unlink(next) } catch { /* A later start will tidy up. */ }
     throw error
@@ -127,7 +127,7 @@ export async function download(folder: string, source: Source, release: Release,
       await to.sync()
     } finally { await to.close() }
     if (signal.aborted) throw new Miss('broken')
-    renameSync(part, file)
+    await renameWhenFree(part, file, signal)
     moved = true
     const ready = { release, file }
     if (!await whole(ready)) throw new Miss('unsigned')
@@ -137,7 +137,7 @@ export async function download(folder: string, source: Source, release: Release,
     return ready
   } catch (error) {
     try { await unlink(moved ? file : part) } catch { /* A later start will tidy up. */ }
-    if (error instanceof Miss && error.kind === 'offline') throw new Miss('broken')
+    if (signal.aborted || (error instanceof Miss && error.kind === 'offline')) throw new Miss('broken')
     throw error
   }
 }
