@@ -71,7 +71,7 @@ export interface Link {
   windows?(what: WinDo): Promise<unknown>
   onWindows?(f: (h: WinSaid) => void): void | Promise<void>
   /// New versions appear in main. Every chat window answers typing checks.
-  updates?(what: UpdateDo): Promise<Updates>
+  updates?(what: UpdateDo): Promise<Updates | undefined>
   onUpdates?(f: (u: Updates | null, probe?: number) => void): void
   /// While the engine backs up the chats before a new version changes how they are saved. See backing-up.ts.
   onBackup?(f: (b: BackingUp) => void): void

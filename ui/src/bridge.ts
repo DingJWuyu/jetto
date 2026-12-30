@@ -68,8 +68,8 @@ export interface Calls {
 
   // The browser tab, and Jetto's own updates
   browser: Call<{ task: string; project: string; what: PageDo }, unknown>
-  /// Every window answers `typed`. All else is for the main window.
-  updates: Call<UpdateDo, Updates>
+  /// Every window answers `typed`. Only the main window gets the state back and can make the other calls.
+  updates: Call<UpdateDo, Updates | undefined>
 }
 
 /// Said by the window program. Only the window that it is for hears it.

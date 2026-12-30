@@ -228,7 +228,8 @@ export function lifetime(win: BrowserWindow, data: string, link: Link, chats: Re
     updates(from: WebContents, what: unknown) {
       if (what && typeof what === 'object' && 'do' in what && what.do === 'typed') {
         drafts.reply(from, what)
-        return updates.answer({ do: 'state' })
+        if (from === page) return updates.answer({ do: 'state' })
+        return
       }
       return updates.answer(what)
     },

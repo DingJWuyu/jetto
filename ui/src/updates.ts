@@ -22,7 +22,7 @@ export type Kind = 'offline' | 'pending' | 'unlisted' | 'broken' | 'unsigned' | 
 export type UpdateDo = { do: 'state' | 'look' | 'cancel' | 'seen' } | { do: 'on'; on: boolean } | { do: 'install'; anyway: boolean } | { do: 'typed'; probe?: number; any: boolean; now: boolean; saving?: boolean }
 
 let now: Updates | null = null, begun = false
-const s = new Signal(), hear = (u: Updates) => { now = u; s.fire() }
+const s = new Signal(), hear = (u: Updates | undefined) => { if (u) { now = u; s.fire() } }
 /// Text that isn't sent yet, in any chat. All windows keep it in the same place.
 export const unsentText = (of: Pick<Storage, 'length' | 'key' | 'getItem'> = localStorage) => Array.from({ length: of.length }, (_, i) => of.key(i) ?? '').some((k) => {
   if (!k.startsWith('draft:') || /:(texts|born)$/.test(k)) return false
