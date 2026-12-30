@@ -89,3 +89,27 @@ jobs:
           npm --prefix apps/window run pack
           cp target/release/jetto-dictation.exe target/window/
           node packaging/speech.mjs check target/window/jetto-dictation.exe
+
+      - name: Check the notices and build the normal setup
+        run: |
+          node packaging/licences.mjs --check
+          node packaging/build.mjs --electron --with target/window
+          setup=(target/packaging/Jetto-*-setup.exe)
+          size=$(wc -c < "${setup[0]}")
+          echo "Windows setup with Electron, $size bytes (limit 160000000)." | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Install, open, repair and remove the real program
+        run: node packaging/test.mjs --electron --real target/packaging/Jetto-*-setup.exe
+      - name: Open and answer in an installed test copy
+        run: |
+          npm --prefix apps/window run pack -- --test
+          cp target/release/jetto-dictation.exe target/window-test/
+          node packaging/build.mjs --electron --with target/window-test --try target/packaging/test-data
+          node packaging/test.mjs --open target/packaging/Jetto-*-setup-try.exe
+      - name: Keep only the normal setup for seven days
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: jetto-windows-x64-electron
+          path: target/packaging/Jetto-*-setup.exe
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0

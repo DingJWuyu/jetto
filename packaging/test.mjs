@@ -1,6 +1,8 @@
 // Tests the installer: node packaging/test.mjs
 // It runs in a temporary folder with stand-ins for the programs, and never touches the registry, the start menu or your chats.
 // --electron          runs the same tests on a payload with resources and locales
+// --open <setup-try.exe>  runs the open flows against the installed Electron test build on GitHub
+// --startup           with --real and --electron, check the real sign-in entry once M4b is present
 // --real <setup.exe>  installs the real one for this account, and removes it and its data again. Only on GitHub's computers.
 import './test-downgrade.mjs'
 import { execFileSync, spawn, spawnSync } from 'node:child_process'
@@ -9,6 +11,7 @@ import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdir
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { answers } from './speech.mjs'
+import { installedFiles, normalWindow, signIn, signInEntry } from './test-installed.mjs'
 
 const here = import.meta.dirname, root = join(here, '..')
 const wait = (ms) => new Promise((r) => setTimeout(r, ms))
@@ -20,10 +23,12 @@ const step = async (name, f) => { const t = Date.now(); await f(); console.log(`
 const electron = process.argv.includes('--electron')
 let env = process.env
 const programs = ['jetto.exe', 'jetto-engine.exe', 'jetto-dictation.exe']
-const real = process.argv.indexOf('--real')
-if (real > 0) {
+const real = process.argv.indexOf('--real'), open = process.argv.indexOf('--open')
+if (real > 0 || open > 0) {
   if (!process.env.GITHUB_ACTIONS) { console.error('This installs Jetto and deletes its data. It only runs on GitHub\'s computers.'); process.exit(1) }
-  await realTest(resolve(process.argv[real + 1])); process.exit(0)
+  if (open > 0) await openTest(resolve(process.argv[open + 1]))
+  else await realTest(resolve(process.argv[real + 1]))
+  process.exit(0)
 }
 
 // A space, an accent and an & on purpose. Node's rmSync does nothing in such a folder and doesn't say so, hence unlinkSync.
@@ -609,6 +614,10 @@ async function realTest(setup) {
   const listed = () => spawnSync('reg.exe', ['query', 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Jetto'], { windowsHide: true }).status === 0
   assert(!existsSync(data), 'Jetto was used on this computer')
   await step('install', async () => { assert.equal(await start(setup, ['/S']).end, 0); assert(existsSync(link)); assert(listed()) })
+  if (electron) {
+    await step('the installed files, licences, Windows version, icon and DLL imports', () => installedFiles(dir))
+    await step('the normal program starts its engine, keeps debugging and Node off and ends on --uninstall', () => normalWindow(dir, until))
+  }
   await step('the installed program for speech starts and answers', () => answers(join(dir, 'jetto-dictation.exe')))
   await step('an update stops an engine where no agent works, at once', async () => {
     const engine = start(join(dir, 'jetto-engine.exe'), ['--fake', '--idle', '600'])
@@ -616,11 +625,29 @@ async function realTest(setup) {
     const t = Date.now(), p = start(setup, ['/S'])
     assert.equal(await engine.end, 0); assert.equal(await p.end, 0); assert(Date.now() - t < 20000, 'it should not wait for the idle time')
   })
+  const startup = electron && process.argv.includes('--startup')
+  if (startup) await step('Windows starts the installed copy at sign-in', () => signIn(dir, until))
   await step('uninstall keeps the data', async () => {
     start(join(dir, 'uninstall.exe'), ['/S']); await until(() => !existsSync(dir) && !listed() && !existsSync(link), 'it is gone'); assert(existsSync(data))
+    if (startup) assert.equal(signInEntry(), null, 'uninstall removed the entry for sign-in')
   })
   await step('uninstall with the data', async () => {
     assert.equal(await start(setup, ['/S']).end, 0); start(join(dir, 'uninstall.exe'), ['/S', '/DELETECHATS'])
     await until(() => !existsSync(dir) && !existsSync(data), 'everything is gone')
   })
+}
+
+async function openTest(setup) {
+  const top = mkdtempSync(join(tmpdir(), 'jetto-open-')), dir = join(top, 'Jetto')
+  try {
+    assert.equal(await start(setup, ['/S', '/D=' + dir]).end, 0)
+    execFileSync(process.execPath, [join(root, 'ui/test/e2e/run.mjs'), dir, '--electron', '--only', 'open'],
+      { windowsHide: true, stdio: 'inherit' })
+  } finally {
+    if (existsSync(join(dir, 'uninstall.exe'))) {
+      start(join(dir, 'uninstall.exe'), ['/S'])
+      await until(() => !existsSync(dir), 'the test build is gone')
+    }
+    rmdirSync(top)
+  }
 }

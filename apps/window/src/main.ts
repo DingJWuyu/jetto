@@ -186,6 +186,8 @@ function show(data: string, link: Link, theme: ReturnType<typeof appearance>, pa
 }
 
 function begin() {
+  // Setup holds both locks. Its cleanup command must end before we open a profile.
+  if (process.argv.includes('--uninstall')) return app.exit(0)
   const data = dataFolder(process.env), here = profile(data)
   app.setPath('userData', here)
   app.setPath('sessionData', here)
