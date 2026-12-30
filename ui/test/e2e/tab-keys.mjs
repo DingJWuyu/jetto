@@ -164,6 +164,7 @@ async function context(t) {
   assert.deepEqual(await menu('#empty'), ['Open link', 'Copy link', ...common])
   assert.deepEqual(await menu('#plain'), common)
   const saved = join(t.data, 'test-picture')
+  const downloads = () => t.w.outside().match(/^Picture download .+$/gm) ?? []
   const picture = async (expected, width) => {
     await page.until('document.readyState === "complete"', 'the document and its picture')
     const loaded = await page.run(() => {
@@ -172,9 +173,13 @@ async function context(t) {
         performance.getEntriesByType('resource').find(e => e.name === image?.src)?.responseStatus, image?.naturalWidth]
     })
     assert.deepEqual(loaded, [200, 200, width], 'the document, its picture and the decoded width')
+    const before = downloads().length
     assert.deepEqual(await menu('img'), ['Copy picture', 'Save picture as…', ...common])
-    await t.wait(() => existsSync(saved) && readFileSync(saved).equals(expected), 'the bytes of the picture from Save As')
+    // On Windows the file can have all its bytes before Chromium finishes with it.
+    assert.equal(await t.wait(() => downloads()[before], 'Save As finished'), 'Picture download completed.')
+    assert.deepEqual(readFileSync(saved), expected)
     unlinkSync(saved)
+    await t.wait(() => !existsSync(saved), 'the saved file was removed')
   }
   await picture(photo, 40)
   // Saving this picture once gives no permission to the site to save it again.
@@ -186,6 +191,7 @@ async function context(t) {
   })
   await t.wait(() => t.w.outside().includes('A download was refused.'), 'a second download is refused')
   assert.ok(!existsSync(saved))
+  assert.deepEqual(downloads(), ['Picture download completed.'])
   // The same name on another origin must save that origin's bytes.
   const local = makePng(45, 40, [118, 71, 163])
   writeFileSync(join(top, 'photo.png'), local)
@@ -193,6 +199,7 @@ async function context(t) {
   await go(t, 'photo.html')
   await page.until('location.pathname === "/photo.html"', 'the file in the project')
   await picture(local, 45)
+  assert.deepEqual(downloads(), ['Picture download completed.', 'Picture download completed.'])
   page.close()
 }
 

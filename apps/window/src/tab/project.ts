@@ -35,8 +35,10 @@ export function profile(data: string, project: string) {
     if (picture && picture.visible() && picture.url === item.getURLChain()[0] &&
         (!item.getInitiatorOrigin() || item.getInitiatorOrigin() === URL.parse(page.getURL())?.origin)) {
       pictures.delete(page)
-      if (drive && process.env.JETTO_POS) item.setSavePath(join(data, 'test-picture'))
-      else item.setSaveDialogOptions({ defaultPath: sameName(item.getFilename()), properties: ['showOverwriteConfirmation'] })
+      if (drive && process.env.JETTO_POS) {
+        item.setSavePath(join(data, 'test-picture'))
+        item.once('done', (_event, state) => trace('Picture download ' + state + '.'))
+      } else item.setSaveDialogOptions({ defaultPath: sameName(item.getFilename()), properties: ['showOverwriteConfirmation'] })
       return
     }
     event.preventDefault()
