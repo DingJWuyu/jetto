@@ -29,16 +29,20 @@ export function beforeDrawing(bridge: Bridge) {
     const follow = (now: PointerEvent) => {
       if (going ||= Math.hypot(now.screenX - down.screenX, now.screenY - down.screenY) >= 4) drag(false)
     }
-    const move = (now: PointerEvent) => now.buttons & 1 ? follow(now) : end()
+    // A Mac that is busy can say of the last move that the button is already up. The release after it still counts.
+    // One that never comes is over at the next press.
+    const move = (now: PointerEvent) => { if (now.buttons & 1) follow(now) }
     const up = (now: PointerEvent) => { follow(now); end() }
     const end = () => {
       removeEventListener('pointermove', move, true)
       removeEventListener('pointerup', up, true)
       removeEventListener('pointercancel', end, true)
+      removeEventListener('pointerdown', end, true)
     }
     addEventListener('pointermove', move, true)
     addEventListener('pointerup', up, true)
     addEventListener('pointercancel', end, true)
+    addEventListener('pointerdown', end, true)
   }, true)
   const ready = new MutationObserver(() => {
     const html = document.documentElement
