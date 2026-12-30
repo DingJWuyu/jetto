@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import type { ChildProcess } from 'node:child_process'
 import { once } from 'node:events'
-import { mkdirSync, mkdtempSync, rmSync, truncateSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, truncateSync, writeFileSync } from 'node:fs'
+import { cpus, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Writable } from 'node:stream'
 import { test, type TestContext } from 'node:test'
@@ -11,7 +11,7 @@ import { argumentsFor, Dictation, writer } from '../src/dictation.ts'
 import { Miss } from '../src/fetch.ts'
 import { models, present } from '../src/model.ts'
 import { start } from '../src/process.ts'
-import { capable } from '../src/processor.ts'
+import { capable, processor } from '../src/processor.ts'
 
 const state = { what: { do: 'state' } }
 const mic = { what: { do: 'mic' }, run: 1 }
@@ -199,4 +199,15 @@ test('one model download at a time, shared progress, stop, remove, and no check 
   assert.equal(changes.at(-1)?.models[1].here, false)
   mkdirSync(path)
   assert.equal((await d.command(2, remove)).trouble, 'save')
+})
+
+test('Windows checks this processor once and keeps only a definite answer', { skip: process.platform !== 'win32' || process.arch !== 'x64' }, async t => {
+  const folder = mkdtempSync(join(tmpdir(), 'jetto-processor-'))
+  t.after(() => rmSync(folder, { recursive: true, force: true }))
+  const file = join(folder, 'Jetto.processor'), name = cpus()[0].model
+  writeFileSync(file, 'a different processor\nno')
+  const can = await processor(folder)
+  assert.ok(readFileSync(file, 'utf8') === name + (can ? '\nyes' : '\nno'), 'PowerShell answered for this processor')
+  writeFileSync(file, name + (can ? '\nno' : '\nyes'))
+  assert.equal(await processor(folder), !can)
 })

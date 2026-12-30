@@ -26,7 +26,9 @@ export async function processor(profile: string) {
   const shell = join(process.env.SystemRoot!, 'System32/WindowsPowerShell/v1.0/powershell.exe')
   const code = `Add-Type -Namespace Jetto -Name Processor -MemberDefinition '[System.Runtime.InteropServices.DllImport("kernel32.dll")] public static extern bool IsProcessorFeaturePresent(uint feature);'
 [Jetto.Processor]::IsProcessorFeaturePresent(40)`
-  const result = await answer(shell, ['-NoProfile', '-NonInteractive', '-Command', code])
+  // PowerShell needs the quotes in the declaration intact. The first Add-Type can take seconds.
+  const encoded = Buffer.from(code, 'utf16le').toString('base64')
+  const result = await answer(shell, ['-NoProfile', '-NonInteractive', '-EncodedCommand', encoded], undefined, 30_000)
   if (name && (result === 'True' || result === 'False')) replace(file, name + (result === 'True' ? '\nyes' : '\nno'))
   return result === 'True'
 }
