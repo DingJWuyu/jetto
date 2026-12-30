@@ -3,9 +3,12 @@ import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { bytes } from '../../../apps/window/src/icon.ts'
 import { calls, unavailable } from '../../../apps/window/src/contract.ts'
+import { makePdf } from '../see-files.mjs'
+import { withWindow } from '../window/kit.mjs'
 import { drop } from './attachments.mjs'
+import { crash } from './crash.mjs'
 import { assert, helpers, str } from './lib.mjs'
-import { makePng, sees } from './things.mjs'
+import { chat, drawn, makePng, open, sees } from './things.mjs'
 
 const ownKey = t => t.key('n', { ctrl: true, shift: true })
 export const row = id => '.nav.task[data-key="' + id + '"]'
@@ -75,6 +78,11 @@ export default [
     await t.wait(() => t.w.outside().slice(shown).includes('Chat ' + second + ' shown.'), 'a sidebar click brought the same window forward')
     assert.equal(await t.w.pages(), 3)
     assert.notEqual(await t.task(), second)
+    await b.key('k', { ctrl: true })
+    await t.until('document.activeElement.matches(\'input[aria-label="Search"]\')', 'Search opened in the main window')
+    assert.equal(await b.run('!!document.querySelector(\'input[aria-label="Search"]\')'), false)
+    await t.key('Escape')
+    await t.until('!document.querySelector(\'input[aria-label="Search"]\')', 'the search closed')
     const width = await a.run('innerWidth')
     await choice(a, 'Make narrow')
     await a.until('innerWidth === 480', 'a narrow chat')
@@ -117,6 +125,20 @@ export default [
     assert.equal(t.events().filter(e => e.type === 'message.user').length, 1)
   }, { env: { JETTO_FAKE_COMMAND_GATE: '1' } }],
 
+  ['A chat can come back while its window is still opening', async t => {
+    const id = await start(t, 'Apple.')
+    await t.say('Remember this', { send: false })
+    await t.until(`JSON.parse(localStorage.getItem("draft:${id}")) === "Remember this"`, 'the saved draft')
+    await t.run(async task => {
+      await window.jetto.call('windows', { do: 'open', task })
+      await window.jetto.call('windows', { do: 'leave', task, then: 'open' })
+    }, id)
+    await t.wait(async () => (await windows(t, { do: 'list' })).length === 0 && await t.w.pages() === 1, 'the new window went away')
+    await t.until(box + ' === "Remember this"', 'the saved draft in the main window')
+    assert.doesNotMatch(t.w.outside(), /Question /)
+    assert.ok(!existsSync(join(t.data, 'webview/window.log')))
+  }],
+
   ['A failed save keeps the chat, asks on the second try and blocks Quit', async t => {
     const id = await start(t, 'A pear.'), a = await detach(t, id)
     await a.run(task => {
@@ -148,6 +170,27 @@ export default [
     await t.until(`${box} === 'Keep these words'`, 'the saved text after retry')
   }],
 
+  ['A missing save asks after fifteen seconds and its late answer cannot close the chat', async t => {
+    const id = await start(t, 'Still here.'), a = await detach(t, id)
+    await a.say('Half a sentence', { send: false })
+    await a.main.send('Debugger.enable')
+    await a.main.send('Debugger.pause')
+    try {
+      const began = performance.now()
+      await windows(t, { do: 'leave', task: id, then: 'open' })
+      await t.wait(() => t.w.outside().includes('Question ["Close this chat window?","Close anyway","Keep open"]'), 'the choice after a missing save', 40_000)
+      assert.ok(performance.now() - began >= 14900, 'Jetto allowed fifteen seconds to save')
+    } finally { await a.main.send('Debugger.resume') }
+    await a.until(box + ' === "Half a sentence"', 'the draft after Keep open')
+    // The first request reaches the page as soon as it can run again.
+    await a.run('new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => r(true))))')
+    assert.deepEqual((await windows(t, { do: 'list' })).map(w => w.task), [id])
+    await a.key('w', { ctrl: true }).catch(closing)
+    await closed(t, a, id)
+    await t.click(row(id))
+    await t.until(box + ' === "Half a sentence"', 'the draft after the next close')
+  }],
+
   ['Quit saves both separate drafts and a quiet start waits to restore their windows', async t => {
     const first = await start(t, 'Apples.'), second = await start(t, 'Pears.')
     const b = await detach(t, second)
@@ -169,6 +212,97 @@ export default [
     await t.until('localStorage.getItem("test-preference") === "1"', 'the same preferences')
     assert.deepEqual(await again.main.wrong(), [])
     assert.deepEqual(await other.main.wrong(), [])
+  }],
+
+  ['Two data folders each keep the drafts and preferences of their own chat windows', async t => {
+    const first = await start(t, 'First folder.'), a = await detach(t, first)
+    await a.run('localStorage.setItem("profile-check", "red")')
+    await a.say('Red kite', { send: false })
+    await t.until('localStorage.getItem("profile-check") === "red"', 'the first preference')
+    await withWindow(() => '', async other => {
+      const u = helpers(other)
+      const second = await start(u, 'Second folder.'), b = await detach(u, second)
+      assert.equal(await b.run('localStorage.getItem("profile-check")'), null)
+      assert.equal(await b.run(id => localStorage.getItem('draft:' + id), first), null)
+      await b.run('localStorage.setItem("profile-check", "green")')
+      await b.say('Green kite', { send: false })
+      for (const [main, id, colour, words] of [[t, first, 'red', 'Red kite'], [u, second, 'green', 'Green kite']]) {
+        await main.w.again({ close: true })
+        const again = await own(main, id)
+        await again.until(box + ' === ' + str(words), 'the draft of this folder after restart')
+        assert.equal(await again.run('window.jetto.call("data_folder")'), main.data)
+        assert.equal(await again.run('localStorage.getItem("profile-check")'), colour)
+        assert.equal(await main.run('localStorage.getItem("profile-check")'), colour)
+        assert.deepEqual(await again.main.wrong(), [])
+        assert.deepEqual(await main.main.wrong(), [])
+      }
+    })
+  }],
+
+  ['Returning a chat puts it beside the active chat and deleting another closes only its window', async t => {
+    if (await t.run('innerWidth < 1200')) {
+      await t.main.send('Emulation.setDeviceMetricsOverride', { width: 1360, height: 860, deviceScaleFactor: 0, mobile: false })
+    }
+    const first = await start(t, 'First.'), second = await start(t, 'Second.'), third = await start(t, 'Third.')
+    const b = await detach(t, third)
+    await t.click(row(second))
+    await t.until(`!!document.querySelector('${row(second)}.on')`, 'the second chat')
+    const a = await detach(t, second)
+    await a.say('Beside the first', { send: false })
+    await t.click(row(first))
+    await t.until(`!!document.querySelector('${row(first)}.on')`, 'the first chat')
+    await choice(a, 'Put beside the main chat').catch(closing)
+    await closed(t, a, second)
+    await t.until('document.querySelectorAll("[data-col-x]").length === 2', 'two chats side by side')
+    assert.deepEqual(await t.run('[...document.querySelectorAll("[data-col]")].map(e => e.dataset.col)'), [first, second])
+    await t.until(`document.querySelector('[data-col="${second}"] .box textarea')?.value === 'Beside the first'`, 'the draft came beside the first chat')
+    await t.engine('task.delete', { task: third })
+    await closed(t, b, third)
+    await sees(t, 'is deleted', '.toast')
+    assert.equal(await t.run('document.querySelectorAll("[data-col]").length'), 2)
+  }],
+
+  ['Two windows can answer the same question but the engine accepts one answer', async t => {
+    await t.say('A question please')
+    const q = await t.wait(() => t.events().find(e => e.type === 'question.asked'), 'the question')
+    await t.until(`!!document.querySelector('${row(q.task)}.on')`, 'the chat with the question')
+    const a = await detach(t, q.task)
+    await a.until('!!document.querySelector("section.card")', 'the question in its own window')
+    const question = q.data.question
+    const given = question.parts.map(part => ({ answers: [part.answers[0].id], text: null }))
+    const args = { task: q.task, question: question.id, given }
+    const answer = page => page.run(args => new Promise(resolve => {
+      const id = 900001
+      const off = window.jetto.on('engine', text => {
+        const reply = JSON.parse(text)
+        if (reply.t === 'reply' && reply.id === id) { off(); resolve(reply.result) }
+      })
+      window.jetto.send(JSON.stringify({ id, cmd: 'task.answer', args }))
+    }), args)
+    const replies = await Promise.all([answer(a), answer(t)])
+    assert.ok(replies.some(reply => reply.ok))
+    await a.until('!document.querySelector("section.card")', 'the question was answered')
+    assert.equal(t.events().filter(e => e.type === 'question.answered' && e.data.question === question.id).length, 1)
+    assert.deepEqual(await a.main.wrong(), [])
+  }],
+
+  ['A PDF and a web page open beside a chat in its own window', async t => {
+    const sea = [28, 107, 120]
+    const garden = '<!doctype html><body style="background:#1c6b78">Garden<script>document.body.style.background="#e8a37a"</script>'
+    await chat(t, { 'Tide.pdf': makePdf(2), 'Garden.html': garden })
+    const id = await t.task(), a = await detach(t, id)
+    await open(a, 'Tide.pdf')
+    await sees(a, '2 pages', '.fp footer')
+    await drawn(a, '.fp .see-f', [sea, [232, 163, 122]], 'the PDF in the separate window')
+    await open(a, 'Garden.html')
+    await sees(a, 'Scripts are off', '.see-l')
+    await drawn(a, '.fp .see-f', [sea], 'the web page in the separate window', 0.5)
+    assert.equal(await a.main.frame('/page/', 'typeof window.jetto'), 'undefined')
+    await a.click('.see-l .b', 'Run scripts')
+    await drawn(a, '.fp .see-f', [[232, 163, 122]], 'the script ran in its own frame', 0.5)
+    assert.equal(await a.main.frame('/page/', 'typeof window.jetto'), 'undefined')
+    assert.equal(await t.run('!!document.querySelector(".fp")'), false)
+    assert.deepEqual(await a.main.wrong(), [])
   }],
 
   ['A chat cannot use any call that belongs to the main window', async t => {
@@ -220,6 +354,32 @@ export default [
     assert.deepEqual(sent.map(e => e.task), [second])
     assert.deepEqual(readFileSync(sent[0].data.files[0]), image)
     assert.deepEqual(await a.main.wrong(), [])
+  }],
+
+  ['A main page crash and an engine restart leave the chat connected', async t => {
+    const id = await start(t, 'Apple.'), a = await detach(t, id)
+    await a.say('Fresh pears', { send: false })
+    await crash(t, 1)
+    await t.until(`!!document.querySelector('${row(id)} [aria-label="In its own window"]')`, 'the main page found the same chat window')
+    assert.equal(await a.run(box), 'Fresh pears')
+    await a.run(() => {
+      window.snapshots = 0
+      window.jetto.on('engine', text => { if (JSON.parse(text).t === 'snapshot') window.snapshots++ })
+    })
+    const [pid] = t.w.engines()
+    assert.ok(pid > 1 && pid !== t.w.pid && t.w.started().includes(pid))
+    process.kill(pid, 'SIGKILL')
+    await a.until('window.snapshots === 1', 'the chat connected to the replacement engine')
+    await a.key('Enter')
+    await sees(a, 'I looked at it again.', '[data-chat] .md p')
+    await a.say('And apples', { send: false })
+    await close(a)
+    await closed(t, a, id)
+    await t.click(row(id))
+    await t.until(box + ' === "And apples"', 'the draft after the engine restarted')
+    assert.equal(t.w.engines().length, 1)
+    assert.equal(t.w.started().length, 2)
+    assert.equal(t.events().filter(e => e.type === 'message.user' && e.data.text === 'Fresh pears').length, 1)
   }],
 
   ['Four crashes of one chat return it with its draft and leave the other window alone', async t => {

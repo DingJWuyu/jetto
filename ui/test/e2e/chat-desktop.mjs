@@ -100,6 +100,22 @@ async function menu(t, address) {
   for (const page of [t, chat]) await page.main.send('Emulation.setFocusEmulationEnabled', { enabled: false })
   await chat.run('window.jetto.call("window", { do: "minimise" })')
   await chat.until('document.hidden', 'the chat is minimised')
+  await chat.run(() => {
+    window.framesWhileHidden = 0
+    const count = () => {
+      if (!document.hidden) return
+      window.framesWhileHidden++
+      requestAnimationFrame(count)
+    }
+    requestAnimationFrame(count)
+  })
+  await t.until('!document.hidden', 'the main page is visible behind the minimised chat')
+  await t.run(() => new Promise(resolve => {
+    let frames = 0
+    const count = () => ++frames === 12 ? resolve(true) : requestAnimationFrame(count)
+    requestAnimationFrame(count)
+  }))
+  assert.ok(await chat.run('window.framesWhileHidden <= 2'), 'the minimised chat stopped drawing while the main page drew twelve frames')
   await close(t)
   await t.until('document.hidden', 'the main window is in the tray')
   const names = ['Open Jetto', 'New task', 'All windows to the front', 'Put all chats back', '', 'Quit Jetto']
@@ -138,9 +154,18 @@ async function weston(t) {
   await choice(chat, 'Stay on top')
   await sees(chat, 'This desktop doesn’t let a window stay on top by itself.', '.toast')
   assert.deepEqual(await ask(t, { do: 'list' }), [{ task: id, top: false, narrow: false }])
-  await t.w.again({ close: true })
+  await t.w.again({ close: true, before() {
+    // A place and a pin saved in an earlier X11 session stay there for the next one.
+    const list = kept(t)
+    list[0].top = true
+    Object.assign(list[0].kept, { x: 75, y: 100 })
+    writeFileSync(join(t.data, 'windows.json'), str(list))
+  } })
   const again = await own(t, id)
   await again.until(box + ' === "On this desktop"', 'the draft came back under Wayland')
+  assert.deepEqual(await ask(t, { do: 'list' }), [{ task: id, top: false, narrow: false }])
+  const [saved] = kept(t)
+  assert.deepEqual([saved.top, saved.kept.x, saved.kept.y], [true, 75, 100])
   await close(again)
   await closed(t, again, id)
   await t.click(row(id))
