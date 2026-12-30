@@ -123,7 +123,13 @@ function electron(b: Bridge): Link {
     appIcon: pixels => b.call('app_icon', pixels),
     clockHours: () => b.call('clock_hours'), cameBack: () => b.call('came_back'),
     startup: () => b.call('startup'), setStartup: on => b.call('set_startup', { on }),
-    onWindows(f) { b.on('jetto-go', go => f({ is: 'go', go })) },
+    windows: what => b.call('windows', what),
+    onWindows(f) {
+      b.on('chats', all => f({ is: 'list', all }))
+      b.on('chats-left', left => f({ ...left, is: 'left' }))
+      b.on('jetto-close', attempt => f({ is: 'close', attempt }))
+      b.on('jetto-go', go => f({ is: 'go', go }))
+    },
     updates: what => b.call('updates', what),
     onUpdates(f) { b.on('updates', u => f(u)) },
     onBackup(f) { b.on('backing-up', f) },

@@ -1,4 +1,4 @@
-import { app, type BrowserWindow, dialog, Menu, powerMonitor } from 'electron'
+import { app, type BrowserWindow, dialog, Menu, powerMonitor, type WebContents } from 'electron'
 import { setTimeout as wait } from 'node:timers/promises'
 import type { Events } from '../../../ui/src/bridge.ts'
 import { tell } from './bridge.ts'
@@ -10,15 +10,16 @@ import { type Question, quit } from './quitting.ts'
 import { commands, drive, trace } from './test.ts'
 import { tray } from './tray.ts'
 import { waiting } from './waiting.ts'
+import type { windows } from './windows.ts'
 
 const mac = process.platform === 'darwin', linux = process.platform === 'linux'
 
-export function lifetime(win: BrowserWindow, data: string, link: Link, offscreen: boolean, visible: boolean,
+export function lifetime(win: BrowserWindow, data: string, link: Link, chats: ReturnType<typeof windows>, offscreen: boolean, visible: boolean,
     firstShow: () => () => void, over: () => void) {
-  const session = win.webContents.session
-  const drafts = new Drafts(() => win.isDestroyed() ? [] : [win.webContents])
+  const page = win.webContents, session = page.session
+  const drafts = new Drafts(() => [...chats.all.values()].filter(w => !w.page.isDestroyed()).map(w => w.page))
   const { note, firstClose } = outside(data, offscreen)
-  const icon = tray(win, front, () => app.quit(), offscreen)
+  const icon = tray(win, where => chats.go(where?.task ?? null, where), () => app.quit(), offscreen)
   link.observe = waiting(tasks => offscreen ? note('waiting ' + tasks.length) : icon.waiting(tasks))
   let painted = false, ending = false, change = 0
   let save: (() => void) | undefined, go: Events['jetto-go'] | undefined
@@ -44,7 +45,8 @@ export function lifetime(win: BrowserWindow, data: string, link: Link, offscreen
       else win.show()
     }
     if (!offscreen) win.focus()
-    if (go) { tell(win.webContents, 'jetto-go', go); go = undefined }
+    chats.begin()
+    if (go) { tell(page, 'jetto-go', go); go = undefined }
     if (drive && back && win.isVisible()) trace('Window back.')
   }
 
@@ -76,10 +78,11 @@ export function lifetime(win: BrowserWindow, data: string, link: Link, offscreen
     if (ending) return
     ending = true
     over()
+    chats.end()
     save?.()
     const leave = () => {
       session.flushStorageData()
-      link.close()
+      for (const one of chats.all.values()) one.link.close()
       icon.remove()
       trace('Window quitting.')
       // A hung page cannot be allowed to stop the choice to discard, or the end of a session.
@@ -95,7 +98,8 @@ export function lifetime(win: BrowserWindow, data: string, link: Link, offscreen
   async function ask({ title, message, buttons, line }: Question) {
     if (ending) return false
     // Without a window on the screen a Mac shows a question that holds the whole program, also when the session ends.
-    if (mac || title !== 'Quit without checking drafts?') front()
+    if (title === 'Jetto is still open') chats.allFront()
+    else if (mac || title !== 'Quit without checking drafts?') front()
     if (drive) trace('Question ' + JSON.stringify([title, ...buttons]))
     if (offscreen) {
       note(line)
@@ -184,7 +188,16 @@ export function lifetime(win: BrowserWindow, data: string, link: Link, offscreen
       shutdown()
     })
   }
-  Menu.setApplicationMenu(mac ? Menu.buildFromTemplate(macMenu(front, () => app.quit())) : null)
+  let separate: boolean | undefined
+  function menus() {
+    const any = chats.any()
+    if (any === separate) return
+    separate = any
+    const actions = any ? { front: chats.allFront, back: chats.allBack } : undefined
+    icon.windows(actions)
+    Menu.setApplicationMenu(mac ? Menu.buildFromTemplate(macMenu(front, () => app.quit(), actions)) : null)
+  }
+  menus()
   if (drive) {
     win.on('hide', () => trace('Window hidden.'))
     if (mac) {
@@ -202,15 +215,15 @@ export function lifetime(win: BrowserWindow, data: string, link: Link, offscreen
   }
   void begin()
   return {
-    front,
+    front, menus,
     colour: offscreen || mac ? undefined : icon.colour,
     ready() {
       painted = true
       if (visible) present()
       else trace('Quiet start.')
     },
-    updates(what: unknown) {
-      if (!what || typeof what !== 'object' || !('do' in what) || what.do !== 'state') drafts.reply(win.webContents, what)
+    updates(from: WebContents, what: unknown) {
+      if (!what || typeof what !== 'object' || !('do' in what) || what.do !== 'state') drafts.reply(from, what)
       return { version: app.getVersion(), can: false, on: false, doing: null, part: 0, ready: null, looked: null, problem: null, calm: null, done: null }
     },
   }

@@ -53,7 +53,7 @@ async function stopRunning(data: string, id: number, timeout: number): Promise<O
 
 export class Link {
   private readonly data: string
-  readonly quitting = new Pending()
+  readonly quitting: Pending
   readonly folders: Folders
   observe?: (push: Push) => void
   private next = ours
@@ -71,10 +71,17 @@ export class Link {
   private write?: (request: PageRequest) => void
   private readonly unsent: PageRequest[] = []
 
-  constructor(data: string, version: string, problem: (text: string) => void, failed = (e: StartupError) => problem(e.message), begin?: typeof launch) {
+  constructor(data: string, version: string | Pending, problem: (text: string) => void, failed = (e: StartupError) => problem(e.message), begin?: typeof launch) {
     this.data = data
     this.folders = new Folders(data)
     this.problem = problem
+    if (version instanceof Pending) {
+      this.quitting = version
+      this.connect = signal => this.join(signal)
+      this.ready = this.connect(this.controller.signal)
+      return
+    }
+    this.quitting = new Pending()
     const watch: { failure?: Failure } = {}
     const show = (state: BackingUp) => {
       this.backup = state.on ? state : undefined
@@ -88,6 +95,21 @@ export class Link {
     })
     // Start beside the page. The iterator is paused just after hello, even if the snapshot came in the same read.
     this.ready = this.connect(this.controller.signal)
+  }
+
+  // Only the main window starts the engine, checks its version and tells the user if it fails.
+  other() { return new Link(this.data, this.quitting, this.problem) }
+
+  private async join(signal: AbortSignal) {
+    while (!signal.aborted) {
+      if (this.quitting.taken) { await this.quitting.wait(); continue }
+      const found = await open(this.data)
+      if (found && typeof found !== 'string') {
+        if (!signal.aborted && !this.quitting.taken) return found
+        found.socket.destroy()
+      }
+      if (!signal.aborted) await wait(100)
+    }
   }
 
   attach(hear: (text: string) => void, show?: (state: BackingUp) => void) {

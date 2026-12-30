@@ -117,6 +117,10 @@ test('what the user allows is what the page gets, for one visit', async t => {
     assert.ok(!frame(old, url) && !frame('https://example.org/', url) && !frame(at.page, url))
   }
   assert.ok(frame('about:srcdoc', at.page) && frame(at.files + 'pdf/frame.html', at.page))
+  assert.ok(frame(at.files + 'pdf/frame.html', at.page + '?chat=abc123#here'))
+  for (const query of ['?chat=', '?chat=a&b', '?chat=../x', '?chat=' + 'x'.repeat(65), 'other?chat=a']) {
+    assert.ok(!frame(at.files + 'pdf/frame.html', at.page + query))
+  }
   assert.ok(!internet(at.page) && !internet('about:srcdoc') && !internet(at.files + 'pdf/frame.html'))
   for (let i = 5; i < 50; i++) await begin(name)
   assert.equal((await get(old)).status, 200)

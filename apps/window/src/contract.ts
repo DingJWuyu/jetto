@@ -4,14 +4,36 @@ import type { Problem } from '../../../ui/src/protocol.ts'
 import { maxFrame } from './frames.ts'
 
 export const origin = at.page.slice(0, -1)
-const calls = {
-  attach: true, data_folder: true, came_back: true,
-  pick_folder: true, pick_files: true, save_as: true, save_picture: true, save_text: true, show_in_folder: true,
-  editors: true, open_in_editor: true, open_url: true, see_file: true, see_page: true,
-  window: true, title_bar: true, app_icon: true, windows: true,
-  clock_hours: true, startup: true, set_startup: true, notification_sounds: true, news_sound: true, allow_sandbox: true,
-  dictation: true, dictation_listen: true, dictation_sound: true, browser: true, updates: true,
-} satisfies Record<keyof Calls, true>
+export const chatAddress = at.page + '?chat='
+export const taskId = (value: unknown): value is string => typeof value === 'string' && /^[a-zA-Z0-9]{1,64}$/.test(value)
+export function interfaceUrl(url: string) {
+  const address = url.split('#')[0]
+  return address === at.page || (address.startsWith(chatAddress) && taskId(address.slice(chatAddress.length)))
+}
+
+// The main process assigns the role when it creates the window. The address and arguments cannot change it.
+export type Role = 'main' | 'chat'
+type Who = Role | 'both'
+export const calls = {
+  attach: 'both', data_folder: 'both', came_back: 'both',
+  pick_folder: 'both', pick_files: 'both', save_as: 'both', save_picture: 'both', save_text: 'both', show_in_folder: 'both',
+  editors: 'both', open_in_editor: 'both', open_url: 'both', see_file: 'both', see_page: 'both',
+  window: 'both', title_bar: 'both', app_icon: 'main',
+  windows: {
+    list: 'both', open: 'main', go: 'both', leave: 'both', blocked: 'chat', done: 'chat', top: 'chat', narrow: 'chat', title: 'both',
+  },
+  clock_hours: 'both', startup: 'main', set_startup: 'main', notification_sounds: 'main', news_sound: 'main', allow_sandbox: 'main',
+  dictation: 'both', dictation_listen: 'both', dictation_sound: 'both', browser: 'both',
+  updates: { state: 'main', look: 'main', cancel: 'main', seen: 'main', on: 'main', install: 'main', typed: 'both' },
+} satisfies { [K in keyof Calls]: K extends 'windows' | 'updates' ? Record<Calls[K]['args']['do'], Who> : Who }
+
+export function allowed(role: Role, name: keyof Calls, args: unknown) {
+  const rule = calls[name]
+  if (typeof rule === 'string') return rule === 'both' || rule === role
+  if (!args || typeof args !== 'object' || !('do' in args) || typeof args.do !== 'string' || !Object.hasOwn(rule, args.do)) return false
+  const who = (rule as Record<string, Who>)[args.do]
+  return who === 'both' || who === role
+}
 const events = {
   engine: true, full_screen: true, dropped: true, chats: true, 'chats-left': true, 'jetto-close': true, 'jetto-news': true,
   'jetto-go': true, updates: true, 'updates-typed': true, 'backing-up': true, dictation: true, 'dictation-heard': true,

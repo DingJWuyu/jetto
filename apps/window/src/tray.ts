@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { badge } from './badge.ts'
 import { launcher } from './bus.ts'
 import { shown } from './linux-tray.ts'
-import { trayMenu } from './menus.ts'
+import { type ChatMenu, trayMenu } from './menus.ts'
 import { drive, keepPicture, trace } from './test.ts'
 import type { Waiting } from './waiting.ts'
 
@@ -25,7 +25,7 @@ function numbered(n: number, base?: NativeImage) {
 
 export function tray(win: BrowserWindow, open: Parameters<typeof trayMenu>[0], quit: () => void, offscreen: boolean) {
   let current: Tray | undefined, host: string | undefined, base: NativeImage | undefined
-  let menu: Menu, tasks: Waiting[] = []
+  let menu: Menu, tasks: Waiting[] = [], chats: ChatMenu | undefined
   const count = launcher()
 
   function tip() {
@@ -37,7 +37,7 @@ export function tray(win: BrowserWindow, open: Parameters<typeof trayMenu>[0], q
     return mac || !tasks.length ? base : numbered(tasks.length, base)
   }
   function update(icon: Tray) {
-    const next = Menu.buildFromTemplate(trayMenu(open, quit, tasks))
+    const next = Menu.buildFromTemplate(trayMenu(open, quit, tasks, chats))
     if (drive) next.on('menu-will-show', () => trace('Tray menu ' + JSON.stringify(next.items.map(item => item.label)) + '.'))
     menu = next
     if (mac) icon.setTitle(tasks.length ? String(tasks.length) : '')
@@ -129,5 +129,9 @@ export function tray(win: BrowserWindow, open: Parameters<typeof trayMenu>[0], q
     }
     if (current) update(current)
   }
-  return { available, remove, bounds: () => current?.getBounds(), colour, waiting }
+  function windows(actions?: ChatMenu) {
+    chats = actions
+    if (current) update(current)
+  }
+  return { available, remove, bounds: () => current?.getBounds(), colour, waiting, windows }
 }
