@@ -54,6 +54,9 @@ test('the main process ignores a child frame, another window, a foreign origin a
   for (const event of [{ ...own, sender: {} }, { ...own, senderFrame: { origin } }, { ...own, senderFrame: null }]) {
     assert.equal(await denied(event), 'no reply')
   }
+  page.mainFrame.url = origin + '/#here'
+  assert.deepEqual(call(own, 'data_folder'), { yes: 'here' })
+  hear('after pushState')
   page.mainFrame.url = origin + '/stopped.html'
   assert.equal(await denied(own), 'no reply')
   hear('on the plain page')
@@ -62,7 +65,7 @@ test('the main process ignores a child frame, another window, a foreign origin a
   assert.equal(await denied(own), 'no reply')
   hear('after navigation')
   assert.deepEqual(calls, ['from the page'])
-  assert.deepEqual(sent, [['engine', 'snapshot']])
+  assert.deepEqual(sent, [['engine', 'snapshot'], ['engine', 'after pushState']])
 })
 
 test('only local interface files are served, with the same policy on the page and its scripts', async t => {

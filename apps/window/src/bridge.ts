@@ -1,10 +1,11 @@
 import type { BrowserWindow, IpcMainEvent, IpcMainInvokeEvent, WebContents, WebFrameMain } from 'electron'
-import { at, type Answer, type Calls, type Events } from '../../../ui/src/bridge.ts'
+import type { Answer, Calls, Events } from '../../../ui/src/bridge.ts'
 import type { Problem } from '../../../ui/src/protocol.ts'
 import { isCall, isEvent, origin, unavailable } from './contract.ts'
 import type { Link } from './link.ts'
 
-const isInterface = (frame: WebFrameMain) => frame.origin === origin && frame.url === at.page
+// An entry in the page's history can change the fragment without changing the document.
+const isInterface = (frame: WebFrameMain) => frame.origin === origin && new URL(frame.url).pathname === '/'
 
 // Check the frame which sent the message, including when a navigation is already under way.
 export function ours(page: WebContents, event: IpcMainEvent | IpcMainInvokeEvent) {
