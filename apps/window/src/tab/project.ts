@@ -2,9 +2,17 @@
 import { session, type Session, type WebContents } from 'electron'
 import { join } from 'node:path'
 import type { Folders } from '../folders.ts'
+import { sameName } from '../save-file.ts'
 import { nothing, site } from '../site.ts'
 import { drive, trace } from '../test.ts'
 import { fileOf, files, local, ownSite } from './rules.ts'
+
+// A choice in the native menu allows a single Save As dialog for that picture, in that document.
+const pictures = new WeakMap<WebContents, { url: string; visible: () => boolean }>()
+export function savePicture(page: WebContents, url: string, visible: () => boolean) {
+  pictures.set(page, { url, visible })
+  page.downloadURL(url)
+}
 
 const ready = new WeakSet<Session>()
 const addresses = new WeakMap<WebContents, string>()
@@ -13,12 +21,27 @@ export function profile(data: string, project: string) {
   if (ready.has(ses)) return ses
   ready.add(ses)
   ses.setUserAgent(ses.getUserAgent().replace(/ (jetto|electron)\/\S+/gi, ''))
-  ses.setSpellCheckerEnabled(false)
+  if (process.platform !== 'darwin') {
+    ses.setSpellCheckerDictionaryDownloadURL('http://127.0.0.1:9/')
+    ses.setSpellCheckerLanguages(session.defaultSession.getSpellCheckerLanguages())
+  }
   ses.setPermissionCheckHandler((_page, permission) => permission === 'fullscreen')
   ses.setPermissionRequestHandler((_page, permission, done) => done(permission === 'fullscreen'))
   ses.setDevicePermissionHandler(() => false)
-  ses.on('will-download', event => event.preventDefault())
-  if (drive) ses.once('will-download', () => trace('A download was refused.'))
+  let refused = false
+  ses.on('will-download', (event, item, page) => {
+    const picture = page && pictures.get(page)
+    // Electron 45.8.2 can report the page's origin even for webContents.downloadURL.
+    if (picture && picture.visible() && picture.url === item.getURLChain()[0] &&
+        (!item.getInitiatorOrigin() || item.getInitiatorOrigin() === URL.parse(page.getURL())?.origin)) {
+      pictures.delete(page)
+      if (drive && process.env.JETTO_POS) item.setSavePath(join(data, 'test-picture'))
+      else item.setSaveDialogOptions({ defaultPath: sameName(item.getFilename()), properties: ['showOverwriteConfirmation'] })
+      return
+    }
+    event.preventDefault()
+    if (drive && !refused) { refused = true; trace('A download was refused.') }
+  })
   ses.webRequest.onBeforeRequest((request, done) => {
     const url = URL.parse(request.url)
     const own = request.webContents ? addresses.get(request.webContents) : request.initiatorOrigin
@@ -49,6 +72,9 @@ export class ProjectFiles {
     this.task = task
     this.page = page
     addresses.set(page, ownSite(task))
+    page.on('did-start-navigation', event => {
+      if (event.isMainFrame && !event.isSameDocument) pictures.delete(page)
+    })
   }
 
   async start() {

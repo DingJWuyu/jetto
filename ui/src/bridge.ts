@@ -67,6 +67,7 @@ export interface Calls {
   dictation_sound: Call<{ run: number; part: Uint8Array }>
 
   // The browser tab, and Jetto's own updates
+  /// PageDo includes the search text and direction. The tab answers with the current match and total.
   browser: Call<{ task: string; project: string; what: PageDo }, unknown>
   /// Every window answers `typed`. All else is for the main window.
   updates: Call<UpdateDo, Updates>

@@ -3,6 +3,7 @@ import './web.css'
 import { tell, useOnce } from './ask'
 import { type At, isLocal, lastAt, openLink, setLast, sites, sWeb, wanted } from './browse'
 import { putText } from './composer'
+import { shortcutLabel } from './command'
 import { B, clock, cx, Icon, Menu, type MenuItem } from './kit/kit'
 import { shownText } from './shown'
 import { agentName, shell, useSignal } from './store'
@@ -17,7 +18,6 @@ import { Pointing } from './webpoint'
 const SIZES = { full: null, tablet: [820, 1180], phone: [390, 844] } as const
 const WISH: Record<string, string> = { camera: 'use your camera', microphone: 'use your microphone', place: 'know where you are', notifications: 'show notifications', clipboard: 'read what you copied', sensors: 'use the sensors of this computer', files: 'change a file of yours', fonts: 'see which fonts you have', midi: 'use your MIDI devices' }
 const WHY: Record<string, string> = { nobody: 'Nothing answers at this address.', slow: 'It took too long to answer.', cut: 'The connection was cut off.', name: 'This name isn’t known on this computer.', answer: 'What answers there isn’t a website.', other: 'Something went wrong with this address.', crashed: 'The page stopped.' }
-const ZOOMS = [0.25, 0.33, 0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4, 5]
 const hostOf = (u: string) => { try { return new URL(u).host } catch { return u } }
 const size = (n: number) => (n < 1e6 ? `${Math.max(1, Math.round(n / 1e3))} KB` : `${(n / 1e6).toFixed(1)} MB`)
 
@@ -126,7 +126,6 @@ export default function Web({ task }: { task: Task }) {
   const broken = p.error !== null, shown = p.alive && !broken && !p.restoring, still = usePlace(task, p, frame, shown, point)
   useLayer(() => setPoint(false), point, true)
 
-  const zoomTo = (d: 1 | -1 | 0) => { const i = ZOOMS.findIndex((z) => z >= p.zoom - 0.01); p.set({ zoom: d === 0 ? 1 : ZOOMS[Math.max(0, Math.min(ZOOMS.length - 1, i + d))] }) }
   const submit = () => {
     const t = (typed ?? '').trim(); if (!t) return
     if (/^\d{2,5}$/.test(t)) return go({ url: `http://localhost:${t}/` })
@@ -146,8 +145,8 @@ export default function Web({ task }: { task: Task }) {
   const looks: MenuItem[] = [['jetto', 'Page like Jetto'], ['light', 'Light page'], ['dark', 'Dark page']].map(([s, t]) => ({ t, icon: s === 'light' ? 'sun' : s === 'dark' ? 'moon' : 'monitor', radio: true, on: p.scheme === s, do: () => p.set({ scheme: s as Page['scheme'] }) }))
   const none = !p.alive
   const more: MenuItem[] = [
-    { t: 'Find in the page', icon: 'search', r: 'Ctrl F', off: none, do: none ? undefined : () => void ask(task, { do: 'find' }) },
-    { t: 'Zoom in', icon: 'plus', r: `${Math.round(p.zoom * 100)}%`, off: none, do: () => zoomTo(1) }, { t: 'Zoom out', icon: 'minus', off: none, do: () => zoomTo(-1) }, ...(p.zoom !== 1 ? [{ t: 'Back to 100%', icon: 'undo-2', do: () => zoomTo(0) } as const] : []), null,
+    { t: 'Find in the page', icon: 'search', r: shortcutLabel('Ctrl F'), off: none, do: none ? undefined : () => window.jetto ? p.startFind() : void ask(task, { do: 'find' }) },
+    { t: 'Zoom in', icon: 'plus', r: `${Math.round(p.zoom * 100)}%`, off: none, do: () => p.zoomBy(1) }, { t: 'Zoom out', icon: 'minus', off: none, do: () => p.zoomBy(-1) }, ...(p.zoom !== 1 ? [{ t: 'Back to 100%', icon: 'undo-2', do: () => p.zoomBy(0) } as const] : []), null,
     ...looks, null,
     { t: 'Load everything again', icon: 'refresh-cw', off: none, do: none ? undefined : () => void ask(task, { do: 'reload', fresh: true }) },
     { t: 'Developer tools', icon: 'file-code', off: none, do: none ? undefined : () => void ask(task, { do: 'tools' }) },
@@ -167,6 +166,7 @@ export default function Web({ task }: { task: Task }) {
       <span className="drop"><B k="gho" icon={p.size === 'phone' ? 'smartphone' : p.size === 'tablet' ? 'tablet' : 'monitor'} lab="Size of the page" aria-haspopup="menu" aria-expanded={menu === 'size'} data-opens={menu === 'size' ? 'on' : undefined} onClick={() => setMenu(menu === 'size' ? null : 'size')} />{menu === 'size' && <Menu label="Size of the page" className="web-m" items={sized} close={() => setMenu(null)} />}</span>
       <span className="drop"><B k="gho" icon="ellipsis" lab="More" aria-haspopup="menu" aria-expanded={menu === 'more'} data-opens={menu === 'more' ? 'on' : undefined} onClick={() => setMenu(menu === 'more' ? null : 'more')} />{menu === 'more' && <Menu label="The page" className="web-m" items={more} close={() => setMenu(null)} />}</span>
     </header>
+    {!!p.find && shown && <PageFind p={p} />}
     <div className="web-qs">{p.lines.map((l) => <div key={l.key} className="web-q" role="alert">
       <span>{l.is === 'leaves' ? <>This page wants to open <b>{shownText(l.url!)}</b></> : l.is === 'saved' ? (l.ok ? <>Saved <b>{shownText(l.name!)}</b></> : <><b>{shownText(l.name!)}</b> wasn’t saved</>) : l.is === 'stuck' ? 'The page doesn’t react.' : l.what === 'save' ? <>This page wants to save <b>{shownText(l.name!)}</b>{l.size ? `, ${size(l.size)}` : ''}, from {hostOf(l.from!)}</> : <>{hostOf(l.from!)} wants to {WISH[l.what!] ?? 'use something of this computer'}</>}</span>
       {l.is === 'leaves' && <B h={26} icon="external-link" onClick={() => { p.drop(l); shell()?.openUrl(l.url!) }}>Open in your browser</B>}
@@ -212,3 +212,38 @@ function Begin({ task, html, programs, go, fixes, needs }: { task: Task; html: s
     <div className="acts">{off[0] && <Start task={task.id} p={off[0]} />}{why && off[0].state !== 'starting' && <B k="gho" h={32} onClick={fixes}>Let {agentName(task.agent)} fix it</B>}{(needs || programs.length > 0) && !off.length && <B h={32} icon="play" onClick={fixes}>Ask {agentName(task.agent)} to start it</B>}{!needs && !programs.length && !html.length && <B h={32} icon="play" onClick={fixes}>Ask {agentName(task.agent)} to start the website</B>}</div></div></div>
 }
 export { setLast }
+
+function PageFind({ p }: { p: Page }) {
+  const input = useRef<HTMLInputElement>(null), [text, write] = useState('')
+  const close = () => p.set({ find: 0 })
+  useLayer(close, true)
+  useLayoutEffect(() => { input.current?.focus(); input.current?.select() }, [p.find])
+  useLayoutEffect(() => () => {
+    p.find = 0
+    p.match = null
+    void ask(p.task, { do: 'find' })
+  }, [p])
+  const start = (s: string) => {
+    write(s)
+    p.set({ match: null })
+    void ask(p.task, { do: 'find', text: s || undefined })
+  }
+  const step = (back: boolean) => { if (text) void ask(p.task, { do: 'find', text, back }) }
+  const says = !text ? '' : !p.match ? 'Looking' : p.match.of ? `${p.match.at} of ${p.match.of.toLocaleString('en')}` : 'Nothing found'
+  return <div className="finder" role="search"><Icon n="search" z={15} />
+    <input ref={input} type="text" aria-label="Find in the page" placeholder="Find" value={text} spellCheck={false} autoComplete="off"
+      onChange={e => start(e.target.value)} onKeyDown={e => {
+        if (e.nativeEvent.isComposing) return
+        if (e.key === 'Escape') close()
+        else if (e.key === 'Enter' || e.key === 'F3') step(e.shiftKey)
+        else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') step(e.key === 'ArrowUp')
+        else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') e.currentTarget.select()
+        else return
+        e.preventDefault(); e.stopPropagation()
+      }} />
+    <small role="status">{says}</small>
+    <B k="gho" h={26} icon="arrow-up" lab="Previous, Shift Enter" off={!p.match?.of} onClick={() => step(true)} />
+    <B k="gho" h={26} icon="arrow-down" lab="Next, Enter" off={!p.match?.of} onClick={() => step(false)} />
+    <B k="gho" h={26} icon="x" lab="Close, Esc" onClick={close} />
+  </div>
+}

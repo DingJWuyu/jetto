@@ -1,4 +1,5 @@
 import { type At, lastAt, setLast, sites } from './browse'
+import { remapped } from './command'
 import { shell, Signal } from './store'
 import type { Id, Task } from './types'
 import { say } from './ui'
@@ -6,15 +7,17 @@ import { say } from './ui'
 /// What is known of the page of each task, as the window tells it. It stays when you look at another tab or task.
 
 export type Area = { x: number; y: number; width: number; height: number }
-/// The calls of `apps/desktop/src/browser.rs`.
+/// A find without text closes the search. With a direction it moves to the next or previous match.
 export type Do =
   | { do: 'open'; url?: string; path?: string; at?: Area; scroll?: [number, number] } | { do: 'place'; at: Area | null } | { do: 'reload'; fresh: boolean } | { do: 'zoom'; to: number } | { do: 'scheme'; scheme: string }
-  | { do: 'aside' | 'back' | 'forward' | 'stop' | 'tools' | 'find' | 'picture' | 'last' | 'clear' | 'marks' | 'close' | 'now' }
+  | { do: 'find'; text?: string; back?: boolean }
+  | { do: 'aside' | 'back' | 'forward' | 'stop' | 'tools' | 'picture' | 'last' | 'clear' | 'marks' | 'close' | 'now' }
   | { do: 'where'; sel: string; tag: string; words: string } | { do: 'scroll'; x: number; y: number } | { do: 'answer'; id: number; yes: boolean; path?: string }
 /// What the page did or asks. Its words come from the page or from another site: only ever shown as text.
 export type Line = { key: number; is: 'asks' | 'leaves' | 'saved' | 'stuck'; id?: number; what?: string; from?: string; name?: string; size?: number; url?: string; ok?: boolean }
 export type Heard = { task: Id } & (
   | { is: 'page'; url: string; file: string | null; title: string; loading: boolean; error: string | null; back: boolean; forward: boolean }
+  | { is: 'found'; at: number; of: number }
   | { is: 'agent'; url: string; file: string | null }
   | { is: 'zoom'; to: number } | { is: 'key'; key: string; ctrl: boolean; alt: boolean; shift: boolean } | { is: 'rests' | 'crashed' } | { is: 'over'; id: number } | Omit<Line, 'key'>)
 
@@ -22,10 +25,12 @@ export type Heard = { task: Id } & (
 export const ask = <T = unknown>(t: Task, what: Do): Promise<T | undefined> => shell()!.browser!(t.id, t.project || t.id, what).then((r) => r as T, (e) => { if (what.do !== 'place' && what.do !== 'aside' && what.do !== 'picture') say(typeof e === 'string' ? e : 'The browser can’t do that now', { bad: true }); return undefined })
 
 export const sPage = new Signal()
+const ZOOMS = [0.25, 0.33, 0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4, 5]
 let keys = 0
 export class Page {
   url = ''; file: string | null = null; title = ''; loading = false; error: string | null = null; back = false; forward = false
   alive = false; opening = false; restoring = false; asked = 0; lines: Line[] = []
+  find = 0; match: { at: number; of: number } | null = null
   zoom = 1; size: 'full' | 'tablet' | 'phone' = 'full'; scheme: 'jetto' | 'light' | 'dark' = 'jetto'
   /// How much the page is made smaller to fit a size of a phone. The zoom that you chose comes on top of it.
   fit = 1
@@ -40,6 +45,11 @@ export class Page {
   constructor(public task: Task) {}
   set(c: Partial<Page>) { Object.assign(this, c); sPage.fire() }
 
+  startFind() { this.set({ find: this.find + 1 }) }
+  zoomBy(d: 1 | -1 | 0) {
+    const i = ZOOMS.findIndex(z => z >= this.zoom - 0.01)
+    this.set({ zoom: d === 0 ? 1 : ZOOMS[Math.max(0, Math.min(ZOOMS.length - 1, i + d))] })
+  }
   open(at: At) {
     this.restoring = !this.alive && !!this.picture
     this.set({ opening: true, error: null, loading: true, ...(at.path !== undefined ? { file: at.path, url: this.file === at.path ? this.url : '' } : { file: null, url: at.url! }) })
@@ -77,14 +87,21 @@ export class Page {
     switch (h.is) {
       case 'page':
         if (!h.url || h.url === 'about:blank') return
-        if (!h.loading) this.restoring = false
+        if (h.loading) this.find = 0
+        else this.restoring = false
         this.set({ url: h.url, file: h.file, title: h.title, loading: h.loading, error: h.error, back: h.back, forward: h.forward })
         if (!h.error && !h.loading) setLast(this.task.id, h.file ? { path: h.file } : { url: h.url })
         return
       // The agent made the page, or used it. It's the same one that you see.
       case 'agent': this.set({ alive: true, opening: false, url: h.url, file: h.file, error: this.error === 'crashed' ? null : this.error }); return
       case 'zoom': { const z = h.to / this.fit; if (Math.abs(z - this.zoom) > 0.01) this.set({ zoom: Math.round(z * 100) / 100 }); return }
-      case 'key': (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { key: h.key, ctrlKey: h.ctrl, altKey: h.alt, shiftKey: h.shift, bubbles: true, cancelable: true })); return
+      case 'found': if (this.find) this.set({ match: { at: h.at, of: h.of } }); return
+      case 'key':
+        if (h.ctrl && h.key === 'f') return this.startFind()
+        if (h.ctrl && ['+', '-', '0'].includes(h.key)) return this.zoomBy(h.key === '+' ? 1 : h.key === '-' ? -1 : 0)
+        // The native page had focus. An old selection in the address bar must not swallow Jetto's shortcut.
+        document.body.dispatchEvent(remapped(new KeyboardEvent('keydown', { key: h.key, ctrlKey: h.ctrl, altKey: h.alt, shiftKey: h.shift, bubbles: true, cancelable: true })))
+        return
       case 'rests':
         this.read = undefined
         this.set({ alive: false, loading: false, restoring: false, picture: null, lines: [] })

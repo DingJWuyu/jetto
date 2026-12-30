@@ -1,0 +1,189 @@
+import { existsSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { mac } from '../window/desktop.mjs'
+import { assert, str } from './lib.mjs'
+import { makePng } from './things.mjs'
+import { go, item, loaded, press, shop, tab, visit } from './tab.mjs'
+
+const ctrl = { ctrl: true }, shift = { ...ctrl, shift: true }
+const photo = makePng(40, 40, [28, 107, 120])
+const html = shop + '<p>green leaf, blue leaf, red leaf</p><img src="photo.png">'
+function web(url, _req, res) {
+  if (url.pathname === '/photo.png') { res.writeHead(200, { 'content-type': 'image/png' }).end(photo); return }
+  return html
+}
+// The driver puts a physical key through Electron, ahead of the page and the Edit menu.
+async function chord(t, page, key, m = {}) {
+  const modifiers = [m.ctrl && (mac ? 'meta' : 'control'), m.alt && 'alt', m.shift && 'shift'].filter(Boolean)
+  const keyCode = key === 'ArrowLeft' ? 'Left' : key === 'ArrowRight' ? 'Right' : key.length === 1 ? key.toUpperCase() : key
+  t.w.control('key ' + str({ url: await page.run('location.href'), keyCode, modifiers }))
+}
+async function focus(page) {
+  await press(page, '#box')
+  await page.until('document.activeElement.id === "box"', 'the text box in the page')
+}
+async function find(t) {
+  await tab(t)
+  const page = await visit(t)
+  const open = () => t.until('document.activeElement.matches(".web .finder input")', 'Find in the page')
+  const count = text => t.until(`document.querySelector('.web .finder small')?.innerText === ${str(text)}`, text)
+  await focus(page)
+  await chord(t, page, 'f', ctrl)
+  await open()
+  await t.main.type('leaf')
+  await count('1 of 3')
+  await t.key('Enter')
+  await count('2 of 3')
+  await t.shot('The second of three matches')
+  await t.key('Enter', { shift: true })
+  await count('1 of 3')
+  await t.click('.web .finder .b', 'Previous')
+  await count('3 of 3')
+  await t.click('.web .finder .b', 'Next')
+  await count('1 of 3')
+  await t.click('.web .finder input')
+  await t.main.type('s')
+  await count('Nothing found')
+  await t.key('Escape')
+  await t.until('!document.querySelector(".finder")', 'Find has closed')
+  await item(t, 'Find in the page')
+  await open()
+  await t.main.type('green')
+  await count('1 of 1')
+  await t.click('.web .finder .b', 'Close')
+  await t.until('!document.querySelector(".finder")', 'Find closed with its button')
+  page.close()
+}
+
+async function keys(t) {
+  await tab(t)
+  const page = await visit(t)
+  // Record the destination and the modifiers without actually going full screen or closing a task.
+  await t.run(() => {
+    window.keys = []
+    addEventListener('keydown', e => {
+      if (e.isTrusted) return
+      keys.push([e.key, e.ctrlKey, e.altKey, e.shiftKey])
+      if (e.key !== 'k') { e.preventDefault(); e.stopImmediatePropagation() }
+    }, true)
+  })
+  await page.run(() => { window.keys = []; addEventListener('keydown', e => keys.push(e.key)) })
+  for (const [key, m] of [
+    ...['b', 'j', 'l', 'n', 'w', 'Tab'].map(key => [key, ctrl]),
+    ['Tab', shift], ['b', { ...ctrl, alt: true }], ['b', { ...shift, alt: true }],
+    ['F6', {}], ['F6', { shift: true }], ['F11', {}], ['k', ctrl],
+  ]) {
+    await focus(page)
+    await chord(t, page, key, m)
+    await t.until('window.keys.length', 'Jetto receives ' + key)
+    assert.deepEqual(await t.run('keys.splice(0)'), [[key, !!m.ctrl, !!m.alt, !!m.shift]])
+  }
+  await t.until('document.activeElement.matches(\'input[aria-label="Search"]\')', 'Jetto search from the page')
+  await t.key('Escape')
+  assert.deepEqual(await page.run('keys'), [])
+  await focus(page)
+  await chord(t, page, 'x')
+  await page.until('keys.length', 'a normal key in the page')
+  assert.deepEqual(await page.run('keys'), ['x'])
+  page.close()
+}
+
+async function browserKeys(t) {
+  await tab(t)
+  const page = await visit(t)
+  const hits = () => t.w.heard.filter(line => line === 'GET /cart').length
+  for (const [key, m] of [['F5'], ['r', ctrl], ['r', shift]]) {
+    const start = hits()
+    await focus(page)
+    await chord(t, page, key, m)
+    await t.wait(() => hits() === start + 1, 'one reload for ' + key)
+    await loaded(t, page, '/cart')
+  }
+  await press(page, 'a')
+  await loaded(t, page, '/next')
+  await chord(t, page, 'ArrowLeft', { alt: true })
+  await loaded(t, page, '/cart')
+  await chord(t, page, 'ArrowRight', { alt: true })
+  await loaded(t, page, '/next')
+  if (mac) {
+    await chord(t, page, '[', ctrl)
+    await loaded(t, page, '/cart')
+    await chord(t, page, ']', ctrl)
+    await loaded(t, page, '/next')
+  }
+  for (const button of ['back', 'forward']) {
+    for (const type of ['mousePressed', 'mouseReleased']) await page.send('Input.dispatchMouseEvent', { type, x: 35, y: 60, clickCount: 1, button })
+    await loaded(t, page, button === 'back' ? '/cart' : '/next')
+  }
+  const start = await page.run('devicePixelRatio')
+  const zoom = z => page.until(`Math.abs(devicePixelRatio - ${start * z}) < 0.01`, 'page zoom ' + z)
+  for (const [key, z] of [['=', 1.1], ['-', 1], ['-', .9], ['0', 1]]) {
+    await chord(t, page, key, ctrl)
+    await zoom(z)
+  }
+  for (const [keyCode, z] of [['WheelUp', 1.1], ['WheelDown', 1]]) {
+    t.w.control('key ' + str({ url: await page.run('location.href'), keyCode, modifiers: ['control'] }))
+    await zoom(z)
+  }
+  for (const [key, m, line] of [['F12', {}, 'tools'], ['i', shift, 'tools'], ['p', ctrl, 'print']]) {
+    const times = () => t.w.outside().split('\n').filter(x => x === line).length
+    const before = times()
+    await chord(t, page, key, m)
+    await t.wait(() => times() === before + 1, 'one ' + line + ' from ' + key)
+  }
+  assert.equal(await t.run('localStorage.getItem("zoom")'), null)
+  page.close()
+}
+
+async function context(t) {
+  const { top } = await tab(t)
+  const page = await visit(t)
+  async function menu(selector) {
+    const menus = () => [...t.w.outside().matchAll(/^Browser menu (.+)$/gm)]
+    const before = menus().length
+    const xy = await page.run(s => {
+      const r = document.querySelector(s).getBoundingClientRect()
+      return [r.x + r.width / 2, r.y + r.height / 2]
+    }, selector)
+    await page.right(...xy)
+    return JSON.parse(await t.wait(() => menus()[before]?.[1], 'the menu of ' + selector))
+  }
+  const common = ['Back', 'Forward', 'Reload', 'Print', 'Inspect']
+  await focus(page)
+  await page.type('water')
+  await page.run('document.querySelector("#box").select()')
+  const edit = await menu('#box')
+  assert.deepEqual(edit.slice(-9), ['Cut', 'Copy', 'Paste', 'Select all', ...common])
+  assert.deepEqual(await menu('a'), ['Open link', 'Copy link', ...common])
+  assert.deepEqual(await menu('h1'), common)
+  const saved = join(t.data, 'test-picture')
+  const picture = async () => {
+    await page.until('document.querySelector("img")?.naturalWidth === 40', 'the picture loaded')
+    assert.deepEqual(await menu('img'), ['Copy picture', 'Save picture as…', ...common])
+    await t.wait(() => existsSync(saved) && readFileSync(saved).equals(photo), 'the bytes of the picture from Save As')
+    unlinkSync(saved)
+  }
+  await picture()
+  // Saving this picture once gives no permission to the site to save it again.
+  await page.run(() => {
+    const link = document.createElement('a')
+    link.href = document.querySelector('img').src
+    link.download = 'again.png'
+    link.click()
+  })
+  await t.wait(() => t.w.outside().includes('A download was refused.'), 'a second download is refused')
+  assert.ok(!existsSync(saved))
+  writeFileSync(join(top, 'photo.png'), photo)
+  writeFileSync(join(top, 'photo.html'), html)
+  await go(t, 'photo.html')
+  await page.until('location.pathname === "/photo.html"', 'the file in the project')
+  await picture()
+  page.close()
+}
+
+export default [
+  ['Find in a page from the keyboard and the menu', find, { web }],
+  ['Jetto shortcuts in a text box of the page', keys, { web }],
+  ['Reload, history, mouse buttons, zoom, tools and print in the page', browserKeys, { web }],
+  ['Right clicking on text, a link and a picture in the tab', context, { web, env: { JETTO_TEST_TAB_SAVE: '1' } }],
+]

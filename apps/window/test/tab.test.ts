@@ -41,6 +41,7 @@ test('page use markers are private and each task has the profile the engine gave
   folders.learn({ t: 'changes', changes: [{ is: 'task', task: { id: task, project } }, { is: 'task', task: { id: 'T2', project: '' } }] } as Push)
   for (const action of ['use', 'rest', 'tame', 'errors', 'shot', 'toString']) refused(() => call({ do: action, id: 'test' }))
   for (const args of [null, {}, { do: 'open', url: 1 }, { do: 'open', path: 'a', scroll: [1, 'x'] },
+    { do: 'find', text: 1 }, { do: 'find', text: 'rose', back: 'no' },
     { do: 'place', at: { x: 1, y: 2, width: Infinity, height: 3 } }, { do: 'zoom', to: NaN }, { do: 'reload', fresh: 0 }]) {
     refused(() => call(args))
   }

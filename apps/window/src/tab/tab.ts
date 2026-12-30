@@ -6,7 +6,9 @@ import { Refusal, unavailable } from '../contract.ts'
 import type { Folders } from '../folders.ts'
 import { outside } from '../outside.ts'
 import { display, finished } from './display.ts'
+import { input } from './input.ts'
 import { last, picture, remember, sweep } from './last.ts'
+import { menu } from './menu.ts'
 import { navigation } from './navigation.ts'
 import { profile, ProjectFiles } from './project.ts'
 import { address, mayGo, PageUses, request } from './rules.ts'
@@ -20,7 +22,7 @@ function make(win: BrowserWindow, folders: Folders, offscreen: boolean, task: st
   const view = new WebContentsView({ webPreferences: {
     session: profile(folders.data, project), sandbox: true, contextIsolation: true, nodeIntegration: false,
     safeDialogs: true, backgroundThrottling: false, disableHtmlFullscreenWindowResize: true, plugins: true,
-    devTools: true, spellcheck: false, navigateOnDragDrop: false,
+    devTools: true, spellcheck: true, navigateOnDragDrop: false,
   } })
   const page = view.webContents, uses = new PageUses()
   const send: Send = what => {
@@ -37,7 +39,9 @@ function make(win: BrowserWindow, folders: Folders, offscreen: boolean, task: st
     const turn = timer = setTimeout(() => { if (still()) close() }, rest)
     void remember(folders.data, task, page, current, still).catch(() => {})
   })
-  navigation({ win, page, task, uses, seen, ask: current.leave, visible: place.visible })
+  const keys = input(win, page, send, seen, place.visible)
+  const go = navigation({ win, page, task, uses, seen, ask: current.leave, visible: place.visible })
+  menu(win, page, keys, go, place.visible, seen)
 
   function close() {
     if (closed) return
@@ -51,6 +55,7 @@ function make(win: BrowserWindow, folders: Folders, offscreen: boolean, task: st
     send({ is: 'rests' })
   }
   win.once('closed', close)
+  page.once('destroyed', close)
   const ready = files.start().catch(() => {
     close()
     throw new Refusal("The browser can't start.")
@@ -59,7 +64,6 @@ function make(win: BrowserWindow, folders: Folders, offscreen: boolean, task: st
   async function act(what: Do, url?: URL) {
     await ready
     if (page.isDestroyed() || win.isDestroyed()) return null
-    const history = page.navigationHistory
     switch (what.do) {
       case 'open':
         if (what.at) place.place(what.at)
@@ -68,8 +72,8 @@ function make(win: BrowserWindow, folders: Folders, offscreen: boolean, task: st
       case 'now': return current.now()
       case 'place': place.place(what.at); break
       case 'aside': place.aside(); break
-      case 'back': if (history.canGoBack()) history.goBack(); break
-      case 'forward': if (history.canGoForward()) history.goForward(); break
+      case 'back': keys.step(true); break
+      case 'forward': keys.step(false); break
       case 'stop': page.stop(); break
       case 'reload': if (what.fresh) page.reloadIgnoringCache(); else page.reload(); break
       case 'scheme': await current.colour(what.scheme); break
@@ -77,7 +81,8 @@ function make(win: BrowserWindow, folders: Folders, offscreen: boolean, task: st
       case 'scroll':
         await page.executeJavaScriptInIsolatedWorld(1, [{ code: `scrollBy({left:${what.x},top:${what.y},behavior:'instant'})` }])
         break
-      case 'tools': if (!seen('tools')) page.openDevTools({ mode: 'detach' }); break
+      case 'find': keys.find(what.text, what.back); break
+      case 'tools': keys.tools(); break
       case 'picture': return picture(page)
       case 'clear': await page.session.clearData(); break
       case 'close': close(); break

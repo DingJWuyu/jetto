@@ -45,6 +45,7 @@ function action(a: unknown): a is Do {
       return ((typeof a.url === 'string' && a.path === undefined) || (typeof a.path === 'string' && a.url === undefined)) &&
         (a.at === undefined || area(a.at)) && (a.scroll === undefined || (Array.isArray(a.scroll) && a.scroll.length === 2 && a.scroll.every(finite)))
     case 'place': return a.at === null || area(a.at)
+    case 'find': return (a.text === undefined || typeof a.text === 'string') && (a.back === undefined || typeof a.back === 'boolean')
     case 'reload': return typeof a.fresh === 'boolean'
     case 'zoom': return finite(a.to)
     case 'scheme': return typeof a.scheme === 'string'
