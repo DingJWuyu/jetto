@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { engineLives } from '../../../apps/window/src/locks.ts'
 import { area, chord, click, desktop, mac, scale, win32 } from '../window/desktop.mjs'
-import { assert, fact, str, windows } from './lib.mjs'
+import { assert, fact, sleep, str, windows } from './lib.mjs'
 
 const options = { env: { JETTO_POS: undefined } }
 const panel = join(import.meta.dirname, '../window/panel.py')
@@ -31,10 +31,7 @@ async function stop(child) {
   await once(child, 'exit')
 }
 
-async function dbus(t) {
-  await seen(t, 'Window shown.')
-  await t.w.again({ end: true, args: ['--tray'] })
-  await seen(t, 'Quiet start.')
+async function withPanel(t, use) {
   const host = spawn('/usr/bin/python3', ['-I', panel], { stdio: ['ignore', 'pipe', 'inherit'] })
   let lines = ''
   host.stdout.on('data', b => { lines += b })
@@ -42,6 +39,25 @@ async function dbus(t) {
     await t.wait(() => lines.startsWith('ready\n'), 'our panel on the session bus')
     const address = JSON.parse(await t.wait(() => lines.split('\n')[1], 'an icon registered with the panel'))
     const choose = action => assert.deepEqual(JSON.parse(desktop('/usr/bin/python3', '-I', panel, ...address, action)), labels)
+    await use(choose)
+  } finally { await stop(host) }
+}
+
+async function ordinary(t) {
+  await seen(t, 'Window shown.')
+  await sleep(1500)
+  await withPanel(t, async choose => {
+    choose('Open Jetto')
+    await start(t)
+    assert.ok(!t.w.outside().includes('Window hidden.'))
+  })
+}
+
+async function dbus(t) {
+  await seen(t, 'Window shown.')
+  await t.w.again({ end: true, args: ['--tray'] })
+  await seen(t, 'Quiet start.')
+  await withPanel(t, async choose => {
     await seen(t, 'Window shown.')
     choose('Open Jetto')
     await seen(t, 'Window shown.', 2)
@@ -78,7 +94,7 @@ async function dbus(t) {
     await restored(t)
     await seen(t, 'Tray on panel.', 2)
     await seen(t, 'Window shown.', 3)
-  } finally { await stop(host) }
+  })
   // The panel went away after we started. Close must ask again whether the icon is reachable.
   await close(t)
   await closed(t)
@@ -245,6 +261,7 @@ async function menus(t) {
 
 export default [
   ...(process.platform === 'linux' ? [
+    ['A panel arriving after an ordinary start gets the icon before Close', ordinary, options],
     ['A late panel reads the icon and uses its menus over D-Bus', dbus,
       { env: { ...options.env, JETTO_FAKE_COMMAND_GATE: '1' } }],
     ['An X11 tray can open Jetto and start a task', x11, options],

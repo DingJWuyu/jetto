@@ -46,13 +46,16 @@ export function lifetime(win: BrowserWindow, data: string, link: Link, offscreen
     if (drive && back && win.isVisible()) trace('Window back.')
   }
 
-  // The panel may start later than Jetto at sign-in. After half a minute the user must be able to find the window.
+  // Neither a late panel nor an X11 tray can reach an icon created before it was ready.
+  // Only a quiet start needs the window brought forward when neither appears.
   async function begin() {
-    for (let attempt = 0; ; attempt++) {
-      if (await icon.available() || visible || ending) return
-      if (!linux || attempt === 15) { front(); return }
+    for (let attempt = 0; !ending; attempt++) {
+      if (await icon.available()) return
+      if (!linux || attempt === 15) {
+        if (!visible) front()
+        return
+      }
       await wait(2000)
-      if (visible || ending) return
     }
   }
 
