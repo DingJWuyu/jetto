@@ -30,7 +30,7 @@ export function windows({ data, offscreen, wayland, main, make, load, front, cha
   }
 
   function announce() {
-    const list = chats.list()
+    const list = chats.list(!wayland)
     for (const { page } of all.values()) tell(page, 'chats', list)
     changed()
   }
@@ -90,7 +90,8 @@ export function windows({ data, offscreen, wayland, main, make, load, front, cha
       if (drive) trace('Question ' + JSON.stringify([title, ...buttons]))
       if (!offscreen) {
         // A sheet on a hidden window cannot be answered.
-        win.show()
+        one.focus = true
+        show(one)
         const words = process.platform === 'darwin' ? { message: title, detail: message } : { title, message }
         const result = await dialog.showMessageBox(win, { ...words, buttons, cancelId: 1, defaultId: 1 }).catch(() => undefined)
         if (ending || win.isDestroyed()) return
@@ -107,8 +108,8 @@ export function windows({ data, offscreen, wayland, main, make, load, front, cha
     const attempt = chats.request(chat, then)
     if (!attempt) return
     const one = of(chat)
-    if (!one) {
-      // A quiet start can have a saved window without a live draft.
+    if (!one?.ready) {
+      // Until the first showing, only the previous window could have taken input.
       if (chats.approve(chat, attempt)) finish(chat, null)
       return
     }
@@ -207,7 +208,7 @@ export function windows({ data, offscreen, wayland, main, make, load, front, cha
     const own = 'chat' in me ? me : undefined
     if (ending || me.win.isDestroyed()) throw unavailable
     switch (what.do) {
-      case 'list': return chats.list()
+      case 'list': return chats.list(!wayland)
       case 'title': return me.win.setTitle(what.text)
       case 'open': return open(what.task, !!what.mouse)
       case 'go': return go(what.task, what.go)
@@ -241,8 +242,9 @@ export function windows({ data, offscreen, wayland, main, make, load, front, cha
     for (const one of all.values()) if ('chat' in one) bring(one)
   }
   function allBack() {
-    front()
     for (const chat of chats.all.values()) leave(chat, 'nothing')
+    // At a quiet start, return saved chats before showing the main window creates them.
+    front()
   }
 
   return {

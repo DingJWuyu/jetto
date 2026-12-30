@@ -44,9 +44,9 @@ export class Chats {
     return chat
   }
 
-  list(): Events['chats'] {
+  list(canPin = true): Events['chats'] {
     return [...this.all.values()].filter(c => !c.leaving)
-      .map(({ saved }) => ({ task: saved.task, top: saved.top, narrow: saved.wide !== null }))
+      .map(({ saved }) => ({ task: saved.task, top: canPin && saved.top, narrow: saved.wide !== null }))
   }
 
   save() {

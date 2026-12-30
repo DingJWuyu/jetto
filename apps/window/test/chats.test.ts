@@ -21,6 +21,8 @@ test('windows come back in the same order, with their size, place, former width 
   chats.add(saved('two'))
   chats.save()
   const again = new Chats(data)
+  assert.ok(again.list(false).every(c => !c.top), 'Wayland leaves the X11 choice in the file')
+  assert.ok(again.list().every(c => c.top))
   assert.deepEqual([...again.all.values()].map(c => c.saved), [saved('one'), saved('two')])
   assert.ok(again.all.has('two') && !again.all.has('three'))
   assert.deepEqual(JSON.parse(readFileSync(join(data, 'windows.json'), 'utf8')), [saved('one'), saved('two')])
