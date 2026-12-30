@@ -8,7 +8,7 @@ const out = process.env.E2E_OUT ?? join(import.meta.dirname, 'out')
 const title = t => t.run('document.querySelector(".title").getBoundingClientRect().height')
 const options = {
   env: { JETTO_POS: undefined },
-  seed: ({ data }) => writeFileSync(join(data, 'window.json'), str({ x: 46, y: 92, width: 1050, height: 630, maximised: false })),
+  seed: ({ data }) => writeFileSync(join(data, 'window.json'), str({ x: 32, y: 86, width: 940, height: 580, maximised: false })),
 }
 
 async function paint(t) {
@@ -22,6 +22,8 @@ async function picture(t, name, zoom = 1) {
   mkdirSync(out, { recursive: true })
   await paint(t)
   const k = await scale(t), [x, y, w] = await area(t), h = Math.round(await title(t) * k * zoom)
+  assert.ok(await t.run((x, width) => x >= 0 && x + width <= screen.width * (devicePixelRatio / (Number(localStorage.getItem('zoom')) || 1)) + 1,
+    x, w), 'the whole bar fits on the runner desktop')
   const [width, height, visible] = await t.run(() => {
     const box = document.querySelector('.lights, .wins').getBoundingClientRect()
     return [box.width * devicePixelRatio, box.height * devicePixelRatio,

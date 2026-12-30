@@ -53,6 +53,8 @@ export default [
     const [first] = t.w.engines()
     assert.ok(first)
     await t.run(() => localStorage.setItem('restart', 'first'))
+    // Rendering the first icon waits for idle time. Its trace still belongs to this launch.
+    await t.wait(() => t.w.outside().includes('Icon for '), 'the first icon')
     const before = t.w.outside()
     assert.equal(t.w.tryStart(), 0, 'a simultaneous second window ends')
     assert.equal(t.w.outside(), before, 'a second start stays quiet')
