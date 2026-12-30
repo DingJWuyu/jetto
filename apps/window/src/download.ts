@@ -1,11 +1,11 @@
 // Only the signed list fits in memory. A package goes straight to a new file, then is checked from disk.
-import { createHash } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { lstatSync, mkdirSync, readdirSync, renameSync, unlinkSync } from 'node:fs'
-import { open, statfs } from 'node:fs/promises'
+import { open, rename, statfs, unlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { type Get, Miss } from './fetch.ts'
 import { longestList, readRelease, type Release } from './release.ts'
-import { read, replaceOrThrow } from './save.ts'
+import { read } from './save.ts'
 import { LIST, type Source } from './source.ts'
 import { newer } from './version.ts'
 
@@ -89,6 +89,18 @@ export async function newest(source: Source, get: Get, signal: AbortSignal) {
   return { release, list }
 }
 
+async function saveList(file: string, list: Buffer, signal: AbortSignal) {
+  const next = file + '.' + randomUUID()
+  try {
+    await writeFile(next, list, { mode: 0o600, flag: 'wx', flush: true })
+    if (signal.aborted) throw new Miss('broken')
+    await rename(next, file)
+  } catch (error) {
+    try { await unlink(next) } catch { /* A later start will tidy up. */ }
+    throw error
+  }
+}
+
 export async function download(folder: string, source: Source, release: Release, list: Buffer,
     get: Get, signal: AbortSignal, progress: (percent: number) => void) {
   const part = join(folder, 'coming.part'), file = join(folder, release.file)
@@ -120,11 +132,11 @@ export async function download(folder: string, source: Source, release: Release,
     const ready = { release, file }
     if (!await whole(ready)) throw new Miss('unsigned')
     if (signal.aborted) throw new Miss('broken')
-    replaceOrThrow(join(folder, 'ready.txt'), list, true)
+    await saveList(join(folder, 'ready.txt'), list, signal)
     tidy(folder, release.file)
     return ready
   } catch (error) {
-    try { unlinkSync(moved ? file : part) } catch { /* A later start will tidy up. */ }
+    try { await unlink(moved ? file : part) } catch { /* A later start will tidy up. */ }
     if (error instanceof Miss && error.kind === 'offline') throw new Miss('broken')
     throw error
   }

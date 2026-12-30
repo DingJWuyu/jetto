@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
-import fs, { linkSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { linkSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import fs from 'node:fs/promises'
 import { syncBuiltinESMExports } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -164,16 +165,33 @@ test('switching off a transfer stops it at once and removes its partial file', a
   assert.deepEqual(readdirSync(folder), ['state.json'])
 })
 
-test('running out of room while saving ready.txt leaves only the update state', async t => {
-  const { root, folder } = data(t)
-  const complete = Promise.withResolvers<Updates>()
-  const write = fs.writeFileSync
-  const fault = t.mock.method(fs, 'writeFileSync', (...args: Parameters<typeof write>) => {
-    if (String(args[0]).startsWith(join(folder, 'ready.txt.'))) throw Object.assign(new Error('full'), { code: 'ENOSPC' })
-    return write(...args)
+function interruptList(t: TestContext, folder: string, interrupt: () => void) {
+  const write = fs.writeFile
+  const fault = t.mock.method(fs, 'writeFile', async (...args: Parameters<typeof write>) => {
+    await write(...args)
+    if (String(args[0]).startsWith(join(folder, 'ready.txt.'))) {
+      const options = args[2]
+      assert.ok(options && typeof options === 'object' && options.flush)
+      interrupt()
+    }
   })
   syncBuiltinESMExports()
   t.after(() => { fault.mock.restore(); syncBuiltinESMExports() })
+}
+
+test('switching off while the list is saved prevents publication and removes both files', async t => {
+  const { folder } = data(t)
+  const stop = new AbortController()
+  interruptList(t, folder, () => stop.abort())
+  const get: Get = async (_, take) => { await take(Buffer.from('abc')) }
+  await assert.rejects(download(folder, source, release, list, get, stop.signal, nothing), { kind: 'broken' })
+  assert.deepEqual(readdirSync(folder), [])
+})
+
+test('running out of room while saving ready.txt leaves only the update state', async t => {
+  const { root, folder } = data(t)
+  const complete = Promise.withResolvers<Updates>()
+  interruptList(t, folder, () => { throw Object.assign(new Error('full'), { code: 'ENOSPC' }) })
   const u = new Updater(root, '1.0.0', { kind: 'folder', target: root }, source, {
     get: async (url, take) => { await take(url.endsWith(LIST) ? list : Buffer.from('abc')) },
     calm: async () => undefined, tell: s => { if (!s.doing && s.looked) complete.resolve(s) },
