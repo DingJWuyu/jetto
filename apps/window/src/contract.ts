@@ -46,6 +46,8 @@ export const unavailable = 'This is not available in this version of Jetto.'
 export const zoom = (n: unknown): n is number => typeof n === 'number' && n >= 0.6 && n <= 2
 
 // Only errors with words intended for the page can cross IPC. Other exceptions may contain private details.
+export class PlainRefusal extends Error {}
+
 export class Refusal {
   readonly problem: Problem
   constructor(text: string, cause?: unknown) {

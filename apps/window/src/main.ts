@@ -144,6 +144,7 @@ function show(data: string, link: Link, theme: ReturnType<typeof appearance>, lo
     bridge(win, data, link, own ? 'chat' : 'main', {
       came_back: recovery.came_back, updates: args => life.updates(page, args),
       windows: args => chats.handle(one, args), startup: login.on,
+      notification_sounds: life.notification_sounds, news_sound: life.news_sound,
       set_startup(args) {
         if (!args || typeof args !== 'object' || !('on' in args) || typeof args.on !== 'boolean') throw new Error()
         return login.set(args.on)

@@ -122,6 +122,8 @@ function electron(b: Bridge): Link {
     onDrop(f) { b.on('dropped', ({ files, folder }) => f(files, false, folder ?? undefined)) },
     appIcon: pixels => b.call('app_icon', pixels),
     clockHours: () => b.call('clock_hours'), cameBack: () => b.call('came_back'),
+    notificationSounds: edit => b.call('notification_sounds', { edit: edit ?? null }),
+    newsSound: kinds => void b.call('news_sound', { kinds }).catch(() => {}),
     startup: () => b.call('startup'), setStartup: on => b.call('set_startup', { on }),
     windows: what => b.call('windows', what),
     onWindows(f) {

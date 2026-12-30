@@ -1,4 +1,4 @@
-import { app, type BrowserWindow, dialog, Menu, powerMonitor, type WebContents } from 'electron'
+import { app, type BrowserWindow, dialog, Menu, powerMonitor, shell, type WebContents } from 'electron'
 import { setTimeout as wait } from 'node:timers/promises'
 import type { Events } from '../../../ui/src/bridge.ts'
 import { tell } from './bridge.ts'
@@ -6,6 +6,7 @@ import { Drafts } from './drafts.ts'
 import type { Link } from './link.ts'
 import { macMenu } from './menus.ts'
 import { outside } from './outside.ts'
+import { play } from './play.ts'
 import { type Question, quit } from './quitting.ts'
 import { commands, drive, trace } from './test.ts'
 import { tray } from './tray.ts'
@@ -18,7 +19,7 @@ export function lifetime(win: BrowserWindow, data: string, link: Link, chats: Re
     firstShow: () => () => void, over: () => void) {
   const page = win.webContents, session = page.session
   const drafts = new Drafts(() => [...chats.all.values()].filter(w => !w.page.isDestroyed()).map(w => w.page))
-  const { note, firstClose } = outside(data, offscreen)
+  const { note, firstClose, sounds } = outside(data, offscreen)
   const icon = tray(win, where => chats.go(where?.task ?? null, where), () => app.quit(), offscreen)
   link.observe = waiting(tasks => offscreen ? note('waiting ' + tasks.length) : icon.waiting(tasks))
   let painted = false, ending = false, change = 0
@@ -219,6 +220,8 @@ export function lifetime(win: BrowserWindow, data: string, link: Link, chats: Re
   void begin()
   return {
     front, menus,
+    notification_sounds: (args: unknown) => sounds.notification_sounds(args),
+    news_sound: (args: unknown) => sounds.news_sound(args, () => { void play(offscreen, () => shell.beep()) }),
     colour: offscreen || mac ? undefined : icon.colour,
     ready() {
       painted = true
