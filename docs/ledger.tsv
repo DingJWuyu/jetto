@@ -217,33 +217,33 @@ apps/desktop/src/startup.rs	M4	apps/window/src/startup.ts, src/windows-startup.t
 apps/desktop/src/startup.rs::it_is_off_until_chosen_and_leaves_nothing_behind	M4	apps/window/src/startup.ts, choice	Window on WML, startup.test.ts, either test override uses startup.txt, off until chosen, following a move and leaving nothing behind	-
 apps/desktop/src/system.rs	M2	apps/window/src/window.ts and src/controls.ts, native window, buttons and snap area, with src/lifetime.ts for close and quit (spelling in M9)	Window on WML, drag.mjs, keys.mjs, lifetime.mjs and tray.mjs. On Windows bars.mjs checks the system hit codes	-
 apps/desktop/src/toast.rs	M8	-	-	-
-apps/desktop/src/update.rs	M14	apps/window/src/updates.ts and update-state.ts for discovery and the saved offer. Restart decisions follow in M14b	Window on WML, updates.test.ts, download.test.ts, engine.test.ts and news-of-jetto.mjs	-
+apps/desktop/src/update.rs	M14	apps/window/src/updates.ts, update-state.ts and restart.ts	Window on WML, updates.test.ts, download.test.ts, engine.test.ts, restart.test.ts, install.test.ts, news-of-jetto.mjs and restart.mjs	-
 apps/desktop/src/update.rs::update_checks_both_download_and_install_drives_when_known	M14	apps/window/src/download.ts, shortOnSpace	Window on WML, download.test.ts checks the two drives separately and when space is unknown	-
-apps/desktop/src/update.rs::a_restart_keeps_the_engine_from_coming_back_until_jetto_is_gone	M14	-	-	-
-apps/desktop/src/update.rs::a_restart_that_is_not_needed_or_not_possible_now_lets_go	M14	-	-	-
+apps/desktop/src/update.rs::a_restart_keeps_the_engine_from_coming_back_until_jetto_is_gone	M14	apps/window/src/updates.ts, restart holds the shared claim through end	Window on WML, install.test.ts checks the order and claim, restart.mjs counts engine starts up to exit	-
+apps/desktop/src/update.rs::a_restart_that_is_not_needed_or_not_possible_now_lets_go	M14	apps/window/src/updates.ts, restart releases a cancelled claim	Window on WML, install.test.ts checks work, a missing engine, missing draft replies, a returning window and cancellation	-
 apps/desktop/src/update.rs::a_setup_that_does_not_start_lets_go	M15	-	-	-
 apps/desktop/src/update.rs::an_engine_that_says_no_lets_go_and_calls_setup_off	M15	-	-	-
 apps/desktop/src/update.rs::a_setup_that_refuses_lets_go	M15	-	-	-
 apps/desktop/src/update.rs::a_draft_at_the_last_moment_lets_go_and_calls_setup_off	M15	-	-	-
-apps/desktop/src/update.rs::a_restart_during_quitting_leaves_that_alone	M14	-	-	-
-apps/desktop/src/update.rs::restart_while_quitting_says_so_and_a_waiting_restart_stays_queued	M14	-	-	-
+apps/desktop/src/update.rs::a_restart_during_quitting_leaves_that_alone	M14	apps/window/src/quitting.ts, Pending and updates.ts, restart	Window on WML, install.test.ts checks the claim, restart.mjs keeps the question about a working agent open	-
+apps/desktop/src/update.rs::restart_while_quitting_says_so_and_a_waiting_restart_stays_queued	M14	apps/window/src/restart.ts, quitting and updates.ts, schedule	Window on WML, restart.test.ts checks the reason and install.test.ts retries a wait after Quit is cancelled	-
 apps/desktop/src/update.rs::a_missing_version_list_is_not_up_to_date_on_a_manual_check	M14	apps/window/src/update-state.ts, checked	Window on WML, updates.test.ts checks looked and seen separately, news-of-jetto.mjs gets a real 404	-
-apps/desktop/src/update.rs::pending_saves_or_missing_replies_block_even_an_explicit_restart	M14	-	-	-
-apps/desktop/src/update.rs::delayed_restart_stops_naming_finished_work_while_typing	M14	-	-	-
-apps/desktop/src/update.rs::completed_drafts_keep_the_existing_typing_policy	M14	-	-	-
-apps/desktop/src/update.rs::quit_rechecks_updates_after_waiting_for_the_engine	M14	-	-	-
+apps/desktop/src/update.rs::pending_saves_or_missing_replies_block_even_an_explicit_restart	M14	apps/window/src/restart.ts, prepare and canExit	Window on WML, restart.test.ts checks every request, restart.mjs refuses a draft write and pauses a separate chat	-
+apps/desktop/src/update.rs::delayed_restart_stops_naming_finished_work_while_typing	M14	apps/window/src/restart.ts, prepare updates the list of work	Window on WML, restart.test.ts and restart.mjs check the sidebar after the agent finishes with typing in another window	-
+apps/desktop/src/update.rs::completed_drafts_keep_the_existing_typing_policy	M14	apps/window/src/restart.ts, canExit	Window on WML, restart.test.ts tries saved text and recent input separately and together for every request	-
+apps/desktop/src/update.rs::quit_rechecks_updates_after_waiting_for_the_engine	M14	apps/window/src/updates.ts, restart asks again after the stop	Window on WML, install.test.ts checks the second save, restart.mjs types in a chat after the engine has stopped	-
 apps/desktop/src/update.rs::windows_quit_distinguishes_a_missing_page_from_an_unsaved_draft	M14	apps/window/src/drafts.ts, numbered checks for the whole set of pages	Window on WML, drafts.test.ts, no pages, a missing reply and a page still saving	-
 apps/desktop/src/update.rs::mac_quit_requires_a_fresh_save_from_every_window	M14	apps/window/src/drafts.ts, numbered checks for the whole set of pages	Window on WML, drafts.test.ts, a reply from each page for the current check	-
 apps/desktop/src/update.rs::detached_draft_save_counts_until_the_next_complete_probe	M14	apps/window/src/drafts.ts, numbered checks for the whole set of pages	Window on WML, drafts.test.ts, one page still saving and both saved on a new check	-
 apps/desktop/src/update.rs::typed_replies_accept_absent_saving_but_require_boolean_when_present	M14	apps/window/src/drafts.ts, numbered checks for the whole set of pages	Window on WML, drafts.test.ts, a missing flag and invalid flags	-
 apps/desktop/src/update.rs::update_preference_save_failure_can_be_retried_without_reenabling_checks	M14	apps/window/src/updates.ts, save and on	Window on WML, updates.test.ts retries the save after removing a file in the way	-
-apps/desktop/src/update.rs::cancelling_while_checking_cannot_restart_or_resume_waiting	M14	-	-	-
-apps/desktop/src/update.rs::quiet_restart_never_becomes_a_user_requested_retry	M14	-	-	-
-apps/desktop/src/update.rs::a_website_at_the_final_stop_returns_to_the_warning	M14	-	-	-
-apps/desktop/src/update.rs::postponed_restart_still_warns_about_a_website	M14	-	-	-
+apps/desktop/src/update.rs::cancelling_while_checking_cannot_restart_or_resume_waiting	M14	apps/window/src/updates.ts, cancel advances the round and restart.ts, prepare checks it	Window on WML, install.test.ts delivers the old answer after Cancel and a new request, restart.mjs finishes the work after Cancel	-
+apps/desktop/src/update.rs::quiet_restart_never_becomes_a_user_requested_retry	M14	apps/window/src/restart.ts, refusedStop and lastDraft	Window on WML, restart.test.ts and install.test.ts check a refused stop and a late draft, restart.mjs checks the tray arguments	-
+apps/desktop/src/update.rs::a_website_at_the_final_stop_returns_to_the_warning	M14	apps/window/src/restart.ts, refusedStop	Window on WML, install.test.ts starts with a calm engine and returns a running website at the stop	-
+apps/desktop/src/update.rs::postponed_restart_still_warns_about_a_website	M14	apps/window/src/restart.ts, prepare and stopCall	Window on WML, restart.test.ts checks the delayed request, restart.mjs visits the website after Later and checks Restart anyway	-
 apps/desktop/src/update.rs::wait_for_every_window_and_ignore_old_or_duplicate_replies	M14	apps/window/src/drafts.ts, numbered checks for the whole set of pages	Window on WML, drafts.test.ts, old, duplicate and unknown senders	-
 apps/desktop/src/update.rs::every_failed_check_names_its_kind	M14	apps/window/src/update-state.ts, checked	Window on WML, updates.test.ts checks each kind and when a background check stays quiet	-
-apps/desktop/src/update.rs::every_refused_restart_names_its_kind	M14	-	-	-
+apps/desktop/src/update.rs::every_refused_restart_names_its_kind	M14	apps/window/src/restart.ts, updates.ts and update-state.ts, refused	Window on WML, restart.test.ts, install.test.ts and restart.mjs check the engine, drafts, Quit, a missing helper and an early refusal	-
 apps/desktop/src/update.rs::the_reason_of_setup_is_told_once	M15	-	-	-
 apps/desktop/src/update.rs::a_setup_that_ends_before_jetto_gave_up	M15	-	-	-
 apps/desktop/src/update.rs::every_setup_failure_names_its_kind	M15	-	-	-

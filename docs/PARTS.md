@@ -78,6 +78,16 @@ The update session uses the system proxy, with no disk cache, cookies or user la
 
 The pipe from Electron waits for each asynchronous write and releases the block's storage. A synchronous write held the window for 1,477 ms in a trial with a 1.5 second disk delay. With the pipe the same call took 2 ms. On Linux a download of 150,000,000 bytes raised main-process RSS by 75,538,432 bytes with an async iterator. The pipe keeps the original blocks separate and raised it by 6,742,016 bytes, from 209,448,960 to 216,190,976. The test samples every 5 ms and also reads the kernel's high-water mark. The signing and checking tests use a 160 MB package and read it in blocks.
 
+### Agreeing to restart in Electron
+
+Only the main window hears about updates. A separate chat answers a numbered draft check and gets an empty receipt. Returning the state with that receipt had let a chat read an offer even though it could not ask for one.
+
+`restart.ts` decides after `engine.calm` and a fresh answer from every page. A click accepts recent typing. A delayed restart waits for typing to stop. A quiet one also waits for all saved drafts, websites, pending questions and imminent work to clear. A missing answer or a save still in progress blocks all three. Only **Restart anyway** can stop a website. If a site appears while Jetto stops the engine, the question comes back.
+
+`updates.ts` uses the check timer for a postponed restart every three seconds and for a quiet one after ten minutes hidden with no separate chat. Cancel invalidates even an answer still on its way. Quit and restart share one claim that holds off reconnects. The helper starts before the engine stops. If it agrees to wait, Jetto checks the drafts again. A late failed save calls off the helper, releases the claim and lets the engine return. Only a final decision to leave sends `updates-last` and freezes input in every page.
+
+A quiet restart asks to reopen in the tray. Quit starts the helper without reopening only after a confirmed stop and two complete draft checks. Signing out skips it. Automatic installation needs checks on, a copy that needs no password and a day since a failed try. The test helper waits for the window to close its input pipe. It signals when it is ready so a slow start can be distinguished from an early refusal.
+
 ## Desktop platform checks
 
 Linux account folders use device and inode identity when both exist. An absolute Linux path keeps its trailing spaces. Migration checks the expected file and folder types for accounts, recovery and automations. **Finding programs there** (`crates/computer/src/login.rs`): from the Dock or a menu PATH is short, so the engine asks the user's shell once for its PATH (`computer::begin`), and again when its settings changed (`computer::refresh` looks at their times). Nobody waits but `computer::settle`, 5 seconds at most, and `agents::ready` before an agent is looked for or started. The PATH of our own process never changes: `computer::folders` gives the merged one, and `computer::equip` gives it to every program we start, so a new place that starts programs has to call that. The order is that of the shell, unless a terminal started Jetto. `keep_out` holds for all that is added. The manual packaging trials live in packaging/mac and packaging/linux.
