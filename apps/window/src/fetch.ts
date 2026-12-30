@@ -1,6 +1,7 @@
 // The update session is separate from every page. Only the test build can start on plain HTTP.
 // A redirect, including one from the test server, must lead to HTTPS.
 import type { ClientRequest, ClientRequestConstructorOptions } from 'electron'
+import { pipeline, type Readable, Writable } from 'node:stream'
 
 export class Miss extends Error {
   readonly kind: 'offline' | 'missing' | 'broken' | 'unsigned' | 'room' | 'save'
@@ -10,8 +11,8 @@ export class Miss extends Error {
   }
 }
 
-// A block belongs to the request. Consume or copy it before returning.
-export type Get = (address: string, take: (bytes: Buffer) => void, signal: AbortSignal) => Promise<void>
+// The request owns the block until the consumer has finished with it.
+export type Get = (address: string, take: (bytes: Buffer) => void | Promise<void>, signal: AbortSignal) => Promise<void>
 type Start = (options: ClientRequestConstructorOptions) => ClientRequest
 
 export function requests(start: Start, test = false): Get {
@@ -27,7 +28,7 @@ export function requests(start: Start, test = false): Get {
     let redirects = 0, answered = false, ended = false
     const lost = () => finish(new Miss(answered ? 'broken' : 'offline'))
     const stop = () => finish(new Miss('broken'))
-    const clock = setTimeout(lost, 30_000)
+    let clock = setTimeout(lost, 30_000)
     function finish(error?: unknown) {
       if (ended) return
       ended = true
@@ -51,18 +52,25 @@ export function requests(start: Start, test = false): Get {
       response.on('error', stop)
       response.once('aborted', stop)
       if (response.statusCode !== 200) return finish(new Miss(response.statusCode === 404 ? 'missing' : 'broken'))
-      response.once('end', () => finish())
-      response.on('data', bytes => {
+      // A pipe keeps Electron's blocks separate. Wait for each write before taking the
+      // next block, and count only the time spent waiting for the server.
+      async function store(bytes: Buffer) {
         if (ended) return
-        clock.refresh()
-        try {
-          take(bytes)
-          // Electron gives each block its own storage. Release it now instead of holding a large
-          // part of the installer until V8 collects it. Leave a shared buffer pool alone.
-          const block = bytes.buffer
-          if (block instanceof ArrayBuffer && bytes.length === block.byteLength) block.transfer(0)
-        } catch (error) { finish(error) }
+        clearTimeout(clock)
+        await take(bytes)
+        // Release a block's own storage now instead of holding a large part of the installer
+        // until V8 collects it. Leave a shared buffer pool alone.
+        const block = bytes.buffer
+        if (block instanceof ArrayBuffer && bytes.length === block.byteLength) block.transfer(0)
+        if (!ended) clock = setTimeout(lost, 30_000)
+      }
+      const sink = new Writable({
+        highWaterMark: 1,
+        write(bytes, _, done) {
+          store(bytes).then(() => done(), error => { finish(error); done(error) })
+        },
       })
+      pipeline(response as typeof response & Readable, sink, error => error ? stop() : finish())
     })
     request.end()
   })

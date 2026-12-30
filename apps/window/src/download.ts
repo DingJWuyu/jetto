@@ -1,6 +1,6 @@
 // Only the signed list fits in memory. A package goes straight to a new file, then is checked from disk.
 import { createHash } from 'node:crypto'
-import { lstatSync, mkdirSync, readdirSync, renameSync, unlinkSync, writeSync } from 'node:fs'
+import { lstatSync, mkdirSync, readdirSync, renameSync, unlinkSync } from 'node:fs'
 import { open, statfs } from 'node:fs/promises'
 import { join } from 'node:path'
 import { type Get, Miss } from './fetch.ts'
@@ -95,15 +95,15 @@ export async function download(folder: string, source: Source, release: Release,
   const to = await open(part, 'wx', 0o600)
   try {
     try {
-      await get(source.at + release.file, bytes => {
+      await get(source.at + release.file, async bytes => {
         size += bytes.length
         if (signal.aborted || size > release.size) throw new Miss('broken')
         hash.update(bytes)
-        // Consume this block before taking the next. Otherwise a fast server can queue the entire file.
         for (let at = 0; at < bytes.length;) {
-          const written = writeSync(to.fd, bytes, at, bytes.length - at)
-          if (!written) throw new Miss('save')
-          at += written
+          const { bytesWritten } = await to.write(bytes, at, bytes.length - at)
+          if (!bytesWritten) throw new Miss('save')
+          if (signal.aborted) throw new Miss('broken')
+          at += bytesWritten
         }
         const percent = Math.floor(size * 100 / Math.max(1, release.size))
         if (percent >= told + 5) progress(told = percent)

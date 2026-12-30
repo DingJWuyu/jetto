@@ -1,13 +1,15 @@
 import type { ClientRequest, ClientRequestConstructorOptions } from 'electron'
 import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
+import { Readable } from 'node:stream'
+import { setImmediate as turn } from 'node:timers/promises'
 import { test } from 'node:test'
 import { requests } from '../src/fetch.ts'
 
 const address = 'https://versions.invalid/list.txt'
 
 function connection(take = (_bytes: Buffer) => {}) {
-  const reply = Object.assign(new EventEmitter(), { statusCode: 200 })
+  const reply = Object.assign(new Readable({ read() {} }), { statusCode: 200 })
   const request = Object.assign(new EventEmitter(), {
     redirects: 0, stopped: 0,
     end() { request.emit('close') }, // The writable side can close before any response.
@@ -34,10 +36,10 @@ test('only HTTPS, a bare address and nothing of the user', async () => {
     url: address, headers: { 'User-Agent': 'Jetto' }, credentials: 'omit', redirect: 'manual', cache: 'no-store',
   })
   c.answer()
-  for (const part of ['he', 'llo']) c.reply.emit('data', Buffer.from(part))
-  c.reply.emit('end')
+  for (const part of ['he', 'llo']) c.reply.push(Buffer.from(part))
+  c.reply.push(null)
   await result
-  assert.deepEqual(chunks, ['he', 'llo'])
+  assert.equal(chunks.join(''), 'hello')
   assert.equal(c.request.stopped, 0)
   for (const bad of ['relative', 'https://user@versions.invalid/', 'file:///tmp/x', 'http://versions.invalid/', 'http://localhost:8/']) {
     const c = connection()
@@ -48,7 +50,7 @@ test('only HTTPS, a bare address and nothing of the user', async () => {
   await assert.rejects(connection().start(local), { kind: 'broken' })
   const localTest = connection(), allowed = localTest.start(local, true)
   localTest.answer()
-  localTest.reply.emit('end')
+  localTest.reply.push(null)
   await allowed
   assert.equal(localTest.asked()?.url, local)
 })
@@ -58,11 +60,13 @@ test('a consumed block releases its storage and leaves neighbouring bytes alone'
   const result = c.start()
   c.answer()
   const first = Buffer.alloc(3, 'a'), shared = Buffer.alloc(8, 'b')
-  c.reply.emit('data', first)
+  c.reply.push(first)
+  await turn()
   assert.equal(first.buffer.byteLength, 0)
-  c.reply.emit('data', shared.subarray(0, 3))
+  c.reply.push(shared.subarray(0, 3))
+  await turn()
   assert.equal(shared.toString(), 'bbbbbbbb')
-  c.reply.emit('end')
+  c.reply.push(null)
   await result
   assert.deepEqual(chunks, ['aaa', 'bbb'])
 })
@@ -72,7 +76,7 @@ test('only the first ten redirects are followed, all to HTTPS', async () => {
   for (let n = 0; n < 10; n++) c.redirect('https://files.invalid/file?expires=123')
   assert.equal(c.request.redirects, 10)
   c.answer()
-  c.reply.emit('end')
+  c.reply.push(null)
   await ok
   for (const to of ['http://127.0.0.1:8/other', 'https://user@files.invalid/', 'file:///tmp/x', 'other', address]) {
     const c = connection(), stopped = c.start('http://127.0.0.1:8/list.txt', true)
@@ -96,11 +100,11 @@ test('a missing file, a failed connection and an interrupted reply are different
   for (const what of ['error', 'aborted', 'request', 'switch']) {
     const c = connection(), cut = c.start()
     c.answer()
-    c.reply.emit('data', Buffer.from('half'))
+    c.reply.push(Buffer.from('half'))
     if (what === 'request') c.request.emit('error', new Error())
     else if (what === 'switch') c.abort.abort()
     else c.reply.emit(what, new Error())
-    c.reply.emit('end')
+    c.reply.push(null)
     await assert.rejects(cut, { kind: 'broken' })
     assert.equal(c.request.stopped, 1)
   }
@@ -109,12 +113,13 @@ test('a missing file, a failed connection and an interrupted reply are different
 test('a disk error stops the request and keeps its reason', async () => {
   const full = Object.assign(new Error('full'), { code: 'ENOSPC' })
   let calls = 0
-  const c = connection(() => { calls++; throw full }), stop = c.start()
+  const c = connection(async () => { calls++; await turn(); throw full }), stop = c.start()
   c.answer()
-  c.reply.emit('data', Buffer.from('first'))
-  c.reply.emit('data', Buffer.from('last'))
-  c.request.emit('error', new Error())
+  c.reply.push(Buffer.from('first'))
+  c.reply.push(Buffer.from('last'))
+  c.reply.push(null)
   await assert.rejects(stop, full)
+  c.request.emit('error', new Error())
   assert.equal(calls, 1)
   assert.equal(c.request.stopped, 1)
 })
@@ -124,15 +129,57 @@ test('thirty seconds without a byte end the wait, including before the headers',
   const c = connection(), gone = c.start()
   t.mock.timers.tick(30_000)
   await assert.rejects(gone, { kind: 'offline' })
-  // Node's mock clock has a refresh method but doesn't move the deadline. Count the resets directly.
-  const timers = t.mock.method(globalThis, 'setTimeout')
   const slow = connection(), cut = slow.start()
-  const reset = t.mock.method(timers.mock.calls[0].result!, 'refresh')
   slow.answer()
-  t.mock.timers.tick(29_999)
-  assert.equal(slow.request.stopped, 0)
-  for (let n = 0; n < 3; n++) slow.reply.emit('data', Buffer.from('x'))
-  assert.equal(reset.mock.callCount(), 3)
+  for (let n = 0; n < 3; n++) {
+    t.mock.timers.tick(29_999)
+    assert.equal(slow.request.stopped, 0)
+    slow.reply.push(Buffer.from('x'))
+    await turn()
+  }
   t.mock.timers.tick(30_000)
+  await assert.rejects(cut, { kind: 'broken' })
+})
+
+test('the next block, the deadline and the end all wait for a slow disk', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const disk = Promise.withResolvers<void>(), written: string[] = []
+  let writes = 0, ended = false
+  const c = connection(async bytes => {
+    writes++
+    await disk.promise
+    written.push(bytes.toString())
+  })
+  const result = c.start().then(() => { ended = true })
+  c.answer()
+  c.reply.push(Buffer.alloc(3, 'a'))
+  await turn()
+  c.reply.push(Buffer.alloc(3, 'b'))
+  c.reply.push(null)
+  await turn()
+  assert.equal(writes, 1)
+  t.mock.timers.tick(60_000)
+  assert.equal(c.request.stopped, 0)
+  assert.equal(ended, false)
+  disk.resolve()
+  await result
+  assert.deepEqual(written, ['aaa', 'bbb'])
+})
+
+test('the server deadline starts again after a slow write', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const disk = Promise.withResolvers<void>()
+  const c = connection(() => disk.promise)
+  const cut = c.start()
+  c.answer()
+  c.reply.push(Buffer.from('half'))
+  await turn()
+  t.mock.timers.tick(60_000)
+  assert.equal(c.request.stopped, 0)
+  disk.resolve()
+  await turn()
+  t.mock.timers.tick(29_999)
+  assert.equal(c.request.stopped, 0)
+  t.mock.timers.tick(1)
   await assert.rejects(cut, { kind: 'broken' })
 })

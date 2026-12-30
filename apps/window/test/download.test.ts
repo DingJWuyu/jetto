@@ -45,12 +45,12 @@ test('room for downloading and installing is checked independently when known', 
 test('a split list is checked before its file is asked for, and the size limit applies across pieces', async () => {
   const found = await newest(source, async (url, take) => {
     assert.equal(url, source.at + source.platform + LIST)
-    for (const piece of [list.subarray(0, 12), list.subarray(12, 129), list.subarray(129)]) take(piece)
+    for (const piece of [list.subarray(0, 12), list.subarray(12, 129), list.subarray(129)]) await take(piece)
   }, signal)
   assert.deepEqual(found, { list, release })
   await assert.rejects(newest(source, async (_, take) => {
-    take(Buffer.alloc(longestList))
-    take(Buffer.from('x'))
+    await take(Buffer.alloc(longestList))
+    await take(Buffer.from('x'))
     assert.fail('the second piece exceeds the limit')
   }, signal), { kind: 'unsigned' })
 })
@@ -60,7 +60,12 @@ test('the sum of pieces and the sum on disk are SHA-256 of the same bytes', asyn
   const seen: number[] = []
   const ready = await download(folder, source, release, list, async (url, take) => {
     assert.equal(url, source.at + release.file)
-    for (const part of 'abc') take(Buffer.from(part))
+    for (const part of 'abc') {
+      const before = seen.length
+      const written = take(Buffer.from(part))
+      assert.equal(seen.length, before, 'the write yields the main thread before reporting progress')
+      await written
+    }
   }, signal, part => seen.push(part))
   assert.deepEqual(seen, [33, 66, 100])
   assert.deepEqual(ready, { file, release })
@@ -94,8 +99,8 @@ test('a broken, wrong or interrupted file leaves no list, download or part', asy
     const abort = new AbortController()
     const get: Get = async (_, take) => {
       if (what === 'offline' || what === 'missing') throw new Miss(what)
-      if (what === 'stop') { take(Buffer.from('abc')); abort.abort() }
-      else take(Buffer.from(what))
+      if (what === 'stop') { await take(Buffer.from('abc')); abort.abort() }
+      else await take(Buffer.from(what))
     }
     await assert.rejects(download(folder, source, release, list, get, abort.signal, nothing), { kind })
     assert.deepEqual(readdirSync(folder), [])
@@ -106,8 +111,8 @@ test('the first complete download stays available after a failed upgrade and is 
   const { root, folder, file } = data(t)
   let version = release.version, requests = 0
   const get: Get = async (url, take) => {
-    if (url.endsWith(LIST)) take(owner.list({ ...release, version }))
-    else { requests++; take(Buffer.from(requests === 1 ? 'abc' : 'bad')) }
+    if (url.endsWith(LIST)) await take(owner.list({ ...release, version }))
+    else { requests++; await take(Buffer.from(requests === 1 ? 'abc' : 'bad')) }
   }
   let complete = Promise.withResolvers<Updates>()
   const u = new Updater(root, '1.0.0', { kind: 'folder', target: root }, source, {
@@ -136,8 +141,8 @@ test('switching off a transfer stops it at once and removes its partial file', a
   const { root, folder } = data(t)
   const part = Promise.withResolvers<void>(), complete = Promise.withResolvers<Updates>()
   const get: Get = async (url, take, stop) => {
-    if (url.endsWith(LIST)) { take(list); return }
-    take(Buffer.from('a'))
+    if (url.endsWith(LIST)) { await take(list); return }
+    await take(Buffer.from('a'))
     part.resolve()
     await new Promise<void>(resolve => stop.addEventListener('abort', () => resolve(), { once: true }))
     throw new Miss('broken')
