@@ -44,7 +44,7 @@ def windows(x, y, width):
     assert screen and dc and bitmap and gdi.SelectObject(dc, bitmap)
 
     def line():
-        assert gdi.BitBlt(dc, 0, 0, width, 1, screen, x, y, 0x40cc0020)
+        assert gdi.BitBlt(dc, 0, 0, width, 1, screen, x, y, 0x00cc0020)
         gdi.GdiFlush()
         return [pixels[round((width - 1) * i / 8)] & 0xffffff for i in range(9)]
 
@@ -90,17 +90,17 @@ if __name__ == '__main__':
     threading.Thread(target=lambda: (sys.stdin.readline(), stop.set()), daemon=True).start()
     before = read()
     print('ready', flush=True)
-    start = previous = time.monotonic()
+    start = previous = time.perf_counter()
     changes = []
     last, count, gap = before, 0, 0
     while not stop.is_set():
         colors = read()
-        now = time.monotonic()
+        now = time.perf_counter()
         count += 1
         gap, previous = max(gap, now - previous), now
         if colors != last:
             changes.append([round(1000 * (now - start), 2), colors])
             last = colors
-        time.sleep(.0007)
+        time.sleep(0 if sys.platform == "win32" else .0007)
     with open(path, 'w', encoding='utf-8') as out:
         json.dump(dict(before=before, count=count, maxGapMs=round(gap * 1000, 2), changes=changes), out)
