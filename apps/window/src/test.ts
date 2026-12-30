@@ -21,11 +21,13 @@ export function commands(take: (command: string) => void) {
   const path = process.env.JETTO_TEST_LOG + '.commands'
   writeFileSync(path, '', { mode: 0o600 })
   let read = 0
-  watch(path, () => {
+  const next = () => {
     const text = readFileSync(path, 'utf8'), end = text.lastIndexOf('\n') + 1
     if (end <= read) return
     const lines = text.slice(read, end - 1).split('\n')
     read = end
     for (const line of lines) take(line)
-  })
+  }
+  // A Mac can keep quiet about a command that is written while it still tells of the one before.
+  watch(path, () => { next(); setTimeout(next, 200) })
 }
