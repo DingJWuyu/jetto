@@ -8,6 +8,7 @@ import { timeOf } from './times'
 import { part, piece } from './part'
 import { canBack, canForward, go, narrow, sToast, step, told, toggleSide, ui, unsay, useCol, useUi, useView, waitingTasks } from './ui'
 import './mac.css'
+import './electron.css'
 
 // ---------- the title bar
 

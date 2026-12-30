@@ -1,6 +1,7 @@
 // This is the whole surface of the isolated world. No IPC object or Electron event crosses it.
 import { contextBridge, ipcRenderer } from 'electron'
 import type { Answer, Bridge, Calls, Events } from '../../../ui/src/bridge.ts'
+import { beforeDrawing } from './bar.ts'
 import { fromPage, isCall, isEvent, origin, unavailable } from './contract.ts'
 
 // Chromium's first paint can be just the background. The interface then draws the bar while the engine
@@ -43,6 +44,7 @@ function expose() {
     },
     drop() { throw new Error(unavailable) },
   }
+  beforeDrawing(bridge)
   contextBridge.exposeInMainWorld('jetto', bridge)
 }
 

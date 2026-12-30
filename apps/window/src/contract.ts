@@ -20,6 +20,7 @@ const events = {
 export const isCall = (name: unknown): name is keyof Calls => typeof name === 'string' && Object.hasOwn(calls, name)
 export const isEvent = (name: unknown): name is keyof Events => typeof name === 'string' && Object.hasOwn(events, name)
 export const unavailable = 'This is not available in this version of Jetto.'
+export const zoom = (n: unknown): n is number => typeof n === 'number' && n >= 0.6 && n <= 2
 
 // Zero is the hello. The window counts from here, leaving the last number for page.done.
 export const ours = 2 ** 50, pageAck = Number.MAX_SAFE_INTEGER

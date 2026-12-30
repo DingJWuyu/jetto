@@ -2,6 +2,7 @@ import type { BrowserWindow, IpcMainEvent, IpcMainInvokeEvent, WebContents } fro
 import type { Answer, Calls, Events } from '../../../ui/src/bridge.ts'
 import type { Problem } from '../../../ui/src/protocol.ts'
 import { isCall, isEvent, origin, unavailable } from './contract.ts'
+import { controls } from './controls.ts'
 import type { Link } from './link.ts'
 
 // Check the frame which sent the message, including when a navigation is already under way.
@@ -35,16 +36,7 @@ export function bridge(win: BrowserWindow, data: string, link: Link, desktop: Pi
       if (object(args) && args.edit === null) return null
       throw unavailable
     },
-    window: what => {
-      if (!object(what)) throw unavailable
-      switch (what.do) {
-        case 'close': return win.close()
-        case 'minimise': return win.minimize()
-        case 'maximise': return win.isMaximized() ? win.unmaximize() : win.maximize()
-        case 'full_screen': return win.setFullScreen(!win.isFullScreen())
-        default: throw unavailable
-      }
-    },
+    ...controls(win),
     dictation: args => {
       if (!object(args) || !object(args.what) || args.what.do !== 'state') throw unavailable
       return { can: false, settings: false, models: [], mic: false, getting: null, trouble: null }

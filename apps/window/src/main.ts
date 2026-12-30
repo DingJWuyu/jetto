@@ -45,7 +45,12 @@ function unexpected() {
 }
 
 function show(data: string, link: Link) {
-  Menu.setApplicationMenu(null)
+  // On a Mac even a plain text box gets its editing shortcuts from the application menu.
+  Menu.setApplicationMenu(process.platform === 'darwin' ? Menu.buildFromTemplate([
+    { role: 'appMenu' },
+    { label: 'Edit', submenu: [{ role: 'undo' }, { role: 'redo' }, { type: 'separator' }, { role: 'cut' },
+      { role: 'copy' }, { role: 'paste' }, { role: 'pasteAndMatchStyle' }, { role: 'selectAll' }] },
+  ]) : null)
   const ses = session.defaultSession
   ses.setPermissionRequestHandler((_, _permission, answer) => answer(false))
   ses.setPermissionCheckHandler(() => false)
@@ -60,7 +65,8 @@ function show(data: string, link: Link) {
     title: 'Jetto', ...atStart.bounds, ...smallest, skipTaskbar: !!position,
     icon: join(app.getAppPath(), process.platform === 'win32' ? 'icon.ico' : 'icon.png'),
     show: false, backgroundColor: '#131416', titleBarStyle: 'hidden',
-    ...(process.platform === 'darwin' ? { trafficLightPosition: { x: 14, y: 13 } } : { frame: false }),
+    ...(process.platform === 'darwin' ? { trafficLightPosition: { x: 13, y: 13 } } : { frame: false }),
+    ...(process.platform === 'win32' && { titleBarOverlay: { color: '#00000000', symbolColor: '#cdd0d6', height: 40 } }),
     webPreferences: {
       preload: join(app.getAppPath(), 'preload.js'), sandbox: true, contextIsolation: true,
       nodeIntegration: false, spellcheck: false, devTools: drive,
