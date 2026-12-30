@@ -167,7 +167,14 @@ export function lifetime(win: BrowserWindow, data: string, link: Link, offscreen
     })
   } else {
     for (const signal of ['SIGTERM', 'SIGINT', 'SIGHUP'] as const) process.on(signal, () => end(true))
-    powerMonitor.on('shutdown', shutdown)
+    // Electron counts who listens for `shutdown` just before it adds the first listener of any kind.
+    // On Linux that one would hear nothing, so another has to come first. Sleep can end with an empty battery.
+    powerMonitor.on('suspend', () => session.flushStorageData())
+    powerMonitor.on('shutdown', (event?: Electron.Event) => {
+      // Linux goes on at once unless this event is prevented. Our end lets it go on.
+      if (linux) event?.preventDefault()
+      shutdown()
+    })
   }
   Menu.setApplicationMenu(mac ? Menu.buildFromTemplate(macMenu(front, () => app.quit())) : null)
   if (drive) {

@@ -1,11 +1,13 @@
 // The commands go to the main process, so Quit and the user's answer also work with a frozen page.
+import { spawn } from 'node:child_process'
+import { once } from 'node:events'
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:net'
 import { join } from 'node:path'
 import { mac, win32 } from '../window/desktop.mjs'
 import { engineLives } from '../../../apps/window/src/locks.ts'
 import { crash } from './crash.mjs'
-import { assert, fact, shop, str, windows } from './lib.mjs'
+import { assert, fact, shop, sleep, str, windows } from './lib.mjs'
 
 const draft = 'Three pears, 三个苹果 and a plum'
 const said = 'The last apple is green.'
@@ -19,6 +21,37 @@ const gate = t => join(t.data, 'wait-for-desk')
 const questions = t => t.w.outside().split('\n').filter(s => s.startsWith('Question ')).map(s => JSON.parse(s.slice(9)))
 const asks = { env: { JETTO_TEST_ASK: '1', JETTO_FAKE_COMMAND_GATE: '1' } }
 const cancel = async t => { t.w.control('no'); await hear(t, 'Quit cancelled.') }
+
+// Linux announces a shutdown on the system bus. These flows have a bus of their own, so the computer stays on.
+const buses = new Map()
+const withBus = {
+  env: asks.env,
+  seed: async ({ top }) => {
+    const socket = join(top, 'bus')
+    const child = spawn('/usr/bin/python3', ['-I', join(import.meta.dirname, '../window/logind.py'), socket], { stdio: ['pipe', 'pipe', 'inherit'] })
+    const bus = { child, said: '' }
+    child.stdout.on('data', bytes => { bus.said += bytes })
+    // A window that never opens leaves nobody to stop it. It ends with the input that this process holds.
+    for (const part of [child, child.stdin, child.stdout]) part.unref()
+    for (const from = Date.now(); !bus.said.startsWith('ready\n'); await sleep(20)) assert.ok(Date.now() - from < 10_000, 'the private system bus')
+    buses.set(top, bus)
+    return { DBUS_SYSTEM_BUS_ADDRESS: 'unix:path=' + socket }
+  },
+}
+async function shutdown(t, use) {
+  const bus = buses.get(t.w.top)
+  const released = () => /^released shutdown (\d+)$/m.exec(bus.said)?.[1]
+  try {
+    await t.wait(() => bus.said.includes('held shutdown delay\n'), 'Jetto asks Linux to wait for it')
+    bus.child.stdin.write('shutdown\n')
+    await use(async () => Number(await t.wait(released, 'Linux may go on')))
+  } finally {
+    buses.delete(t.w.top)
+    const ended = once(bus.child, 'exit')
+    bus.child.stdin.end()
+    await ended
+  }
+}
 
 // The pretend agent waits in its first command until this flow lets it finish.
 async function work(t) {
@@ -165,6 +198,17 @@ export default [
     assert.deepEqual(t.w.started(), [engine])
   }, asks],
 
+  // A desktop that goes away first, as many Wayland ones do at sign-out, sends neither a signal nor a close.
+  ['A window that ends without a word keeps what was typed two seconds before', async t => {
+    await ready(t)
+    await t.say('Three pears', { send: false })
+    await sleep(6500) // Chromium's first write comes early in any case. The later ones are the ones it holds back.
+    await t.say(draft.slice('Three pears'.length), { send: false })
+    await sleep(2000)
+    await t.w.again()
+    await restored(t)
+  }],
+
   ['An unsaved message keeps the window open until it is safe to leave', async t => {
     await ready(t)
     await t.run(() => {
@@ -219,6 +263,42 @@ export default [
     await t.w.again()
     await ready(t)
   }, asks],
+
+  ...(windows ? [] : [['A signal during Quit still waits for the last edit', async t => {
+    await ready(t)
+    const [engine] = t.w.engines()
+    await t.say('Three pears', { send: false })
+    await t.run('{ window.asked = 0; window.jetto.on("updates-typed", () => { window.asked++ }) }')
+    // Quit has its first answer and now waits for the engine. Its second question meets the one of the signal.
+    t.w.pause(engine)
+    try {
+      t.w.control('quit')
+      await t.until('window.asked === 1', 'the first check of Quit')
+      await t.say(draft.slice('Three pears'.length), { send: false })
+      await t.run('setTimeout(() => { for (const end = performance.now() + 300; performance.now() < end;); })')
+      process.kill(t.w.pid, 'SIGTERM')
+      await sleep(40)
+    } finally { t.w.pause(engine, 'resume') }
+    await waitForExit(t, 5000)
+    assert.deepEqual(questions(t), [])
+    await t.w.again()
+    await restored(t)
+  }, asks]]),
+
+  ...(process.platform === 'linux' ? [['Linux waits a second for a hung page before it shuts down', async t => {
+    await hear(t, 'Window shown.')
+    await t.main.send('Debugger.enable')
+    await t.main.send('Debugger.pause')
+    await shutdown(t, async released => {
+      await waitForExit(t, 5000)
+      const delay = await released()
+      assert.ok(delay >= 950 && delay < 5000, 'Linux waited ' + delay + ' ms')
+      fact('Linux waited ' + delay + ' ms for a page that did not answer.')
+    })
+    assert.deepEqual(questions(t), [])
+    await t.w.again()
+    await ready(t)
+  }, withBus]] : []),
 
   ...(windows ? [['Quit asks about a website after its agent is done', async t => {
     const address = createServer()
@@ -280,10 +360,12 @@ export default [
       await t.say(draft.slice(0, -1), { send: false })
       await t.main.type(draft.at(-1))
       const start = performance.now()
-      if (windows) win32(t, 'session')
-      else if (signal === 'shutdown') t.w.control('shutdown')
-      else process.kill(t.w.pid, signal)
-      await waitForExit(t, 5000)
+      if (signal === 'shutdown') await shutdown(t, () => waitForExit(t, 5000))
+      else {
+        if (windows) win32(t, 'session')
+        else process.kill(t.w.pid, signal)
+        await waitForExit(t, 5000)
+      }
       const delay = performance.now() - start
       assert.ok(delay < 5000)
       fact(signal + ' ended the window in ' + Math.round(delay) + ' ms.')
@@ -296,6 +378,6 @@ export default [
       await answer(t)
       await restored(t)
       assert.deepEqual(t.w.started(), [engine])
-    }, asks,
+    }, signal === 'shutdown' ? withBus : asks,
   ]),
 ]

@@ -96,8 +96,8 @@ apps/desktop/src/link.rs::a_disconnected_page_stays_closed_after_reconnect	M11	-
 apps/desktop/src/link.rs::page_results_stay_with_their_original_pipe	M11	-	-	-
 apps/desktop/src/link.rs::page_acknowledgements_stay_private_on_both_pipes	M1	apps/window/src/link.ts, Link	Window on WML, engine.test.ts, Private replies stay on their pipe	-
 apps/desktop/src/link.rs::replies_are_recognised	M1	apps/window/src/link.ts, Link	Window on WML, engine.test.ts, Private replies stay on their pipe	-
-apps/desktop/src/linux_desktop.rs	M1	apps/window/src/main.ts, src/screen.ts and src/linux-tray.ts, startup errors, Wayland and the dock count	Window on Linux, open.mjs for a denied folder, place.mjs on Weston and waiting.mjs on the session bus	-
-apps/desktop/src/linux_desktop.rs::the_dock_hears_how_many_wait	M4	apps/window/src/linux-tray.ts, launcher	Window on Linux, linux-tray.test.ts, the dock hears how many wait and when to clear the number	-
+apps/desktop/src/linux_desktop.rs	M1	apps/window/src/main.ts, src/screen.ts and src/bus.ts, startup errors, Wayland and the dock count	Window on Linux, open.mjs for a denied folder, place.mjs on Weston and waiting.mjs on the session bus	-
+apps/desktop/src/linux_desktop.rs::the_dock_hears_how_many_wait	M4	apps/window/src/bus.ts, launcher	Window on Linux, linux-tray.test.ts, the dock hears how many wait and when to clear the number	-
 apps/desktop/src/linux_notify.rs	M8	-	-	-
 apps/desktop/src/linux_notify.rs::the_service_hears_the_words_the_sound_and_gives_the_click	M8	-	-	-
 apps/desktop/src/linux_notify.rs::markup_characters_are_text	M8	-	-	-
