@@ -665,7 +665,7 @@ Still untested in the Tauri version under the new name are Windows and macOS, ev
 
 ### The unpacked Electron window, 30 December 2026
 
-The Window workflow uses a fresh folder and the pretend agent on Windows, macOS and Linux. The test archive alone opens a DevTools port. The tests check the startup error and exit status through `JETTO_POS`. On Xvfb the ordinary Linux program kept its debugging port closed and showed native dialogs for a read-only folder, a blocked profile, a link with a non-UTF-8 name and an engine that refused the data. The native dialogs on Windows and macOS, Windows account permissions beyond a blocked or read-only lock file, and recovery after a failed update remain untested.
+The Window workflow uses a fresh folder and the pretend agent on Windows, macOS and Linux. The test archive alone opens a DevTools port. The tests check the startup error and exit status through `JETTO_POS`. On Xvfb the ordinary Linux program kept its debugging port closed and showed native dialogs for a read-only folder, a blocked profile, a link with a non-UTF-8 name and an engine that refused the data. The file system on the Mac runner refused to create a link with a non-UTF-8 name, so only Linux ran that test. The native dialogs on Windows and macOS, Windows account permissions beyond a blocked or read-only lock file, and recovery after a failed update remain untested.
 
 The window connects again if the engine stops during startup. Requests already written to a lost connection still need their individual error replies in M3. The startup error for an engine that refuses the data points to `engine.log`. M3 adds the particular messages for data formats and failed backups.
 

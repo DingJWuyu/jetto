@@ -30,6 +30,16 @@ test('each data folder has its own profile, including after another start', t =>
   }
 })
 
+test('a profile leaves a regular file at the Chromium lock name alone', { skip: !unix }, t => {
+  const data = check(join(temp(t), 'data')), store = profile(data), lock = join(store, 'SingletonLock')
+  writeFileSync(lock, 'keep')
+  assert.throws(() => profile(data), /lock file/)
+  assert.equal(readFileSync(lock, 'utf8'), 'keep')
+  rmSync(lock)
+  symlinkSync('host-123', lock)
+  assert.equal(profile(data), store)
+})
+
 test('only one copy holds the window lock and closing it lets another in', t => {
   const top = temp(t), data = check(join(top, 'data'))
   const lock = windowLock(data)

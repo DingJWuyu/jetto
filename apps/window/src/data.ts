@@ -117,6 +117,13 @@ export function profile(data: string) {
     if (!info.isDirectory()) throw new StartupError("Jetto can't open its window profile. A file or link is in the way.")
     if (process.platform !== 'win32' && (info.uid !== uid() || (info.mode & 0o700) !== 0o700)) throw new StartupError(blocked)
   }
+  // Chromium uses a link for its lock. On a Mac it can open the profile even with a regular file there.
+  if (process.platform !== 'win32') {
+    const lock = entry(join(chromium, 'SingletonLock'))
+    if (lock && !lock.isSymbolicLink()) {
+      throw new StartupError("Jetto can't open its window profile. The lock file name SingletonLock is already taken.")
+    }
+  }
   return chromium
 }
 
