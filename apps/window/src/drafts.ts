@@ -1,4 +1,5 @@
 // One fresh answer per page. A late answer, or one from a window that just closed, cannot speak for its replacement.
+// Checks don't disturb each other: the end of a session can come while Quit waits for its own answer.
 import type { WebContents } from 'electron'
 import { tell } from './bridge.ts'
 import { unavailable } from './contract.ts'
@@ -8,7 +9,7 @@ type Result = Saved | undefined
 
 export class Drafts {
   private number = 0
-  private pending?: { pages: Set<WebContents>; result: Saved; finish: (result: Result) => void }
+  private readonly pending = new Map<number, { pages: Set<WebContents>; result: Saved; finish: (result: Result) => void }>()
   private readonly windows: () => WebContents[]
 
   constructor(windows: () => WebContents[]) {
@@ -21,7 +22,6 @@ export class Drafts {
   }
 
   ask(timeout = 3000): Promise<Result> {
-    this.pending?.finish(undefined)
     const all = [...this.windows()]
     const result = { any: false, now: false, saving: false }
     if (!all.length) return Promise.resolve(result)
@@ -30,11 +30,11 @@ export class Drafts {
       const clock = setTimeout(() => finish(undefined), timeout)
       const finish = (saved: Result) => {
         clearTimeout(clock)
-        this.pending = undefined
+        this.pending.delete(probe)
         const current = this.windows()
         resolve(current.length === all.length && all.every(p => current.includes(p)) ? saved : undefined)
       }
-      this.pending = { pages: new Set(all), result, finish }
+      this.pending.set(probe, { pages: new Set(all), result, finish })
       try { for (const page of all) tell(page, 'updates-typed', probe) }
       catch { finish(undefined) }
     })
@@ -45,8 +45,8 @@ export class Drafts {
         !('probe' in args) || typeof args.probe !== 'number' || (args.probe >>> 0) !== args.probe ||
         !('any' in args) || typeof args.any !== 'boolean' || !('now' in args) || typeof args.now !== 'boolean' ||
         ('saving' in args && args.saving !== undefined && typeof args.saving !== 'boolean')) throw unavailable
-    const p = this.pending
-    if (!p || args.probe !== this.number || !p.pages.delete(page)) return
+    const p = this.pending.get(args.probe)
+    if (!p?.pages.delete(page)) return
     p.result.any ||= args.any
     p.result.now ||= args.now
     p.result.saving ||= 'saving' in args && args.saving === true

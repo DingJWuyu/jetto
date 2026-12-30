@@ -31,6 +31,9 @@ if (process.argv.includes('--uninstall')) {
 
 // Only a test archive can ask Chromium for a debugging port, even if someone supplies the switches at launch.
 for (const name of ['remote-debugging-port', 'remote-debugging-pipe', 'remote-debugging-address']) app.commandLine.removeSwitch(name)
+// Chromium writes local storage at most once a minute when it changes often. A Wayland session, the power or this program
+// can end without a word, and then the last sentences of a draft are gone. With this it writes a second after a change.
+app.commandLine.appendSwitch('enable-aggressive-domstorage-flushing')
 app.enableSandbox()
 protocol.registerSchemesAsPrivileged([{ scheme: 'jetto', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } }])
 

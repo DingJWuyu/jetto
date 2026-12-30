@@ -13,9 +13,8 @@ export function trayMenu(go: Go, quit: () => void, tasks: Waiting[] = []): Item[
   if (tasks.length) {
     menu.push(line, { label: 'Needs you', enabled: false })
     for (const { id, title } of tasks) {
-      // A single ampersand marks a keyboard shortcut on Windows and Linux.
-      const label = process.platform === 'darwin' ? title : title.replaceAll('&', '&&')
-      menu.push({ label, click: () => go({ task: id }) })
+      // A single ampersand marks a keyboard shortcut. Electron takes it out on a Mac too, which has none.
+      menu.push({ label: title.replaceAll('&', '&&'), click: () => go({ task: id }) })
     }
   }
   menu.push(line, { label: 'Quit Jetto', click: quit })
