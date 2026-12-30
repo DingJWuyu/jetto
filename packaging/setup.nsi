@@ -962,6 +962,14 @@ Function Swap
         StrCpy $Restart 0
       ${EndIf}
     ${EndIf}
+    !ifdef TRY
+      ReadEnvStr $0 "JETTO_TEST_CUT_AFTER"
+      ${If} $Failed = 0
+      ${AndIf} $0 == "$R0"
+        SetErrorLevel 88
+        Quit
+      ${EndIf}
+    !endif
   ${EndIf}
 FunctionEnd
 ; What had no old one goes away.

@@ -10,13 +10,14 @@ import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdir
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { answers } from './speech.mjs'
+import { recovery } from './test-recovery.mjs'
 import { installedFiles, normalWindow, signIn, signInEntry } from './test-installed.mjs'
 
 const here = import.meta.dirname, root = join(here, '..')
 const wait = (ms) => new Promise((r) => setTimeout(r, ms))
 const until = async (f, what, s = 30) => { for (const end = Date.now() + s * 1000; !f();) { if (Date.now() > end) throw new Error(`Waited too long: ${what}`); await wait(100) } }
 // NSIS reads the folder from the end of the line, without quotes.
-const start = (file, args = []) => { const p = spawn(file, args, { windowsHide: true, windowsVerbatimArguments: true, argv0: `"${file}"`, stdio: 'ignore', env }); p.end = new Promise((r) => p.on('exit', r)); return p }
+const start = (file, args = [], environment = env) => { const p = spawn(file, args, { windowsHide: true, windowsVerbatimArguments: true, argv0: `"${file}"`, stdio: 'ignore', env: environment }); p.end = new Promise((r) => p.on('exit', r)); return p }
 const step = async (name, f) => { const t = Date.now(); await f(); console.log(`ok  ${name} (${((Date.now() - t) / 1000).toFixed(1)} s)`) }
 
 const electron = process.argv.includes('--electron')
@@ -117,8 +118,16 @@ try {
   writeFileSync(join(project, 'mine.txt'), 'mine'); makeData()
 
   if (electron) {
+    const previous = build(before, '0.0.1', data, false), smaller = join(top, 'smaller.exe')
+    const german = join(now, 'locales/de.pak'), full = join(top, 'full.exe')
+    renameSync(setup, full)
+    renameSync(german, join(top, 'de.pak'))
+    renameSync(build(now, version, data, true), smaller)
+    renameSync(join(top, 'de.pak'), german)
+    renameSync(full, setup)
+    await recovery({ top, data, setup, smaller, previous, contents, start, step })
     await step('the six-file Tauri setup can be upgraded and cannot silently downgrade Electron', async () => {
-      const folder = join(top, 'from Tauri'), previous = build(before, '0.0.1', data, false)
+      const folder = join(top, 'from Tauri')
       const putHere = file => start(file, ['/S', '/UPDATE', '/D=' + folder]).end
       assert.equal(await putHere(previous), 0)
       assert.deepEqual(contents(folder), ['LICENSE.txt', ...programs, 'third-party.txt', 'uninstall.exe'].sort())
@@ -176,23 +185,8 @@ try {
       assert(!existsSync(retired))
       assert.deepEqual(contents(folder), all)
     })
-    await step('a junction at resources or a staging subfolder is refused, also during recovery', async () => {
-      writeFileSync(join(project, 'app.asar'), 'mine')
-      for (const parent of ['', '.jetto-new', '.jetto-old']) {
-        const folder = join(top, 'linked ' + (parent || 'installed'))
-        mkdirSync(join(folder, parent), { recursive: true })
-        if (parent) {
-          mkdirSync(join(folder, '.jetto-new'), { recursive: true })
-          writeFileSync(join(folder, '.jetto-new/installing'), 'Jetto setup')
-        }
-        const link = join(folder, parent, 'resources')
-        symlinkSync(project, link, 'junction')
-        assert.equal(await start(setup, ['/S', '/D=' + folder]).end, 6, parent)
-        assert.equal(readFileSync(join(project, 'app.asar'), 'utf8'), 'mine')
-        unlinkSync(link)
-      }
-    })
     await step('uninstall keeps a foreign file in locales and leaves a replaced resources folder alone', async () => {
+      writeFileSync(join(project, 'app.asar'), 'mine')
       const folder = join(top, 'foreign')
       assert.equal(await start(setup, ['/S', '/D=' + folder]).end, 0)
       const mine = join(folder, 'locales/mine.txt')
