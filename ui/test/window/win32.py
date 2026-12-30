@@ -118,18 +118,37 @@ def menu(keys):
         time.sleep(.06)
 
 
+def dialog(pid):
+    # Electron gives a question a thread and a window of its own.
+    found = []
+
+    @c.WINFUNCTYPE(w.BOOL, w.HWND, w.LPARAM)
+    def look(hwnd, _):
+        owner, name = w.DWORD(), c.create_unicode_buffer(32)
+        user.GetWindowThreadProcessId(w.HWND(hwnd), c.byref(owner))
+        user.GetClassNameW(w.HWND(hwnd), name, 32)
+        if owner.value == pid and name.value == '#32770' and user.IsWindowVisible(w.HWND(hwnd)):
+            found.append(hwnd)
+        return True
+
+    assert user.EnumWindows(look, 0)
+    return bool(found)
+
+
 if __name__ == '__main__':
     command, pid, handle, *args = sys.argv[1:]
     hwnd = w.HWND(int(handle))
     owner = w.DWORD()
     assert user.GetWindowThreadProcessId(hwnd, c.byref(owner)) and owner.value == int(pid), 'the window belongs to this launch'
-    if command not in ('tray', 'menu'):
+    if command not in ('tray', 'menu', 'dialog', 'session'):
         assert user.IsWindowVisible(hwnd), 'Windows shows the test window'
     if command == 'tray':
         print(json.dumps(tray(int(pid), *args)))
     elif command == 'menu':
         menu(args)
         print('true')
+    elif command == 'dialog':
+        print(json.dumps(dialog(int(pid))))
     elif command == 'session':
         # WM_QUERYENDSESSION, WM_ENDSESSION. Address only this test window.
         assert user.SendMessageW(hwnd, 0x11, 0, 0x80000000), 'Jetto allowed Windows to sign out'
