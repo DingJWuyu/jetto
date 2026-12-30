@@ -321,20 +321,20 @@ apps/desktop/tauri.conf.json	M1	apps/window/build.ts, src/main.ts and src/page.t
 .github/workflows/self-update-next.yml	M15	-	-	-
 .github/workflows/self-update.yml	M15	-	-	-
 packaging/build-info.mjs	M12	-	-	-
-packaging/build-privacy.mjs	M12	-	-	-
-packaging/build.mjs	M12	-	-	-
+packaging/build-privacy.mjs	M12	packaging/build-privacy.mjs, also for DLLs and the application archive	Window packages on Windows, test-build-privacy.mjs and test.mjs with a local path in app.asar	-
+packaging/build.mjs	M12	packaging/build.mjs --electron, windows-rust.mjs and windows-files.mjs	Window packages on Windows builds the normal and test setups and checks the size	-
 packaging/check-release.mjs	M14	-	-	-
-packaging/licences.mjs	M12	-	-	-
+packaging/licences.mjs	M12	packaging/licences.mjs --texts with --electron, and --check for both npm lock files	Window packages on Windows, --check and test-installed.mjs compare the installed notices	-
 packaging/made-up-release.mjs	M14	-	-	-
 packaging/owner.mjs	M14	-	-	-
-packaging/pack-for-test.sh	M12	-	-	-
+packaging/pack-for-test.sh	M12	-	-	This script builds packages for Mac and Linux update tests only. Windows uses packaging/build.mjs --try and test.mjs --open.
 packaging/pick.ps1	M12	-	-	-
 packaging/release.mjs	M14	-	-	-
-packaging/setup.nsi	M12	-	-	-
+packaging/setup.nsi	M12	packaging/setup.nsi with the list from windows-files.mjs for each window	Window packages on Windows, test.mjs with both layouts, --real and --open	-
 packaging/speech.mjs	M12	-	-	-
-packaging/stand-in.cs	M12	-	-	-
+packaging/stand-in.cs	M12	packaging/stand-in.cs for both layouts	Window packages on Windows, test.mjs holds the locks and a nested file, then checks recovery	-
 packaging/test-agent-updates.mjs	M15	-	-	-
-packaging/test-build-privacy.mjs	M12	-	-	-
+packaging/test-build-privacy.mjs	M12	packaging/test-build-privacy.mjs and the app.asar case in test.mjs	Window packages on Windows, byte fragments and refusal of an archive with a build path	-
 packaging/test-check-release.mjs	M14	-	-	-
 packaging/test-downgrade.mjs	M15	-	-	-
 packaging/test-migration.mjs	M15	-	-	-
@@ -347,7 +347,7 @@ packaging/test-speech.mjs	M12	-	-	-
 packaging/test-update.mjs	M15	-	-	-
 packaging/test-window-isolation.mjs	M12	-	-	-
 packaging/test-window-migration.mjs	M15	-	-	-
-packaging/test.mjs	M12	-	-	-
+packaging/test.mjs	M12	packaging/test.mjs and test-installed.mjs	Window packages on Windows, both stand-ins, installed normal Electron and open.mjs in the installed test build	-
 packaging/linux/AppRun	M13	-	-	-
 packaging/linux/bundle.sh	M13	-	-	-
 packaging/linux/manifest.mjs	M13	-	-	-

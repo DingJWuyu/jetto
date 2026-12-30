@@ -663,6 +663,12 @@ Tried on 26 December 2026, on one computer with CachyOS (Rust 1.101, Node 22.23,
 
 Still untested in the Tauri version under the new name are Windows and macOS, every installer and package (`setup.exe`, `.deb`, `.rpm`, AppImage, `.dmg`), a real agent with a real account, moving the data of an installed Savrion (nothing does that: Jetto starts with its own empty folder), and updating itself, which is off.
 
+### The Electron installer on Windows, 30 December 2026
+
+The Windows Server 2025 runner has development tools. A clean Windows 10 installation and interference by a virus scanner still need a trial. Silent setup refuses an older version. Choosing to go back to Tauri by hand leaves Electron's extra files behind because Tauri knows only its six names.
+
+The installed copy's real Run entry needs M4b. Enable `--startup` in the real setup test then. The notification CLSID needs M8b and the dictionaries need M9. The next setup handles an interruption. Starting that setup automatically and updating from a released copy belong to M15.
+
 ### The unpacked Electron window, 30 December 2026
 
 The Window workflow uses a fresh folder and the pretend agent on Windows, macOS and Linux. The test archive alone opens a DevTools port. The tests check the startup error and exit status through `JETTO_POS`. On Xvfb the ordinary Linux program kept its debugging port closed and showed native dialogs for a read-only folder, a blocked profile, a link with a non-UTF-8 name and an engine that refused the data. The file system on the Mac runner refused to create a link with a non-UTF-8 name, so only Linux ran that test. The native dialogs on Windows and macOS, Windows account permissions beyond a blocked or read-only lock file, and recovery after a failed update remain untested.

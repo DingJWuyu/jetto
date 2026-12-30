@@ -178,6 +178,12 @@ node packaging/test-update.mjs target/packaging/app
 
 The update test repackages this build as two simulated versions. It uses a temporary key, a local server and a pretend agent. It cannot verify migration from the actual first beta.
 
+### Try the Electron setup on Windows
+
+The release command above still builds Tauri with a 40 MB limit. For the Electron trial, run `node packaging/build.mjs --electron` from a clean checkout. It installs the window's build tools from `apps/window/package-lock.json`. Both builds write the same setup name. With `--electron --with <folder>`, supply the entire unpacked window including the engine and `jetto-dictation.exe`. The limit is 160,000,000 bytes. Run `node packaging/test.mjs --electron` for the tests with stand-ins.
+
+**Window packages** (`.github/workflows/window-packages.yml`) runs those tests for both layouts on Windows. It also installs and removes the real Electron package on a disposable account, checks speech and the normal window, then runs the open flows in an installed test build. Only the unsigned normal setup is kept, for seven days. Its byte count is in the job summary. Use the release workflow below for publishing.
+
 ## Build the release on GitHub
 
 The release installer can be built by **Actions → Windows release build** (`.github/workflows/release.yml`) instead of on a personal computer. It runs only when started by hand. A pushed `v1.2.3` tag starts it too, but only after the owner sets the repository variable `JETTO_BUILD_ON_TAG` to `true`; until then tag runs are skipped. The workflow:
