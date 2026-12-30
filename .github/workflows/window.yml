@@ -49,6 +49,8 @@ jobs:
         run: |
           npm --prefix ui ci --no-audit --no-fund
           npm --prefix apps/window ci --no-audit --no-fund
+          # Electron comes from GitHub's own releases, and that connection sometimes breaks off.
+          for n in 1 2 3; do node apps/window/node_modules/electron/install.js && break; sleep 10; done
           npm --prefix ui run build
           npm --prefix apps/window run check
       - name: Find the engine and pretend programs for these sources
