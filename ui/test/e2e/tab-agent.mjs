@@ -362,6 +362,10 @@ async function firstDownload(t) {
   await openTab(t)
   await sees(t, 'Type an address above', '.web-n')
   assert.equal(t.w.heard.filter(s => s === 'GET /bill').length, 1)
+  await sees(t, 'A download is waiting', '[data-chat] .md')
+  await t.until('!document.querySelector(".shots")', 'no missing screenshot under the answer', 3000)
+  await t.click('.work .sum', 'Worked')
+  await t.until('document.querySelector(".step") && !document.querySelector(".shots")', 'no missing screenshot in the step', 3000)
 }
 
 async function firstLogin(t) {
