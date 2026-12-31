@@ -196,7 +196,9 @@ await withEdge(async (p) => {
     const told = async (what) => { const m = await measure(); console.log(`    ${what}: ${m.frames} frames in 5 s, middle ${m.middle.toFixed(1)} ms, 95% under ${m.slow.toFixed(1)} ms, worst ${m.worst.toFixed(0)} ms`); return m }
     await open('?full&fifty&flood', 'Split'); await wait(2500); const a = await told('list closed')
     await click('.subs-l .line'); await wait(500); const b = await told('list open'); await click('.sa-h'); await click('.sa-o .b', 'Open its chat'); await wait(300); const c = await told('one chat open')
-    for (const m of [a, b, c]) assert.ok(m.slow < 50, `too slow: ${JSON.stringify(m)}`)
+    // GitHub's Macs draw in software, three frames of 60 for each picture.
+    const limit = process.platform === 'darwin' && process.env.GITHUB_ACTIONS ? 70 : 50
+    for (const m of [a, b, c]) assert.ok(m.slow < limit, `too slow: ${JSON.stringify(m)}`)
   })
   assert.deepEqual(failed, [])
 })
