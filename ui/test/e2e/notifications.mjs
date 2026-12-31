@@ -1,9 +1,12 @@
 // Only a disposable desktop gets real notifications. Hold the command until Jetto is out of sight.
+import { spawn } from 'node:child_process'
+import { once } from 'node:events'
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { desktop, mac } from '../window/desktop.mjs'
 import { assert, fact, hosted, str, windows } from './lib.mjs'
 import { card, sees, still } from './things.mjs'
+import { withPanel } from './tray.mjs'
 
 const title = '-e <b>Fruit</b> & pears'
 const line = 'echo apple'
@@ -88,9 +91,10 @@ async function windowsDesktop(t) {
   await empty()
   fact('Windows kept one question with both buttons and the original title. Decline in the chat removed it.')
   await t.key('n', { ctrl: true })
-  await question(t, 'echo pear')
+  const second = await question(t, 'echo pear')
+  await history(t, second, [title, 'Run this command?', 'echo pear'], ['Allow', 'Decline'])
   if (toast('allow')) {
-    await t.wait(() => t.events().some(e => e.type === 'question.answered' && e.data.given[0].answers[0] === 'allow'), 'Allow on the toast')
+    await t.wait(() => t.events().some(e => e.task === second && e.type === 'question.answered' && e.data.given[0].answers[0] === 'allow'), 'Allow on the toast')
     await reopen(t)
     await sees(t, 'You chose Allow once: echo pear', '[data-chat]')
     await sees(t, 'The apple is red.', '[data-chat] .md p')
@@ -148,7 +152,82 @@ async function macDesktop(t) {
   fact('Only the copy outside the bundle called osascript. The title and the question arrived as two arguments.')
 }
 
+const dunst = (...args) => desktop('dunstctl', ...args)
+const displayed = () => Number(dunst('count', 'displayed'))
+const past = () => JSON.parse(dunst('history')).data[0]
+const service = 'org.freedesktop.Notifications'
+const bus = method => desktop('gdbus', 'call', '--session', '--dest', 'org.freedesktop.DBus', '--object-path',
+  '/org/freedesktop/DBus', '--method', 'org.freedesktop.DBus.' + method, service)
+
+async function linuxDesktop(t) {
+  assert.ok(hosted && process.env.DBUS_SESSION_BUS_ADDRESS)
+  assert.equal(bus('NameHasOwner'), '(false,)', 'the test needs a private bus without a notification service')
+  const menu = join(t.top, 'choose'), config = join(t.top, 'dunstrc')
+  writeFileSync(menu, '#!/bin/sh\ntee "$JETTO_MENU" | grep "^#Allow "\n', { mode: 0o700 })
+  // A name other than "default" makes dunstctl action ask its menu which button was pressed.
+  writeFileSync(config, `[global]
+    markup = full
+    dmenu = ${menu}
+[urgency_normal]
+    timeout = 0
+[questions]
+    body = "*Run this command*"
+    action_name = "choose"
+`)
+  const list = join(t.top, 'menu')
+  const daemon = spawn('dunst', ['-config', config], { stdio: 'inherit', env: { ...process.env, HOME: t.top, JETTO_MENU: list } })
+  const exit = once(daemon, 'exit')
+  try {
+    await t.wait(() => bus('NameHasOwner') === '(true,)', 'dunst on our session bus')
+    assert.equal(bus('GetConnectionUnixProcessID'), '(uint32 ' + daemon.pid + ',)')
+    await withPanel(t, async () => {
+      await start(t)
+      await hide(t)
+      await t.wait(() => displayed() === 1, 'the first close notification')
+      await reopen(t)
+      await hide(t)
+      assert.equal(first(t), 1)
+      await t.w.again({ close: true, before: () => t.wait(() => !displayed(), 'Quit removed the reminder') })
+      assert.deepEqual(past().map(n => n.body.data), [tray])
+      const task = await question(t)
+      await t.wait(() => displayed() === 1, 'the question on the desktop')
+      dunst('action')
+      await t.wait(() => t.events().some(e => e.task === task && e.type === 'question.answered'), 'the reply from dunst')
+      const buttons = readFileSync(list, 'utf8')
+      assert.match(buttons, /^#Allow /m)
+      assert.match(buttons, /^#Decline /m)
+      const body = 'Run this command?\n' + line
+      const alert = await t.wait(() => past().find(n => n.body.data === body), 'the question in dunst history')
+      assert.equal(alert.appname.data, 'Jetto')
+      assert.equal(alert.summary.data, title)
+      assert.ok(alert.message.data.includes('-e &lt;b&gt;Fruit&lt;/b&gt; &amp; pears'))
+      await t.wait(() => displayed() === 1, 'the answer on the desktop')
+      dunst('action')
+      await t.until('!document.hidden', 'a click on the answer brought back Jetto')
+      await sees(t, 'You chose Allow once: ' + line, '[data-chat]')
+      await sees(t, 'The apple is red.', '[data-chat] .md p')
+      assert.equal(t.events().filter(e => e.type === 'question.answered').length, 1)
+      assert.equal(past().filter(n => n.body.data === body).length, 1)
+      fact('dunst showed the title as text, offered Allow and Decline and opened the answer after Allow.')
+      daemon.kill()
+      await exit
+      assert.equal(bus('NameHasOwner'), '(false,)')
+      await t.key('n', { ctrl: true })
+      await question(t, 'echo pear')
+      await recorded(t, 'echo pear')
+      await decline(t)
+      assert.equal(first(t), 1)
+      assert.ok(!existsSync(join(t.data, 'outside.txt')))
+      fact('After dunst stopped, notify-send got the protected title, the question and directions to open Jetto.')
+    })
+  } finally {
+    if (daemon.exitCode === null && !daemon.signalCode) daemon.kill()
+    await exit
+  }
+}
+
 export default [
+  ...(process.platform === 'linux' ? [['Linux shows a question through dunst and takes Allow from it', linuxDesktop, { ...options, seed: recorder }]] : []),
   ...(windows ? [['Windows shows a question in Action Center and removes it on answer and Quit', windowsDesktop, options]] : []),
   ...(mac ? [['A Mac asks the notification centre and only an unbundled copy uses osascript', macDesktop, { ...options, seed: recorder }]] : []),
 ]
