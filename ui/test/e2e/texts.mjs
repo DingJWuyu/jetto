@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { assert } from './lib.mjs'
 import { answered, chat, open, sees } from './things.mjs'
-import { detach } from './windows.mjs'
+import { closed, detach } from './windows.mjs'
 
 const was = 'First line\n'
 const editor = `[...document.querySelectorAll('.ed .cm-line')].map(e => e.innerText.replace(/\\n$/, '')).join('\\n')`
@@ -24,6 +24,15 @@ const kept = t => t.run(`new Promise(yes => {
     all.onsuccess = () => { file.result.close(); yes(all.result.map(d => d.path + ': ' + d.text).sort()) }
   }
 })`)
+/// Keeps the store busy for a second: a window that goes without waiting for its text loses it.
+const busy = t => t.run(`new Promise(yes => {
+  const file = indexedDB.open('unsaved', 1)
+  file.onsuccess = () => {
+    const db = file.result, all = db.transaction('drafts', 'readwrite').objectStore('drafts'), end = Date.now() + 1000
+    const next = () => { yes(); if (Date.now() < end) all.count().onsuccess = next; else db.close() }
+    all.count().onsuccess = next
+  }
+})`)
 const names = dir => readdirSync(dir).filter(name => name.endsWith('.txt') || name.startsWith('half'))
 /// Half a new name for this file, in a window that is too narrow for the list and the file together.
 async function rename(t) {
@@ -35,6 +44,7 @@ async function rename(t) {
   await t.until(`document.activeElement.matches('.tr.naming input')`, 'the box for the name')
   await t.main.type('half a na')
 }
+const shut = t => t.click('header .x, .bar .x, [aria-label="Close"]')
 
 const ends = way => async t => {
   const dir = await chat(t, { 'notes.txt': was, 'plan.txt': was }), id = await t.task()
@@ -58,6 +68,33 @@ const ends = way => async t => {
   assert.deepEqual(await kept(t), ['notes.txt: Pears. First line\n', 'plan.txt: Plums. First line\n'])
 }
 
+async function returns(t) {
+  const dir = await chat(t, { 'notes.txt': was }), id = await t.task()
+  await write(t, 'notes.txt', 'Pears. ')
+  await t.click('.box textarea')
+  let a = await detach(t, id)
+  await write(a, 'notes.txt', 'Plums. ')
+  await busy(t)
+  await a.run('void window.jetto.call("window", { do: "close" })')
+  await closed(t, a, id)
+  assert.deepEqual(await kept(t), ['notes.txt: Plums. Pears. First line\n'])
+  // The main window knew the older text, and its next letter would have written that over the newer one.
+  await t.click(`.nav.task[data-key="${id}"]`)
+  await write(t, 'notes.txt', 'Figs. ')
+  await t.wait(async () => (await kept(t))[0] === 'notes.txt: Figs. Plums. Pears. First line\n', 'all three words')
+
+  await t.click('.box textarea')
+  a = await detach(t, id)
+  await rename(a)
+  await busy(t)
+  await shut(a)
+  await closed(t, a, id)
+  assert.deepEqual(names(dir), ['half a na.txt'])
+  assert.deepEqual(await kept(t), ['half a na.txt: Figs. Plums. Pears. First line\n'])
+  assert.equal(readFileSync(join(dir, 'half a na.txt'), 'utf8'), was)
+}
+
 export default [
   ...['Quit', ...(process.platform === 'linux' ? ['SIGTERM'] : [])].map(way => [way + ' keeps what you wrote in a file and leaves a half typed name alone', ends(way)]),
+  ['A chat window closes only after the text of its files is kept, and the main window goes on from there', returns],
 ]

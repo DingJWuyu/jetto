@@ -38,15 +38,28 @@ async function write(k: string) {
   catch { if (d) lost.add(k); if (d && !drafts.bad) { drafts.bad = true; sDrafts.fire() } }
 }
 
+const kept = async () => { const db = await open(); return new Promise<Draft[]>((yes, no) => { const r = db.transaction('drafts').objectStore('drafts').getAll(); r.onsuccess = () => yes(r.result as Draft[]); r.onerror = () => no(r.error) }) }
 let read: Promise<void> | null = null
 /// Reads them once. Those of a task that has been gone for two months go.
 export const loadDrafts = () => (read ??= (async () => {
   try {
-    const db = await open(), got = await new Promise<Draft[]>((yes, no) => { const r = db.transaction('drafts').objectStore('drafts').getAll(); r.onsuccess = () => yes(r.result as Draft[]); r.onerror = () => no(r.error) })
+    const got = await kept()
     for (const d of got) { const k = key(d.task, d.path); if (world.ready && !world.tasks.has(d.task) && Date.now() - d.at > LONG) void put(k); else if (!all.has(k)) all.set(k, d) }
     if (got.length) sDrafts.fire()
   } catch { drafts.bad = true; sDrafts.fire() }
 })())
+
+/// This chat comes back from a window of its own, and what was written there is newer than what this one knows.
+export async function newer(task: Id) {
+  if (!read) return
+  await read
+  try {
+    const got = await kept()
+    for (const d of draftsIn(task)) all.delete(key(task, d.path))
+    for (const d of got) if (d.task === task) all.set(key(task, d.path), d)
+  } catch { drafts.bad = true }
+  sDrafts.fire()
+}
 
 export const draftOf = (task: Id, path: string) => all.get(key(task, path))
 /// The ones of a file, or of everything in a folder. '' is all of them.

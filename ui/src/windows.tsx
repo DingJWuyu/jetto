@@ -69,11 +69,11 @@ export function hear(h: WinSaid) {
     }
     editing.back(h.task, h.draft)
     try { for (const k of ['panel', 'panelW']) localStorage.removeItem(`${k}:${h.task}`) } catch { /* Optional layout preferences. */ }
-    const t = world.tasks.get(h.task)
+    const t = world.tasks.get(h.task), files = import('./drafts').then((d) => d.newer(h.task)).catch(() => {})
     if (t?.deleted) say(`“${short(t.title)}” is deleted`, { undo: () => void bringBack([t]) })
-    else if (h.then === 'beside') arrived(h.task)
+    else if (h.then === 'beside') void files.then(() => arrived(h.task))
     else if (h.then === 'nothing') noteShut([{ id: h.task, how: 'window' }])
-    else if (h.then === 'open') { go({ at: 'chat', task: h.task }); setTimeout(() => act.focus?.()) }
+    else if (h.then === 'open') void files.then(() => { go({ at: 'chat', task: h.task }); setTimeout(() => act.focus?.()) })
   } else {
     const { go: g } = h, t = g.task ? world.tasks.get(g.task) : undefined
     if (g.view) go(g.view); else if (g.search) { if (!search.open) toggle(true) } else if (t && !t.deleted) openTask(t); else if (g.auto) go({ at: 'auto', id: g.auto }); else if (g.new) { go({ at: 'new' }); setTimeout(() => act.focus?.()) }
