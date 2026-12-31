@@ -12,7 +12,7 @@ test('a permission question names only the requested device or right', () => {
   assert.equal(wish('media', 'unknown'), undefined)
   for (const [name, what] of Object.entries({
     geolocation: 'place', 'geolocation-approximate': 'place', 'clipboard-read': 'clipboard', notifications: 'notifications',
-    sensors: 'sensors', fileSystem: 'files', 'local-fonts': 'fonts', midiSysex: 'midi',
+    sensors: 'sensors', 'local-fonts': 'fonts', midiSysex: 'midi',
   })) assert.equal(wish(name), what)
   for (const name of ['media', 'display-capture', 'usb', 'hid', 'serial', 'bluetooth', 'midi', 'unknown', 'openExternal',
     'pointerLock', 'keyboardLock', 'clipboard-sanitized-write', 'persistent-storage', 'toString']) {

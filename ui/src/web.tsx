@@ -17,6 +17,7 @@ import { Pointing } from './webpoint'
 
 const SIZES = { full: null, tablet: [820, 1180], phone: [390, 844] } as const
 const WISH: Record<string, string> = { camera: 'use your camera', microphone: 'use your microphone', place: 'know where you are', notifications: 'show notifications', clipboard: 'read what you copied', sensors: 'use the sensors of this computer', files: 'change a file of yours', fonts: 'see which fonts you have', midi: 'use your MIDI devices' }
+const FILES: Record<string, string> = { file: 'change', files: 'change files in', folder: 'read the files in' }
 const WHY: Record<string, string> = { nobody: 'Nothing answers at this address.', slow: 'It took too long to answer.', cut: 'The connection was cut off.', name: 'This name isn’t known on this computer.', answer: 'What answers there isn’t a website.', other: 'Something went wrong with this address.', crashed: 'The page stopped.' }
 const hostOf = (u: string) => { try { return new URL(u).host } catch { return u } }
 const size = (n: number) => (n < 1e6 ? `${Math.max(1, Math.round(n / 1e3))} KB` : `${(n / 1e6).toFixed(1)} MB`)
@@ -175,7 +176,7 @@ export default function Web({ task }: { task: Task }) {
     </header>
     {!!p.find && shown && <PageFind p={p} />}
     <div className="web-qs">{p.lines.map((l) => l.what === 'login' ? <Login key={l.key} p={p} l={l} /> : <div key={l.key} className="web-q" role="alert">
-      <span>{l.is === 'leaves' ? <>This page wants to open <b>{shownText(l.url!)}</b></> : l.is === 'saved' ? (l.ok ? <>Saved <b>{shownText(l.name!)}</b></> : <><b>{shownText(l.name!)}</b> wasn’t saved</>) : l.is === 'stuck' ? 'The page doesn’t react.' : l.what === 'save' ? <>This page wants to save <b>{shownText(l.name!)}</b>{l.size ? `, ${size(l.size)}` : ''}, from {hostOf(l.from!)}</> : <>{hostOf(l.from!)} wants to {WISH[l.what!] ?? 'use something of this computer'}</>}</span>
+      <span>{l.is === 'leaves' ? <>This page wants to open <b>{shownText(l.url!)}</b></> : l.is === 'saved' ? (l.ok ? <>Saved <b>{shownText(l.name!)}</b></> : <><b>{shownText(l.name!)}</b> wasn’t saved</>) : l.is === 'stuck' ? 'The page doesn’t react.' : l.what === 'save' ? <>This page wants to save <b>{shownText(l.name!)}</b>{l.size ? `, ${size(l.size)}` : ''}, from {hostOf(l.from!)}</> : l.name ? <>{hostOf(l.from!)} wants to {FILES[l.what!]} <b>{shownText(l.name)}</b>{l.what === 'file' && '. Allow it, then save there again.'}</> : <>{hostOf(l.from!)} wants to {WISH[l.what!] ?? 'use something of this computer'}</>}</span>
       {l.is === 'leaves' && <B h={26} icon="external-link" onClick={() => { p.drop(l); shell()?.openUrl(l.url!) }}>Open in your browser</B>}
       {l.is === 'asks' && l.what === 'save' && <B h={26} onClick={() => {
         if (window.jetto) p.answer(l, true)
