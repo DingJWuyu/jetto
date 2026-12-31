@@ -98,6 +98,30 @@ test('a refused notification leaves the others available for withdrawal', linux,
   assert.deepEqual(await service.next(), [7])
 })
 
+test('a slow second question leaves the first one clickable and both can be withdrawn', linux, async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const serve = await privateBus(t), service = await serve('actions')
+  const clicked = Promise.withResolvers<string>(), fallback = Promise.withResolvers<string>()
+  const desktop = linuxNotifications(clicked.resolve, c => fallback.resolve(c.tag), () => assert.fail())
+  function ask(task: string, title: string) {
+    const { question } = asking(task, 'echo ' + task)
+    desktop.show(card(words({ kind: 'asked', task, title, question, answers: true, first: true })!), false)
+  }
+  ask('one', 'First')
+  const first = await service.next()
+  ask('two', 'Slow')
+  assert.equal((await service.next())[3], 'Slow')
+  t.mock.timers.tick(5200)
+  assert.equal(await fallback.promise, 'two')
+  const decline = first[5][4]
+  service.press(decline)
+  assert.equal(await service.next(), true, 'the sender of the first question should still be connected')
+  assert.equal(await clicked.promise, 'deny|one|qecho one')
+  await desktop.clear()
+  assert.deepEqual(await service.next(), [8])
+  assert.deepEqual(await service.next(), [7])
+})
+
 test('only the current service can answer its question, and a new one can reuse the number', linux, async t => {
   const serve = await privateBus(t), first = await serve('actions', 'body-markup', 'sound')
   const { question } = asking('a', 'echo <b>&')
