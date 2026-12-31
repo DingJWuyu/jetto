@@ -133,6 +133,34 @@ export function store(url, req, res, body) {
   return web(url, req, res, body) + '<a id="bill" href="/bill">Bill</a><a id="slow" href="/slow">Slow</a><a id="broken" href="/broken">Broken</a>'
 }
 
+async function filePickers(t) {
+  await tab(t)
+  const page = await visit(t)
+  const name = join(t.top, 'bill.txt')
+  writeFileSync(name, 'the old bill')
+  assert.deepEqual(await page.run(() =>
+    ['showOpenFilePicker', 'showSaveFilePicker', 'showDirectoryPicker'].filter(key => key in window)), [])
+
+  // DevTools supplies the selection. The site reads the real file through its ordinary input.
+  const { root } = (await page.send('DOM.getDocument')).result
+  const { nodeId } = (await page.send('DOM.querySelector', { nodeId: root.nodeId, selector: 'input[type=file]' })).result
+  await page.send('DOM.setFileInputFiles', { nodeId, files: [name] })
+  assert.equal(await page.run('document.querySelector("input[type=file]").files[0].text()'), 'the old bill')
+
+  const save = async () => {
+    await press(page, '#bill')
+    await question(t, 'wants to save bill.txt')
+  }
+  await save()
+  await answer(t, 'No')
+  assert.equal(readFileSync(name, 'utf8'), 'the old bill')
+  await save()
+  await t.click('.web-q .b', 'Save as')
+  await question(t, 'Saved bill.txt')
+  assert.equal(readFileSync(name, 'utf8'), bill)
+  page.close()
+}
+
 async function downloads(t) {
   broken = false
   const { task, project } = await tab(t), page = await visit(t)
@@ -352,6 +380,13 @@ async function together(t) {
 
 export default [
   ['Camera, location and clipboard access last for one document', permissions, { web, env: { JETTO_TEST_MEDIA: '1' } }],
+  ['A website uses a file input and a download to replace a file only on Yes', filePickers, {
+    web(url, req, res, body) {
+      const html = store(url, req, res, body)
+      if (html) return html + '<input type="file">'
+    },
+    seed: ({ top }) => ({ JETTO_TEST_DIALOGS: str({ save: [join(top, 'bill.txt')] }) }),
+  }],
   ['A download waits for Save as and leaves no partial file', downloads, { web: store, seed({ data, top }) {
     mkdirSync(join(data, 'browser', 'part'), { recursive: true })
     writeFileSync(join(data, 'browser', 'part', 'old'), 'left by a crash')
