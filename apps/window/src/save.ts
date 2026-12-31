@@ -49,7 +49,6 @@ export function replaceOrThrow(file: string, content: string | Uint8Array, flush
   try {
     writeFileSync(next, content, { mode: 0o600, flag: 'wx', flush })
     patient(() => renameSync(next, file))
-    return true
   } catch (error) {
     try { rmSync(next, { force: true }) } catch { /* The folder is not writable. */ }
     throw error
