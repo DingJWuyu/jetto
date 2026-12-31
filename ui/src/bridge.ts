@@ -15,6 +15,7 @@ import type { Do as PageDo, Heard } from './webpage'
 /// Refusals. A call that can fail rejects with the same value as before: a Problem of protocol.ts, a word or a sentence. Electron turns what
 /// is thrown across processes into a plain Error, so the main process answers with `Answer` and the preload script rejects with `no`.
 export type Answer<T> = { yes: T } | { no: unknown }
+export const maxDraftName = 255
 type Call<Args, Gives = void> = { args: Args; gives: Gives }
 
 /// Asked by the page, answered once.

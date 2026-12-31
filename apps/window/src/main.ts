@@ -129,6 +129,7 @@ function show(data: string, link: Link, theme: ReturnType<typeof appearance>, lo
     ending = true
     speaking.quit()
     if (drive && process.env.JETTO_TEST_ERROR === 'end') process.nextTick(() => { throw new Error('Test while ending') })
+    return tabs?.quitDownloads()
   })
   const icon = icons(win, data, pale, () => [...chats.all.values()].map(w => w.win), life.colour)
 

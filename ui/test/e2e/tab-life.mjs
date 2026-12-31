@@ -133,11 +133,68 @@ async function firstVisit(t, login) {
 }
 
 function site(url, req, res, body) {
-  if (url.pathname === '/began') { res.writeHead(204).end(); return }
-  return web(url, req, res, body) + '<button id="loop" onclick="navigator.sendBeacon(\'/began\'); for (;;) {}">Keep going</button>'
+  if (url.pathname === '/compile') return
+  if (url.pathname === '/members') return store(url, req, res, body)
+  if (url.pathname === '/began' || url.pathname === '/tick') { res.writeHead(204).end(); return }
+  return web(url, req, res, body) + '<a id="compile" href="/compile">Build</a><button id="loop" onclick="navigator.sendBeacon(\'/began\'); for (;;) {}">Keep going</button>'
+}
+
+async function slowVisit(t, login) {
+  await tab(t)
+  const page = await visit(t)
+  await press(page, '#box')
+  await page.type('Four pears')
+  await page.run(() => {
+    window.ticks = 0
+    setInterval(() => { window.ticks++; navigator.sendBeacon('/tick') }, 1000)
+  })
+  if (login) {
+    await go(t, t.w.at + '/members')
+    await sees(t, 'Sign in to', '.web-q')
+    await t.click('.web-login input[aria-label="Name"]')
+    await t.main.type('buyer')
+  } else {
+    await press(page, '#compile')
+    await t.wait(() => t.w.heard.includes('GET /compile'), 'the server received the click')
+  }
+  await t.until('document.querySelector(".web-a[aria-busy=true]")', 'the next document is pending')
+  // Count in the old document, past the five seconds allowed for an answer from the renderer.
+  const ticks = () => t.w.heard.filter(s => s === 'POST /tick').length
+  const before = ticks()
+  await t.wait(() => ticks() >= before + 7, 'the old document kept running during the visit')
+  assert.ok(await t.run('!!document.querySelector(".web-a[aria-busy=true]")'))
+  assert.doesNotMatch(await t.run('document.querySelector(".web-qs").innerText'), /doesn’t react/)
+  if (login) assert.equal(await t.run('document.querySelector(".web-login input").value'), 'buyer')
+  await t.click('.web-h .b', 'Stop loading')
+  await loaded(t, page, '/cart')
+  assert.ok(await page.run('window.ticks') >= before + 7)
+  assert.equal(await page.run('document.querySelector("#box").value'), 'Four pears')
+  page.close()
+}
+
+async function loopDuringVisit(t) {
+  await tab(t)
+  const page = await visit(t)
+  // DevTools can hold back the script that finds the button while navigation is pending.
+  const at = await page.run(() => {
+    const r = document.querySelector('#loop').getBoundingClientRect()
+    return [r.x + r.width / 2, r.y + r.height / 2]
+  })
+  await press(page, '#compile')
+  await t.wait(() => t.w.heard.includes('GET /compile'), 'the next visit began')
+  void page.mouse(...at).catch(() => {})
+  await t.wait(() => t.w.heard.includes('POST /began'), 'the old document began to loop')
+  await sees(t, 'The page doesn’t react.', '.web-q')
+  assert.ok(await t.run('!!document.querySelector(".web-a[aria-busy=true]")'))
+  await t.click('.web-q .b', 'Start it again')
+  await t.wait(() => ids(t).length === 2, 'the old address opened again')
+  page.close()
 }
 
 export default [
+  ['The old page keeps working while a clicked link waits for the server', t => slowVisit(t, false), { web: site }],
+  ['The old page keeps working while the user signs in', t => slowVisit(t, true), { web: site }],
+  ['The old page can still get stuck while the next visit waits', loopDuringVisit, { web: site }],
   ['A crashed tab leaves the interface and the draft alone', t => trouble(t, false), { web: site }],
   ['A looping tab can be started again from the working interface', t => trouble(t, true), { web: site }],
   ['A first visit goes to another window while the server waits', t => firstVisit(t, false), { web(url, req, res, body) {

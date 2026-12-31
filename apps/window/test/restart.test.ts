@@ -17,7 +17,7 @@ const install = { doing: 'installing', kind: null, problem: null, calm: null }
 
 test('a missing reply or an unfinished save stops even a click, before and after stopping the engine', () => {
   for (const request of all) {
-    for (const drafts of [undefined, { ...saved, saving: true }]) {
+    for (const drafts of [undefined, { ...saved, saving: true }, { ...saved, file: 'notes.txt' }]) {
       const change = prepare(request, before(request), 0, calm, drafts)
       if (request.how === 'click') {
         assert.equal(change?.kind, 'drafts')

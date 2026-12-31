@@ -83,6 +83,21 @@ test('a missing saving flag means false, and only booleans can confirm a save', 
   assert.equal(await result, 'saved')
 })
 
+test('Quit hears one file name, while a message still being saved in any window takes precedence', async () => {
+  const main = page(), chat = page(), drafts = new Drafts(() => [main.web, chat.web])
+  const first = drafts.check()
+  for (const file of [null, true, '', 'x'.repeat(256), 'two\nlines']) {
+    assert.throws(() => drafts.reply(main.web, { ...typed(1), file }))
+  }
+  drafts.reply(main.web, { ...typed(1), file: 'notes.txt' })
+  drafts.reply(chat.web, { ...typed(1), file: 'plan.txt' })
+  assert.deepEqual(await first, { file: 'notes.txt' })
+  const second = drafts.check()
+  drafts.reply(chat.web, typed(2, true))
+  drafts.reply(main.web, { ...typed(2), file: 'notes.txt' })
+  assert.equal(await second, 'saving')
+})
+
 test('a page that has just crashed leaves the question to the others', async () => {
   const { web, names } = page()
   const crashed = { isDestroyed: () => false, isCrashed: () => false, get mainFrame() { throw new Error('No frame') } } as unknown as WebContents

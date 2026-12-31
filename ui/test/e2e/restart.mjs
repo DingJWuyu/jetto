@@ -5,8 +5,10 @@ import { delimiter, dirname, join } from 'node:path'
 import { unavailable } from '../../../apps/window/src/contract.ts'
 import { engineLives } from '../../../apps/window/src/locks.ts'
 import { win32 } from '../window/desktop.mjs'
+import { drop } from './attachments.mjs'
 import { assert, shop, str, windows } from './lib.mjs'
 import { current, next, releases } from './test-release.mjs'
+import { openTab, press, shop as cart, visit } from './tab.mjs'
 import { busy, kept, rename, write } from './texts.mjs'
 import { chat, sees } from './things.mjs'
 import { box, close, closed, detach, own, row, start } from './windows.mjs'
@@ -41,7 +43,8 @@ function offer(name, body, { site = false, helper = true } = {}) {
     assert.equal((await call(t)).ready.version, next)
     await body(t, release)
   }, { busy: true, every: 200, recent: true })
-  const options = flow[2], seed = options.seed
+  const options = flow[2], seed = options.seed, web = options.web
+  options.web = (url, ...rest) => url.pathname === '/cart' ? cart : web(url, ...rest)
   options.seed = args => {
     const env = seed(args)
     env.JETTO_TEST_ASK = '1'
@@ -181,6 +184,14 @@ async function slowFile(t, release, quit) {
     await sees(other, 'Plums.', '.ed .cm-line')
   } finally { resume() }
   await t.until('checks.length === 2', 'the check while the chat is still saving')
+  if (!quit) {
+    const file = join(t.top, 'late.txt')
+    writeFileSync(file, 'Too late.')
+    await t.run(() => { window.jetto.on('dropped', () => { window.droppedWhileFrozen = document.documentElement.inert }) })
+    await drop(t, [file])
+    await t.until('window.droppedWhileFrozen', 'the drop reached the frozen page')
+    assert.equal(await t.run('!!document.querySelector(".start .chip")'), false, 'no attachment appeared')
+  }
   await blockSave(t)
   await t.main.type(' Lost.')
   const text = await t.run('document.querySelector(".start textarea").value')
@@ -253,17 +264,25 @@ async function website(t) {
 export default [
   ...['Restart', 'Quit'].map(way => offer(way + ' keeps the first window safe during the last check of a slow file', (t, release) => slowFile(t, release, way === 'Quit'))),
 
-  offer('A failed last check gives back the cursor in a half typed file name', async t => {
+  offer('A failed last check gives back the cursor in a half typed file name and address', async t => {
     const dir = await chat(t, { 'notes.txt': 'First line\n' })
     const other = await detach(t, await t.task())
+    await start(t, 'Another apple.')
+    await openTab(t)
     await rename(other)
     await other.run('document.activeElement.setSelectionRange(4, 4)')
     await watchChecks(other)
     const resume = await holdHelper(t)
     await blockSave(t)
     await t.say(draft, { send: false })
+    await t.click('.web-a input')
+    await t.main.type('localhost:3456/page')
+    await t.run('document.activeElement.setSelectionRange(9, 9)')
     resume()
     await waitFor(t, s => s.kind === 'drafts', 'the late failure')
+    await t.until('!document.documentElement.inert && document.activeElement.matches(".web-a input")', 'the address has focus again')
+    await t.main.type('x')
+    assert.equal(await t.run('document.activeElement.value'), 'localhostx:3456/page')
     await other.until('!document.documentElement.inert && document.activeElement.matches(".tr.naming input")', 'the name box has focus again')
     assert.deepEqual(await other.run('checks'), [false, true])
     assert.equal(await other.run('document.activeElement.selectionStart'), 4)
@@ -324,6 +343,30 @@ export default [
     assert.deepEqual(await kept(t), ['notes.txt: Pears. First line\n'])
   }),
 
+  offer('Quit can leave a file draft in a deleted chat unsaved without installing an update', async t => {
+    const file = await failedWrite(t), task = await t.task()
+    await t.engine('task.delete', { task })
+    await t.until(`!document.querySelector('${row(task)}')`, 'the chat left the list')
+    assert.equal((await click(t)).kind, 'drafts')
+    const ask = async n => {
+      t.w.control('quit')
+      await t.wait(() => t.w.outside().split('quit blocked by draft').length === n + 1, 'the unsaved file')
+      assert.ok(t.w.outside().includes('Question ["Unsaved changes","Quit anyway","Keep open"]'))
+    }
+    await ask(1)
+    t.w.control('no')
+    await t.wait(() => t.w.outside().includes('Quit cancelled.'), 'the choice to stay')
+    await running(t)
+    await ask(2)
+    t.w.control('yes')
+    await t.wait(() => t.w.exitCode === 0, 'the choice to quit without saving')
+    assert.deepEqual(asked(t), [])
+    assert.equal(state(t).tried, null)
+    assert.equal(readFileSync(file, 'utf8'), 'First line\n')
+    await t.w.again()
+    await atRest(t)
+  }),
+
   offer('A draft write that fails after Save leaves the saved file alone', async (t, release) => {
     await chat(t, { 'notes.txt': 'First line\n' })
     await t.run(() => {
@@ -362,6 +405,31 @@ export default [
     await sees(t, answer, '[data-chat] .md p')
     await t.until(`${box} === ${str(draft)}`, 'the complete unsent draft')
     assert.equal(t.events().filter(e => e.type === 'message.user').length, 1)
+  }),
+
+  offer('Typing into the browser tab gives a postponed restart another minute', async (t, release) => {
+    await t.folder(shop(join(t.top, 'shop')), 'shop')
+    await work(t)
+    await openTab(t)
+    const page = await visit(t)
+    await click(t)
+    await waiting(t)
+    await press(page, '#box')
+    await page.until('document.activeElement.id === "box"', 'the form in the tab')
+    await page.type('Pear')
+    await page.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 's', code: 'KeyS', text: 's' })
+    await page.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 's', code: 'KeyS' })
+    await page.until('document.querySelector("#box").value === "Pears"', 'the last letter')
+    // The minute after typing the address is over. The minute after typing into the page has just begun.
+    await minuteLater(t)
+    await watchChecks(t)
+    rmSync(gate(t))
+    await t.wait(async () => asked(t).length || await t.run('checks.length >= 2'), 'the next check after the agent finished')
+    assert.deepEqual(asked(t), [])
+    assert.equal(await page.run('document.querySelector("#box").value'), 'Pears')
+    await t.wait(() => asked(t).length, 'the minute after the last key in the tab', 80_000)
+    await ended(t, release)
+    page.close()
   }),
 
   offer('Cancelling a waiting restart leaves the chat working and a new click works', async (t, release) => {

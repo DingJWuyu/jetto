@@ -6,6 +6,7 @@ import type { Drafts } from './drafts.ts'
 import { requests } from './fetch.ts'
 import type { Link } from './link.ts'
 import { source } from './source.ts'
+import { recentTabInput } from './tab/rules.ts'
 import { downloading } from './tab/tab.ts'
 import { drive, trace } from './test.ts'
 import { Updater } from './updates.ts'
@@ -34,7 +35,13 @@ export function updatesFor(page: WebContents, data: string, link: Link, drafts: 
   }
   return new Updater(data, app.getVersion(), copy, source(copy.kind), {
     power: powerMonitor,
-    quitting: link.quitting, drafts: async last => page.isDestroyed() ? undefined : drafts.ask(undefined, last),
+    quitting: link.quitting,
+    async drafts(last) {
+      if (page.isDestroyed()) return
+      const saved = await drafts.ask(undefined, last)
+      if (saved) saved.now ||= recentTabInput()
+      return saved
+    },
     thaw: () => drafts.thaw(), end,
     stop: cmd => link.stopEngine(cmd),
     downloading,
