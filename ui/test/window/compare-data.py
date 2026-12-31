@@ -1,0 +1,119 @@
+"""Build the two histories and read operating system counters for compare.mjs."""
+import ctypes
+from datetime import datetime, timedelta, timezone
+import json
+from pathlib import Path
+import sqlite3
+import sys
+import time
+
+import psutil
+
+
+def history(folder, count):
+    # Start with a turn saved by the Tauri window. Only the fields of a finished chat are needed.
+    fixture = Path(__file__).resolve().parents[3] / 'fixtures' / 'tauri'
+    sample = next(row['task'] for row in map(json.loads, (fixture / 'list.jsonl').read_text(encoding='utf8').splitlines())
+                  if row.get('task', {}).get('task', {}).get('state') == 'answered')
+    folder.mkdir(mode=0o700)
+    (folder / 'format.json').write_bytes((fixture / 'format.json').read_bytes())
+    now = datetime.now(timezone.utc) - timedelta(minutes=1)
+
+    def stamp(value):
+        return value.isoformat(timespec='milliseconds').replace('+00:00', 'Z')
+
+    def line(**fields):
+        return json.dumps(dict(v=1, **fields), separators=(',', ':')) + '\n'
+
+    projects = []
+    for i in range(1 if count == 5 else 20):
+        place = folder.parent / f'Project {i+1}'
+        place.mkdir(exist_ok=True)
+        projects.append(dict(id=f'P{i}', name=place.name, folder=str(place), base=None, works='folder',
+                             tasks=0, used=stamp(now - timedelta(minutes=i))))
+
+    rows = []
+    for i in range(count):
+        project = projects[i * len(projects) // count]
+        project['tasks'] += 1
+        # The same five recent chats head both lists. One old chat is long.
+        start = now - (timedelta(minutes=i) if i < 5 else timedelta(hours=i))
+        turns = 500 if i == 5 else 3 + i * 11 % 13
+        task = dict(sample['task'], id=f'T{i}', title=f'Check order {i}', project=project['id'],
+                    folder=project['folder'], chat=f'C{i}', seq=4 * turns, created=stamp(start),
+                    since=stamp(start + timedelta(seconds=turns)), put=dict(sample['task']['put'], pinned=i < 5))
+        rows.append(line(task=dict(task=task, extra=dict(copy=task['folder'], start='folder', turn=turns))))
+        chat = folder / 'chats' / task['chat']
+        chat.mkdir(parents=True)
+        with (chat / 'events.jsonl').open('w', encoding='utf8', newline='\n') as out:
+            seq = 0
+            for turn in range(1, turns + 1):
+                for kind, data in [
+                    ('message.user', dict(id=f'U{i}x{turn}', text=f'Check order {i}, part {turn}.', files=[])),
+                    ('turn.started', {}),
+                    ('message.agent', dict(id=f'A{i}x{turn}', text=f'Order {i} is complete.' if turn == turns
+                                           else f'I checked part {turn} of order {i}.')),
+                    ('turn.done', dict(ms=100, lines=task['lines'])),
+                ]:
+                    seq += 1
+                    out.write(line(seq=seq, at=stamp(start + timedelta(milliseconds=250 * seq)),
+                                   task=task['id'], chat=task['chat'], turn=turn, helper=None, type=kind, data=data))
+    (folder / 'list.jsonl').write_text(''.join(line(project=p) for p in projects) + ''.join(rows), encoding='utf8')
+
+
+def indexed(folder, count):
+    # The engine checks old chats in the background, even after the first screen is ready.
+    with sqlite3.connect((folder / 'index.db').as_uri() + '?mode=ro', uri=True) as db:
+        return db.execute('SELECT count(*) FROM chats WHERE seq > 0').fetchone()[0] == count
+
+
+def programs(pid):
+    root = psutil.Process(pid)
+    found = [root, *root.children(recursive=True)]
+    if sys.platform == 'darwin':
+        # WebKit helpers are launched by the system. Use the same ownership test as engine/src/load.rs.
+        owner = getattr(ctypes.CDLL(None), 'responsibility_get_pid_responsible_for_pid', None)
+        for p in psutil.process_iter(['ppid', 'name']):
+            if p.info['ppid'] == 1 and 'WebKit' in (p.info['name'] or '') and owner and owner(p.pid) == pid:
+                found.append(p)
+        if not root.exe().endswith('.app/Contents/MacOS/jetto') and not any('WebKit' in p.name() for p in found):
+            raise RuntimeError('Missing WebKit processes for the Tauri window')
+    return found
+
+
+def memory(p):
+    if sys.platform == 'darwin':
+        # rusage_info_v2 starts with a UUID and eight counters ending in ri_phys_footprint.
+        info = (ctypes.c_uint64 * 32)()
+        if ctypes.CDLL(None).proc_pid_rusage(p.pid, 2, ctypes.byref(info)):
+            raise RuntimeError('proc_pid_rusage failed')
+        return info[9]
+    if sys.platform == 'linux':
+        return p.memory_full_info().pss
+    # Windows counts the resident pages that aren't shared with another process.
+    return p.memory_full_info().uss
+
+
+def sample(pid, ram):
+    values = {}
+    for p in programs(pid):
+        try:
+            t = p.cpu_times()
+            values[p.pid] = dict(name=p.name(), cpu=t.user + t.system, bytes=memory(p) if ram else 0)
+        except psutil.NoSuchProcess:
+            pass
+    if not any(p['name'].lower().startswith('jetto-engine') for p in values.values()):
+        raise RuntimeError('The engine is missing from the process tree')
+    if len(values) < 3:
+        raise RuntimeError('The process tree has no renderer')
+    return dict(at=time.monotonic(), processes=values)
+
+
+if __name__ == '__main__':
+    action, arg, n = sys.argv[1:]
+    if action == 'make':
+        history(Path(arg), int(n))
+    elif action == 'indexed':
+        print(json.dumps(indexed(Path(arg), int(n))))
+    else:
+        print(json.dumps(sample(int(arg), n == 'memory')))
