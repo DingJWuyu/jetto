@@ -65,6 +65,7 @@ const EARLY: Duration = Duration::from_secs(if cfg!(windows) { 2 } else { 0 });
 /// The words of packaging/setup.nsi (`Tell` and `$Refused`), for behind "because".
 fn because(word: &str) -> Option<&'static str> {
     Some(match word {
+        "starts" => "it doesn't start on this computer",
         "older" => "this computer has a newer version already",
         "windows" => "it needs Windows 10 version 1809 or newer",
         "busy" => "Jetto was still working",
@@ -2046,7 +2047,7 @@ mod tests {
                 .iter()
                 .filter(|w| !w.contains('$')),
         );
-        assert_eq!(all.len(), 6, "{all:?}");
+        assert_eq!(all.len(), 7, "{all:?}");
         for word in all {
             let why = told(word).unwrap_or_else(|| panic!("setup says {word}"));
             let mut i = Inner::default();

@@ -13,9 +13,14 @@
 ; update\refused.txt when it changed nothing, and Jetto says it (REFUSED in apps/desktop/src/update.rs).
 ; Exit code 2: Windows is too old. 3: Jetto was still working, or its files were in use. 4: this version is older. 5: files couldn't be written. 6: folder conflict.
 Unicode true
-SetCompressor /SOLID lzma
-!ifdef ELECTRON
-  SetCompressorDictSize 64
+!ifdef TESTUPDATE
+  ; These two disposable installers are unpacked many times in a single job.
+  SetCompressor zlib
+!else
+  SetCompressor /SOLID lzma
+  !ifdef ELECTRON
+    SetCompressorDictSize 64
+  !endif
 !endif
 ManifestDPIAware true
 RequestExecutionLevel user
@@ -362,9 +367,35 @@ UninstPage custom un.WaitPage
 
 !ifdef TRY
   Var Cut
+  !ifdef TESTUPDATE
+    Var PauseAt
+    Function PauseHere
+      Push $0
+      Push $1
+      FileOpen $0 "${DATA}\update\paused" w
+      FileClose $0
+      StrCpy $1 0
+      ${DoWhile} ${FileExists} "${DATA}\update\paused"
+        Sleep 50
+        IntOp $1 $1 + 1
+        ${If} $1 > 1200
+          SetErrorLevel 89
+          Quit
+        ${EndIf}
+      ${Loop}
+      Pop $1
+      Pop $0
+    FunctionEnd
+  !endif
 !endif
 !macro Cut point
   !ifdef TRY
+    !ifdef TESTUPDATE
+      ${If} $Failed = 0
+      ${AndIf} $PauseAt == "${point}"
+        Call PauseHere
+      ${EndIf}
+    !endif
     ${If} $Failed = 0
     ${AndIf} $Cut == "${point}"
       SetErrorLevel 88
@@ -376,6 +407,9 @@ UninstPage custom un.WaitPage
 Function .onInit
   !ifdef TRY
     ReadEnvStr $Cut "JETTO_TEST_CUT_AFTER"
+    !ifdef TESTUPDATE
+      ReadEnvStr $PauseAt "JETTO_TEST_PAUSE_AFTER"
+    !endif
   !endif
   SetRegView 64
   ${GetParameters} $0
@@ -895,15 +929,7 @@ FunctionEnd
 
 Function Unpack
   StrCpy $Base "$OUTDIR"
-  !ifdef ELECTRON
-    ; Tauri looks for jetto.exe and may delete it. Only our last move consumes .window.
-    File "/oname=.window" "${FILES}\jetto.exe"
-    FileOpen $0 "$OUTDIR\jetto.exe" w
-    FileClose $0
-    !insertmacro RemoveWindowAt unpack
-  !else
-    File "${FILES}\jetto.exe"
-  !endif
+  File "${FILES}\jetto.exe"
   !insertmacro UnpackFiles
   !ifdef TRY
     ReadEnvStr $0 "JETTO_TEST_ABORT_UNPACK"
@@ -1279,7 +1305,11 @@ Function StagingFailed
     StrCpy $Unpacking ""
   ${EndIf}
   Call Release
-  !insertmacro Tell "files"
+  ${If} $Refused == "starts"
+    Call TellWhy
+  ${Else}
+    !insertmacro Tell "files"
+  ${EndIf}
   ${If} $Staging = 1
     StrCpy $Staging 0
     Call Again
@@ -1397,8 +1427,25 @@ Section
   !endif
   Call Unpack
   !insertmacro Failure
+  Call CheckStaging
   !ifdef ELECTRON
-    ; Don't begin a swap without its last file.
+    !insertmacro Cut "unpacked"
+    ; Ask the staged copy under its real name, with all its own libraries beside it.
+    nsExec::ExecToStack /TIMEOUT=60000 '"${NEW}\jetto.exe" --version'
+    Pop $0
+    Pop $1
+    ${TrimNewLines} $1 $1
+    ${If} $0 != "0"
+    ${OrIf} $1 != "${VERSION}"
+      StrCpy $Refused "starts"
+      Call StagingFailed
+      MessageBox MB_ICONSTOP "This version of Jetto doesn't start on this computer." /SD IDOK
+      Quit
+    ${EndIf}
+    ; Tauri's recovery may delete its signal. Only our last move consumes .window.
+    !insertmacro Move "${NEW}\jetto.exe" "${WINDOW}" 8
+    !insertmacro Mark "${NEW}\jetto.exe"
+    !insertmacro RemoveWindowAt unpack
     IfFileExists "${WINDOW}" +2
     StrCpy $Failed 1
   !endif

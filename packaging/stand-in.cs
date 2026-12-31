@@ -3,6 +3,11 @@ using System; using System.IO; using System.Reflection; using System.Threading;
 [assembly: AssemblyFileVersion("0.0.0.0")]
 static class StandIn {
   static int Main(string[] args) {
+    if (args.Length == 1 && args[0] == "--version") {
+      var version = Assembly.GetExecutingAssembly().GetCustomAttribute<AssemblyFileVersionAttribute>().Version;
+      Console.WriteLine(new Version(version).ToString(3));
+      return 0;
+    }
     // Like the engine: it stops when `idle` exists, which stands for "no agent works". Otherwise it says why not.
     if (args.Length == 1 && args[0] == "--stop") {
       string at = Environment.GetEnvironmentVariable("JETTO_DATA");
