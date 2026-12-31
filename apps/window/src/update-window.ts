@@ -6,6 +6,7 @@ import type { Drafts } from './drafts.ts'
 import { requests } from './fetch.ts'
 import type { Link } from './link.ts'
 import { source } from './source.ts'
+import { downloading } from './tab/tab.ts'
 import { drive, trace } from './test.ts'
 import { Updater } from './updates.ts'
 
@@ -36,6 +37,7 @@ export function updatesFor(page: WebContents, data: string, link: Link, drafts: 
     quitting: link.quitting, drafts: async last => page.isDestroyed() ? undefined : drafts.ask(undefined, last),
     thaw: () => drafts.thaw(), end,
     stop: cmd => link.stopEngine(cmd),
+    downloading,
     get: requests(options => net.request({ ...options, session: network() }), drive),
     async calm() {
       const answer = await link.calm()

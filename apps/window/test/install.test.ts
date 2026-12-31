@@ -37,7 +37,7 @@ async function offer(t: TestContext, options: { admin?: boolean; tried?: number 
     calm: async (): Promise<Calm | undefined> => calm,
     drafts: async (): Promise<Saved | undefined> => saved,
     stop: async (): Promise<Outcome | undefined> => ({ ok: { is: 'done' } }),
-    refused: async () => false, starts: true,
+    refused: async () => false, starts: true, downloading: false,
   }
   const copy = options.admin ? { kind: 'deb', target: root, tools: { pkexec: '/bin/pkexec', apt: '/bin/apt-get' } } as const
     : { kind: 'folder', target: root } as const
@@ -46,6 +46,7 @@ async function offer(t: TestContext, options: { admin?: boolean; tried?: number 
     calm() { calls.push('calm'); return answers.calm() },
     drafts(last) { assert.ok(quitting.taken); calls.push(last ? 'last' : 'drafts'); return answers.drafts() },
     thaw() { assert.ok(quitting.taken); calls.push('thaw') },
+    downloading: () => answers.downloading,
     begin(path, how) {
       assert.ok(quitting.taken)
       assert.equal(path, file)
@@ -202,6 +203,10 @@ test('the tray needs ten uninterrupted ticks, no work or reminders, and no saved
     assert.deepEqual(calls.splice(0), ['calm'])
   }
   answers.calm = async () => calm
+  answers.downloading = true
+  await advance(tick)
+  assert.deepEqual(calls.splice(0), ['calm'], 'an accepted download of the browser tab')
+  answers.downloading = false
   answers.drafts = async () => ({ ...saved, any: true })
   await advance(tick)
   assert.deepEqual(calls.splice(0), ['calm', 'drafts'])

@@ -25,6 +25,7 @@ type Window = {
   drafts: (last?: boolean) => Promise<Saved | undefined>
   thaw: () => void
   stop: (cmd: Stop) => Promise<Outcome | undefined>
+  downloading: () => boolean
   end: () => void
   begin?: typeof begin
   space?: typeof free
@@ -240,7 +241,7 @@ export class Updater {
     const cancelled = () => this.ended || this.round !== round || (request.how === 'quiet' && (!this.state.on || this.quietAt !== quietAt))
     const calm = await this.window.calm().catch(() => undefined)
     if (cancelled() || (request.how === 'delayed' && (!calm || calm.works.length))) return
-    if (request.how === 'quiet' && (!calm || !idle(calm))) return
+    if (request.how === 'quiet' && (!calm || !idle(calm) || this.window.downloading())) return
     const release = this.window.quitting.claim()
     if (!release) {
       const why = quitting(request)
