@@ -264,17 +264,25 @@ async function website(t) {
 export default [
   ...['Restart', 'Quit'].map(way => offer(way + ' keeps the first window safe during the last check of a slow file', (t, release) => slowFile(t, release, way === 'Quit'))),
 
-  offer('A failed last check gives back the cursor in a half typed file name', async t => {
+  offer('A failed last check gives back the cursor in a half typed file name and address', async t => {
     const dir = await chat(t, { 'notes.txt': 'First line\n' })
     const other = await detach(t, await t.task())
+    await start(t, 'Another apple.')
+    await openTab(t)
     await rename(other)
     await other.run('document.activeElement.setSelectionRange(4, 4)')
     await watchChecks(other)
     const resume = await holdHelper(t)
     await blockSave(t)
     await t.say(draft, { send: false })
+    await t.click('.web-a input')
+    await t.main.type('localhost:3456/page')
+    await t.run('document.activeElement.setSelectionRange(9, 9)')
     resume()
     await waitFor(t, s => s.kind === 'drafts', 'the late failure')
+    await t.until('!document.documentElement.inert && document.activeElement.matches(".web-a input")', 'the address has focus again')
+    await t.main.type('x')
+    assert.equal(await t.run('document.activeElement.value'), 'localhostx:3456/page')
     await other.until('!document.documentElement.inert && document.activeElement.matches(".tr.naming input")', 'the name box has focus again')
     assert.deepEqual(await other.run('checks'), [false, true])
     assert.equal(await other.run('document.activeElement.selectionStart'), 4)

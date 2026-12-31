@@ -102,16 +102,17 @@ function electron(b: Bridge): Link {
   function freeze() {
     if (thaw) return
     const box = document.activeElement as HTMLElement | null
-    const left = ['blur', 'focusout'], hush = (e: Event) => e.stopImmediatePropagation()
+    const events = ['blur', 'focusout', 'focus', 'focusin'], hush = (e: Event) => e.stopImmediatePropagation()
     // A timeout can send the page back to work even inside a pagehide listener.
     thaw = () => {
       thaw = undefined
-      for (const event of left) removeEventListener(event, hush, true)
       document.documentElement.inert = false
+      // Focusing the address box normally selects all of it. Keep the user's selection instead.
       box?.focus({ preventScroll: true })
+      for (const event of events) removeEventListener(event, hush, true)
     }
     // Leaving the box ends a composition. Nothing else may hear it, or a half typed name would rename a file.
-    for (const event of left) addEventListener(event, hush, true)
+    for (const event of events) addEventListener(event, hush, true)
     document.documentElement.inert = true
     box?.blur()
     // Jetto ends without closing its pages. Write what the interface still holds back.

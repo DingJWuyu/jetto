@@ -182,8 +182,23 @@ test('the same clock checks a wait every three seconds. Cancel invalidates its l
   release()
   t.mock.timers.tick(3000)
   await turn()
-  assert.deepEqual(calls, ['calm', 'drafts', 'open', 'engine.stopForUpdate', 'refused?', 'last', 'end'])
+  assert.deepEqual(calls, ['calm', 'drafts', 'open', 'engine.stopForUpdate', 'refused?', 'drafts', 'last', 'end'])
   assert.ok(quitting.taken)
+})
+
+test('typing during the stop postpones a waiting restart without freezing the page', async t => {
+  const { advance } = clocks(t)
+  const { u, calls, answers, quitting, tried } = await offer(t)
+  answers.calm = async () => work
+  assert.equal((await u.answer(click)).doing, 'waiting')
+  calls.length = 0
+  answers.calm = async () => calm
+  answers.drafts = async () => ({ ...saved, now: calls.includes('engine.stopForUpdate') })
+  await advance(3000)
+  assert.deepEqual(calls, ['calm', 'drafts', 'open', 'engine.stopForUpdate', 'refused?', 'drafts', 'called off'])
+  assert.equal((await u.answer(state)).doing, 'waiting')
+  assert.equal(tried(), null)
+  assert.equal(quitting.taken, false)
 })
 
 test('the tray needs ten uninterrupted ticks, no work or reminders, and no saved draft', async t => {
@@ -213,27 +228,28 @@ test('the tray needs ten uninterrupted ticks, no work or reminders, and no saved
   assert.equal(quitting.taken, false)
   answers.drafts = async () => saved
   await advance(tick)
-  assert.deepEqual(calls, ['calm', 'drafts', 'tray', 'engine.stopForUpdate', 'refused?', 'last', 'end'])
+  assert.deepEqual(calls, ['calm', 'drafts', 'tray', 'engine.stopForUpdate', 'refused?', 'drafts', 'last', 'end'])
   assert.ok(quitting.taken)
 })
 
 test('coming back, switching off or a new draft calls off a quiet restart, even after the stop', async t => {
   const { advance } = clocks(t)
-  for (const when of ['first', 'last', 'off', 'draft', 'busy']) {
+  for (const when of ['first', 'last', 'off', 'draft', 'typing', 'late draft', 'busy']) {
     const { u, calls, answers, quitting, tried } = await offer(t)
     u.away(true)
-    let first = true
+    let check = 0
     answers.drafts = async () => {
-      if (when === (first ? 'first' : 'last')) u.away(false)
-      if (!first && when === 'off') await u.answer({ do: 'on', on: false })
-      const any = !first && when === 'draft'
-      first = false
-      return { ...saved, any }
+      check++
+      if ((check === 1 && when === 'first') || (check === 3 && when === 'last')) u.away(false)
+      if (check === 2 && when === 'off') await u.answer({ do: 'on', on: false })
+      const any = (check === 2 && when === 'draft') || (check === 3 && when === 'late draft')
+      return { ...saved, any, now: check === 2 && when === 'typing' }
     }
     if (when === 'busy') answers.stop = async () => undefined
     await advance(10 * source.every)
     if (when === 'first') assert.deepEqual(calls, ['calm', 'drafts'])
     else if (when === 'busy') assert.equal(calls.at(-1), 'called off')
+    else if (['off', 'draft', 'typing'].includes(when)) assert.deepEqual(calls.slice(-3), ['refused?', 'drafts', 'called off'])
     else assert.deepEqual(calls.slice(-3), ['last', 'thaw', 'called off'])
     assert.equal(tried(), null)
     assert.equal(quitting.taken, false)

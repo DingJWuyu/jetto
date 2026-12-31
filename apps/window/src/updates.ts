@@ -271,8 +271,14 @@ export class Updater {
         this.say({ doing: null, ...refused(this.folder, this.kept.tried!.new.version, this.state.version) })
         return
       }
-      const checking = !blocked && !cancelled()
-      const last = checking ? await this.window.drafts(true).catch(() => undefined) : undefined
+      let freeze = !blocked && !cancelled()
+      if (freeze && request.how !== 'click') {
+        // Freezing ends a composition, even if typing during the stop would postpone the restart.
+        const before = await this.window.drafts().catch(() => undefined)
+        if (this.ended) return
+        freeze = canExit(request, before) && !cancelled()
+      }
+      const last = freeze ? await this.window.drafts(true).catch(() => undefined) : undefined
       if (this.ended) return
       if (canExit(request, last) && !cancelled()) {
         this.helper = undefined
@@ -280,7 +286,7 @@ export class Updater {
         this.window.end()
         return
       }
-      if (checking) this.window.thaw()
+      if (freeze) this.window.thaw()
       await this.callOff()
       this.say(cancelled() ? { doing: null, calm: null } : blocked ?? lastDraft(request))
     } finally {
