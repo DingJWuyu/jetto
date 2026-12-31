@@ -528,6 +528,32 @@ async function stuck(t) {
   page.close()
 }
 
+async function laterKey(t) {
+  const { task } = await tab(t)
+  const page = await visit(t, '/shop')
+  await page.run(() => {
+    let typed = ''
+    addEventListener('keydown', e => {
+      typed += e.key
+      // Let the third key reach the page before the loop holds up the rest of the action.
+      if (typed === 'abc') setTimeout(() => { navigator.sendBeacon('/began'); for (;;) {} })
+    })
+  })
+  await ask(t, 'task.send', { task, text: 'page: ' + str({ do: 'press', text: 'a b c d' }), files: [], when: 'after_step' })
+  await t.wait(() => t.w.heard.includes('POST /began'), 'the third key started the loop')
+  await sees(t, 'Start it again', '.web-q', 6500)
+  assert.equal(steps(t).length, 0, 'the agent is still waiting for the page')
+  await t.click('.web-q .b', 'Start it again')
+  await t.wait(() => t.w.heard.filter(s => s === 'GET /shop').length === 2, 'the page restarted')
+  const next = await t.w.page(x => x.url === t.w.at + '/shop')
+  await loaded(t, next, '/shop')
+  await press(next, '#customer')
+  await next.type('Sam')
+  assert.equal(await next.run('customer.value'), 'Sam')
+  page.close()
+  next.close()
+}
+
 const env = { JETTO_SHELL: windows ? 'cmd' : 'sh' }
 export default [
   programs,
@@ -540,6 +566,7 @@ export default [
   ['The user follows local links while the agent waits for a page', userLinks, { web, env: { JETTO_TEST_TAB_OPEN: '1' } }],
   ['A hidden page rests after the agent finishes reading a long page', rest, { web, env: { JETTO_BROWSER_REST: '2500' } }],
   ['The agent gets an answer even when the renderer stops answering', stuck, { web }],
+  ['The user can restart a page stuck on a later key from the agent', laterKey, { web }],
   ['Only the user can choose files and open outside links after an agent clicks', guard, { web }],
   ['The agent can go on after a failed visit, a question and a page that keeps loading', trouble, { web }],
   ['An agent opens the first file of a detached chat and keeps typing across tabs', own, { web, env: { JETTO_BROWSER_REST: '3000' } }],
