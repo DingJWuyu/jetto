@@ -21,7 +21,7 @@ export async function register(data: string, app: string) {
 type Entry = { card: Card; buttons: string[]; notice?: Electron.Notification; shown?: boolean }
 
 export function windowsNotifications(Notification: Native, act: Act, registered: Promise<void>): Notifications {
-  const cards = new Cards<Entry>(), pending = new Set<Promise<void>>()
+  const cards = new Cards<Entry>(), pending = new Map<Entry, Promise<void>>()
 
   // Electron routes an action by tag alone, even after that tag was reused for the next question.
   // Its activation callback also gives the original arguments. Match the particular toast before looking up the answer.
@@ -71,12 +71,13 @@ export function windowsNotifications(Notification: Native, act: Act, registered:
       })
       n.show()
     })).catch(() => cards.gone(entry))
-    pending.add(ready)
-    void ready.then(() => pending.delete(ready))
+    // Keep the native object alive even if a withdrawal arrived while Windows was making the toast.
+    pending.set(entry, ready)
+    void ready.then(() => pending.delete(entry))
   }
   async function clear() {
     for (const tag of cards.tags()) take(tag)
-    await Promise.all(pending)
+    await Promise.all(pending.values())
   }
   return { show, take, clear }
 }

@@ -6,7 +6,7 @@ import { Drafts } from './drafts.ts'
 import type { Link } from './link.ts'
 import { macMenu } from './menus.ts'
 import { inside, News } from './news.ts'
-import { type Act, type Notifications, plainly } from './notify.ts'
+import { type Act, type Notifications, plainly, withdraw } from './notify.ts'
 import { macNotifications } from './notify-mac.ts'
 import { register, windowsNotifications } from './notify-win.ts'
 import { outside } from './outside.ts'
@@ -119,14 +119,14 @@ export function lifetime(win: BrowserWindow, data: string, link: Link, chats: Re
       // A hung page cannot be allowed to stop the choice to discard, or the end of a session.
       app.exit(0)
     }
-    const cleared = desktop?.clear()
+    const cleared = withdraw(desktop)
     if (!painted || now) return leave()
     session.flushStorageData()
     // The last word can still be in the composer's delayed save, also after the checks of Quit.
     // The answer of a page can overtake what it wrote just before: the two go to Chromium's store by different ways.
     const saved = drafts.ask(1000, true).then(() => wait(250))
     // Give the service at most one second, alongside the last save.
-    void Promise.allSettled([saved, cleared && Promise.race([cleared, wait(1000)])]).then(leave)
+    void Promise.allSettled([saved, cleared]).then(leave)
   }
 
   async function ask({ title, message, buttons, line }: Question) {

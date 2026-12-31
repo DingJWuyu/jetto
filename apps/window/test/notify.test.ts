@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
 import { test } from 'node:test'
+import { withdraw } from '../src/notify.ts'
 import { macNotifications } from '../src/notify-mac.ts'
 import { windowsNotifications } from '../src/notify-win.ts'
 import { card, stillHere, words } from '../src/words.ts'
@@ -129,4 +130,38 @@ test('Windows takes a button number and returns the exact toast that supplied it
   last.emit('click')
   assert.deepEqual(s.actions, ['deny|task|two', 'open|task'])
   await desktop.clear()
+})
+
+test('Windows can finish showing a toast after it was answered or Jetto began to quit', async () => {
+  const s = system(), desktop = s.win()
+  desktop.show(question('gone'), false)
+  desktop.take('task')
+  await Promise.resolve()
+  assert.equal(s.shown.length, 0)
+  desktop.show(question('pending'), false)
+  await Promise.resolve()
+  const notice = s.shown[0]
+  let closed = 0
+  notice.once('close', () => { closed++ })
+  const cleared = desktop.clear()
+  assert.equal(closed, 0)
+  notice.emit('show')
+  await cleared
+  assert.equal(closed, 1)
+  notice.emit('click')
+  assert.deepEqual(s.actions, [])
+})
+
+test('Quit gives the service a second, even if the desktop is already gone', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const desktop = system().mac()
+  await withdraw({ ...desktop, clear() { throw new Error('gone') } })
+  let done = false
+  const end = withdraw({ ...desktop, clear: () => new Promise(() => {}) }).then(() => { done = true })
+  t.mock.timers.tick(999)
+  await new Promise(resolve => setImmediate(resolve))
+  assert.equal(done, false)
+  t.mock.timers.tick(1)
+  await end
+  assert.equal(done, true)
 })
