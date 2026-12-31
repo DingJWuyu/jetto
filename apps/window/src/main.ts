@@ -147,6 +147,7 @@ function show(data: string, link: Link, theme: ReturnType<typeof appearance>, lo
     const { win, page, link, start } = one
     const own = 'chat' in one ? one : undefined
     if (own) icon.dress(win)
+    if (permission) win.once('show', () => { void permission.first() })
     life.number(win)
     protect(page)
     const fail = own ? () => chats.failed(own) : failed
@@ -199,7 +200,6 @@ function show(data: string, link: Link, theme: ReturnType<typeof appearance>, lo
     trace('Window shown.')
     if (process.env.JETTO_TEST_ERROR === '1') setImmediate(() => { throw new Error('Test after show') })
   })
-  if (permission) win.once('show', () => { void permission.first() })
   load(main)
   return life.front
 }
