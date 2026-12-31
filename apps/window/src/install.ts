@@ -2,6 +2,7 @@
 import { closeSync, existsSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { type Copy, detect } from './copy.ts'
+import { StartupError } from './data.ts'
 import { WindowInUse, windowLock, working } from './locks.ts'
 import { run, start } from './process.ts'
 import type { Release } from './release.ts'
@@ -43,17 +44,21 @@ export function reopenCommand(copy: Copy, tray: boolean, test?: NodeJS.ProcessEn
   return { file, args: [...pretend(), ...tray ? ['--tray'] : []] }
 }
 
-export function reopen(copy: Copy, tray: boolean) {
+// Electron can't start in a folder that is gone, and an update can remove the one this window was started from.
+function fromRoot() {
   const env = { ...process.env }
   if (env.JETTO_DATA) env.JETTO_DATA = resolve(env.JETTO_DATA)
-  const { file, args } = reopenCommand(copy, tray, drive ? env : undefined)
-  if (copy.kind === 'bundle') {
-    // open reports the result of the request. The new window belongs to the system.
-    if (run(file, args).status !== 0) throw new Error('Could not reopen Jetto')
-    return
-  }
-  const child = start(file, args, { detached: true, stdio: 'ignore', cwd: '/', env })
-  if (!child.pid) throw new Error('Could not reopen Jetto')
+  return { cwd: '/', env }
+}
+
+export function reopen(copy: Copy, tray: boolean) {
+  const place = fromRoot()
+  const { file, args } = reopenCommand(copy, tray, drive ? place.env : undefined)
+  // open reports the result of the request. The new window belongs to the system.
+  if (copy.kind === 'bundle' && run(file, args, place).status === 0) return
+  // When Launch Services refuses the new copy, its program can still open the window.
+  const child = start(launcher(copy)!, [...pretend(), ...tray ? ['--tray'] : []], { detached: true, stdio: 'ignore', ...place })
+  if (!child.pid) throw new StartupError("Jetto couldn't open after its update. Open it again.")
   child.unref()
 }
 
@@ -91,7 +96,7 @@ export function begin(file: string, how: How, release: Release, copy: Copy): Hel
   // A test that names an imaginary installation may only use the stand-in.
   const exe = !standIn && !(drive && process.env.JETTO_TEST_PROGRAM) && launcher(copy)
   const child = standIn || (exe && start(exe, ['--finish-update', release.version, release.sha256, ...flags, ...pretend()], {
-    detached: true, stdio: ['pipe', 'pipe', 'ignore'],
+    detached: true, stdio: ['pipe', 'pipe', 'ignore'], ...process.platform !== 'win32' && fromRoot(),
   }))
   if (!child) return
   const ended = new Promise<void>(done => {

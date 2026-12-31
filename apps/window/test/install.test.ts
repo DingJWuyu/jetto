@@ -3,10 +3,10 @@ import { closeSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, wr
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test, type TestContext } from 'node:test'
-import { setImmediate as turn } from 'node:timers/promises'
+import { setImmediate as turn, setTimeout as sleep } from 'node:timers/promises'
 import type { Calm, Outcome } from '../../../ui/src/protocol.ts'
 import type { Saved } from '../src/drafts.ts'
-import { begin, type How, reopenCommand, waitForUpdate } from '../src/install.ts'
+import { begin, type How, reopen, reopenCommand, waitForUpdate } from '../src/install.ts'
 import { windowLock, working } from '../src/locks.ts'
 import { Pending } from '../src/quitting.ts'
 import { day, load } from '../src/update-state.ts'
@@ -42,6 +42,17 @@ test('macOS opens the bundle through Launch Services, with arguments for a quiet
   assert.deepEqual(reopenCommand(bundle, false, { JETTO_DATA: '/tmp/test' }), {
     file, args: ['-n', '--env', 'JETTO_DATA=/tmp/test', bundle.target, '--args', '--fake'],
   })
+})
+
+test('a bundle that Launch Services refuses still opens, away from a folder that may be gone', unix, async t => {
+  const target = mkdtempSync(join(tmpdir(), 'jetto-refused-')), folder = join(target, 'Contents/MacOS'), out = join(target, 'out')
+  t.after(() => rmSync(target, { recursive: true, force: true }))
+  mkdirSync(folder, { recursive: true })
+  // Without Info.plist this is no app for Launch Services. Linux has no Launch Services at all.
+  writeFileSync(join(folder, 'jetto'), `#!/bin/sh\n{ pwd; echo "$@"; } > '${out}.new'\nmv '${out}.new' '${out}'\n`, { mode: 0o755 })
+  reopen({ kind: 'bundle', target } as const, true)
+  while (!existsSync(out)) await sleep(20, undefined, { signal: t.signal })
+  assert.equal(readFileSync(out, 'utf8'), '/\n--tray\n')
 })
 
 test('a second start waits up to two minutes for the lock even after sleep or without a saved try', unix, t => {
