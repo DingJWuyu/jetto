@@ -82,6 +82,17 @@ async function retry(t) {
   await go(t, t.w.at + '/empty')
   await t.wait(() => empty, 'the server sent no content')
   await again('/empty')
+  // Stop comes while the new page still gets ready to load anything.
+  const asked = () => t.w.heard.filter(line => line === 'GET /next').length
+  const before = asked()
+  await t.run(() => new MutationObserver((_, all) => {
+    const stop = document.querySelector('[aria-label="Stop loading"]')
+    if (stop) { all.disconnect(); stop.click(); window.stopped = true }
+  }).observe(document.body, { childList: true, subtree: true, attributes: true }))
+  await go(t, t.w.at + '/next')
+  await t.until(`window.stopped && !document.querySelector('[aria-label="Stop loading"], .web-a[aria-busy=true]')`, 'the cancelled visit')
+  assert.equal(asked(), before, 'visits to /next before Load again')
+  await again('/next')
 }
 
 async function dialogs(t) {
