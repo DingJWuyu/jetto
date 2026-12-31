@@ -29,7 +29,27 @@ export function make(link: Link, old: Kept | undefined, wayland: boolean, positi
     if (drive) trace('Requested ' + JSON.stringify(wanted) + ', created ' + JSON.stringify(bounds) + '.')
     if (bounds.width !== wanted.width || bounds.height !== wanted.height) win.setBounds(wanted)
   }
+  if (process.platform === 'linux' && !wayland && !chat) finishDrawing(win)
   return { win, page: win.webContents, link: chat ? link.other() : link, start }
+}
+
+// On X11 with software drawing, hiding a busy page can leave it waiting for its last
+// frame. Give the compositor a moment to finish that frame without showing the window.
+function finishDrawing(win: BrowserWindow) {
+  const page = win.webContents
+  let pending: NodeJS.Timeout | undefined
+  win.on('show', () => clearTimeout(pending))
+  win.on('hide', () => {
+    if (page.isDestroyed() || page.isCrashed()) return
+    const check = pending = setTimeout(() => {
+      if (win.isDestroyed() || win.isVisible() || page.isDestroyed() || page.isCrashed() || !page.getBackgroundThrottling()) return
+      if (drive) trace('Drawing the last hidden frame.')
+      page.setBackgroundThrottling(false)
+      setTimeout(() => { if (!page.isDestroyed()) page.setBackgroundThrottling(true) }, 100)
+    }, 500)
+    const answered = () => clearTimeout(check)
+    void page.executeJavaScript('void 0').then(answered, answered)
+  })
 }
 
 export function firstScreen({ win, page, start }: One, wayland: boolean, chat: boolean, ending: () => boolean, ready: () => void) {

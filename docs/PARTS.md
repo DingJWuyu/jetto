@@ -182,6 +182,12 @@ The helper reopens the installed version after success or failure, in the tray f
 
 `packaging/test-self-update.mjs` starts two versions built from the same checkout with a temporary key. It compares the installed files, links and permissions, checks the engine's version in `format.json` and sends a draft from the first version in the second. After killing the helper it opens the installation at the original path. A page that has yet to show can report itself visible. The tray test therefore checks the native window's first show event.
 
+### Light and fast
+
+On X11, hiding the main window during a long script can leave Chromium waiting for a frame that the compositor has stopped drawing. The window asks the page to evaluate `void 0` on Hide. With no answer in half a second, it lets the compositor draw in the background for 100 ms. The window stays hidden. There is no check while the window sits idle.
+
+On 31 December 2026 on Xvfb with software drawing, the test changed the page colour for six frames, then asked Jetto to close during a 300 ms script. It began with a fresh window for each first hide. Before the change, 19 of 20 pages answered only after Show. Taking a picture with `stayHidden`, asking for a repaint and changing the size each left 18 of 20 waiting. With the change, all 30 answered, including 29 that needed the extra frame. All 30 answered again and reported that they were hidden after background throttling came back on.
+
 ## Desktop platform checks
 
 Linux account folders use device and inode identity when both exist. An absolute Linux path keeps its trailing spaces. Migration checks the expected file and folder types for accounts, recovery and automations. **Finding programs there** (`crates/computer/src/login.rs`): from the Dock or a menu PATH is short, so the engine asks the user's shell once for its PATH (`computer::begin`), and again when its settings changed (`computer::refresh` looks at their times). Nobody waits but `computer::settle`, 5 seconds at most, and `agents::ready` before an agent is looked for or started. The PATH of our own process never changes: `computer::folders` gives the merged one, and `computer::equip` gives it to every program we start, so a new place that starts programs has to call that. The order is that of the shell, unless a terminal started Jetto. `keep_out` holds for all that is added. The manual packaging trials live in packaging/mac and packaging/linux.
