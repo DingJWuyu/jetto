@@ -138,7 +138,7 @@ export default [
     }
     let page = await visit(t)
     await page.until('innerWidth > 200 && innerWidth < 1000', 'the narrow cart')
-    const size = await page.run('[innerWidth, innerHeight]')
+    let size = await page.run('[innerWidth, innerHeight]')
     assert.deepEqual(await page.run('firstSize'), size, 'the first layout of the cart')
     const away = async (action, y) => {
       const start = t.w.outside().length
@@ -181,6 +181,8 @@ export default [
     await t.shot('Last picture while loading')
     waiting.writeHead(200, { 'content-type': 'text/html' }).end(cart)
     page = await there(730)
+    // The window of a small screen can come back in another size.
+    size = await page.run('[innerWidth, innerHeight]')
     hold = false
     slow = true
     await away(() => t.click('[data-tab=changes]'), 730)
