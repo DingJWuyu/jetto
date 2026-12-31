@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { execFileSync, spawnSync } from 'node:child_process'
 import { chmodSync, closeSync, copyFileSync, cpSync, existsSync, openSync, readFileSync, readdirSync, rmSync, unlinkSync, writeFileSync } from 'node:fs'
-import { basename, join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 
 export function options(file) {
   return { windowsHide: true, windowsVerbatimArguments: true, argv0: '"' + file + '"', timeout: 120_000 }
@@ -12,7 +12,9 @@ export function windowsCopies({ first, next, expected, target, work, inventory }
   const before = join(work, 'before'), after = join(expected, basename(target))
   for (const [file, into] of [[first, target], [next, after]]) {
     execFileSync(file, ['/S', '/D=' + into], options(file))
-    const reply = execFileSync(join(into, 'jetto.exe'), ['--version'], { windowsHide: true, encoding: 'utf8', timeout: 60_000 })
+    const reply = execFileSync(join(into, 'jetto.exe'), ['--version'], {
+      windowsHide: true, encoding: 'utf8', timeout: 60_000,
+    })
     assert.equal(basename(file), 'Jetto-' + reply.trim() + '-setup.exe')
   }
   cpSync(target, before, { recursive: true })
@@ -39,6 +41,33 @@ export function windowsCopies({ first, next, expected, target, work, inventory }
       assert.deepEqual(inventory(target), current)
     },
   }
+}
+
+// Exercise the real paste handler and the file kept by the engine, without touching the system clipboard.
+export async function attach(t) {
+  const text = 'Résumé for the upgrade check.\n'
+  assert.ok(await t.run(contents => {
+    const clipboardData = new DataTransfer()
+    clipboardData.items.add(new File([contents], 'proof.txt', { type: 'text/plain' }))
+    const event = new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true })
+    document.querySelector('.start textarea').dispatchEvent(event)
+    return event.defaultPrevented
+  }, text))
+  async function saved() {
+    await t.until(`document.querySelector('.start .chip-x[aria-label="Remove proof.txt"]') &&
+      !!localStorage.getItem('draft:new:files') && !!localStorage.getItem('draft:new:destination')`, 'the saved attachment and destination')
+    const [files, destination] = await t.run(() => ['files', 'destination'].map(name => JSON.parse(localStorage.getItem('draft:new:' + name))))
+    assert.equal(files.length, 1)
+    const id = basename(dirname(files[0]))
+    assert.match(id, /^[0-9A-HJKMNP-TV-Z]{26}$/)
+    const file = join(t.data, 'files', id, 'proof.txt')
+    assert.equal(files[0], file)
+    assert.equal(readFileSync(file, 'utf8'), text)
+    assert.equal(destination.agent, 'fake')
+    return { file, destination }
+  }
+  const before = await saved()
+  return async () => assert.deepEqual(await saved(), before)
 }
 
 export async function windowsTests({ test, target, program, want, inventory, live, until, version, out }) {

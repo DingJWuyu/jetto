@@ -1,0 +1,158 @@
+// Run only with the two disposable --runonce installers made in pack-for-test.sh.
+import assert from 'node:assert/strict'
+import { execFileSync, spawn, spawnSync } from 'node:child_process'
+import { once } from 'node:events'
+import { appendFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+import { gone, hosted, sleep } from '../ui/test/window/kit.mjs'
+import { digest } from './release-file.mjs'
+import { options, windowsCopies } from './windows-update.mjs'
+
+assert.ok(hosted && process.platform === 'win32', 'This test changes RunOnce on a disposable Windows runner.')
+const temp = process.env.RUNNER_TEMP
+const work = mkdtempSync(join(temp, 'Jetto repair ')), target = join(work, 'Jetto & test')
+const program = join(target, 'jetto.exe'), stage = join(target, '.jetto-new')
+const top = join(temp, 'jetto-trial'), data = join(top, 'data'), update = join(data, 'update')
+const log = join(top, 'test.log'), mend = join(update, 'mend.exe'), pause = join(update, 'paused')
+const trace = () => existsSync(log) ? readFileSync(log, 'utf8') : ''
+const installer = folder => resolve(folder, readdirSync(folder).find(name => name.endsWith('-setup.exe')))
+const first = installer(process.argv[2]), next = installer(process.argv[3])
+const env = {
+  ...process.env, USERPROFILE: top, HOME: top, APPDATA: top, LOCALAPPDATA: top, GIT_CONFIG_NOSYSTEM: '1',
+  GIT_CONFIG_GLOBAL: join(top, 'none'), JETTO_POS: '20,40', JETTO_DATA: data, JETTO_TEST_LOG: log,
+}
+const registry = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\RunOnce'
+const command = '"' + mend + '" /S /UPDATE /MEND /D=' + target
+function runOnce() {
+  const out = spawnSync('reg.exe', ['query', registry, '/v', '!Jetto', '/reg:64'], { windowsHide: true, encoding: 'utf8' })
+  if (out.status === 1) return
+  assert.equal(out.status, 0)
+  const line = /^\s*!Jetto\s+REG_SZ\s+(.+)$/m.exec(out.stdout)?.[1]
+  assert.equal(line, command)
+  return line
+}
+function inventory(folder) {
+  return readdirSync(folder, { recursive: true }).sort().map(name => {
+    const path = join(folder, name), info = lstatSync(path)
+    return [name, info.mode, info.isDirectory() ? null : digest(path).sha256]
+  })
+}
+
+async function wait(test, what) {
+  for (const end = Date.now() + 120_000; !test(); await sleep(60)) {
+    if (Date.now() > end) throw Error('Waited too long for ' + what + '. ' + trace())
+  }
+}
+function live(id) {
+  try { process.kill(id, 0); return true } catch { return false }
+}
+function report(line) {
+  console.log('ok ' + line)
+  appendFileSync(process.env.GITHUB_STEP_SUMMARY, '- ' + line + '\n')
+}
+
+// Read the real command back. NSIS consumes the rest of the line after /D=, including spaces and ampersands.
+function signIn(line) {
+  const [, file, switches, folder] = /^"([^"]+)" (.+) \/D=(.+)$/.exec(line)
+  execFileSync(file, [...switches.split(' '), '/D=' + folder], { ...options(file), env, stdio: 'ignore' })
+  assert.equal(runOnce(), undefined)
+  assert.equal(trace(), '', 'RunOnce opened no window')
+}
+
+async function checkWindow() {
+  await wait(() => trace().includes('Window shown.') && trace().includes('Started engine '), 'one window')
+  const line = trace(), pid = Number(/^Started window (\d+)\./m.exec(line)?.[1])
+  assert.ok(pid > 1 && live(pid))
+  appendFileSync(log + '.commands', 'quit\n')
+  await wait(() => !live(pid), 'the window to quit')
+  for (const prefix of ['Started window ', 'Started engine ', 'Window shown.']) assert.equal(trace().split(prefix).length, 2, trace())
+}
+
+async function interrupted(point, how, want) {
+  const child = spawn(next, ['/S', '/UPDATE', '/D=' + target], {
+    ...options(next), stdio: 'ignore', env: { ...env, JETTO_TEST_PAUSE_AFTER: point },
+  })
+  const end = once(child, 'exit')
+  try {
+    await wait(() => {
+      assert.equal(child.exitCode, null, 'setup left before ' + point)
+      return existsSync(pause)
+    }, 'pause at ' + point)
+    const line = runOnce()
+    if (how === 'wait') {
+      assert.equal(line, command)
+      const start = spawnSync(program, ['--fake'], { env, windowsHide: true, stdio: 'ignore', timeout: 20_000 })
+      assert.equal(start.status, 0)
+      assert.match(trace(), /Waiting for the update\./)
+      assert.doesNotMatch(trace(), /Started (engine|window)/)
+      unlinkSync(pause)
+      assert.equal((await end)[0], 0)
+      await checkWindow()
+    } else {
+      execFileSync('taskkill.exe', ['/PID', String(child.pid), '/F'], { windowsHide: true, stdio: 'ignore' })
+      await end
+      unlinkSync(pause)
+      assert.equal(runOnce(), line)
+      if (how === 'login' || how === 'missing') {
+        assert.equal(line, command)
+        if (how === 'missing') {
+          // The installed file and its backup can be hard links. Remove only the installed name.
+          unlinkSync(program)
+          assert.equal(spawnSync(program, ['--version'], { windowsHide: true }).error?.code, 'ENOENT')
+        }
+        signIn(line)
+        assert.deepEqual(inventory(target), want)
+        // A repeated command after completion must neither install again nor open the app.
+        signIn(line)
+      } else {
+        assert.equal(line, how === 'marked' ? command : undefined)
+        const child = spawn(program, ['--fake'], { env, stdio: 'ignore', windowsHide: true })
+        assert.equal((await once(child, 'exit'))[0], 0, trace())
+        assert.match(trace(), /Started setup /)
+        await checkWindow()
+      }
+    }
+    assert.deepEqual(inventory(target), want, point)
+    assert.equal(runOnce(), undefined)
+    assert.equal(existsSync(join(update, 'working.lock')), false)
+    assert.equal(readFileSync(join(data, 'keep'), 'utf8'), 'mine')
+    report('At ' + point + ', ' + how + ' left a complete installation.')
+  } finally {
+    if (child.exitCode === null && !child.signalCode) child.kill()
+    for (const [, id] of trace().matchAll(/^Started (?:window|engine|setup) (\d+)\./gm)) {
+      if (live(+id)) process.kill(+id, 'SIGKILL')
+    }
+  }
+}
+
+assert.equal(runOnce(), undefined, 'leave any existing RunOnce entry alone')
+assert.ok(!existsSync(top))
+try {
+  const { old, current, install } = windowsCopies({ first, next, expected: join(work, 'expected'), work, target, inventory })
+  for (const [point, how, want] of [
+    ['writing', 'start', old], ['record', 'start', old], ['unpacked', 'start', old],
+    ['backup:jetto.exe', 'start', old], ['before', 'marked', old], ['jetto-engine.exe', 'missing', old],
+    ['uninstall.exe', 'login', old], ['resources\\app.asar', 'marked', old], ['jetto-files.txt', 'login', old],
+    ['jetto.exe', 'login', current], ['retire:resources\\retired.pak', 'marked', current],
+    ['clean:old', 'start', current], ['clean:record', 'start', current], ['before', 'wait', current],
+  ]) {
+    install()
+    mkdirSync(update, { recursive: true })
+    writeFileSync(join(data, 'keep'), 'mine')
+    writeFileSync(join(update, 'state.json'), JSON.stringify({ off: true }))
+    await interrupted(point, how, want)
+    await gone(top)
+  }
+  mkdirSync(update, { recursive: true })
+  mkdirSync(stage)
+  writeFileSync(join(stage, 'installing'), 'Jetto setup')
+  const result = spawnSync(program, ['--fake'], { env, stdio: 'ignore', windowsHide: true, timeout: 20_000 })
+  assert.equal(result.status, 1)
+  assert.equal(trace().trim(), "Jetto couldn't finish restoring the previous version. Close any programs using its files and open Jetto again.")
+  assert.ok(existsSync(join(stage, 'installing')))
+  report('A missing recovery program stopped the start before the profile or engine opened.')
+} finally {
+  if (runOnce() === command) execFileSync('reg.exe', ['delete', registry, '/v', '!Jetto', '/f', '/reg:64'], { windowsHide: true })
+  await gone(top)
+  await gone(work)
+}

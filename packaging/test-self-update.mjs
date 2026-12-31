@@ -9,7 +9,7 @@ import { appendFileSync, chmodSync, closeSync, copyFileSync, createReadStream, e
   readdirSync, readlinkSync, realpathSync, rmSync, writeFileSync, writeSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { basename, join, resolve } from 'node:path'
-import { windowsTests, windowsCopies } from './windows-update.mjs'
+import { attach, windowsCopies, windowsTests } from './windows-update.mjs'
 import { workspaceVersion } from './mac/manifest.mjs'
 import { digest } from './release-file.mjs'
 import { debIntact, installDeb, permission, rootRefusals, sandbox } from './linux/update-test.mjs'
@@ -281,6 +281,7 @@ async function click({ t, open, check, restart, returned, quit }) {
   await t.key('n', { ctrl: true })
   await t.until(`!!${t.find('.start textarea')}`, 'another new chat')
   await t.say(fresh, { send: false })
+  const attachment = win && await attach(t)
   const events = join(t.data, 'chats'), history = readdirSync(events).map(name => join(events, name, 'events.jsonl')).map(file => [file, read(file)])
   assert.equal(history.length, 2)
   await check(true)
@@ -305,6 +306,7 @@ async function click({ t, open, check, restart, returned, quit }) {
   await t.key('Escape')
   if (!await t.run(`!!${t.find('.start textarea')}`)) await t.key('n', { ctrl: true })
   await t.until(`${t.find('textarea')}?.value === ${str(fresh)}`, 'the draft for the new chat')
+  if (attachment) await attachment()
   await t.click(`.nav.task[data-key=${str(other)}]`)
   await t.until('document.querySelector(".chat")?.innerText.includes("The lessons start on Monday.")', 'the other chat')
   await t.click(`.nav.task[data-key=${str(id)}]`)
