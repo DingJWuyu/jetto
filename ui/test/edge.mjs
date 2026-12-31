@@ -237,7 +237,9 @@ async function drive(use, how) {
       key: async (key, mod = {}) => {
         const modifiers = (mod.alt ? 1 : 0) + (mod.ctrl ? 2 : 0) + (mod.shift ? 8 : 0), text = key === 'Enter' ? '\r' : key.length === 1 && !mod.ctrl && !mod.alt ? key : undefined
         const code = { Enter: 13, Escape: 27, ArrowUp: 38, ArrowDown: 40, Tab: 9, F2: 113, F6: 117, F7: 118, PageUp: 33, PageDown: 34, End: 35, Home: 36, Backspace: 8 }[key] ?? key.toUpperCase().charCodeAt(0)
-        await ask('Input.dispatchKeyEvent', { type: 'keyDown', key, text, modifiers, windowsVirtualKeyCode: code }); await ask('Input.dispatchKeyEvent', { type: 'keyUp', key, modifiers, windowsVirtualKeyCode: code })
+        // Emulating the Windows platform leaves the Mac text editor's Ctrl+A (start of line) intact.
+        const commands = process.platform === 'darwin' && modifiers === 2 && code === 65 ? ['selectAll'] : undefined
+        await ask('Input.dispatchKeyEvent', { type: 'keyDown', key, text, modifiers, commands, windowsVirtualKeyCode: code }); await ask('Input.dispatchKeyEvent', { type: 'keyUp', key, modifiers, windowsVirtualKeyCode: code })
       },
       type: (text) => ask('Input.insertText', { text }),
       shot: async () => Buffer.from((await ask('Page.captureScreenshot', { format: 'png' })).data, 'base64'),

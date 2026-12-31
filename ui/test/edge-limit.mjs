@@ -50,8 +50,11 @@ await withEdge(async (p) => {
   // One that goes away for good is an ordinary error, and the page still answers.
   await p.run(() => void setTimeout(() => document.querySelector('iframe').remove(), 300))
   await assert.rejects(p.frame('/inside.html', 'new Promise(() => {})'), (e) => !e.hung && /no frame at \/inside\.html/.test(e.message)); assert.equal(await p.run('1 + 1'), 2)
+  await p.run(() => document.body.appendChild(document.createElement('textarea')).focus())
+  await p.type('first line\nsecond line'); await p.key('a', { ctrl: true }); await p.type('replacement')
+  assert.equal(await p.run(() => document.activeElement.value), 'replacement', 'select all in a text box')
 }, how)
-console.log('ok  a frame that is replaced')
+console.log('ok  a frame that is replaced, and editing text in the page')
 // Tests that ask again and again don't wait for every time: only the first one takes its second.
 await hangs('asking again', 'still.html', async (p) => {
   await assert.rejects(p.run('new Promise(() => {})'), /no answer/)
