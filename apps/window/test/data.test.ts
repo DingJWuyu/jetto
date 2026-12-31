@@ -135,7 +135,7 @@ test('another start sees windows.json renamed into place after listing the folde
     const names = list(path, options)
     if (path !== data) return names
     listings++
-    if (existsSync(tmp)) renameSync(tmp, file)
+    if (names.some(name => name.toString() === 'writing')) renameSync(tmp, file)
     // On a case-insensitive disk the lookup can succeed even when no listing has the exact name.
     return hide ? names.filter(name => name.toString() !== 'windows.json') : names
   })
@@ -149,9 +149,11 @@ test('another start sees windows.json renamed into place after listing the folde
     assert.throws(() => check(data), /private data folder/)
     assert.ok(listings <= 3)
     hide = false
+    listings = 0
     rmSync(file)
     symlinkSync('other', tmp)
     assert.throws(() => check(data), /private data folder/)
+    assert.equal(listings, 2)
   } finally {
     listing.mock.restore()
     syncBuiltinESMExports()
