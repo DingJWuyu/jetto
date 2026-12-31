@@ -1,23 +1,23 @@
 # Testing the Mac downloads on a real Mac
 
-Jetto for Mac is **ad-hoc signed and not notarized**. There is no Apple Developer account. Nothing below has run on a Mac yet: the workflow and scripts were written on Windows, checked for YAML and shell syntax, and the install script was tried with stand-ins for the Mac tools. Record what you find in `docs/GAPS.md`.
+Jetto for Mac has an ad hoc signature and lacks Apple notarization. The workflow checks the installed packages with a pretend agent. The manual checks below also cover a browser download with quarantine, Gatekeeper and the desktop’s permission prompts. Record results in `docs/GAPS.md`.
 
 ## What the build makes
 
-**Actions → Mac downloads (test build) → Run workflow** (`.github/workflows/mac-build.yml`). It runs only when started by hand, uses no secrets, and makes no release. It keeps its files as workflow artifacts for 7 days.
+**Window packages** and **Release** both use [these packaging jobs](../../.github/workflows/window-packages.yml). GitHub keeps the Mac artifacts for seven days. The owner publishes separately.
 
 | Artifact | Files |
 | --- | --- |
 | `jetto-macos-<commit>` | everything below for both Macs, with one `SHA256SUMS.txt` |
 | `jetto-macos-arm64`, `jetto-macos-x64` | the files of one Mac, with `SHA256SUMS-<arch>.txt` |
 
-- `Jetto-macos-arm64.tar.gz`, `Jetto-macos-x64.tar.gz`: the app, for `install.sh` and later the updater.
+- `Jetto-macos-arm64.tar.gz`, `Jetto-macos-x64.tar.gz`: the app, for `install.sh` and the updater.
 - `Jetto-macos-arm64.dmg`, `Jetto-macos-x64.dmg`: the app and an Applications link, for browser downloads.
-- `macos-arm64.unsigned.json`, `macos-x64.unsigned.json`: the update list body, the same keys as `windows-x64.txt` (`what` is `jetto macos-<arch>`, `file` is the `.tar.gz`). It is unsigned. Signing it offline and reading it in the updater are not built yet.
+- `macos-arm64.unsigned.json`, `macos-x64.unsigned.json`: the update list body, the same keys as `windows-x64.txt` (`what` is `jetto macos-<arch>`, `file` is the `.tar.gz`). It is unsigned. The owner signs lists offline at [release time](../../docs/RELEASE.md).
 
-Both builds run on the Apple Silicon runner. The Intel build is cross-compiled and never started there. Jetto needs macOS 13.3 or later, whose WebKit can read the page. The programs themselves start from macOS 11 on, and Jetto then says what it needs before it touches anything (`apps/desktop/src/older_mac.rs`). `oldest.mjs` checks for every program that all it takes from the system is in the macOS that it's made for. Nobody started Jetto on macOS 13 or 14 yet. GitHub only has macOS 15 and 26.
+The two builds run on separate Macs of their target architecture. Jetto needs macOS 13.3 or newer. `oldest.mjs` checks the system requirements of the programs with Xcode. Also test on the oldest supported system when available.
 
-How the app is signed (`packaging/mac/package.sh`): the nested `jetto-engine` and `jetto-dictation` first, then the bundle, which signs `jetto` and seals `Info.plist` and `Resources`. Each with `codesign --force --sign - --timestamp=none`, without `--options runtime`, so the hardened runtime is off. Signing does not use `--deep`; checking does. The script stops if it finds a framework, library or other nested code it does not sign. It checks the signature on the app, in the unpacked `.tar.gz` and in the mounted `.dmg`, and logs `spctl`, which should reject the app.
+[sign.sh](sign.sh) signs nested binaries, frameworks and helper apps before the engine, speech program and app bundle. It verifies the result with `codesign --verify --deep --strict`. [package.sh](package.sh) verifies the unpacked archive and mounted image.
 
 ## Before you start
 
@@ -67,7 +67,7 @@ Right-click → Open no longer works on macOS 15 and later. Check that, and note
 
 Use the downloaded files, so no release is needed. `JETTO_FROM` points the script at a folder; `JETTO_DIR` keeps the test away from your Applications folder.
 
-Without `JETTO_FROM` the script downloads the latest GitHub release, which has no Mac files yet. So use:
+Before the first release, point the install script at the local downloads with `JETTO_FROM`.
 
 ```sh
 JETTO_FROM="$PWD/files" JETTO_DIR="$PWD/apps" sh /path/to/jetto/packaging/mac/install.sh
@@ -115,6 +115,5 @@ For each Mac (chip, macOS version): which steps passed, the exact `spctl` and di
 
 ## Not covered here
 
-- Signing the Mac update list and the updater on Mac (`apps/desktop/src/update/elsewhere.rs` has stubs only). See `notes/signing/MAC-UNSIGNED.md` section 4 for what to test: App Management and permission prompts after an update.
 - Hosting `install.sh` at a public address and adding the Mac files to a release.
 - A universal app. The two builds are separate.
