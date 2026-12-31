@@ -99,7 +99,8 @@ export function rootRefusals(keys, mine, version) {
   for (const path of [program, '/opt/jetto/resources/app.asar', '/opt/jetto/resources']) {
     const mode = sudo('stat', '-c', '%a', path)
     try {
-      sudo('chmod', 'o+w', path)
+      // The runner can belong to the file's group. In that case the other bits have no effect.
+      sudo('chmod', 'go+w', path)
       accessSync(path, constants.W_OK)
       refuse(signed(version), body, 1)
     } finally { sudo('chmod', mode, path) }
