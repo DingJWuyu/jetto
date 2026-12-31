@@ -450,3 +450,63 @@ test('answering uses private numbers and the same pipe keeps reading without a p
     assert.deepEqual(page, [snapshot, JSON.stringify(change(task('a', 'answered')))])
   } finally { link.close() }
 })
+
+test('a page uses the folder on the asking pipe and a late answer cannot cross a reconnect', { timeout: 10_000 }, async t => {
+  const sent: [number, string, number][] = [], seen: string[] = [], connections: AbortSignal[] = []
+  const requests: ((id: string) => void)[] = []
+  let count = 0
+  const { data } = await listen(t, async socket => {
+    const pipe = ++count
+    for await (const message of messages(socket)) {
+      const { id, cmd, args } = JSON.parse(message)
+      if (cmd === 'hello') {
+        socket.write(Buffer.concat([frame(greet), frame(snapshot)]))
+        requests.push(id => {
+          const task = { id: 'T', project: '', folder: join(data, 'chats made', 'Shop') }
+          const change = { t: 'changes', changes: [{ is: 'task', task }] }
+          const page = { t: 'page', id, task: 'T', project: '', what: { do: 'read' } }
+          socket.write(Buffer.concat([change, page].map(x => frame(JSON.stringify(x)))))
+        })
+      } else if (cmd === 'page.done') {
+        assert.equal(args.said.line, 'Opened.')
+        sent.push([pipe, args.id, id])
+        socket.write(frame(reply(id)))
+      }
+    }
+  })
+  const main = new Link(data, '0.2.0', assert.fail)
+  const { promise, resolve } = Promise.withResolvers<void>()
+  const until = async (ready: () => boolean) => { while (!ready()) await wait(5, undefined, { signal: t.signal }) }
+  const hear = (text: string) => seen.push(JSON.parse(text).t)
+  main.attach(hear)
+  await until(() => seen.length === 1)
+  const chat = main.other()
+  try {
+    for (const link of [main, chat]) link.page = async ({ id, task }, signal) => {
+      connections.push(signal)
+      assert.equal(link.folders.task(task), join(data, 'chats made', 'Shop'))
+      if (id === 'late') await promise
+      return { ok: true, line: 'Opened.', text: '', url: '', picture: null }
+    }
+    chat.attach(hear)
+    await until(() => seen.length === 2)
+    requests[1]('a')
+    await until(() => sent.length === 1)
+    assert.equal(main.folders.task('T'), join(data, 'copies', 'T'))
+    assert.equal(chat.folders.task('../T'), undefined)
+    requests[1]('late')
+    await until(() => connections.length === 2)
+    assert.equal(connections[1].aborted, false)
+    chat.attach(hear)
+    await until(() => seen.filter(is => is === 'snapshot').length === 3)
+    assert.ok(connections[1].aborted)
+    resolve()
+    requests[0]('b')
+    await until(() => sent.length >= 2)
+    requests[2]('c')
+    await until(() => sent.length >= 3)
+    assert.deepEqual(sent, [[2, 'a', pageAck], [1, 'b', pageAck], [3, 'c', pageAck]])
+    assert.deepEqual(connections.map(s => s.aborted), [true, true, false, false])
+    assert.deepEqual(seen, ['snapshot', 'snapshot', 'changes', 'changes', 'snapshot', 'changes', 'changes'])
+  } finally { resolve(); main.close(); chat.close() }
+})

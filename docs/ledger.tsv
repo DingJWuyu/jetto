@@ -9,12 +9,12 @@ apps/desktop/manifest.xml	M12	-	-	Electron's own program names the common contro
 apps/desktop/src/browser.rs	M10	apps/window/src/tab/tab.ts and rules.ts	Window on WML, tab.mjs, tab-guard.mjs, tab-rest.mjs, tab-place.mjs and tab-keys.mjs in the real window. X11 also checks native side buttons and focus after Find	-
 apps/desktop/src/browser.rs::only_the_last_page_use_can_start_cleanup	M10	apps/window/test/tab.test.ts	Window on WML, overlapping uses and late releases	-
 apps/desktop/src/browser.rs::page_use_markers_are_private	M10	apps/window/test/tab.test.ts	Window on WML, private actions, task and profile checks, folder changes and reconnects	-
-apps/desktop/src/browser/agent.js	M11	-	-	-
-apps/desktop/src/browser/agent.rs	M11	-	-	-
-apps/desktop/src/browser/agent.rs::file_url_keeps_encoded_hashes_in_the_project_path	M11	-	-	-
-apps/desktop/src/browser/agent.rs::only_this_computer_and_this_project_open	M11	-	-	-
-apps/desktop/src/browser/agent.rs::the_console_becomes_lines	M11	-	-	-
-apps/desktop/src/browser/agent.rs::a_name_from_the_page_stays_a_name	M11	-	-	-
+apps/desktop/src/browser/agent.js	M11	apps/window/src/tab/page/agent.js	Window on WML, tab-agent.mjs checks a page that tries to change the numbers and names of controls	-
+apps/desktop/src/browser/agent.rs	M11	apps/window/src/tab/agent.ts, inspect.ts and tab.ts	Window on WML, agent.test.ts and tab-agent.mjs cover every action, the tray, replies, pictures and timeouts	-
+apps/desktop/src/browser/agent.rs::file_url_keeps_encoded_hashes_in_the_project_path	M11	apps/window/test/agent.test.ts	Window on WML, file URLs with a query, fragment, spaces and encoded hashes	-
+apps/desktop/src/browser/agent.rs::only_this_computer_and_this_project_open	M11	apps/window/test/agent.test.ts	Window on WML, local addresses, project aliases, missing files and private names	-
+apps/desktop/src/browser/agent.rs::the_console_becomes_lines	M11	apps/window/test/agent.test.ts	Window on WML, console levels, location, length and the missing favicon	-
+apps/desktop/src/browser/agent.rs::a_name_from_the_page_stays_a_name	M11	apps/window/test/agent.test.ts	Window on WML, names and refusal text taken from a page	-
 apps/desktop/src/browser/ask.rs	M10	apps/window/src/tab/asks.ts, wish.ts, download.ts and state.ts	Window on WML, tab-asks.test.ts, tab-asks.mjs and tab-guard.mjs. Linux also checks a second disk	-
 apps/desktop/src/browser/marks.js	M10	apps/window/src/tab/page/marks.js and tab/point.ts	Window on WML, tab-point.mjs points at both buttons and checks the pictures and notes	-
 apps/desktop/src/browser/site.rs	M10	apps/window/src/site.ts, tab/rules.ts and tab/project.ts	Window on WML, tab.test.ts, tab.mjs, tab-guard.mjs and tab-workers.mjs	-
@@ -91,9 +91,9 @@ apps/desktop/src/link.rs::handshake_accepts_an_answer_but_distinguishes_a_missin
 apps/desktop/src/link.rs::automation_changes_reach_desktop_notifications_without_a_task	M8	apps/window/src/link.ts and src/news.ts	Window on WML, engine.test.ts, automation changes reach desktop notifications without a task	-
 apps/desktop/src/link.rs::one_reading_of_the_first_list_learns_projects_and_task_folders	M5	apps/window/src/folders.ts and link.ts	Window on WML, engine.test.ts changes projects and tasks on the same pipe	-
 apps/desktop/src/link.rs::only_the_main_pipe_announces_quick_answers_after_reconnect	M8	apps/window/src/link.ts and src/news.ts	Window on WML, engine.test.ts, only the main pipe announces quick answers after reconnect	-
-apps/desktop/src/link.rs::a_detached_page_uses_the_folder_on_its_own_pipe	M11	-	-	-
-apps/desktop/src/link.rs::a_disconnected_page_stays_closed_after_reconnect	M11	-	-	-
-apps/desktop/src/link.rs::page_results_stay_with_their_original_pipe	M11	-	-	-
+apps/desktop/src/link.rs::a_detached_page_uses_the_folder_on_its_own_pipe	M11	apps/window/src/link.ts, folders.ts and tab/tab.ts	Window on WML, engine.test.ts, tab.test.ts and tab-agent.mjs check the first file and a separate chat window	-
+apps/desktop/src/link.rs::a_disconnected_page_stays_closed_after_reconnect	M11	apps/window/src/link.ts and tab/agent.ts	Window on WML, engine.test.ts and tab-agent.mjs replace a connection during a call and check the last key release	-
+apps/desktop/src/link.rs::page_results_stay_with_their_original_pipe	M11	apps/window/src/link.ts	Window on WML, engine.test.ts follows numbered replies on three sockets, including a late reply on a closed one	-
 apps/desktop/src/link.rs::page_acknowledgements_stay_private_on_both_pipes	M1	apps/window/src/link.ts, Link	Window on WML, engine.test.ts, Private replies stay on their pipe	-
 apps/desktop/src/link.rs::replies_are_recognised	M1	apps/window/src/link.ts, Link	Window on WML, engine.test.ts, Private replies stay on their pipe	-
 apps/desktop/src/linux_desktop.rs	M1	apps/window/src/main.ts, src/screen.ts and src/bus.ts, startup errors, Wayland and the dock count	Window on Linux, open.mjs for a denied folder, place.mjs on Weston and waiting.mjs on the session bus	-
@@ -379,7 +379,7 @@ packaging/mac/test.mjs	M12	-	-	-
 ui/public/stopped.html	M3	ui/public/stopped.html served by apps/window/src/page.ts without scripts or the bridge	Window on WML, crash.mjs, crash.test.ts and bridge.test.ts	-
 ui/src/link.ts	M1	electron() alongside tauri(), with window commands, events, clock and icon	Window on WML, open.mjs, controls.mjs, keys.mjs and icon.mjs	-
 ui/vite.config.ts	M16	-	-	-
-ui/test/agentpage.mjs	M11	-	-	-
+ui/test/agentpage.mjs	M11	ui/test/e2e/tab-agent.mjs	Window on WML, the real tab refuses misleading names and covered buttons, and quotes the words of the page	-
 ui/test/as-webkit.mjs	M16	-	-	-
 ui/test/backing-up.mjs	M3	ui/test/backing-up.mjs stays shared by both windows	Window on WML, the interface unit suite and backup.mjs	-
 ui/test/click-groups.mjs	M16	-	-	-
@@ -401,8 +401,8 @@ ui/test/unit.mjs	M6	ui/test/unit.mjs stays with the shared interface, ui/test/ma
 ui/test/visual-safe.mjs	M6	ui/test/visual-safe.mjs uses the Electron content policy	Local Linux, the demo checks large and endless content and how long the interface takes to answer	-
 ui/test/visuals.mjs	M6	ui/test/visuals.mjs uses the Electron content policy	Local Linux, demo click tests of charts, visuals, copying and broken answers. Window on WML, visuals.mjs	-
 ui/test/windows.mjs	M7	ui/test/windows.mjs, ui/test/e2e/windows.mjs and chat-desktop.mjs	Window on WML, windows.mjs and chat-desktop.mjs, keys, menu, sidebar and split chats. Drag on Windows and X11	-
-ui/test/window/agent.mjs	M11	-	-	-
-ui/test/window/browser.mjs	M11	-	-	-
+ui/test/window/agent.mjs	M11	ui/test/e2e/tab-agent.mjs and programs/	Window on WML, eight actions, two colours in the JPEG, a long page, a rest and both prestarted programs	-
+ui/test/window/browser.mjs	M11	ui/test/e2e/tab.mjs, tab-guard.mjs, tab-rest.mjs, tab-keys.mjs, tab-asks.mjs, tab-life.mjs, tab-point.mjs and tab-agent.mjs	Window on WML, the user and the agent share the same page, including its form, address, permissions and navigation	-
 ui/test/window/kit.mjs	M1	ui/test/window/electron.mjs and kit.mjs, CDP and private profiles	Window on WML, open.mjs, real input and frames	-
 ui/test/window/look.py	M1	ui/test/window/electron.mjs and kit.mjs, CDP and private profiles	Window on WML, open.mjs, real input and frames	-
 ui/test/window/mac-drive.m	M1	ui/test/window/electron.mjs and kit.mjs, CDP and private profiles	Window on WML, open.mjs, real input and frames	-

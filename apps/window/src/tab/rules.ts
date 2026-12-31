@@ -99,12 +99,21 @@ export function request(folders: Folders, args: unknown): Calls['browser']['args
 export class PageUses {
   private readonly ids = new Set<string>()
   since = 0
+  stayed = false
   get active() { return !!this.ids.size }
   begin(id: string) {
     const first = !this.active
-    if (first) this.since = performance.now()
+    if (first) {
+      this.since = performance.now()
+      this.stayed = false
+    }
     this.ids.add(id)
     return first
   }
-  finish(id: string) { return this.ids.delete(id) && !this.active }
+  finish(id: string) {
+    if (!this.ids.delete(id) || this.active) return false
+    // A delayed popup cannot borrow a press made while the agent was using the page.
+    this.since = performance.now()
+    return true
+  }
 }

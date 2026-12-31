@@ -1,9 +1,10 @@
 import type { BrowserWindow, WebContents } from 'electron'
 
-export function historyButtons(win: BrowserWindow, page: WebContents, visible: () => boolean, platform = process.platform) {
+export function historyButtons(win: BrowserWindow, page: WebContents, visible: () => boolean, told: () => void, platform = process.platform) {
   const history = page.navigationHistory
   const step = (back: boolean) => {
     if (!(back ? history.canGoBack() : history.canGoForward())) return false
+    told()
     if (back) history.goBack()
     else history.goForward()
     return true
