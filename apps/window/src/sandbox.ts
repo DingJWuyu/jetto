@@ -54,9 +54,9 @@ function answers(file: string): Record<string, boolean> {
 }
 
 export function sandbox(profile: string, copy: { path: string; launcher: string }, ask: (q: Question) => Promise<boolean | undefined>,
-    restart: (launcher: string) => Promise<void>, put = install, present = executable) {
+    restart: (launcher: string, here: () => boolean) => Promise<void>, put = install, present = executable) {
   const file = join(profile, 'sandbox.json'), saved = answers(file)
-  let pending: Promise<boolean> | undefined, allowed = false
+  let pending: Promise<boolean> | undefined, allowed = false, begun = false
   const question = (title: string, message: string, buttons: string[]) => ask({ title, message, buttons, line: message })
   const here = () => present(copy.path) && present(copy.launcher)
   const moved = () => question('Jetto has moved', 'Open Jetto from its new location.', ['OK'])
@@ -77,19 +77,26 @@ export function sandbox(profile: string, copy: { path: string; launcher: string 
       if (!allowed) return false
     }
     if (await question('Restart Jetto?', 'Protection will turn on the next time Jetto starts.', ['Restart now', 'Later'])) {
-      if (here()) await restart(copy.launcher)
-      else await moved()
+      if (here()) await restart(copy.launcher, here)
+      // Quit can ask something else first. The copy can move until its window ends.
+      if (!here()) await moved()
     }
     return true
   }
 
   function allow(what?: unknown) {
-    if (what === 'state') return allowed
+    // Settings can open while the question or the password still waits.
+    if (what === 'state') return pending ? pending.then(() => allowed) : allowed
     if (what !== undefined) throw new Error()
     return pending ??= decide().finally(() => { pending = undefined })
   }
   return {
-    first() { if (saved[copy.path] !== false) return allow() },
+    // After a quiet start the first window can be a separate chat.
+    first() {
+      if (begun) return
+      begun = true
+      if (saved[copy.path] !== false) return allow()
+    },
     allow,
   }
 }

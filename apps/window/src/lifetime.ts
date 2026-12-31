@@ -149,11 +149,12 @@ export function lifetime(win: BrowserWindow, data: string, link: Link, chats: Re
     const cancelId = buttons.length - 1
     const question = mac && title !== 'Jetto' ? { message: title, detail: message } : { title, message }
     const options = { ...question, buttons, defaultId: cancelId, cancelId }
-    const result = (parent || mac) && win.isVisible() ? await dialog.showMessageBox(win, options) : await dialog.showMessageBox(options)
+    const over = parent ? [...chats.all.values()].map(w => w.win).find(w => w.isVisible()) : mac && win.isVisible() ? win : undefined
+    const result = over ? await dialog.showMessageBox(over, options) : await dialog.showMessageBox(options)
     return result.response === 0
   }
 
-  async function request(signingOut = false, restart?: string) {
+  async function request(signingOut = false, restart?: () => boolean) {
     // Before the first picture there is nothing to lose. Electron can hand us a signal from then as Quit.
     if (!painted) return end()
     // Quit can still wait for an answer. The end of the session asks something else, after it.
@@ -164,14 +165,7 @@ export function lifetime(win: BrowserWindow, data: string, link: Link, chats: Re
       const result = await quit({ check: () => drafts.check(), stop: () => link.stopEngine(), ask }, signingOut)
       if (!ending && result !== 'cancel') {
         if (drive && result === 'stopped') trace('Engine confirmed stop.')
-        if (restart) {
-          // Electron's relauncher lives on the AppImage mount that goes away with this window.
-          // The system shell waits for our pipe to close on exit before starting the permanent launcher.
-          const args = process.argv.slice(1).filter(a => a !== '--no-sandbox' && a !== '--tray')
-          start('/bin/sh', ['-c', 'read -r wait; exec "$@"', 'jetto', restart, ...args],
-            { detached: true, stdio: ['pipe', 'ignore', 'ignore'] }).unref()
-        }
-        end()
+        if (!restart || restart()) end()
       }
     } finally {
       if (!ending) {
@@ -271,7 +265,15 @@ export function lifetime(win: BrowserWindow, data: string, link: Link, chats: Re
       while (!ending && link.quitting.taken) await link.quitting.wait()
       if (!ending) return ask(question, true)
     },
-    restart: (launcher: string) => request(false, launcher),
+    restart: (launcher: string, here: () => boolean) => request(false, () => {
+      if (!here()) return false
+      // Electron's relauncher lives on the AppImage mount that goes away with this window.
+      // The system shell waits for our pipe to close on exit before starting the permanent launcher.
+      const args = process.argv.slice(1).filter(a => a !== '--no-sandbox' && a !== '--tray')
+      start('/bin/sh', ['-c', 'read -r wait; exec "$@"', 'jetto', launcher, ...args],
+        { detached: true, stdio: ['pipe', 'ignore', 'ignore'] }).unref()
+      return true
+    }),
     notification_sounds: (args: unknown) => sounds.notification_sounds(args),
     news_sound: (args: unknown) => sounds.news_sound(args, () => { void play(offscreen, () => shell.beep()) }),
     colour: offscreen || mac ? undefined : icon.colour,
