@@ -242,6 +242,8 @@ The [Linux x64 AppImage](https://github.com/DingJWuyu/jetto/actions/runs/5300548
 
 Electron used 0.74 and 0.82 times Tauri's private working set. Switching took 1.80 ms longer with five tasks. With 5,000, all five Electron runs (60.35 to 63.55 ms) took longer than all five Tauri runs (55.30 to 57.90 ms). This misses both the 50 ms target and the comparison with Tauri. The largest differences came from the two longest of the five chats. Across 20 visits to each, the median rose from 59.15 to 74.10 ms for 14 exchanges and from 60.55 to 78.60 ms for 12 exchanges.
 
+**31 December 2026, macOS.** The [macOS 26 comparison](https://github.com/DingJWuyu/jetto/actions/runs/53025560268) was waiting for a machine at 20:35 UTC. Both histories still need measurements.
+
 ## Desktop platform checks
 
 Linux account folders use device and inode identity when both exist. An absolute Linux path keeps its trailing spaces. Migration checks the expected file and folder types for accounts, recovery and automations. **Finding programs there** (`crates/computer/src/login.rs`): from the Dock or a menu PATH is short, so the engine asks the user's shell once for its PATH (`computer::begin`), and again when its settings changed (`computer::refresh` looks at their times). Nobody waits but `computer::settle`, 5 seconds at most, and `agents::ready` before an agent is looked for or started. The PATH of our own process never changes: `computer::folders` gives the merged one, and `computer::equip` gives it to every program we start, so a new place that starts programs has to call that. The order is that of the shell, unless a terminal started Jetto. `keep_out` holds for all that is added. The manual packaging trials live in packaging/mac and packaging/linux.
