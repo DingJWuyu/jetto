@@ -88,7 +88,7 @@ function make(win: BrowserWindow, folders: Folders, offscreen: boolean, task: st
   win.once('closed', close)
   page.once('destroyed', close)
   page.once('render-process-gone', () => end('crashed'))
-  const ready = files.start().then(keys.watchWheel).catch(() => {
+  const ready = files.start().then(() => keys.watch(answers.printing)).catch(() => {
     close()
     throw new Refusal("The browser can't start.")
   })
