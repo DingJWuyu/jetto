@@ -676,7 +676,7 @@ The next setup handles an interruption. Starting that setup automatically and up
 
 [Window packages](../packaging/linux/TESTING.md) uses Xvfb. A real desktop on Ubuntu 22.04 and 24.04, Debian 12 and 13 and Fedora still needs a trial, including Wayland, the desktop menu and a real sign-out and sign-in. The containers extract the AppImage. Only the Ubuntu host checks its FUSE mount during a turn. The Deb and archive tests start the command from a real XDG entry by hand. The AppImage uses the test entry. Removing a system package leaves the user's sign-in choice in place.
 
-Portable copies on a system that blocks user namespaces need the permission question in M13b. These builds precede the spelling dictionaries in M9. Check all four sizes and the AppImage start again once those files are present. Signed updates belong to M14 and M15.
+Portable copies on a system that blocks user namespaces need the permission question in M13b. Signed updates belong to M14 and M15.
 
 ### The Electron downloads for Mac, 30 December 2026
 
@@ -726,7 +726,7 @@ The input method tests use Chromium's composition commands for Chinese, Japanese
 
 The Electron notification flow runs on a disposable desktop. On X11 it presses Allow through dunst, opens the answer and stops the service to check what `notify-send` receives. The unpacked build has no installed `dev.jetto` icon there. GNOME, KDE and bringing Jetto forward from a Wayland notification still need checking. The plain commands on Linux and Mac have no way to withdraw their notifications.
 
-On Windows the test reads the toast history, shortcut and registry. UI Automation found no visible Allow button in the Windows shell. A real press there still needs checking. One Intel Mac runner refused notifications for the ad hoc signed bundle. Another accepted both requests. Acceptance alone says nothing about whether a banner appeared. The test checks that only a copy outside the bundle calls `osascript`. A click on a real Mac notification and Allow on a locked Mac remain untested. The tests simulate the lock and delayed button presses.
+On Windows the test reads the toast history, shortcut and registry. UI Automation found no visible Allow button in the Windows shell. A real press there still needs checking. One Intel Mac runner refused notifications for the ad hoc signed bundle. Another accepted both requests. Acceptance alone says nothing about whether a banner appeared. The test checks that only a copy outside the bundle calls `osascript`. A click on a real Mac notification and Allow on a locked Mac remain untested. The runner checks the unlocked console with `ioreg`. The tests simulate a lock before startup, a missing reading and a question withdrawn during the check.
 
 An automation pause without a new run has no event id. If a reconnect repeats that transition it can sound again, as in the Tauri window.
 

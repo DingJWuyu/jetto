@@ -1,9 +1,17 @@
 import type { Act, Native, Notifications } from './notify.ts'
+import { answer } from './process.ts'
 import { drive, trace } from './test.ts'
 import { type Card, Cards } from './words.ts'
 
+// Chromium only knows about locks since it started. The registry also knows about an earlier one.
+export async function consoleLocked(read = answer) {
+  const xml = await read('/usr/sbin/ioreg', ['-n', 'Root', '-d1', '-a'])
+  const flag = /<key>IOConsoleLocked<\/key>\s*<(true|false)\s*\/>/.exec(xml)
+  return flag ? flag[1] === 'true' : undefined
+}
+
 export function macNotifications(Notification: Native, act: Act, locked: () => boolean, bundled: boolean,
-    plain: Notifications['show']): Notifications {
+    plain: Notifications['show'], check: () => Promise<boolean | undefined> = consoleLocked): Notifications {
   if (!bundled) return { show: plain, take() {}, clear() {} }
 
   // The first use asks for permission. A refusal, an error and a pending answer all stay with the centre.
@@ -29,11 +37,19 @@ export function macNotifications(Notification: Native, act: Act, locked: () => b
       cards.gone(n)
       if (open) act(open)
     })
-    n.on('action', ({ actionIndex }) => {
+    n.on('action', async ({ actionIndex }) => {
       const button = c.buttons[actionIndex]
       if (!button || cards.of(c.tag) !== n) return
-      // Electron cannot ask the lock screen to authenticate Allow. Leave the question there, in silence.
-      if (button.args.startsWith('allow|') && locked()) return show(c, false)
+      if (button.args.startsWith('allow|')) {
+        if (locked()) return show(c, false)
+        const state = await check().catch(() => undefined)
+        if (cards.of(c.tag) !== n) return
+        if (state !== false || locked()) {
+          show(c, false)
+          if (state === undefined) act(c.open)
+          return
+        }
+      }
       const answer = cards.chosen(n, button.args)
       if (answer) act(answer)
     })

@@ -44,7 +44,10 @@ export function linuxNotifications(act: Act, plain: Notifications['show'], play:
   async function service() {
     if (!bus || bus.socket.destroyed) {
       forget()
-      const current = bus = await session(signal)
+      const current = bus = await session(signal, reply => {
+        // Only Notify returns a number. A late card has already been sent the plain way.
+        if (reply.kind === 2 && reply.signature === 'u') work = work.then(() => close(reply.sender, reply.values[0] as number))
+      })
       current.socket.once('close', () => { if (bus === current) forget() })
       const listen = (rule: string) => current.call(dbus, dbus, 'AddMatch', '', 's', ["type='signal'," + rule])
       await listen(`interface='${name}',path='${path}'`)
