@@ -24,10 +24,9 @@ async function watchPage(page: WebContents, turn: (key: string) => void, printin
   if (page.isDestroyed()) return
   await page.debugger.sendCommand('Page.addScriptToEvaluateOnNewDocument', {
     worldName,
-    source: `if (window === top) {
-      for (const type of ['beforeprint', 'afterprint']) {
-        addEventListener(type, event => { if (event.isTrusted) jettoInput(type) }, true)
-      }
+    // A frame that prints is the only one to hear of it, and its dialog holds the whole page.
+    source: `for (const type of ['beforeprint', 'afterprint']) {
+      addEventListener(type, event => { if (event.isTrusted) jettoInput(type) }, true)
     }` + (mac ? `addEventListener('wheel', event => {
       if (!event.isTrusted || !(event.ctrlKey || event.metaKey) || !event.deltaY) return
       event.preventDefault()
