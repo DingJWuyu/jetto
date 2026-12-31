@@ -17,7 +17,7 @@ apps/desktop/src/browser/agent.rs::the_console_becomes_lines	M11	-	-	-
 apps/desktop/src/browser/agent.rs::a_name_from_the_page_stays_a_name	M11	-	-	-
 apps/desktop/src/browser/ask.rs	M10	-	-	-
 apps/desktop/src/browser/marks.js	M10	-	-	-
-apps/desktop/src/browser/site.rs	M10	apps/window/src/site.ts, tab/rules.ts and tab/project.ts	Window on WML, tab.test.ts, tab.mjs and tab-guard.mjs	-
+apps/desktop/src/browser/site.rs	M10	apps/window/src/site.ts, tab/rules.ts and tab/project.ts	Window on WML, tab.test.ts, tab.mjs, tab-guard.mjs and tab-workers.mjs	-
 apps/desktop/src/browser/site.rs::only_this_computer_is_local	M10	apps/window/test/tab.test.ts	Window on WML, loopback addresses and lookalikes	-
 apps/desktop/src/browser/site.rs::a_very_large_file_only_comes_in_parts	M10	apps/window/test/tab.test.ts	Window on WML, the 64 MiB boundary and a partial read	-
 apps/desktop/src/browser/site.rs::serves_the_project_and_not_its_secrets	M10	apps/window/test/tab.test.ts	Window on WML, public files, encodings and private names	-

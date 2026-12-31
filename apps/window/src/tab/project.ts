@@ -83,6 +83,7 @@ export class ProjectFiles {
   private readonly folders: Folders
   private readonly task: string
   private readonly page: WebContents
+  private going = ''
   readonly folder: PageFolder
 
   constructor(folders: Folders, task: string, page: WebContents) {
@@ -96,7 +97,9 @@ export class ProjectFiles {
       if (tools && inspectors.get(tools) === page) trace('Developer tools opened.')
     })
     page.on('did-start-navigation', event => {
-      if (event.isMainFrame && !event.isSameDocument) pictures.delete(page)
+      if (!event.isMainFrame || event.isSameDocument) return
+      pictures.delete(page)
+      this.going = event.url.split('#')[0]
     })
   }
 
@@ -110,21 +113,37 @@ export class ProjectFiles {
     // The debugger has no target until the first document has loaded.
     await page.loadURL('about:blank')
     if (page.isDestroyed() || !addresses.has(page)) return
+    // One left from an earlier view would answer the first visit before the debugger knows it. The page registers it again.
+    await page.session.clearStorageData({ origin: ownSite(this.task), storages: ['serviceworkers'] })
+    if (page.isDestroyed() || !addresses.has(page)) return
     page.debugger.attach('1.3')
-    page.debugger.on('message', (_event, method, params) => {
-      if (method === 'Fetch.requestPaused') void this.serve(params).catch(() => {
+    const intercept = (worker?: string) =>
+      page.debugger.sendCommand('Fetch.enable', { patterns: [{ urlPattern: ownSite(this.task) + '/*' }] }, worker)
+    // Shared and service workers have a debugger session of their own. The page's session answers for a plain worker, which has
+    // no Fetch of its own but has to be attached as well: it would wait forever.
+    page.debugger.on('message', (_event, method, params, worker) => {
+      if (method === 'Fetch.requestPaused') void this.serve(params, worker || undefined).catch(() => {
         // A navigation can cancel the request while its file is being read.
         if (!page.isDestroyed()) void page.debugger.sendCommand('Fetch.failRequest',
-          { requestId: params.requestId, errorReason: 'Failed' }).catch(() => {})
+          { requestId: params.requestId, errorReason: 'Failed' }, worker || undefined).catch(() => {})
       })
+      else if (method === 'Target.targetCreated' && URL.parse(params.targetInfo.url)?.origin === ownSite(this.task))
+        void page.debugger.sendCommand('Target.attachToTarget', { targetId: params.targetInfo.targetId, flatten: true }).catch(() => {})
+      else if (method === 'Target.attachedToTarget') void intercept(params.sessionId).catch(() => {}).then(() =>
+        params.waitingForDebugger && page.debugger.sendCommand('Runtime.runIfWaitingForDebugger', {}, params.sessionId)).catch(() => {})
     })
-    await page.debugger.sendCommand('Fetch.enable', { patterns: [{ urlPattern: ownSite(this.task) + '/*' }] })
+    await intercept()
+    await page.debugger.sendCommand('Target.setAutoAttach', { autoAttach: true, waitForDebuggerOnStart: true, flatten: true,
+      filter: [{ type: 'worker' }, { type: 'service_worker' }, { exclude: true }] })
+    // A shared worker belongs to no page. The page's session answers for its script.
+    await page.debugger.sendCommand('Target.setDiscoverTargets', { discover: true, filter: [{ type: 'shared_worker' }, { exclude: true }] })
   }
 
-  private async serve({ requestId, resourceType, request }: Paused) {
+  private async serve({ requestId, resourceType, request }: Paused, worker?: string) {
     const page = this.page
     if (page.isDestroyed() || !addresses.has(page)) return
-    const url = new URL(request.url), document = resourceType === 'Document'
+    // A service worker that answers for a page asks for its document like for any other file.
+    const url = new URL(request.url), document = resourceType === 'Document' || (!!worker && request.url === this.going)
     // A first image can need its folder before the navigation notice. getURL reports the committed document.
     const base = this.folder.forPage(document ? request.url : page.getURL())
     const top = this.folders.task(this.task)
@@ -138,6 +157,6 @@ export class ProjectFiles {
     await page.debugger.sendCommand('Fetch.fulfillRequest', {
       requestId, responseCode: status, body: bytes.toString('base64'),
       responseHeaders: Array.from(headers, ([name, value]) => ({ name, value })),
-    })
+    }, worker)
   }
 }
