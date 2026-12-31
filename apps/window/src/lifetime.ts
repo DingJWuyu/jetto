@@ -7,6 +7,7 @@ import type { Link } from './link.ts'
 import { macMenu } from './menus.ts'
 import { inside, News } from './news.ts'
 import { type Act, type Notifications, plainly, withdraw } from './notify.ts'
+import { linuxNotifications } from './notify-linux.ts'
 import { macNotifications } from './notify-mac.ts'
 import { register, windowsNotifications } from './notify-win.ts'
 import { outside } from './outside.ts'
@@ -19,10 +20,12 @@ import type { windows } from './windows.ts'
 
 const mac = process.platform === 'darwin', linux = process.platform === 'linux'
 
-function notifications(data: string, act: Act): Notifications | undefined {
+function notifications(data: string, act: Act): Notifications {
   if (process.platform === 'win32') return windowsNotifications(Notification, act, register(data, app.getAppPath()))
-  const plain = plainly(() => { void play(false, () => shell.beep()) })
-  if (mac) return macNotifications(Notification, act, () => powerMonitor.getSystemIdleState(1) === 'locked',
+  const sound = () => { void play(false, () => shell.beep()) }
+  const plain = plainly(sound)
+  if (linux) return linuxNotifications(act, plain, sound)
+  return macNotifications(Notification, act, () => powerMonitor.getSystemIdleState(1) === 'locked',
     /\.app\/Contents\/MacOS\/[^/]+$/.test(process.execPath), plain)
 }
 
