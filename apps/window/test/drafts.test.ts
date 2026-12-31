@@ -5,12 +5,12 @@ import { origin } from '../src/contract.ts'
 import { Drafts } from '../src/drafts.ts'
 
 function page() {
-  const sent: number[] = []
+  const sent: number[] = [], names: string[] = []
   const web = {
-    mainFrame: { origin, url: origin + '/' }, isDestroyed: () => false,
-    send: (name: string, n: number) => { assert.equal(name, 'updates-typed'); sent.push(n) },
+    mainFrame: { origin, url: origin + '/' }, isDestroyed: () => false, isCrashed: () => false,
+    send: (name: string, n: number) => { names.push(name); sent.push(n) },
   } as unknown as WebContents
-  return { web, sent }
+  return { web, sent, names }
 }
 const typed = (probe: number, saving?: boolean) => ({ do: 'typed', probe, any: true, now: true, saving })
 
@@ -36,12 +36,35 @@ test('quit needs a fresh answer from every page, even after the main window has 
   assert.deepEqual(await merged, { any: true, now: true, saving: true })
 })
 
-test('a changed set of pages, a superseded check and a timeout are unknown. No windows can leave', async () => {
+test('only the last question tells a page to take no more input', async () => {
+  const { web, names } = page(), drafts = new Drafts(() => [web])
+  for (const [n, last] of [[1, false], [2, true]] as const) {
+    const answer = drafts.ask(1000, last)
+    drafts.reply(web, typed(n))
+    assert.ok(await answer)
+  }
+  assert.deepEqual(names, ['updates-typed', 'updates-last'])
+})
+
+test('a check that begins later leaves the one before it alone, and each needs its own answer', async () => {
+  const { web } = page(), drafts = new Drafts(() => [web])
+  let ended = false
+  const signal = drafts.ask(1000).then(saved => { ended = true; return saved })
+  const quit = drafts.check()
+  drafts.reply(web, typed(2, true))
+  assert.equal(await quit, 'saving')
+  assert.equal(ended, false)
+  drafts.reply(web, typed(1))
+  assert.deepEqual(await signal, { any: true, now: true, saving: false })
+})
+
+test('a changed set of pages and a timeout are unknown. No windows can leave', async () => {
   const a = page(), b = page()
   const pages = [a.web], drafts = new Drafts(() => pages)
   const first = drafts.check()
   const next = drafts.check()
-  assert.equal(await first, 'unknown')
+  drafts.reply(a.web, typed(1))
+  assert.equal(await first, 'saved')
   pages[0] = b.web
   drafts.reply(a.web, typed(2))
   assert.equal(await next, 'unknown')
@@ -58,4 +81,11 @@ test('a missing saving flag means false, and only booleans can confirm a save', 
   }
   drafts.reply(web, { do: 'typed', probe: 1, any: true, now: false })
   assert.equal(await result, 'saved')
+})
+
+test('a page that has just crashed leaves the question to the others', async () => {
+  const { web, names } = page()
+  const crashed = { isDestroyed: () => false, isCrashed: () => false, get mainFrame() { throw new Error('No frame') } } as unknown as WebContents
+  assert.equal(await new Drafts(() => [crashed, web]).ask(1, true), undefined)
+  assert.deepEqual(names, ['updates-last'])
 })

@@ -14,9 +14,9 @@ export async function lightTaskbar() {
   return windows && Number(await registry(personal, 'SystemUsesLightTheme')) > 0
 }
 
-export function icons(win: BrowserWindow, data: string, pale: boolean, tray?: (icon: NativeImage) => void) {
+export function icons(win: BrowserWindow, data: string, pale: boolean, windowsNow: () => BrowserWindow[], tray?: (icon: NativeImage) => void) {
   const file = join(data, 'appicon.bin'), cache = join(app.getPath('userData'), 'Jetto.ico')
-  let both = saved(file)
+  let both = saved(file), current: NativeImage | undefined
 
   function colour() {
     if (!tray) return
@@ -26,9 +26,17 @@ export function icons(win: BrowserWindow, data: string, pale: boolean, tray?: (i
     const { pixels, width, height } = bitmap(picture(source, pale, size), size, 0)
     tray(nativeImage.createFromBitmap(pixels, { width, height }))
   }
-  if (tray) screen.on('display-metrics-changed', (_, _display, metrics) => {
-    if (metrics.includes('scaleFactor') || metrics.includes('bounds')) colour()
-  })
+  if (tray) {
+    const changed = (_: Electron.Event, _display: Electron.Display, metrics: string[]) => {
+      if (metrics.includes('scaleFactor') || metrics.includes('bounds')) colour()
+    }
+    screen.on('display-metrics-changed', changed)
+    win.once('closed', () => screen.off('display-metrics-changed', changed))
+  }
+
+  function dress(window: BrowserWindow) {
+    if (current && !window.isDestroyed()) window.setIcon(current)
+  }
 
   function show() {
     if (!both) return
@@ -36,15 +44,16 @@ export function icons(win: BrowserWindow, data: string, pale: boolean, tray?: (i
       const image = ico(both, pale)
       if (!read(cache, image.length)?.equals(image)) replace(cache, image)
       const icon = nativeImage.createFromPath(cache)
-      if (!icon.isEmpty()) win.setIcon(icon)
+      if (!icon.isEmpty()) current = icon
     } else {
       const { pixels, width, height } = bitmap(picture(both, false, 256), 256, mac ? 32 : 0)
       const icon = nativeImage.createFromBitmap(pixels, { width, height })
       if (mac) {
         app.dock!.setIcon(icon)
         if (drive) keepPicture('dock', icon)
-      } else win.setIcon(icon)
+      } else current = icon
     }
+    if (current) windowsNow().forEach(dress)
     colour()
     if (drive) trace('Icon for ' + (pale ? 'light' : 'dark') + ' taskbar.')
   }
@@ -61,7 +70,7 @@ export function icons(win: BrowserWindow, data: string, pale: boolean, tray?: (i
       show()
     })
   }
-  return (pixels: unknown) => {
+  function app_icon(pixels: unknown) {
     if (!(pixels instanceof Uint8Array) || pixels.length !== bytes || !(pixels.buffer instanceof ArrayBuffer)) throw unavailable
     if (!both?.equals(pixels)) {
       // IPC already made a private copy for the window.
@@ -72,4 +81,5 @@ export function icons(win: BrowserWindow, data: string, pale: boolean, tray?: (i
     // Only Windows switches between these pictures when the system colours change.
     if (!windows) both = undefined
   }
+  return { dress, app_icon }
 }

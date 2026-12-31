@@ -93,7 +93,7 @@ jobs:
           done
       - name: Put the programs together
         run: |
-          npm --prefix apps/window run pack
+          npm --prefix apps/window run pack -- --setup
           cp target/release/jetto-dictation.exe target/window/
           node packaging/speech.mjs check target/window/jetto-dictation.exe
 
@@ -108,7 +108,7 @@ jobs:
         run: node packaging/test.mjs --electron --real target/packaging/Jetto-*-setup.exe
       - name: Open and answer in an installed test copy
         run: |
-          npm --prefix apps/window run pack -- --test
+          npm --prefix apps/window run pack -- --test --setup
           cp target/release/jetto-dictation.exe target/window-test/
           node packaging/build.mjs --electron --with target/window-test --try target/packaging/test-data
           node packaging/test.mjs --open target/packaging/Jetto-*-setup-try.exe

@@ -1,5 +1,5 @@
 import type { BackingUp } from './backing-up'
-import type { Bridge, Calls } from './bridge'
+import { at, type Bridge, type Calls, type Events } from './bridge'
 import { address, home } from './pics'
 import type { News } from './news'
 import type { Push, Request } from './protocol'
@@ -15,6 +15,8 @@ let typed = 0
 globalThis.addEventListener?.('input', () => { typed = Date.now() }, true)
 export const recentInput = () => Date.now() - typed < 60_000
 
+/// WebView2 sends just the list.
+export type Spelling = string[] | Events['jetto-spelling']
 export type Then = 'nothing' | 'open' | 'beside'
 export type WinDo = { do: 'list' } | { do: 'open'; task: string; mouse?: boolean } | { do: 'go'; task: string | null; go: object } | { do: 'leave'; task?: string; then: Then } | { do: 'blocked'; attempt: number } | { do: 'done'; attempt: number; draft: Record<string, string> } | { do: 'top' | 'narrow'; on: boolean } | { do: 'title'; text: string }
 export type WinSaid = { is: 'list'; all: Win[] } | { is: 'left'; task: string; draft: Record<string, string> | null; then: Then } | { is: 'close'; attempt: number } | { is: 'news'; news: News } | { is: 'go'; go: { task?: string; auto?: string; new?: boolean; search?: boolean; view?: View } }
@@ -39,10 +41,10 @@ export interface Link {
   /// Files of a task that aren't text or a picture (`see.rs`). Not there: this window can't show them. `bytes` and `page` refuse with a
   /// Problem. `play`: where a player gets sound and film. `page`: a new address for the frame of a web page, with what the user allows it.
   /// `frame`: the page that draws a PDF. `alone`: a frame has a program of its own, so scripts in one can't hold up the window.
-  see?: { bytes(task: string, path: string): Promise<ArrayBuffer>; page(task: string, path: string, scripts: boolean, net: boolean): Promise<string>; play(task: string, path: string): string; frame: string; alone: boolean }
+  see?: { bytes(task: string, path: string): Promise<ArrayBuffer>; page(task: string, path: string, scripts: boolean, net: boolean): Promise<string>; play(task: string, path: string): string; frame: string; alone: boolean; streams?: boolean }
   /// `onFullScreen` says whether the window is really full screen (F11), at once and after each change. It gives back
   /// what ends the listening.
-  window: { minimise(): void; maximise(): void; close(): void; fullScreen(): void; drag(): void; zoom(by: number): void; onFullScreen(f: (full: boolean) => void): () => void }
+  window: { minimise(): void; maximise(): void; close(): void; fullScreen(): void; paste?(): void; drag(): void; zoom(by: number): void; onFullScreen(f: (full: boolean) => void): () => void }
   /// Files that are dropped on the window. `over` is true while they hang above it.
   /// `folder`: only one folder was dropped, and this is its path.
   onDrop(f: (files: string[] | null, over: boolean, folder?: string, at?: [number, number]) => void): void
@@ -76,93 +78,34 @@ export interface Link {
   /// While the engine backs up the chats before a new version changes how they are saved. See backing-up.ts.
   onBackup?(f: (b: BackingUp) => void): void
   /// Speaking a message (dictation.rs). Not there: a desktop window from before it.
-  dictation?(what: DictationDo): Promise<Dictation>
+  dictation?(what: DictationDo, run?: number): Promise<Dictation>
   /// A model is on its way, came or went. Every window hears it.
   onDictation?(f: (d: Dictation) => void): void
   /// Starts the program that writes down one message. Refuses with a word for why. `speaks`: the language, as two or three letters.
-  listen?(id: string, speaks: string, hear: (h: Dictated) => void): Promise<void>
+  listen?(id: string, speaks: string, hear: (h: Dictated) => void, run: number): Promise<void>
   /// The next part of the sound: 16,000 samples a second, two bytes each. It stays in memory.
-  sound?(part: Uint8Array): Promise<void>
+  sound?(part: Uint8Array, run: number): Promise<void>
   /// What the spelling check would write instead, after a right click in a box that wasn't taken away from the browser.
-  onSpelling?(f: (words: string[]) => void): void
-}
-
-async function tauri(): Promise<Link> {
-  const [{ invoke, Channel, convertFileSrc }, { getCurrentWindow }, { getCurrentWebview }] = await Promise.all([
-    import('@tauri-apps/api/core'), import('@tauri-apps/api/window'), import('@tauri-apps/api/webview')])
-  // Where the engine keeps pasted files: the window knows it, also when JETTO_DATA points elsewhere.
-  void invoke<string>('data_folder').then(home).catch(() => {})
-  // WebKit uses pic://localhost/. Keep the validated path segments encoded individually.
-  const pictureRoot = convertFileSrc('', 'pic')
-  const docRoot = convertFileSrc('', 'doc')
-  const win = getCurrentWindow(), view = getCurrentWebview()
-  return {
-    attach(on) { const ch = new Channel<Push>(); ch.onmessage = on; void invoke('attach', { ch }) },
-    send(r) { void invoke('send', { m: JSON.stringify(r) }) },
-    // Cancel resolves to null. A rejected desktop call may contain a private path or sign-in URL.
-    pickFolder: () => invoke<string | null>('plugin:dialog|open', { options: { directory: true } })
-      .catch(() => { say('Couldn’t open the folder picker', { bad: true }); return null }),
-    // The window keeps picked and dropped pictures in our own folder first, so they can be shown.
-    pickFiles: () => invoke<string[]>('pick_files'),
-    picture: (file, task) => address(file, task)?.replace('http://pic.localhost/', pictureRoot) ?? null,
-    see: {
-      bytes: (task, path) => invoke<ArrayBuffer>('see_file', { task, path }), page: (task, path, scripts, net) => invoke<string>('see_page', { task, path, scripts, net }),
-      play: (task, path) => docRoot + 'play/' + [task, ...path.split('/')].map(encodeURIComponent).join('/'), frame: docRoot + 'pdf/frame.html', alone: /^Win/i.test(navigator.platform),
-    },
-    openUrl: async (url, error) => {
-      try { await invoke('plugin:opener|open_url', { url }); return true }
-      catch { if (error !== 'inline') say('Couldn’t open this link', { bad: true }); return false }
-    },
-    showFolder: (at) => invoke('show_in_folder', at),
-    openEditor: (at) => invoke('open_in_editor', { ...at, with: keep.get<string | null>('editor', null) }),
-    editors: () => invoke('editors'),
-    window: {
-      minimise: () => void win.minimize(), maximise: () => void win.toggleMaximize(), close: () => void win.close(), drag: () => void win.startDragging(),
-      fullScreen: async () => win.setFullscreen(!(await win.isFullscreen())), zoom: (by) => void view.setZoom(by),
-      onFullScreen(f) {
-        let off: (() => void) | undefined, gone = false
-        const tell = () => void win.isFullscreen().then((full) => { if (!gone) f(full) }).catch(() => {})
-        tell(); void win.onResized(tell).then((u) => { if (gone) u(); else off = u })
-        return () => { gone = true; off?.() }
-      },
-    },
-    onDrop(f) {
-      void view.onDragDropEvent(({ payload: p }) => { if (p.type === 'leave') f(null, false); else if (p.type !== 'drop') f(null, true, undefined, [p.position.x / devicePixelRatio, p.position.y / devicePixelRatio]) })
-      void win.listen<string[]>('dropped', (e) => f(e.payload, false))
-      void win.listen<string>('dropped_folder', (e) => f([e.payload], false, e.payload))
-    },
-    notificationSounds: (edit) => invoke<SoundChoices | null>('notification_sounds', { edit: edit ?? null }),
-    newsSound: (kinds) => void invoke('news_sound', { kinds }),
-    clockHours: () => invoke<'12' | '24' | null>('clock_hours'),
-    startup: () => invoke<boolean | null>('starts_with_windows'), setStartup: (on) => invoke('start_with_windows', { on }),
-    appIcon: (pixels) => invoke('app_icon', pixels),
-    savePicture: (src) => invoke('save_picture', { src }), saveText: (name, text) => invoke('save_text', { name, text }),
-    saveAs: (name) => invoke<string | null>('plugin:dialog|save', { options: { defaultPath: name } }),
-    // The embedded tab uses WebView2. Other systems follow the existing external-browser path.
-    ...(/^Win/i.test(navigator.platform) ? {
-      browser: (task, project, what) => invoke('browser', { task, project, what }),
-      onBrowser: (f) => void win.listen<Heard>('browser', (e) => f(e.payload)),
-    } satisfies Pick<Link, 'browser' | 'onBrowser'> : {}),
-    cameBack: () => invoke<'page' | 'window' | null>('came_back'),
-    windows: (what) => invoke('windows', { what }),
-    onWindows(f) {
-      const ready = win.listen<Win[]>('chats', (e) => f({ is: 'list', all: e.payload })); void win.listen<Extract<WinSaid, { is: 'left' }>>('chats-left', (e) => f({ ...e.payload, is: 'left' }))
-      void win.listen<number>('jetto-close', (e) => f({ is: 'close', attempt: e.payload })); void win.listen<News>('jetto-news', (e) => f({ is: 'news', news: e.payload })); void win.listen<Extract<WinSaid, { is: 'go' }>['go']>('jetto-go', (e) => f({ is: 'go', go: e.payload }))
-      return ready.then(() => {})
-    },
-    updates: (what) => invoke('updates', { what }), onUpdates(f) { void win.listen<Updates>('updates', (e) => f(e.payload)); void win.listen<number>('updates-typed', (e) => f(null, e.payload)) },
-    onBackup(f) { void win.listen<BackingUp>('backing-up', (e) => f(e.payload)) },
-    dictation: (what) => invoke('dictation', { what }), onDictation(f) { void win.listen<Dictation>('dictation', (e) => f(e.payload)) },
-    listen(id, speaks, hear) { const ch = new Channel<Dictated>(); ch.onmessage = hear; return invoke('dictation_listen', { ch, id, speaks }) },
-    sound: (part) => invoke('dictation_sound', part),
-    onSpelling: (f) => void win.listen<string[]>('jetto-spelling', (e) => f(e.payload)),
-  }
+  onSpelling?(f: (reply: Spelling) => void): void
 }
 
 function electron(b: Bridge): Link {
+  let listening: { run: number; hear: (h: Dictated) => void } | undefined
+  b.on('dictation-heard', ({ run, heard }) => { if (listening?.run === run) listening.hear(heard) })
   void b.call('data_folder').then(home)
   // Quit can arrive before the first screen has loaded the update controls.
-  b.on('updates-typed', probe => void import('./updates').then(m => b.call('updates', m.typed(probe))).catch(() => {}))
+  const typed = (probe: number) => void import('./updates').then(m => b.call('updates', m.typed(probe))).catch(() => {})
+  b.on('updates-typed', typed)
+  // A letter on the screen is a letter that is kept, so this page takes no more of them. Leaving the box ends a composition.
+  // Nothing else may hear that the box was left: a half typed name would become the name of a file.
+  b.on('updates-last', probe => {
+    for (const left of ['blur', 'focusout']) addEventListener(left, e => e.stopImmediatePropagation(), true)
+    document.documentElement.inert = true;
+    (document.activeElement as HTMLElement | null)?.blur()
+    // The program ends without closing its pages, and this is where the interface writes what it still holds back.
+    dispatchEvent(new PageTransitionEvent('pagehide'))
+    void import('./drafts').then(d => d.settled()).catch(() => {}).then(() => typed(probe))
+  })
   const unavailable = () => say('This is not available in this version of Jetto', { bad: true })
   const action = (what: Calls['window']['args']) => void b.call('window', what).catch(unavailable)
   return {
@@ -171,32 +114,57 @@ function electron(b: Bridge): Link {
       void b.call('attach').catch(() => say('Couldn’t connect to the engine', { bad: true }))
     },
     send: request => b.send(JSON.stringify(request)),
-    pickFolder: () => b.call('pick_folder').catch(() => { unavailable(); return null }),
+    pickFolder: () => b.call('pick_folder').catch(() => { say('Couldn’t open the folder picker', { bad: true }); return null }),
     pickFiles: () => b.call('pick_files').catch(() => { unavailable(); return [] }),
     saveAs: name => b.call('save_as', { name }).catch(() => { unavailable(); return null }),
-    openUrl: (url, error) => b.call('open_url', { url }).then(() => true, () => { if (error !== 'inline') unavailable(); return false }),
+    savePicture: src => b.call('save_picture', { src }), saveText: (name, text) => b.call('save_text', { name, text }),
+    openUrl: (url, error) => b.call('open_url', { url }).then(() => true, () => { if (error !== 'inline') say('Couldn’t open this link', { bad: true }); return false }),
     showFolder: at => b.call('show_in_folder', at),
     openEditor: at => b.call('open_in_editor', { ...at, with: keep.get<string | null>('editor', null) }),
-    picture: () => null,
+    editors: () => b.call('editors'),
+    picture: (file, task) => address(file, task)?.replace('http://pic.localhost/', at.pictures) ?? null,
+    see: {
+      bytes: (task, path) => b.call('see_file', { task, path }),
+      page: (task, path, scripts, net) => b.call('see_page', { task, path, scripts, net }),
+      play: (task, path) => at.files + 'play/' + [task, ...path.split('/')].map(encodeURIComponent).join('/'),
+      frame: at.files + 'pdf/frame.html', alone: b.can.scripts, streams: true,
+    },
     window: {
-      minimise: () => action({ do: 'minimise' }), maximise: () => action({ do: 'maximise' }), close: () => action({ do: 'close' }),
+      minimise: () => action({ do: 'minimise' }), maximise: () => action({ do: 'maximise' }), close: () => action({ do: 'close' }), paste: () => action({ do: 'paste' }),
       fullScreen: () => action({ do: 'full_screen' }), zoom: to => action({ do: 'zoom', to }), drag: unavailable,
       onFullScreen: f => b.on('full_screen', f),
     },
     onDrop(f) { b.on('dropped', ({ files, folder }) => f(files, false, folder ?? undefined)) },
     appIcon: pixels => b.call('app_icon', pixels),
     clockHours: () => b.call('clock_hours'), cameBack: () => b.call('came_back'),
+    notificationSounds: edit => b.call('notification_sounds', { edit: edit ?? null }),
+    newsSound: kinds => void b.call('news_sound', { kinds }).catch(() => {}),
     startup: () => b.call('startup'), setStartup: on => b.call('set_startup', { on }),
-    onWindows(f) { b.on('jetto-go', go => f({ is: 'go', go })) },
+    windows: what => b.call('windows', what),
+    onWindows(f) {
+      b.on('chats', all => f({ is: 'list', all }))
+      b.on('chats-left', left => f({ ...left, is: 'left' }))
+      b.on('jetto-close', attempt => f({ is: 'close', attempt }))
+      b.on('jetto-news', news => f({ is: 'news', news }))
+      b.on('jetto-go', go => f({ is: 'go', go }))
+    },
     updates: what => b.call('updates', what),
     onUpdates(f) { b.on('updates', u => f(u)) },
     onBackup(f) { b.on('backing-up', f) },
+    onSpelling: f => b.on('jetto-spelling', f),
+    onDictation: f => b.on('dictation', f),
+    dictation(what, run) {
+      if (what.do === 'cancel' && listening?.run === run) listening = undefined
+      return b.call('dictation', { what, run })
+    },
+    listen(id, speaks, hear, run) { listening = { run, hear }; return b.call('dictation_listen', { id, speaks, run }) },
+    sound: (part, run) => b.call('dictation_sound', { part, run }),
   }
 }
 
 export const connect = (): Promise<Link> =>
   // The recording is left out of the real app by the build, so it can never show up there.
-  import.meta.env.MODE === 'demo' ? import('./demo').then((m) => m.demo()) : window.jetto ? Promise.resolve(electron(window.jetto)) : tauri()
+  import.meta.env.MODE === 'demo' ? import('./demo').then((m) => m.demo()) : window.jetto ? Promise.resolve(electron(window.jetto)) : import('./link-tauri').then((m) => m.tauri())
 
 export function watchWindows(l: Link, load: () => Promise<{ hear: (event: WinSaid) => void }>) {
   // Register before asking. A later broadcast wins even while the screen is loading.

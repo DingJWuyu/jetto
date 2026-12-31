@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import { hostname } from 'node:os'
 import { test } from 'node:test'
-import { cookie, launcher, oldTray, panel } from '../src/linux-tray.ts'
+import { launcher } from '../src/bus.ts'
+import { cookie, oldTray, panel } from '../src/linux-tray.ts'
 import { start } from '../src/process.ts'
 
 test('a watcher needs a real host. Either system command can ask', async () => {
@@ -52,12 +53,17 @@ test('the dock hears how many wait and when to clear the number', { skip: proces
     if (!sent && heard.includes('NameAcquired')) {
       sent = true
       const count = launcher()
-      await Promise.all([count(3), count(0)])
+      count(0)
+      count(3)
+      count(0)
     }
     if (heard.includes('boolean false')) break
   }
   const updates = heard.split('path=/dev/jetto/desktop; interface=com.canonical.Unity.LauncherEntry; member=Update').slice(1)
   assert.equal(updates.length, 2, heard)
+  const senders = [...heard.matchAll(/sender=(:[\d.]+) .*path=\/dev\/jetto\/desktop/g)].map(m => m[1])
+  assert.equal(senders.length, 2)
+  assert.equal(senders[0], senders[1])
   for (const [i, line] of updates.entries()) {
     assert.match(line, /string "application:\/\/dev\.jetto\.desktop"/)
     assert.match(line, /string "count"\s+variant\s+int64 /)

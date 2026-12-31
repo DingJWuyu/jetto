@@ -39,6 +39,16 @@ async function pull(t, x, y, what) {
   assert.deepEqual((await area(t)).slice(2), [w, h])
 }
 
+// A Mac enlarges a window step by step. A place read on the way is already wrong when the pointer gets there.
+async function settled(t) {
+  let last, since
+  await t.wait(async () => {
+    const now = String(await area(t))
+    if (now !== last) { last = now; since = Date.now() }
+    return Date.now() - since > 300
+  }, 'the window standing still')
+}
+
 // Where the name of the chat stands on the desktop, with its middle.
 async function name(t) {
   const [left, top] = await area(t), k = await scale(t)
@@ -71,6 +81,7 @@ export default [
     await pull(t, x, y, 'the pointer')
     await click(t, ...await point(t), true)
     await t.until('innerHeight > 530', 'the first double click enlarges the window')
+    await settled(t)
     await click(t, ...await point(t), true)
     await t.until('innerWidth === 880 && innerHeight === 510', 'the second restores the window')
     const moved = await area(t)
@@ -149,19 +160,37 @@ export default [
     await sleep(200)
     await hand(t, ['up', ...spot])
     assert.deepEqual(await area(t), still, 'a press without a move leaves the window where it is')
+    const went = async (left, top, dx, dy) => {
+      let way
+      try {
+        await t.wait(async () => {
+          const [a, b] = await area(t)
+          way = [a - left, b - top]
+          return Math.abs(way[0] - dx) <= 3 && Math.abs(way[1] - dy) <= 3
+        }, 'the window went the whole way')
+      } catch (e) { throw new Error(`Asked to go ${dx},${dy} the window went ${way}.`, { cause: e }) }
+    }
     for (const way of [1, -1, 1, -1, 1, -1]) {
       // The window goes along with the pointer, so two quick presses on the name are a double click, which edits it.
       await sleep(600)
       const [left, top] = await area(t), [x, y] = await name(t), to = [x + 90 * way, y + 40 * way]
       await hand(t, ['move', x, y], ['down', x, y], ['drag', ...to], ['up', ...to])
-      await t.wait(async () => {
-        const [a, b] = await area(t)
-        return Math.abs(a - left - 90 * way) <= 3 && Math.abs(b - top - 40 * way) <= 3
-      }, 'the window went the whole way')
+      await went(left, top, 90 * way, 40 * way)
     }
+    // A Mac can report the last move after the release, without a button. Here the button is only pressed for the page.
+    await sleep(600)
+    const [left, top] = await area(t), [x, y] = await name(t), k = await scale(t)
+    const button = (type, a, b) => t.main.send('Input.dispatchMouseEvent',
+      { type, x: (a - left) / k, y: (b - top) / k, button: 'left', buttons: type === 'mousePressed' ? 1 : 0, clickCount: 1 })
+    await hand(t, ['move', x, y])
+    await button('mousePressed', x, y)
+    await hand(t, ['move', x + 90, y + 40])
+    assert.deepEqual((await area(t)).slice(0, 2), [left, top], 'a move without a button takes nothing along')
+    await button('mouseReleased', x + 90, y + 40)
+    await went(left, top, 90, 40)
     await t.w.again({ close: true })
     const { width, height } = JSON.parse(readFileSync(join(t.data, 'window.json'), 'utf8'))
-    assert.deepEqual([width, height], [501, 403], 'the size after six drags')
+    assert.deepEqual([width, height], [501, 403], 'the size after seven drags')
   }, { env: options.env, seed: ({ data }) => writeFileSync(join(data, 'window.json'), str({ x: 111, y: 47, width: 501, height: 403, maximised: false })) }],
 
   ['The three buttons enlarge, minimise and close the window', async t => {
