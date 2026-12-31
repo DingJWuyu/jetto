@@ -1,4 +1,5 @@
 import { openInAll } from './answerpic'
+import { useGone } from './files'
 import { Icon } from './kit/kit'
 import { picsOf, Thumb } from './pictures'
 import type { Item, Row } from './rows'
@@ -11,6 +12,7 @@ const FEW = 6
 /// Pictures that the agent made, looked at or got from a tool, small. A click shows one large, with the other pictures of the
 /// chat. `folded`: of all the steps together. Then the page in the browser tab shows as it was at the end, not once for each click.
 export function Shots({ of, chat, folded }: { of: (Item | Row)[]; chat: Chat; folded?: boolean }) {
+  useGone()
   const page = of.findLast((x) => x.k === 'step' && x.step.kind === 'page' && x.state === 'ok' && x.step.file)
   const early = new Set(folded ? of.flatMap((x) => (x.k === 'step' ? x.pics?.files ?? [] : [])).slice(0, -FEW) : [])
   const list = of.filter((x) => !(folded && x.k === 'step' && x.step.kind === 'page') || x === page).flatMap((x) => picsOf(x, chat.task)).filter((x) => !early.has(x.path))

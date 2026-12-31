@@ -8,7 +8,7 @@ import { type Folders, isId } from '../folders.ts'
 import type { PageQuestion } from '../link.ts'
 import { outside } from '../outside.ts'
 import type { One } from '../windows.ts'
-import { act as agentAct, address as destination, no } from './agent.ts'
+import { act as agentAct, address as destination, no, unopened } from './agent.ts'
 import { type Choose, questions } from './asks.ts'
 import { display, finished } from './display.ts'
 import { input } from './input.ts'
@@ -46,7 +46,7 @@ function make(win: BrowserWindow, folders: Folders, offscreen: boolean, task: st
   }
   const files = new ProjectFiles(location, folders.data, task, page)
   let hidden = false, saving = false
-  const asks = questions(page, folders.data, send, () => go.pressed(), active => {
+  const asks = questions(page, folders.data, send, () => go.pressed(), () => place.visible(), active => {
     if (saving === active) return
     saving = active
     scheduleRest()
@@ -74,7 +74,7 @@ function make(win: BrowserWindow, folders: Folders, offscreen: boolean, task: st
   const keys = input(place, page, files, send, seen, go.told)
   menu(place, page, keys, go, seen)
   const answers = response(page, send, place.visible)
-  const agent = { page, uses, asks, now: current.now, send, ...inspect(page, answers.input) }
+  const agent = { page, uses, asks, now: current.now, send, ...inspect(page, go.beforeInput, answers.input) }
 
   function close() { end('rests') }
   function end(is: 'rests' | 'crashed') {
@@ -109,7 +109,7 @@ function make(win: BrowserWindow, folders: Folders, offscreen: boolean, task: st
   win.once('closed', close)
   page.once('destroyed', close)
   page.once('render-process-gone', () => end('crashed'))
-  const ready = files.start().then(() => keys.watch(answers.printing)).catch(() => {
+  const ready = files.start().then(() => keys.watch(answers.printing, asks.use)).catch(() => {
     close()
     throw new Refusal("The browser can't start.")
   })
@@ -226,7 +226,7 @@ export async function agent(folders: Folders, offscreen: boolean, question: Page
   let tab = tabs.get(task)
   if (win.isDestroyed() || (tab && (tab.win !== win || tab.project !== project))) return no(gone)
   if (!tab) {
-    if (!url) return no('No page is open. Open one first.')
+    if (!url) return no(unopened)
     tab = create(win, link.folders, offscreen, task, project)
   }
   return tab.use(id, what, url, folder, signal)
