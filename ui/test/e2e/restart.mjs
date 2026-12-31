@@ -1,7 +1,7 @@
 // Real windows, a real engine and a local signed release. Only the program that would put that release in place stands in.
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:net'
-import { delimiter, join } from 'node:path'
+import { delimiter, dirname, join } from 'node:path'
 import { unavailable } from '../../../apps/window/src/contract.ts'
 import { engineLives } from '../../../apps/window/src/locks.ts'
 import { win32 } from '../window/desktop.mjs'
@@ -43,9 +43,10 @@ function offer(name, body, { site = false, helper = true } = {}) {
     env.JETTO_TEST_ASK = '1'
     env.JETTO_TEST_HELPER = helper ? standIn : undefined
     if (site && !windows) {
-      // The pretend agent invokes PowerShell on every system. Run its one command through the local shell here.
-      writeFileSync(join(args.top, 'powershell'), '#!/bin/sh\nexec /bin/sh -c "$4"\n', { mode: 0o700 })
-      env.PATH = args.top + delimiter + process.env.PATH
+      // A Mac's login shell can put the system programs before this test's PowerShell and Node.
+      writeFileSync(join(args.top, 'powershell'), '#!/bin/sh\necho starting > site-status\nexec /bin/sh -c "$4"\n', { mode: 0o700 })
+      env.TERM = 'xterm'
+      env.PATH = [args.top, dirname(process.execPath), process.env.PATH].join(delimiter)
     }
     return env
   }
@@ -141,13 +142,30 @@ async function website(t) {
   const { port } = address.address()
   await new Promise(resolve => address.close(resolve))
   const dir = shop(join(t.top, 'shop'), { git: false })
-  writeFileSync(join(dir, 'site.cjs'), `require('node:http').createServer((req, res) => res.end('The shop')).listen(${port}, '127.0.0.1')`)
+  // On Unix the agent can finish as soon as the command returns. Keep it there until the site is listening.
+  writeFileSync(join(dir, 'site.cjs'), `
+    if (process.argv.includes('--start')) {
+      const site = require('node:child_process').fork(__filename)
+      site.once('message', state => {
+        require('node:fs').writeFileSync('site-status', state)
+        site.disconnect()
+        site.unref()
+      })
+    } else {
+      require('node:http').createServer((req, res) => res.end('The shop'))
+        .listen(${port}, '127.0.0.1', () => process.send?.('listening'))
+    }
+  `)
   await t.folder(dir, 'shop')
-  const command = windows ? "Start-Process node -WindowStyle Hidden -ArgumentList 'site.cjs'; Start-Sleep 99" : 'node site.cjs &'
+  const command = windows ? "Start-Process node -WindowStyle Hidden -ArgumentList 'site.cjs'; Start-Sleep 99" : 'node site.cjs --start'
   const name = 'localhost:' + port
   await t.say(`serve: ${command} || Visit http://${name}/.`)
   await sees(t, name, '[data-chat] .md p', 30_000)
   await t.wait(() => t.events().some(e => e.type === 'turn.done'), 'the agent finished starting the site')
+  if (!windows) {
+    assert.ok(existsSync(join(dir, 'site-status')), 'the agent ran the test shell in the shop')
+    assert.equal(readFileSync(join(dir, 'site-status'), 'utf8'), 'listening', 'the site had the port before the command ended')
+  }
   const visit = async () => {
     try { return await (await fetch('http://127.0.0.1:' + port, { signal: AbortSignal.timeout(3000) })).text() }
     catch { return null }
