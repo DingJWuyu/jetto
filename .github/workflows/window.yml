@@ -3,12 +3,13 @@ name: Window
 on:
   push:
     branches: ['feat/electron-*']
+  workflow_call:
   workflow_dispatch:
     inputs:
       flows:
-        description: Flow files in ui/test/e2e, separated by commas
+        description: All flows, or file names in ui/test/e2e separated by commas
         required: true
-        default: open,place,controls,icon,drag,keys,paint,bars,recovery,backup,tauri,crash,return,stays,lifetime,tray,startup,waiting,attachments,dialogs,file-actions,files,edits,texts,visuals,frames,windows,chat-desktop,asks,autos,news,news-sound,notifications,speak,spelling,writing,tab,tab-guard,tab-rest,tab-keys,tab-workers,tab-place,tab-asks,tab-life,tab-point,tab-agent,news-of-jetto,restart
+        default: all
 
 permissions:
   contents: read
@@ -24,7 +25,7 @@ jobs:
       matrix:
         os: [windows-2025, ubuntu-24.04]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
+    timeout-minutes: 60
     env:
       SYSTEM: ${{ matrix.os }}
     steps: &checks
@@ -44,7 +45,7 @@ jobs:
       - name: Check the ledger against the Tauri sources on every system
         run: |
           git fetch --no-tags --depth=1 origin c2d56bd0d28440b67ece840a04eb07231da2ff84
-          node apps/window/ledger.ts 11
+          node apps/window/ledger.ts 16
       - name: Check types and build the interface
         run: |
           npm --prefix ui ci --no-audit --no-fund
@@ -78,7 +79,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends openbox weston xdotool gir1.2-gtk-3.0 gdb libglib2.0-bin gsettings-desktop-schemas python3-gi stalonetray x11-utils desktop-file-utils dbus-bin libxss1 libxinerama1
+          sudo apt-get install -y --no-install-recommends gnome-keyring libsecret-tools openbox weston xdotool gir1.2-gtk-3.0 gdb libglib2.0-bin gsettings-desktop-schemas python3-gi stalonetray x11-utils desktop-file-utils dbus-bin libxss1 libxinerama1
           # The test stops dunst to exercise notify-send. Installing the D-Bus service would start it again.
           cd "$RUNNER_TEMP"
           apt-get download dunst
@@ -117,10 +118,18 @@ jobs:
           "$bin/python" -m pip install --disable-pip-version-check --quiet Pillow==13.0.0
       - name: Run the real window with a fresh data folder for each flow
         env:
-          FLOWS: ${{ inputs.flows || 'open,place,controls,icon,drag,keys,paint,bars,recovery,backup,tauri,crash,return,stays,lifetime,tray,startup,waiting,attachments,dialogs,file-actions,files,edits,texts,visuals,frames,windows,chat-desktop,asks,autos,news,news-sound,notifications,speak,spelling,writing,tab,tab-guard,tab-rest,tab-keys,tab-workers,tab-place,tab-asks,tab-life,tab-point,tab-agent,news-of-jetto,restart' }}
+          FLOWS: ${{ inputs.flows || 'all' }}
           E2E_KEEP: '1'
           E2E_OUT: window-results
         run: |
+          if [[ "$RUNNER_OS" == macOS && ( "$FLOWS" == all || ",$FLOWS," == *,paid,* ) ]]; then
+            security create-keychain -p made-up tests.keychain
+            trap 'security delete-keychain tests.keychain' EXIT
+            security set-keychain-settings tests.keychain
+            security unlock-keychain -p made-up tests.keychain
+            security list-keychains -d user -s tests.keychain
+            security default-keychain -d user -s tests.keychain
+          fi
           if [[ "$RUNNER_OS" == Linux ]]; then
             sudo chown root:root target/window{,-test}/chrome-sandbox
             sudo chmod 4755 target/window{,-test}/chrome-sandbox
@@ -142,7 +151,7 @@ jobs:
   mac:
     name: Mac (macos-15-intel)
     runs-on: macos-15-intel
-    timeout-minutes: 45
+    timeout-minutes: 60
     continue-on-error: true
     outputs:
       started: ${{ steps.machine.outputs.started }}
@@ -156,7 +165,7 @@ jobs:
     if: ${{ !cancelled() && !needs.mac.outputs.started }}
     name: Retry unassigned job (macos-26)
     runs-on: macos-26
-    timeout-minutes: 45
+    timeout-minutes: 60
     env:
       SYSTEM: macos-26
     steps: *checks
@@ -169,3 +178,54 @@ jobs:
     steps:
       - name: Require a complete run on a Mac
         run: test "${{ needs.mac.outputs.passed == 'yes' || needs.retry.result == 'success' }}" = true
+
+  demo:
+    name: Clicks and sizes on ${{ matrix.os }}, part ${{ matrix.part }}
+    if: ${{ !inputs.flows || inputs.flows == 'all' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, ubuntu-24.04, macos-26]
+        part: [0, 1, 2, 3]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    env:
+      PART: ${{ matrix.part }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Install the same Chromium as the window
+        id: install
+        run: |
+          npm --prefix ui ci --no-audit --no-fund
+          npm --prefix apps/window ci --no-audit --no-fund
+          for n in 1 2 3; do node apps/window/node_modules/electron/install.js && break; sleep 10; done
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            sudo chown root:root apps/window/node_modules/electron/dist/chrome-sandbox
+            sudo chmod 4755 apps/window/node_modules/electron/dist/chrome-sandbox
+          fi
+      - name: Clicks and keys
+        run: |
+          display=()
+          if [[ "$RUNNER_OS" == Linux ]]; then display=(xvfb-run -a); fi
+          "${display[@]}" npm --prefix ui run test:click -- "$PART/4"
+      - name: Every size for this group of screens
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: |
+          # test:click has built the demo. Each worker draws a different group in its own profile.
+          display=()
+          trap 'for pid in $(jobs -pr); do kill "$pid" || true; done; wait; exit 1' INT TERM
+          pids=()
+          for shard in "$PART/8" "$((PART + 4))/8"; do
+            if [[ "$RUNNER_OS" == Linux ]]; then display=(xvfb-run -a -n "$((100 + ${shard%/*}))"); fi
+            JETTO_SIZE_SHARD="$shard" "${display[@]}" node ui/test/sizes.mjs &
+            pids+=("$!")
+          done
+          failed=0
+          for pid in "${pids[@]}"; do wait "$pid" || failed=1; done
+          exit "$failed"

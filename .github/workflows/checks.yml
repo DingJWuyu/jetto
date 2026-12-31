@@ -103,106 +103,8 @@ jobs:
       - name: Tests
         run: npm --prefix ui test
 
-  clicks:
-    name: Clicking and keys, part ${{ matrix.part }}
-    strategy:
-      fail-fast: false
-      matrix:
-        part: [1, 2, 3, 4]
-    runs-on: windows-2025
-    # Only for a test that hangs. A part takes up to half an hour.
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 24
-          package-manager-cache: false
-      - run: npm --prefix ui ci --no-audit --no-fund
-      - run: npm --prefix ui run test:click -- ${{ strategy.job-index }}/${{ strategy.job-total }}
-
-  sizes:
-    name: Screen sizes, part ${{ matrix.part }}
-    strategy:
-      fail-fast: false
-      matrix:
-        part: [1, 2, 3, 4, 5, 6, 7, 8]
-    runs-on: windows-2025
-    timeout-minutes: 120
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 24
-          package-manager-cache: false
-      - run: npm --prefix ui ci --no-audit --no-fund
-      - run: npm --prefix ui run demo
-      - name: Every size for this group of screens
-        env:
-          PART: ${{ strategy.job-index }}
-          PARTS: ${{ strategy.job-total }}
-        run: |
-          # Split this runner's screens in two. Each Edge worker has its own temporary profile.
-          shards=("$PART/$((2 * PARTS))" "$((PART + PARTS))/$((2 * PARTS))")
-          trap 'for pid in $(jobs -pr); do kill "$pid" || true; done; wait; exit 1' INT TERM
-          pids=()
-          for shard in "${shards[@]}"; do
-            JETTO_SIZE_SHARD="$shard" node ui/test/sizes.mjs &
-            pids+=("$!")
-          done
-          failed=0
-          for i in "${!pids[@]}"; do
-            if ! wait "${pids[i]}"; then
-              echo "::error::Screen size shard ${shards[i]} failed"
-              failed=1
-            fi
-          done
-          exit "$failed"
-
-  e2e:
-    name: End-to-end flows on the real window, off screen
-    if: github.ref == 'refs/heads/test/next' || github.event_name == 'workflow_dispatch'
-    # On windows-2025 the WebView2 runtime of the image never opens its debugging port, so no flow can reach the page
-    # (actions/runner-images#14738: the same on every run, green on windows-2022). Back to 2025 once that works there.
-    runs-on: windows-2022
-    timeout-minutes: 90
-    env:
-      CARGO_INCREMENTAL: '0'
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 24
-          package-manager-cache: false
-      - name: Rust, and Python with what the window pictures need
-        run: |
-          rustup toolchain install "$RUST" --profile minimal && rustup default "$RUST"
-          python -m pip install --disable-pip-version-check --quiet psutil Pillow
-      - run: npm --prefix ui ci --no-audit --no-fund
-      - run: npm --prefix ui run build
-      - name: Build the window, the engine and the pretend ACP agent
-        run: |
-          cargo build --release --locked -j 4 -p engine -p jetto
-          cargo build --release --locked -j 4 -p agents --example pretend-acp
-      # Every flow has its own data folder and keeps the window at -6000,60.
-      - name: Every flow
-        env:
-          E2E_OUT: ${{ runner.temp }}/e2e-out
-        run: node ui/test/e2e/run.mjs target/release
-      - name: Keep the pictures of a failed flow
-        if: failure()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: e2e-failed-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/e2e-out
-          if-no-files-found: ignore
-          retention-days: 7
+  window:
+    uses: ./.github/workflows/window.yml
 
   installer:
     outputs:
@@ -270,7 +172,7 @@ jobs:
   attest:
     name: Verify the tested Windows installer and record its source
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && vars.JETTO_ATTEST == 'true'
-    needs: [rust, interface, clicks, sizes, installer]
+    needs: [rust, interface, window, installer]
     permissions:
       contents: read
       attestations: write

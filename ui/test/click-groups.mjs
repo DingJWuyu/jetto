@@ -1,4 +1,4 @@
-// By default run the complete list. Each hosted Windows machine takes every fourth file.
+// By default run the complete list. Each hosted machine takes every fourth file.
 import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
