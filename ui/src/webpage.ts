@@ -106,7 +106,7 @@ export class Page {
         if (!h.error && (!h.loading || h.ready)) setLast(this.task.id, h.file ? { path: h.file } : { url: h.url })
         return
       // The agent made the page, or used it. It's the same one that you see.
-      case 'agent': this.set({ alive: true, opening: false, url: h.url, file: h.file, error: this.error === 'crashed' ? null : this.error }); return
+      case 'agent': this.set({ alive: true, opening: false, url: h.url === 'about:blank' ? '' : h.url, file: h.file, error: this.error === 'crashed' ? null : this.error }); return
       case 'zoom': { const z = h.to / this.fit; if (Math.abs(z - this.zoom) > 0.01) this.set({ zoom: Math.round(z * 100) / 100 }); return }
       case 'found': if (this.find) this.set({ match: { at: h.at, of: h.of } }); return
       case 'key':

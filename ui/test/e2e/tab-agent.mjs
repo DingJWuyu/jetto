@@ -340,6 +340,10 @@ async function firstVisit(t, path) {
   return url
 }
 
+async function lastUrl(t) {
+  return t.run(id => JSON.parse(localStorage.getItem('web'))?.[id]?.url ?? null, await t.task())
+}
+
 async function firstDownload(t) {
   await firstVisit(t, '/bill')
   const answer = await t.wait(() => steps(t)[0], 'an answer while the file waits for the user', 5000)
@@ -352,6 +356,11 @@ async function firstDownload(t) {
   await t.click('.web-q .b', 'Save as')
   await sees(t, 'Saved bill.txt', '.web-q')
   assert.equal(readFileSync(file, 'utf8'), 'apples 4\npears 6\n')
+  assert.equal(await lastUrl(t), null, 'a download left no page to come back to')
+  await t.click('[data-tab=changes]')
+  await t.run(task => window.jetto.call('browser', { task, project: task, what: { do: 'close' } }), await t.task())
+  await openTab(t)
+  await sees(t, 'Type an address above', '.web-n')
   assert.equal(t.w.heard.filter(s => s === 'GET /bill').length, 1)
 }
 
@@ -563,10 +572,12 @@ async function stoppedVisit(t, agent) {
     assert.equal(answer.output, 'No page is open. Open one first.')
   }
   assert.equal(await t.run('document.querySelector(".web-a input").value'), url.slice(7))
+  assert.equal(await lastUrl(t), null, 'a stopped first visit left no page to come back to')
   await t.click('.web-h .b', 'Load again')
   await t.wait(() => visits() === 2, 'Load again asked the server a second time')
   const page = await t.w.page(x => x.url === url)
   await loaded(t, page, '/shop')
+  assert.equal(await lastUrl(t), url)
   page.close()
 }
 
