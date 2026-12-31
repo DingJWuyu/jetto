@@ -1163,8 +1163,8 @@ FunctionEnd
       Pop $0
       Pop $SetupLock
       StrCmp $SetupLock -1 0 done
-      StrCmp $Mending 1 0 conflict
       StrCmp $0 32 0 conflict
+      StrCmp $Mending 1 0 busy
       ${If} $Restart = 1
         StrCpy $1 "${OPEN}"
         StrCmp $Tray "" +2
@@ -1183,11 +1183,21 @@ FunctionEnd
       Quit
       done:
         Return
+      busy:
+        StrCpy $Why "setup"
+        Goto refused
       conflict:
+        StrCpy $Why "lock"
+      refused:
         Call Release
         !insertmacro Tell "locked"
         Call Again
         SetErrorLevel 3
+        ${If} $Why == "setup"
+          MessageBox MB_ICONSTOP "Another Jetto setup is running. Wait until it finishes and run setup again." /SD IDOK
+        ${Else}
+          MessageBox MB_ICONSTOP "Setup can't check whether Jetto is still working. Close other programs using its files and run setup again." /SD IDOK
+        ${EndIf}
         Quit
     FunctionEnd
 

@@ -100,13 +100,18 @@ function button(child, name, waitOnly = false) {
     String(child.pid), name, ...waitOnly ? ['-WaitOnly'] : []], { windowsHide: true, encoding: 'utf8', timeout: 60_000 })
 }
 
-async function manualUpdate() {
+async function manualUpdate(problem) {
   const child = spawn(next, ['/D=' + target], {
     ...options(next), windowsHide: false, env: { ...env, JETTO_TEST_PAUSE_AFTER: 'before' }, stdio: 'ignore',
   })
   const end = once(child, 'exit')
   try {
     button(child, 'Next|Install')
+    if (problem) {
+      assert.match(button(child, 'OK'), problem)
+      assert.equal((await end)[0], 3)
+      return
+    }
     await wait(() => {
       assert.equal(child.exitCode, null)
       return existsSync(pause)
@@ -360,6 +365,19 @@ try {
   await manualUpdate()
   assert.deepEqual(inventory(target), current)
   report('A click during a manual update opened Jetto before Finish.')
+  await gone(top)
+
+  await install()
+  mkdirSync(update, { recursive: true })
+  const working = join(update, 'working.lock')
+  const busy = openSync(working, constants.O_CREAT | constants.O_RDWR | 0x10000000)
+  try { await manualUpdate(/Another Jetto setup is running/) }
+  finally { closeSync(busy) }
+  unlinkSync(working)
+  mkdirSync(working)
+  await manualUpdate(/Setup can't check whether Jetto is still working/)
+  assert.deepEqual(inventory(target), old)
+  report('A manual update explained both a running setup and an inaccessible lock.')
   await gone(top)
 
   for (const [point, how, want] of [
