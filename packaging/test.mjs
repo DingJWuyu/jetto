@@ -643,8 +643,9 @@ async function realTest(setup) {
   await step('an update stops an engine where no agent works, at once', async () => {
     const engine = start(join(dir, 'jetto-engine.exe'), ['--fake', '--idle', '600'])
     await until(() => existsSync(join(data, 'engine.address')), 'the engine is ready')
+    // Unpacking Electron alone takes 20 seconds on a slow machine. The idle time is 600.
     const t = Date.now(), p = start(setup, ['/S'])
-    assert.equal(await engine.end, 0); assert.equal(await p.end, 0); assert(Date.now() - t < 20000, 'it should not wait for the idle time')
+    assert.equal(await engine.end, 0); assert.equal(await p.end, 0); assert(Date.now() - t < 120_000, 'it should not wait for the idle time')
   })
   if (electron) await step('Windows starts the installed copy at sign-in', () => signIn(dir, until))
   const activator = /activator = '(.+)'/.exec(readFileSync(join(root, 'apps/window/src/notify-win.ts'), 'utf8'))[1]
