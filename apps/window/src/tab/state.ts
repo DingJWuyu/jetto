@@ -16,14 +16,14 @@ function reason(code: number) {
   }
 }
 
-export function state(page: WebContents, task: string, project: PageFolder, send: Send, questions: { pending: boolean }) {
+export function state(page: WebContents, task: string, project: PageFolder, send: Send, questions: { pending: boolean; login: boolean }) {
   let zoom = 1, scheme = '', loading = false, ready = false, left = false, visit = ''
   let soon: NodeJS.Timeout | undefined
   let error: string | null = null, failed = '', scroll: [number, number] | undefined
   function now() {
     // A new window can take over the first visit before Chromium commits a document.
     const committed = page.getURL()
-    const url = failed || (loading && visit && (!committed || committed === 'about:blank') ? visit : committed)
+    const url = failed || (loading && visit && (questions.login || !committed || committed === 'about:blank') ? visit : committed)
     const address = URL.parse(url), history = page.navigationHistory
     return {
       is: 'page' as const, url, file: address && fileOf(task, address), title: page.getTitle(), loading, ready, error,
@@ -97,6 +97,7 @@ export function state(page: WebContents, task: string, project: PageFolder, send
 
   return {
     now, colour,
+    begin() { left = false },
     leave(url: string) { left = true; send({ is: 'leaves', url }) },
     open(url: URL, to?: [number, number]) {
       scroll = to
