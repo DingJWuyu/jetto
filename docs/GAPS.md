@@ -670,7 +670,7 @@ The Windows Server 2025 runner has development tools. A clean Windows 10 install
 If someone replaces a file between an interruption and a retry, setup can remove the replacement without checking its contents when the new package omits that name.
 Retrying an interrupted upgrade with a smaller package can leave an empty folder in the installation.
 
-The next setup handles an interruption. Starting that setup automatically and updating from a released copy belong to M15.
+The Windows update trial below exercises automatic recovery. A first install interrupted before Jetto is installed still needs setup again.
 
 ### The Electron packages on Linux, 30 December 2026
 
@@ -688,7 +688,13 @@ The test release is local and uses a temporary key. The ordinary build has no ad
 
 The restart flows use a real engine, a local website and a second window. They advance the page's date past the minute of recent input, use a shorter update interval and simulate availability of the tray. They pause a page in the debugger to miss a draft reply and make the store refuse a draft write. The sign-out test sends the Windows session messages or the shutdown event. The test build can also ask to sign out as a Mac does during a restart. A real Mac sign-out during a restart is untried. Starting Jetto in the last second of a quiet restart can leave it in the tray, and a second click opens it.
 
-The restart tests use a stand-in that records permission and can refuse. On Windows the real setup still belongs to M15b. A same-user process there can still write the file between verification and start. The release workflows still build Tauri. The Electron release builds must provide `programs/app.asar` and its checksum on Windows and Linux.
+The restart tests use a stand-in that records permission and can refuse. On Windows a same-user process can still write the file between verification and start. The release workflows still build Tauri. The Electron release builds must provide `programs/app.asar` and its checksum on Windows and Linux.
+
+### Installing an Electron update on Windows, 31 December 2026
+
+The Windows Server 2025 trials use two test builds, a temporary key and a local server. They end setup by process id, read the real RunOnce entry and execute that command. A real power cut, a second interrupted sign-in, Windows starting the command at sign-in, interference by a virus scanner and an update from a published release still need trials. The test installers use faster compression and a shorter wait when a file is busy. The ordinary setup has its own installation test.
+
+A RunOnce command longer than 260 characters is left out. A start of Jetto can still request repair when the window can load. If it cannot load and there is no command, run setup again. The window and the engine can still be ended with the terminal job that started them on Windows. A change of signing key across two consecutive installed upgrades remains untried.
 
 ### Installing an Electron update on Mac and Linux, 30 December 2026
 
@@ -698,7 +704,7 @@ The interruptions stop the helper at five boundaries around preparation, replace
 
 ### The unpacked Electron window, 30 December 2026
 
-The Window workflow uses a fresh folder and the pretend agent on Windows, macOS and Linux. The test archive alone opens a DevTools port. The tests check the startup error and exit status through `JETTO_POS`. On Xvfb the ordinary Linux program kept its debugging port closed and showed native dialogs for a read-only folder, a blocked profile, a link with a non-UTF-8 name and an engine that refused the data. The file system on the Mac runner refused to create a link with a non-UTF-8 name, so only Linux ran that test. The native startup error dialogs on Windows and macOS, Windows account permissions beyond a blocked or read-only lock file, and recovery after a failed update remain untested.
+The Window workflow uses a fresh folder and the pretend agent on Windows, macOS and Linux. The test archive alone opens a DevTools port. The tests check the startup error and exit status through `JETTO_POS`. On Xvfb the ordinary Linux program kept its debugging port closed and showed native dialogs for a read-only folder, a blocked profile, a link with a non-UTF-8 name and an engine that refused the data. The file system on the Mac runner refused to create a link with a non-UTF-8 name, so only Linux ran that test. The native startup error dialogs on Windows and macOS, and Windows account permissions beyond a blocked or read-only lock file remain untested.
 
 The backup tests make a real copy and a real failure. They supply the progress file separately so both stages stay on screen long enough to check. The driver reads the dialog text and button names under `JETTO_POS`. Opening the file manager from that native dialog still needs a check. The older engine in the tests speaks the protocol over a real pipe and holds a real lock. No previous release runs in that test.
 
