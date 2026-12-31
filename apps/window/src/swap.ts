@@ -98,8 +98,10 @@ export function prepare(copy: Portable, file: string, release: Release, unpacked
   }
 }
 
-// Perl can call renameat2 even on a Linux with an older C library.
+// Perl reaches renameatx_np on macOS and renameat2 even on a Linux with an older C library.
 export function exchange(a: string, b: string) {
+  if (process.platform === 'darwin')
+    return run('/usr/bin/perl', ['-e', 'exit(syscall(488, -2, $ARGV[0], -2, $ARGV[1], 2) != 0)', a, b]).status === 0
   if (process.platform !== 'linux' || process.arch !== 'x64') return false
   return run('/usr/bin/perl', ['-e', 'exit(syscall(316, -100, $ARGV[0], -100, $ARGV[1], 2) != 0)', a, b]).status === 0
 }

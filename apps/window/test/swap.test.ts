@@ -52,7 +52,7 @@ test('the archive is checked beside the installation, and a system exchange move
   assert.equal(readFileSync(join(target, 'mine'), 'utf8'), 'old')
   let swapped = false
   putInPlace(staged, (a, b) => swapped = exchange(a, b))
-  if (process.platform === 'linux' && process.arch === 'x64' && existsSync('/usr/bin/perl')) assert.ok(swapped)
+  if ((process.platform === 'darwin' || process.arch === 'x64') && existsSync('/usr/bin/perl')) assert.ok(swapped)
   assert.equal(readFileSync(join(target, 'app/jetto-engine'), 'utf8'), 'new')
   assert.ok(!existsSync(join(target, 'mine')))
   assert.ok(existsSync(join(swapped ? staged.next : join(staged.scratch, 'old'), 'mine')))
