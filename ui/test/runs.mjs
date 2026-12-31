@@ -21,6 +21,23 @@ await withEdge(async (p) => {
   // In Review one website is the Run it line: a click opens it, Stop stands beside it.
   await sees('localhost:5173', '.review .runit'); assert.equal(await n('.review .runs'), 0, 'not twice'); assert.equal(await n('.review .runit [aria-label="Stop localhost:5173"]'), 1); await click('.review .runit-b')
   await until(p, `window.browsed.findLast((x) => x.do === 'open')?.url === 'http://localhost:5173/'`, 'the page in the browser tab'); assert.equal(await p.run('window.opened'), undefined)
+
+  // The last page of a stopped website belongs to the tab. A window without it opens the address on the line.
+  const remember = at => p.run(last => localStorage.setItem('web', JSON.stringify({ [document.querySelector('.nav.task.on').dataset.key]: last })), at)
+  const last = { url: 'http://localhost:8080/cart' }
+  await open('runs&dead&nobrowser', true)
+  await sees('localhost:5173', '.review .runit')
+  for (const at of [last, { path: 'old.html' }]) {
+    await remember(at)
+    await click('.review .runit-b')
+  }
+  assert.deepEqual(await p.run('window.opened'), ['http://localhost:5173/', 'http://localhost:5173/'])
+  await open('runs&dead', true)
+  await remember(last)
+  await click('.review .runit-b')
+  await until(p, `window.browsed.findLast((x) => x.do === 'open')?.url === '${last.url}'`, 'the last page in the tab')
+  assert.equal(await p.run('window.opened'), undefined)
+
   await open('runs')
   await sees('Running: localhost:5173 npm run dev'); assert.equal(await n('.nav.task .subs-c [aria-label="Running: localhost:5173"]'), 1)
   await click('.runs .b', 'Open'); await until(p, `window.browsed.findLast((x) => x.do === 'open')?.url === 'http://localhost:5173/'`, 'the page in the browser tab'); assert.equal(await p.run('window.opened'), undefined)

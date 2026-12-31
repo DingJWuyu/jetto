@@ -141,7 +141,7 @@ export function lifetime(win: BrowserWindow, data: string, link: Link, chats: Re
   }
 
   async function ask({ title, message, buttons, line }: Question, parent = false) {
-    if (ending || (parent && link.quitting.taken)) return false
+    if (ending) return false
     // Without a window on the screen a Mac shows a question that holds the whole program, also when the session ends.
     if (title === 'Jetto is still open') chats.allFront()
     else if (!parent && (mac || title !== 'Quit without checking drafts?')) front()
@@ -154,11 +154,12 @@ export function lifetime(win: BrowserWindow, data: string, link: Link, chats: Re
     const cancelId = buttons.length - 1
     const question = mac && title !== 'Jetto' ? { message: title, detail: message } : { title, message }
     const options = { ...question, buttons, defaultId: cancelId, cancelId }
-    const result = (parent || mac) && win.isVisible() ? await dialog.showMessageBox(win, options) : await dialog.showMessageBox(options)
+    const over = parent ? [...chats.all.values()].map(w => w.win).find(w => w.isVisible()) : mac && win.isVisible() ? win : undefined
+    const result = over ? await dialog.showMessageBox(over, options) : await dialog.showMessageBox(options)
     return result.response === 0
   }
 
-  async function request(signingOut = false, restart?: string) {
+  async function request(signingOut = false, restart?: () => boolean) {
     // Before the first picture there is nothing to lose. Electron can hand us a signal from then as Quit.
     if (!painted) return end()
     // Claim as soon as the restart or Quit lets go. Waiting for the helper here lets the old engine reconnect.
@@ -179,11 +180,8 @@ export function lifetime(win: BrowserWindow, data: string, link: Link, chats: Re
         const whole = result === 'stopped' && !ending && !deadline && !page.isDestroyed()
         if (whole) trace('Engine confirmed stop.')
         if (restart && !ending) {
-          // Electron's relauncher lives on the AppImage mount that goes away with this window.
-          // The system shell waits for our pipe to close on exit before starting the permanent launcher.
-          const args = process.argv.slice(1).filter(a => a !== '--no-sandbox' && a !== '--tray')
-          start('/bin/sh', ['-c', 'read -r wait; exec "$@"', 'jetto', restart, ...args],
-            { detached: true, stdio: ['pipe', 'ignore', 'ignore'] }).unref()
+          // The last check of the drafts holds the text boxes.
+          if (!restart()) return drafts.thaw()
         } else if (whole) {
           // An update waits for the next Quit when Jetto only starts again with its protection.
           await updates.atQuit()
@@ -287,8 +285,20 @@ export function lifetime(win: BrowserWindow, data: string, link: Link, chats: Re
   void begin()
   return {
     front, menus, number: icon.number,
-    ask: (question: Question) => ask(question, true),
-    restart: (launcher: string) => request(false, launcher),
+    async ask(question: Question) {
+      // Quit can bring a quiet window to the screen for the first time.
+      while (!ending && link.quitting.taken) await link.quitting.wait()
+      if (!ending) return ask(question, true)
+    },
+    restart: (launcher: string, here: () => boolean) => request(false, () => {
+      if (!here()) return false
+      // Electron's relauncher lives on the AppImage mount that goes away with this window.
+      // The system shell waits for our pipe to close on exit before starting the permanent launcher.
+      const args = process.argv.slice(1).filter(a => a !== '--no-sandbox' && a !== '--tray')
+      start('/bin/sh', ['-c', 'read -r wait; exec "$@"', 'jetto', launcher, ...args],
+        { detached: true, stdio: ['pipe', 'ignore', 'ignore'] }).unref()
+      return true
+    }),
     notification_sounds: (args: unknown) => sounds.notification_sounds(args),
     news_sound: (args: unknown) => sounds.news_sound(args, () => { void play(offscreen, () => shell.beep()) }),
     colour: offscreen || mac ? undefined : icon.colour,

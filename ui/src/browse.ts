@@ -12,5 +12,11 @@ export const setLast = (task: Id, at: At) => { const all = Object.fromEntries(Ob
 /// Tasks whose agent used the page since the window opened. Beside a chat that has nothing else to show, that page stands.
 export const agentAt = new Set<Id>()
 /// An agent opened a page in the tab of its task, also when nobody ever looked there. From then on the tab is there for you.
-export const hearPages = () => shell()?.onBrowser?.((h) => { if (h.is === 'agent') { agentAt.add(h.task); setLast(h.task, h.file ? { path: h.file } : { url: h.url }); sWeb.fire() } })
+export const hearPages = () => shell()?.onBrowser?.((h) => {
+  if (h.is !== 'agent') return
+  agentAt.add(h.task)
+  // A first download needs a tab for Save, but leaves no address to reopen.
+  if (h.url !== 'about:blank') setLast(h.task, h.file ? { path: h.file } : { url: h.url })
+  sWeb.fire()
+})
 export { hasSite, isLocal, lastAt, openHere, openLink, sites, wanted } from './browse-open'

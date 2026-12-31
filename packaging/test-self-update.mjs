@@ -195,6 +195,7 @@ async function trial(label, body, inside = false) {
   }
   async function quit() {
     assert.deepEqual(await w.main.wrong(), [])
+    await t.calm()
     command('quit')
     await until(() => !live(pid) && !engineLives(data), 'Quit')
     w.main.close()
