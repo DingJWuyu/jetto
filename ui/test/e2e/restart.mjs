@@ -155,6 +155,21 @@ async function holdHelper(t) {
   return () => rmSync(hold)
 }
 
+async function failedWrite(t) {
+  const dir = await chat(t, { 'notes.txt': 'First line\n' })
+  await t.run(() => {
+    const transaction = IDBDatabase.prototype.transaction
+    window.restoreWrites = () => { IDBDatabase.prototype.transaction = transaction }
+    IDBDatabase.prototype.transaction = function (name, mode, ...rest) {
+      if (name === 'drafts' && mode === 'readwrite') throw new DOMException('Full', 'QuotaExceededError')
+      return transaction.call(this, name, mode, ...rest)
+    }
+  })
+  await write(t, 'notes.txt', 'Pears. ')
+  await sees(t, 'There’s no room', '.ed-w')
+  return join(dir, 'notes.txt')
+}
+
 async function signOut(t) {
   t.w.control('sign-out')
   await t.wait(() => t.w.outside().includes('Signing out.'), 'the Mac sign-out request')
@@ -200,6 +215,51 @@ async function website(t) {
 }
 
 export default [
+  ...['Restart', 'Quit'].map(way => offer(way + ' accepts a saved file after a failed draft write', async (t, release) => {
+    const file = await failedWrite(t)
+    await t.key('s', { ctrl: true })
+    await sees(t, 'Saved', '.fp header')
+    assert.equal(readFileSync(file, 'utf8'), 'Pears. First line\n')
+    if (way === 'Quit') {
+      t.w.control('quit')
+      await t.wait(() => t.w.exitCode === 0 || t.w.outside().includes('quit blocked by draft'), 'the decision to quit')
+      assert.equal(t.w.exitCode, 0)
+    } else assert.notEqual((await click(t))?.kind, 'drafts')
+    await ended(t, release, way === 'Quit' ? [] : ['--open'])
+  })),
+
+  offer('Restart retries a failed draft write without another letter', async (t, release) => {
+    await failedWrite(t)
+    await t.run('restoreWrites()')
+    assert.notEqual((await click(t))?.kind, 'drafts')
+    await ended(t, release)
+    assert.deepEqual(await kept(t), ['notes.txt: Pears. First line\n'])
+  }),
+
+  offer('A draft write that fails after Save leaves the saved file alone', async (t, release) => {
+    await chat(t, { 'notes.txt': 'First line\n' })
+    await t.run(() => {
+      const put = IDBObjectStore.prototype.put, drop = IDBObjectStore.prototype.delete
+      IDBObjectStore.prototype.put = function (...args) {
+        if (this.name !== 'drafts') return put.apply(this, args)
+        const pending = () => { this.count().onsuccess = pending }
+        pending()
+        window.failWrite = () => this.transaction.abort()
+      }
+      IDBObjectStore.prototype.delete = function (...args) {
+        if (this.name === 'drafts') throw new DOMException('Full', 'QuotaExceededError')
+        return drop.apply(this, args)
+      }
+    })
+    await write(t, 'notes.txt', 'Pears. ')
+    await t.until('!!window.failWrite', 'the write started')
+    await t.key('s', { ctrl: true })
+    await sees(t, 'Saved', '.fp header')
+    await t.run('failWrite()')
+    assert.notEqual((await click(t))?.kind, 'drafts')
+    await ended(t, release)
+  }),
+
   offer('A restart waits for an agent and keeps the draft when the agent finishes', async (t, release) => {
     const id = await work(t)
     await t.say(draft, { send: false })
@@ -375,20 +435,16 @@ export default [
     assert.deepEqual(await kept(t), ['notes.txt: Pears. Plums. First line\n'])
   }),
 
-  offer('A failed write of a file draft holds a tray restart', async t => {
-    await chat(t, { 'notes.txt': 'First line\n' })
-    await t.run(() => {
-      const put = IDBObjectStore.prototype.put
-      IDBObjectStore.prototype.put = function (...args) {
-        if (this.name === 'drafts') throw new DOMException('Full', 'QuotaExceededError')
-        return put.apply(this, args)
-      }
-    })
-    await write(t, 'notes.txt', 'Pears. ')
-    await sees(t, 'There’s no room', '.ed-w')
+  offer('A failed write of a file draft holds a tray restart until the edit is undone', async (t, release) => {
+    await failedWrite(t)
     await quietChecks(t)
     assert.deepEqual(await kept(t), [])
     await sees(t, 'Pears. First line', '.ed .cm-line')
+    await t.click('.ed .cm-line')
+    await t.key('z', { ctrl: true })
+    await t.until('document.querySelector(".ed .cm-line").innerText === "First line"', 'the original text')
+    assert.notEqual((await click(t))?.kind, 'drafts')
+    await ended(t, release)
   }),
 
   offer('A saved draft holds a tray restart until it is cleared, then Jetto asks to reopen in the tray', async (t, release) => {
