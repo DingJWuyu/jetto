@@ -335,6 +335,30 @@ export default [
     assert.deepEqual(await kept(t), ['notes.txt: Pears. First line\n'])
   }),
 
+  offer('Quit can leave a file draft in a deleted chat unsaved without installing an update', async t => {
+    const file = await failedWrite(t), task = await t.task()
+    await t.engine('task.delete', { task })
+    await t.until(`!document.querySelector('${row(task)}')`, 'the chat left the list')
+    assert.equal((await click(t)).kind, 'drafts')
+    const ask = async n => {
+      t.w.control('quit')
+      await t.wait(() => t.w.outside().split('quit blocked by draft').length === n + 1, 'the unsaved file')
+      assert.ok(t.w.outside().includes('Question ["Unsaved changes","Quit anyway","Keep open"]'))
+    }
+    await ask(1)
+    t.w.control('no')
+    await t.wait(() => t.w.outside().includes('Quit cancelled.'), 'the choice to stay')
+    await running(t)
+    await ask(2)
+    t.w.control('yes')
+    await t.wait(() => t.w.exitCode === 0, 'the choice to quit without saving')
+    assert.deepEqual(asked(t), [])
+    assert.equal(state(t).tried, null)
+    assert.equal(readFileSync(file, 'utf8'), 'First line\n')
+    await t.w.again()
+    await atRest(t)
+  }),
+
   offer('A draft write that fails after Save leaves the saved file alone', async (t, release) => {
     await chat(t, { 'notes.txt': 'First line\n' })
     await t.run(() => {

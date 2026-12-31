@@ -95,8 +95,8 @@ function electron(b: Bridge): Link {
   void b.call('data_folder').then(home)
   // Quit can arrive before the first screen has loaded the update controls.
   // A closing chat can still be writing a file. Check it while the restart can still be cancelled.
-  const typed = (probe: number) => void Promise.all([import('./updates'), import('./drafts').then(d => d.settled())])
-    .then(([m, files]) => b.call('updates', m.typed(probe, files))).catch(() => {})
+  const typed = (probe: number) => void Promise.all([import('./updates'), import('./drafts').then(d => d.unsavedFile())])
+    .then(([m, file]) => b.call('updates', m.typed(probe, file))).catch(() => {})
   b.on('updates-typed', typed)
   let thaw: (() => void) | undefined
   function freeze() {
