@@ -1,6 +1,7 @@
 // A browser that hangs ends a test with an error that names the request, and never holds up its whole job. Run with `node test/edge-limit.mjs`.
 // It brings its own pages, so it needs no build.
 import assert from 'node:assert/strict'
+import windowPackage from '../../apps/window/package.json' with { type: 'json' }
 import { until, withEdge } from './edge.mjs'
 
 const pages = {
@@ -27,21 +28,23 @@ async function hangs(name, page, use, says, apart = false) {
   assert.ok(Date.now() - from < 20_000, `${name}: it ended by itself`); console.log(`ok  ${name}`)
 }
 
-await hangs('a request', 'still.html', (p) => p.run('new Promise(() => { /* the tide */ })'), /^Edge gave no answer in 1 s to Runtime\.evaluate new Promise\(\(\) => \{ \/\* the tide \*\/ \}\)$/)
-await hangs('a page that keeps computing', 'still.html', async (p) => { await p.run('void setTimeout(() => { for (;;); }, 50)'); await until(p, 'window.harbour', 'the harbour') }, /^Edge gave no answer in 1 s to Runtime\.evaluate .*window\.harbour.*It waited for: the harbour$/)
-await hangs('a page that never loads', 'still.html', (p) => p.open('endless.html', true), /^Edge gave no answer in 1 s to the page to load: http:\/\/127\.0\.0\.1:\d+\/endless\.html$/)
+await hangs('a request', 'still.html', (p) => p.run('new Promise(() => { /* the tide */ })'), /^Electron gave no answer in 1 s to Runtime\.evaluate new Promise\(\(\) => \{ \/\* the tide \*\/ \}\)$/)
+await hangs('a page that keeps computing', 'still.html', async (p) => { await p.run('void setTimeout(() => { for (;;); }, 50)'); await until(p, 'window.harbour', 'the harbour') }, /^Electron gave no answer in 1 s to Runtime\.evaluate .*window\.harbour.*It waited for: the harbour$/)
+await hangs('a page that never loads', 'still.html', (p) => p.open('endless.html', true), /^Electron gave no answer in 1 s to the page to load: http:\/\/127\.0\.0\.1:\d+\/endless\.html$/)
 await hangs('something in a frame', 'frame.html', async (p) => {
   assert.equal(await p.frame('/inside.html', 'document.body.innerText.trim()'), 'Inside')
   await p.frame('/inside.html', 'new Promise(() => {})')
-}, /^Edge gave no answer in 1 s to Runtime\.evaluate in the frame \/inside\.html: new Promise/)
+}, /^Electron gave no answer in 1 s to Runtime\.evaluate in the frame \/inside\.html: new Promise/)
 // The same for a frame with a program of its own: it's still there, so nothing else is asked instead.
 const program = async (p) => { assert.equal(await p.frame('/inside.html', 'document.body.innerText.trim()'), 'Inside'); assert.ok((await p.cdp('Target.getTargets')).targetInfos.some((t) => t.type === 'iframe' && t.url.endsWith('/inside.html')), 'a program of its own') }
-await hangs('something in a frame with its own program', 'apart.html', async (p) => { await program(p); await p.frame('/inside.html', 'new Promise(() => {})') }, /^Edge gave no answer in 1 s to Runtime\.evaluate in the frame \/inside\.html: new Promise/, true)
-await hangs('a frame that keeps computing', 'apart.html', async (p) => { await program(p); await p.frame('/inside.html', 'void setTimeout(() => { for (;;); }, 50)'); for (let i = 0; i < 40; i++) { await p.frame('/inside.html', '1').catch((e) => { if (e.hung) throw e }); await new Promise((r) => setTimeout(r, 50)) } }, /^Edge gave no answer in 1 s to \S+ in the frame \/inside\.html: /, true)
+await hangs('something in a frame with its own program', 'apart.html', async (p) => { await program(p); await p.frame('/inside.html', 'new Promise(() => {})') }, /^Electron gave no answer in 1 s to Runtime\.evaluate in the frame \/inside\.html: new Promise/, true)
+await hangs('a frame that keeps computing', 'apart.html', async (p) => { await program(p); await p.frame('/inside.html', 'void setTimeout(() => { for (;;); }, 50)'); for (let i = 0; i < 40; i++) { await p.frame('/inside.html', '1').catch((e) => { if (e.hung) throw e }); await new Promise((r) => setTimeout(r, 50)) } }, /^Electron gave no answer in 1 s to \S+ in the frame \/inside\.html: /, true)
 // The app writes a file again and puts a new frame in the place of the old one, just after something was asked in the old one.
 const how = { more, apart: true }
 await withEdge(async (p) => {
   await p.open('apart.html'); await program(p); how.limit = 10_000 // The new frame has to start first, which takes a moment on a busy computer.
+  assert.ok((await p.run('navigator.userAgent')).includes('Electron/' + windowPackage.devDependencies.electron))
+  assert.equal(await p.run('document.hasFocus() && !window.require && !window.process'), true)
   await p.run(() => void setTimeout(() => { const old = document.querySelector('iframe'), fresh = old.cloneNode(); fresh.src = '/inside.html?new'; old.replaceWith(fresh) }, 300))
   assert.equal(await p.frame('/inside.html', `location.search || new Promise(() => {})`), '?new', 'the new frame answers')
   // One that goes away for good is an ordinary error, and the page still answers.
