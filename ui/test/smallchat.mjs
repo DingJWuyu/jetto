@@ -11,7 +11,7 @@ await withEdge(async (p) => {
   const there = (s, ms) => until(p, `document.querySelector(${str(s)})`, s, ms), sees = (t) => until(p, `document.body.innerText.includes(${str(t)})`, t), gone = (s) => until(p, `!document.querySelector(${str(s)})`, 'gone: ' + s)
   const click = async (s, i = 0, button = 'left') => {
     // Only once it stands still and nothing lies over it: the list and the notices may still move for a moment.
-    const at = () => p.run(`(() => { const e = [...document.querySelectorAll(${str(s)})].at(${i}); if (!e) throw new Error('Not there: ' + ${str(s)}); e.scrollIntoView({ block: 'nearest' }); const r = e.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2, on = document.elementFromPoint(x, y); return [x, y, !!on && (e.contains(on) || on.contains(e))] })()`)
+    const at = () => p.run(`(() => { const e = [...document.querySelectorAll(${str(s)})].at(${i}); if (!e) throw new Error('Not there: ' + ${str(s)}); e.scrollIntoView({ block: 'nearest' }); const r = e.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2, on = document.elementFromPoint(x, y); return [x, y, e.contains(on) && !e.closest('.dialog')?.getAnimations().some((a) => a.playState === 'running')] })()`)
     let was = await at(), x, y
     for (let n = 0; ; n++) { await wait(60); const now = await at(); if (now[2] && now[0] === was[0] && now[1] === was[1]) { [x, y] = now; break } assert.ok(n < 100, 'It never stands still or something covers it: ' + s); was = now }
     const send = (type, more) => p.cdp('Input.dispatchMouseEvent', { type, x, y, button, clickCount: 1, ...more })
