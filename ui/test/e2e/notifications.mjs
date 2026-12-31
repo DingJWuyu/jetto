@@ -4,6 +4,7 @@ import { once } from 'node:events'
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { consoleLocked } from '../../../apps/window/src/notify-mac.ts'
+import { group } from '../../../apps/window/src/notify-win.ts'
 import { desktop, mac } from '../window/desktop.mjs'
 import { assert, fact, hosted, str, windows } from './lib.mjs'
 import { card, sees, still } from './things.mjs'
@@ -63,17 +64,18 @@ async function decline(t) {
 
 const toast = what => JSON.parse(desktop('powershell.exe', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass',
   '-File', join(import.meta.dirname, '../window/toasts.ps1'), what))
+// Earlier flows left toasts of their own data folders in Action Center.
+const mine = t => toast('history').filter(n => n.group === group(t.data))
 async function history(t, tag, lines, buttons = []) {
   const rows = await t.wait(() => {
-    const all = toast('history')
+    const all = mine(t)
     if (all.some(n => n.tag === tag)) return all
   }, 'Windows history for ' + tag)
-  const [{ group }] = rows
-  assert.match(group, /^jetto-[0-9a-f]{10}$/)
-  assert.deepEqual(rows, [{ tag, group, lines, buttons, silent: true }])
+  assert.deepEqual(rows, [{ tag, group: group(t.data), lines, buttons, silent: true }])
 }
 
-const empty = t => t.wait(() => !toast('history').length, 'no toast left in Action Center')
+const empty = t => t.wait(() => !mine(t).length, 'no toast left in Action Center')
+const other = () => toast('history').some(n => n.group === 'jetto-other')
 
 async function windowsCrash(t) {
   assert.ok(hosted)
@@ -85,12 +87,12 @@ async function windowsCrash(t) {
   await t.w.again({ before: async () => {
     await reminder()
     toast('other')
-    await t.wait(() => toast('history').length === 2, 'a toast of another copy')
+    await t.wait(other, 'a toast of another copy')
   } })
   await start(t)
-  await t.wait(() => toast('history').map(n => n.group).join() === 'jetto-other', 'only the toast of the other copy')
-  toast('forget')
   await empty(t)
+  assert.ok(other(), 'the toast of the other copy is still there')
+  toast('forget')
   fact('The reminder survived the crash. The next start removed it from Action Center and left the one of another copy.')
 }
 
