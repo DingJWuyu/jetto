@@ -184,6 +184,23 @@ The helper reopens the installed version after success or failure, in the tray f
 
 ## Desktop platform checks
 
+### The interface in Electron's Chromium
+
+`ui/test/edge.mjs` starts the Electron installed in `apps/window` with a temporary profile. The demo gets one hidden, sandboxed page. DevTools talks over two pipes. The tests give the page focus and draw off screen so keyboard shortcuts, timers and wheel input work. The native drawing surface covers a 1920 × 1080 desktop. At 800 pixels wide it received wheel events further right but the chat did not scroll. Emulated sizes change the viewport independently of the display so the clock appears at full screen and goes away in a small window.
+
+Window runs the 164 click scripts in four groups on each system. Each group also checks two eighths of the screens, with separate profiles. Checks calls the same workflow. The packed window runs with a fresh data folder and a pretend agent for each flow. [The count and exceptions](parity.md#the-interface-whole) include the old WebKit and WebView2 drivers. The guide walk added G1 to G29, from the first task to upgrades and recovery.
+
+On 31 December 2026, on Linux with Xvfb, Chrome 159 and Electron 45.8.2 (Chromium 156) drew the same demo build. For this comparison the two ran with the same starting clock, without emulated focus. The picture run took every screen of `sizes.mjs` at 480 × 400 dark and 1366 × 768 light, plus the three sets of looks. Both measured 682 layouts without an error. A script compared all 934 pairs. 817 were byte for byte the same. [The other 117 pictures](interface-pictures.tsv) list the changed pixels and the largest difference in any red, green or blue value. Looking at each changed area showed these differences.
+
+- In 28 size pictures the caret blinked, the duration of a chat changed by a second, the charts and progress marks moved or the first suggestions were still appearing. Three Done screens put tasks created a few milliseconds apart in a different order. A fixed time and a wait for the suggestions removed the order and text differences. Two Storage and memory screens were scrolled differently behind the question or the new name. The test had scrolled to Rescued files while the page height was still changing. Scrolling after it settled gave four identical pictures.
+- Six Plugins pictures differed by one or two colour values at the edges of the tabs. Fourteen sign-in pictures differed in the busy marks, the account rings and the shading as a panel opened. The 69 update pictures differed at the logo, progress marks, shadows or edges of letters. No control or text remained missing.
+
+Closing a separate chat blurs the current field to finish editing a name. If an unsent edit prevents the move, the field gets focus back unless the user has already moved it. `detached-close.mjs` caught Enter doing nothing after a refused move. The file preview test waits for a document, its fonts and a paint while scripts are off. It keeps listening for connections through the scripted page, including four seconds for asynchronous requests. This took 29.4 seconds on Linux, down from 41.1.
+
+On Mac and Linux a file that arrives between listing the data folder and looking up a known name starts a fresh check of the whole folder, up to three listings. This also checks the exact spelling and the replacement itself. The test replaces `windows.json` after the first listing, first with a file and then with a link.
+
+### Account folders and the login environment
+
 Linux account folders use device and inode identity when both exist. An absolute Linux path keeps its trailing spaces. Migration checks the expected file and folder types for accounts, recovery and automations. **Finding programs there** (`crates/computer/src/login.rs`): from the Dock or a menu PATH is short, so the engine asks the user's shell once for its PATH (`computer::begin`), and again when its settings changed (`computer::refresh` looks at their times). Nobody waits but `computer::settle`, 5 seconds at most, and `agents::ready` before an agent is looked for or started. The PATH of our own process never changes: `computer::folders` gives the merged one, and `computer::equip` gives it to every program we start, so a new place that starts programs has to call that. The order is that of the shell, unless a terminal started Jetto. `keep_out` holds for all that is added. The manual packaging trials live in packaging/mac and packaging/linux.
 
 ## Starting an agent
