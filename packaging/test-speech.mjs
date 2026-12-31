@@ -46,7 +46,8 @@ test('every installer and its hashes have all three programs', () => {
   assert.deepEqual(list('packaging/linux/package.py', /\nPROGRAMS = \((.*)\)/), programs)
   const release = read('.github/workflows/release.yml')
   for (const line of ['cp target/packaging/app/{jetto,jetto-engine,jetto-dictation}.exe keep/programs/',
-    'programs/{jetto,jetto-engine,jetto-dictation}.exe > SHA256SUMS.txt']) assert.equal(release.split(line).length, 3, 'both builds: ' + line)
+    'cp target/packaging/app/resources/app.asar keep/programs/',
+    'programs/{jetto,jetto-engine,jetto-dictation}.exe programs/app.asar > SHA256SUMS.txt']) assert.equal(release.split(line).length, 3, 'both builds: ' + line)
 })
 
 test('C++ gets the flag that leaves out the folder of its source, next to what was asked', () => {

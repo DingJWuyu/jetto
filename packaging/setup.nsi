@@ -11,7 +11,7 @@
 ; Without windows: /S. To uninstall with the chats too: /DELETECHATS, and /DELETEHELD next to it for what was moved aside.
 ; Jetto's own updater starts it with /S /UPDATE /R /D=<folder>. /R starts Jetto after it, also when this didn't work and the
 ; old version is still there. /TRAY next to it: without a window, because it had none. With /UPDATE it leaves the reason in
-; update\refused.txt when it changed nothing, and Jetto says it (REFUSED in apps/desktop/src/update.rs).
+; update\refused.txt when it changed nothing, and Jetto says it (apps/window/src/update-state.ts).
 ; Exit code 2: Windows is too old. 3: Jetto was still working, or its files were in use. 4: this version is older. 5: files couldn't be written. 6: folder conflict.
 Unicode true
 !ifdef TESTUPDATE

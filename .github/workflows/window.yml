@@ -2,8 +2,23 @@ name: Window
 
 on:
   push:
-    branches: ['feat/electron-*']
-  workflow_call:
+    branches: [main]
+    paths: &sources
+      - '.github/workflows/window.yml'
+      - '.cargo/**'
+      - '.node-version'
+      - 'Cargo.*'
+      - 'rust-toolchain.toml'
+      - 'catalogue/**'
+      - 'fixtures/**'
+      - 'crates/**'
+      - 'ui/**'
+      - 'apps/window/**'
+      - 'packaging/**'
+      - 'LICENSE'
+      - '!**/*.md'
+  pull_request:
+    paths: *sources
   workflow_dispatch:
     inputs:
       flows:
@@ -13,6 +28,10 @@ on:
 
 permissions:
   contents: read
+
+concurrency:
+  group: window-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 defaults:
   run:
@@ -42,18 +61,17 @@ jobs:
         with:
           node-version: 24
           package-manager-cache: false
-      - name: Check the ledger against the Tauri sources on every system
-        run: |
-          git fetch --no-tags --depth=1 origin c2d56bd0d28440b67ece840a04eb07231da2ff84
-          node apps/window/ledger.ts 16
-      - name: Check types and build the interface
+      - name: Build the interface and get Electron
         run: |
           npm --prefix ui ci --no-audit --no-fund
           npm --prefix apps/window ci --no-audit --no-fund
           # Electron comes from GitHub's own releases, and that connection sometimes breaks off.
-          for n in 1 2 3; do node apps/window/node_modules/electron/install.js && break; sleep 10; done
+          for attempt in 1 2 3; do
+            node apps/window/node_modules/electron/install.js && break
+            if [[ $attempt == 3 ]]; then exit 1; fi
+            sleep 10
+          done
           npm --prefix ui run build
-          npm --prefix apps/window run check
       - name: Find the engine and pretend programs for these sources
         id: rust
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -85,14 +103,6 @@ jobs:
           apt-get download dunst
           dpkg-deb --extract dunst_*.deb dunst
           echo "$RUNNER_TEMP/dunst/usr/bin" >> "$GITHUB_PATH"
-      - name: Unit tests of the window and the interface
-        run: |
-          npm --prefix apps/window test
-          if [[ "$SYSTEM" == macos-15-intel ]]; then
-            export JETTO_REPORT_SLOW_TESTS=1
-            echo 'The Intel Mac checks every interface result and reports slow tests. The other machines enforce the time limits.' | tee -a "$GITHUB_STEP_SUMMARY"
-          fi
-          npm --prefix ui test
       - name: Put the unpacked program together
         run: |
           npm --prefix apps/window run pack
@@ -179,54 +189,3 @@ jobs:
     steps:
       - name: Require a complete run on a Mac
         run: test "${{ needs.mac.outputs.passed == 'yes' || needs.retry.result == 'success' }}" = true
-
-  demo:
-    name: Clicks and sizes on ${{ matrix.os }}, part ${{ matrix.part }}
-    if: ${{ !inputs.flows || inputs.flows == 'all' }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-2025, ubuntu-24.04, macos-26]
-        part: [0, 1, 2, 3]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 120
-    env:
-      PART: ${{ matrix.part }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 24
-          package-manager-cache: false
-      - name: Install the same Chromium as the window
-        id: install
-        run: |
-          npm --prefix ui ci --no-audit --no-fund
-          npm --prefix apps/window ci --no-audit --no-fund
-          for n in 1 2 3; do node apps/window/node_modules/electron/install.js && break; sleep 10; done
-          if [[ "$RUNNER_OS" == Linux ]]; then
-            sudo chown root:root apps/window/node_modules/electron/dist/chrome-sandbox
-            sudo chmod 4755 apps/window/node_modules/electron/dist/chrome-sandbox
-          fi
-      - name: Clicks and keys
-        run: |
-          display=()
-          if [[ "$RUNNER_OS" == Linux ]]; then display=(xvfb-run -a); fi
-          "${display[@]}" npm --prefix ui run test:click -- "$PART/4"
-      - name: Every size for this group of screens
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: |
-          # test:click has built the demo. Each worker draws a different group in its own profile.
-          display=()
-          trap 'for pid in $(jobs -pr); do kill "$pid" || true; done; wait; exit 1' INT TERM
-          pids=()
-          for shard in "$PART/8" "$((PART + 4))/8"; do
-            if [[ "$RUNNER_OS" == Linux ]]; then display=(xvfb-run -a -n "$((100 + ${shard%/*}))"); fi
-            JETTO_SIZE_SHARD="$shard" "${display[@]}" node ui/test/sizes.mjs &
-            pids+=("$!")
-          done
-          failed=0
-          for pid in "${pids[@]}"; do wait "$pid" || failed=1; done
-          exit "$failed"

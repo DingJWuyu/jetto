@@ -12,13 +12,13 @@ Jetto has no published release, update key or configured release address yet. `R
 4. In the commands below, replace `OWNER/jetto` with it.
 5. For the very first release add `--first-release` after the folder in `owner.mjs ready` and in the steps `upload` and `draft` of `check-release.mjs`. The check asks GitHub which version is out, and before the first one GitHub answers 404. A mistyped address gives the same answer, so look at `RELEASES` once more before.
 
-**Window packages** tests the Electron updater before the first release. On Ubuntu and on each Mac it builds this checkout twice with a temporary key and raises the number for the second build. The engine and window must both report the new number. These test downloads and keys stay on the runner. **Real window** still needs a version that is already out.
+**Window packages** tests updates on Windows, Linux and both Mac processors. It builds two versions with a temporary key, installs the first and checks that the engine and window both report the new number after the update. The key and test downloads stay on the runner.
 
 The rest of this page comes from the project this one started from. It describes a change from a first update key to a second one, in 0.2.0 and 0.2.1. With one key, leave out what is said about the OLD key and about `--key`. None of it has been done for Jetto yet.
 
 ## Release day
 
-The signing tools now expect the Electron packages. The Windows and Linux builds must each include `programs/app.asar` and its entry in `SHA256SUMS.txt`. The checker looks for the verification key there. On a Mac it reads `Jetto.app/Contents/Resources/app.asar` and `Jetto.app/Contents/Info.plist` from the archive with the system's `tar`. The three release workflows below still build Tauri during the move. Only the tests with made-up builds exercise these steps for Electron so far.
+**Release** builds all the downloads in one run. The Windows and Linux builds must each include `programs/app.asar` and its entry in `SHA256SUMS.txt`. The checker looks for the verification key there. On a Mac it reads `Jetto.app/Contents/Resources/app.asar` and `Jetto.app/Contents/Info.plist` from the archive with the system’s `tar`. The owner signs the update lists offline.
 
 For 0.2.1, the next version and the first one with [the new key](#change-the-update-key). Later versions skip step 1, and `trust` in step 2. **Coordinator** is whoever runs the commands, in Git Bash on the owner's computer. **Owner** is the only one who has the keys and their passwords. `node packaging/test-release-day.mjs` runs the commands below, with keys, builds and a GitHub that are made up.
 
@@ -54,28 +54,28 @@ node packaging/release.mjs which                         # 0.2.1 OLD key, NEW ke
 
 It must print exactly **`0.2.1 OLD key, NEW key`**. `0.2.1 key` means that `trust` was forgotten, and another number that the version is wrong. Do not build then.
 
-**3. Coordinator: test exactly that commit.** Push it. **Checks**, **Window packages** and **Real window** have to pass on it, on every system. A job that never got a machine counts as not passed. If anything changes afterwards, start again here.
+**3. Coordinator: test exactly that commit.** Push it. **Checks**, **Window packages** and **Window** have to pass on it, on every system. A job that never got a machine counts as not passed. If anything changes afterwards, start again here.
 
 ### Build and sign
 
-**4. Coordinator: build.** Start the three builds on `main`, on that same commit. Fill these in once, for all commands below. `CODE` is a new checkout of the commit, in which nothing is changed.
+**4. Coordinator: build.** Start **Release** on `main` at that commit. It builds all three systems. Fill these in once, for all commands below. `CODE` is a new checkout of the commit, in which nothing is changed.
 
 ```bash
 # day 4
 V=0.2.1; R=OWNER/jetto; COMMIT=$(git rev-parse HEAD)
 W="$HOME/jetto-$V"; CODE="$W-code"
-for flow in release mac-build linux-build; do gh workflow run $flow.yml --repo $R --ref main; done
+gh workflow run release.yml --repo $R --ref main
 git worktree add --detach "$CODE" $COMMIT
 ```
 
-**5. Coordinator: download.** When all three are green, with the numbers of the runs. Each download gets the name that GitHub gives it, because the check reads the commit from that name.
+**5. Coordinator: download.** When the run is green, set `RUN` to its number. Each download gets the name that GitHub gives it, because the check reads the commit from that name.
 
 ```bash
 # day 5
 WIN=jetto-$V-windows-x64-unsigned; MAC=jetto-macos-$COMMIT; LINUX=jetto-linux-x64-$COMMIT; B="$W/builds"
-gh run download $WINDOWS_RUN --repo $R --name $WIN --dir "$B/$WIN"
-gh run download $MAC_RUN --repo $R --name $MAC --dir "$B/$MAC"
-gh run download $LINUX_RUN --repo $R --name $LINUX --dir "$B/$LINUX"
+gh run download $RUN --repo $R --name $WIN --dir "$B/$WIN"
+gh run download $RUN --repo $R --name $MAC --dir "$B/$MAC"
+gh run download $RUN --repo $R --name $LINUX --dir "$B/$LINUX"
 gh attestation verify "$B/$WIN/Jetto-$V-setup.exe" --repo $R --signer-workflow $R/.github/workflows/release.yml --source-ref refs/heads/main --source-digest $COMMIT --deny-self-hosted-runners
 ```
 
@@ -153,7 +153,7 @@ gh release edit v0.2.0 --repo $R --latest
 ## Before building
 
 - **Window packages** passed on the exact commit of the release, including Windows, both Macs and Ubuntu. The updater in the installed copy does the work, so test it with a higher version before shipping it. A job that never got a machine still needs a run.
-- Once there is a published version, check the upgrade from that release separately and run **Real window**. The two builds of one checkout cover only the updater about to ship.
+- Once there is a published version, check the upgrade from that release separately and run **Window**. The two builds of one checkout cover only the updater about to ship.
 
 1. Confirm the repository is the one you mean. Review public files, third-party rights and private vulnerability reporting.
 2. Check that `KEYS` beside it has the public verification key. Keep the matching private signing key offline with a separate backup. Keep the password separate from the key and both out of chats, Git, build logs and GitHub.

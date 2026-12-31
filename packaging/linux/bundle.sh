@@ -5,7 +5,7 @@
 #   Jetto-linux-x64.tar.xz     a Jetto/ folder to unpack anywhere
 #   jetto-<version>-1.x86_64.rpm  the files of the .deb, for Fedora and others with rpm
 # and SHA256SUMS.txt for those four. Runs on Ubuntu or Debian (dpkg-deb, dpkg-shlibdeps, mksquashfs, rpmbuild).
-# They need at least the C library of the system that built the programs, see linux-build.yml.
+# They need at least the C library of the system that built the programs, see window-packages.yml.
 # Installs, starts and signs nothing.
 #
 #   bash packaging/linux/bundle.sh [--fast] <folder from package.py> <version> <AppImage runtime> <empty out folder>

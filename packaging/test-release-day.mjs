@@ -27,7 +27,7 @@ const top = ${JSON.stringify(top)}, a = process.argv.slice(2), of = (n) => { con
 appendFileSync(said('asked.txt'), a.join(' ') + '\\n')
 if (a.includes('--repo') && of('--repo') !== 'OWNER/jetto') throw Error('another repository')
 const what = a[0] + ' ' + a[1]
-if (what === 'workflow run') { if (!['release.yml', 'mac-build.yml', 'linux-build.yml'].includes(a[2]) || of('--ref') !== 'main') throw Error(what) }
+if (what === 'workflow run') { if (a[2] !== 'release.yml' || of('--ref') !== 'main') throw Error(what) }
 else if (what === 'run download') { const from = join(said('runs'), a[2], of('--name')); if (!existsSync(from)) throw Error('no artifact ' + from); cpSync(from, of('--dir'), { recursive: true }) }
 else if (what === 'attestation verify') { if (!existsSync(a[2]) || !a.includes('--deny-self-hosted-runners')) throw Error(what) }
 else if (what === 'release create') { if (!a.includes('--draft')) throw Error('not a draft'); mkdirSync(said(a[2])); for (const f of a.slice(3, a.indexOf('--repo'))) copyFileSync(f, join(said(a[2]), basename(f))); readFileSync(of('--notes-file')); writeFileSync(said('target'), of('--target')) }
@@ -67,10 +67,12 @@ try {
   }
   const who = `${V} ${both ? 'OLD key, NEW key' : 'key'}`; numbered(root, V); commit(root); assert.equal(step('2b', root), `${who}\n`); say('coordinator', `made it ${V}: ${who}`)
 
-  step('4', root); say('coordinator', 'started three builds')
-  const head = git(root, 'rev-parse', 'HEAD'), three = Object.entries(builds(root)); for (const [i, [name, files]] of three.entries()) write(at('github/runs', String(i + 1), name), files)
+  step('4', root); say('coordinator', 'started the release build')
+  assert.equal(readFileSync(at('github/asked.txt'), 'utf8').trim(), 'workflow run release.yml --repo OWNER/jetto --ref main')
+  const head = git(root, 'rev-parse', 'HEAD'), three = Object.entries(builds(root))
+  for (const [name, files] of three) write(at('github/runs', '1', name), files)
   assert.ok(three.every(([name]) => name.includes(V) || name.includes(head)))
-  step('5', root, 'WINDOWS_RUN=1; MAC_RUN=2; LINUX_RUN=3'); say('coordinator', 'downloaded them')
+  step('5', root, 'RUN=1'); say('coordinator', 'downloaded them')
   const folder = at('home', `jetto-${V}`), count = (d) => readdirSync(join(folder, d)).length
   writeFileSync(join(folder, 'news.txt'), 'Files beside the chat.\nBranches.\n')
   assert.ok(step('6', root).includes(`SIGN.cmd signs Jetto ${V} with the ${both ? 'OLD key and the NEW key' : 'key'}.`)); assert.equal(count('sign-in'), 6); say('coordinator', 'made it ready to sign: 6 files')
