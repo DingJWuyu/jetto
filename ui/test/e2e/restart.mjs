@@ -26,6 +26,8 @@ const asked = t => {
 const waitFor = (t, yes, why) => t.wait(async () => { const s = await call(t); return yes(s) && s }, why)
 const offered = t => t.until(`document.querySelector('.nav.upd')?.innerText.includes(${str('Jetto ' + next + ' is ready')})`, 'the offer')
 const atRest = t => t.until('!!document.querySelector(".start textarea")', 'the first composer')
+// On a Mac the composer and the daily check can both precede the first picture. Quit then leaves without asking the engine.
+const visible = (t, n) => t.wait(() => t.w.outside().split('Window shown.').length === n + 1, 'window ' + n + ' on screen')
 const shown = t => t.run(async () => {
   await Promise.allSettled(document.querySelector('.upd-d').getAnimations().map(a => a.finished))
 })
@@ -33,6 +35,7 @@ const shown = t => t.run(async () => {
 function offer(name, body, { site = false, helper = true } = {}) {
   const flow = releases(name, async (t, release) => {
     await atRest(t)
+    await visible(t, 1)
     await call(t, { do: 'look' })
     await offered(t)
     assert.equal((await call(t)).ready.version, next)
@@ -405,6 +408,7 @@ export default [
     await ended(t, release, [])
     assert.match(t.w.outside(), /Engine confirmed stop\./)
     await t.until(`${t.find('textarea')}?.value === ${str(draft)}`, 'the complete draft after Quit')
+    await visible(t, 2)
     await t.w.again({ close: true })
     await atRest(t)
     assert.equal(asked(t).length, 2)
@@ -415,12 +419,14 @@ export default [
     await t.w.again({ end: true, before() {
       writeFileSync(join(t.data, 'update/state.json'), JSON.stringify({ ...state(t), looked: null }))
     } })
+    await visible(t, 2)
     await t.wait(() => t.w.heard.filter(path => path === 'GET /' + release.list).length === 2, 'the daily request')
     const looking = await call(t)
     assert.equal(looking.doing, 'looking')
     assert.equal(looking.ready.version, next)
     t.w.control('quit')
     await t.wait(() => t.w.exitCode === 0, 'Jetto ended normally')
+    assert.match(t.w.outside(), /Engine confirmed stop\./)
     assert.equal(state(t).tried?.new.version, next)
     await t.wait(() => asked(t).includes('closed'), 'permission to install')
     assert.deepEqual(asked(t)[0].args, [release.path])
