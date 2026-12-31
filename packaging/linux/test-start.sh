@@ -103,9 +103,14 @@ app=$!
 stop() {
   kill -- "-$app" 2>/dev/null || true
   wait "$app" 2>/dev/null || true
-  if [[ -x /opt/jetto/jetto-engine ]]; then /opt/jetto/jetto-engine --stop
-  else /home/tester/Jetto/app/jetto-engine --stop
-  fi
+  local engine=/opt/jetto/jetto-engine
+  if [[ ! -x $engine ]]; then engine=/home/tester/Jetto/app/jetto-engine; fi
+  # The running engine can rename a file while --stop checks the data folder.
+  for _ in {1..10}; do
+    if "$engine" --stop; then return; fi
+    sleep 0.3
+  done
+  "$engine" --stop
 }
 trap stop EXIT
 
