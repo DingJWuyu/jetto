@@ -364,6 +364,8 @@ async function firstDownload(t) {
   assert.equal(t.w.heard.filter(s => s === 'GET /bill').length, 1)
   await sees(t, 'A download is waiting', '[data-chat] .md')
   await t.until('!document.querySelector(".shots")', 'no missing screenshot under the answer', 3000)
+  // On the small screen of a runner the panel lies over the chat.
+  if (await t.run('!!document.querySelector(".panel.over")')) await t.click('.panel header .b', 'Close')
   await t.click('.work .sum', 'Worked')
   await t.until('document.querySelector(".step") && !document.querySelector(".shots")', 'no missing screenshot in the step', 3000)
 }
