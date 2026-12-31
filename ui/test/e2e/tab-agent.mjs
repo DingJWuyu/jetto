@@ -57,7 +57,7 @@ function web(url, req, res) {
   if (url.pathname === '/hold') { held = res; return }
   if (url.pathname === '/ask') return `<h1>Where are you</h1><p id="result"></p>
     <button onclick="navigator.geolocation.getCurrentPosition(() => result.textContent = 'Allowed', () => result.textContent = 'Refused')">Locate</button>`
-  if (url.pathname === '/slow') return '<h1>The garden</h1><img src="/never">'
+  if (url.pathname === '/slow') return '<h1>The garden</h1><img src="/never"><script>navigator.geolocation.getCurrentPosition(() => {})</script>'
   if (url.pathname === '/never') { res.writeHead(200, { 'content-type': 'image/png' }); res.flushHeaders(); return }
   return sheet
 }
@@ -403,7 +403,8 @@ async function trouble(t) {
   const [after, slow, again] = await use(t, { do: 'read' }, open(t.w.at + '/slow'), open(t.w.at + '/home'))
   assert.doesNotMatch(after.output, /The page asks/)
   assert.match(after.output, /Refused/)
-  assert.match(slow.output, /It's still loading\.[\s\S]*The garden/)
+  // A question about the location doesn't keep the agent from reading a page whose picture never comes.
+  assert.match(slow.output, /It's still loading\.[\s\S]*The page asks the user something[\s\S]*The garden/)
   assert.ok(slow.ms >= 19_900 && slow.ms < 40_000, 'the page answered while the picture was still missing')
   assert.match(again.output, /# Home/)
   await loaded(t, page, '/home')

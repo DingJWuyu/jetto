@@ -126,6 +126,7 @@ export function questions(page: WebContents, data: string, send: Send, downloadi
   const tab = {
     permission, allowed, stopLogin,
     get pending() { return !!waiting.size },
+    get login() { return !!login },
     repeat() { for (const [id, { ask }] of waiting) send({ is: 'asks', id, ...ask }) },
     download(item: DownloadItem) {
       if (saving || page.isDestroyed()) return false

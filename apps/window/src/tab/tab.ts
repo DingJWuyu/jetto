@@ -74,7 +74,7 @@ function make(win: BrowserWindow, folders: Folders, offscreen: boolean, task: st
   const keys = input(place, page, files, send, seen, go.told)
   menu(place, page, keys, go, seen)
   const answers = response(page, send, place.visible)
-  const agent = { visit, uses, now: current.now, send, ...inspect(page) }
+  const agent = { visit, uses, held: () => asks.login, now: current.now, send, ...inspect(page) }
 
   function close() { end('rests') }
   function end(is: 'rests' | 'crashed') {

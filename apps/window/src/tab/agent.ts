@@ -105,15 +105,13 @@ export function console(method: string, v: Message) {
 const settles = 400, loads = 20_000, keyTime = 70, keysAtOnce = 60, short = 4000
 const question = 'The page asks the user something. Only the user can answer that.'
 type Now = ReturnType<typeof state>['now']
-type View = ReturnType<typeof inspect> & { visit: EventEmitter; uses: PageUses; now: Now; send: Send }
+type View = ReturnType<typeof inspect> & { visit: EventEmitter; uses: PageUses; held: () => boolean; now: Now; send: Send }
 
 // Wait for the document and its pictures, but still read a page with a picture that never comes.
-async function still({ visit, now }: View, signal: AbortSignal) {
+async function still({ visit, held, now }: View, signal: AbortSignal) {
   const start = performance.now()
   await wait(settles, undefined, { signal })
-  for (;;) {
-    const at = now()
-    if (!at.loading || at.asks) break
+  while (now().loading && !held()) {
     const left = loads - (performance.now() - start)
     if (left <= 0) break
     const clock = new AbortController()
@@ -127,8 +125,9 @@ async function still({ visit, now }: View, signal: AbortSignal) {
 }
 
 // A sign-in holds debugger commands. The visit hasn't succeeded and has no picture for the chat.
-function waiting({ loading, asks, url }: ReturnType<Now>): PageSaid | undefined {
-  if (loading && asks) return no('Now at ' + url + '\n' + question, '', url)
+// A page that asks for the camera while its pictures load can be read.
+function waiting({ held }: View, { loading, url }: ReturnType<Now>): PageSaid | undefined {
+  if (loading && held()) return no('Now at ' + url + '\n' + question, '', url)
 }
 
 export async function act(what: PageDo, view: View, signal: AbortSignal): Promise<PageSaid> {
@@ -137,7 +136,7 @@ export async function act(what: PageDo, view: View, signal: AbortSignal): Promis
   let line = what.do === 'open' ? 'Opened.' : ''
   const changes = what.do === 'click' || what.do === 'type' || what.do === 'press'
   if (changes) {
-    const pending = waiting(now())
+    const pending = waiting(view, now())
     if (pending) return pending
   }
   const before = changes ? await read() : ''
@@ -164,7 +163,7 @@ export async function act(what: PageDo, view: View, signal: AbortSignal): Promis
   const { url, file, error } = at
   if (view.uses.stayed) return no("The page has changes that aren't saved, so it stays open. Only the user can leave it.", '', url)
   if (error) return no(broken(error), '', url)
-  const pending = waiting(at)
+  const pending = waiting(view, at)
   if (pending) return pending
   const lines = await errors(signal)
   if (what.do === 'errors') {
