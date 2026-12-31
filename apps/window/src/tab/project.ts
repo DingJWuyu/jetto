@@ -87,6 +87,7 @@ export class ProjectFiles {
   private readonly task: string
   private readonly page: WebContents
   private watching = false
+  private turn = 0
   readonly folder: PageFolder
 
   constructor(location: Location, data: string, task: string, page: WebContents) {
@@ -131,11 +132,19 @@ export class ProjectFiles {
   private forget() {
     return this.page.session.clearStorageData({ origin: ownSite(this.task), storages: ['serviceworkers'] })
   }
-  async before(url: string) { if (this.own(url)) await this.forget() }
+  // The user can ask for another visit or press Stop before this one begins. Only the last wish counts.
+  async before(url: string) {
+    const turn = ++this.turn
+    await (this.own(url) && this.forget())
+    return turn === this.turn && !this.page.isDestroyed()
+  }
+  stop() {
+    this.turn++
+    this.page.stop()
+  }
   async reload(fresh = false) {
     const page = this.page
-    await this.before(page.getURL())
-    if (page.isDestroyed()) return
+    if (!await this.before(page.getURL())) return
     if (fresh) page.reloadIgnoringCache()
     else page.reload()
   }

@@ -94,8 +94,7 @@ function make(win: BrowserWindow, folders: Folders, offscreen: boolean, task: st
       case 'open':
         // A restored page stays behind its picture until the interface uncovers it.
         if (what.at && !what.scroll) place.place(what.at)
-        await files.before(url!.href)
-        if (closed || page.isDestroyed()) return null
+        if (!await files.before(url!.href) || closed) return null
         go.told()
         current.open(url!, what.scroll)
         break
@@ -109,12 +108,16 @@ function make(win: BrowserWindow, folders: Folders, offscreen: boolean, task: st
       case 'aside': place.aside(); break
       case 'back': if (keys.step(true)) go.told(); break
       case 'forward': if (keys.step(false)) go.told(); break
-      case 'stop': page.stop(); break
+      case 'stop':
+        files.stop()
+        // A visit that hadn't begun yet ends without an event.
+        send(current.now())
+        break
       case 'reload': go.told(); await files.reload(what.fresh); break
       case 'scheme': await current.colour(what.scheme); break
       case 'zoom': current.zoom(what.to); break
       case 'scroll':
-        await page.executeJavaScriptInIsolatedWorld(1, [{ code: `scrollBy({left:${what.x},top:${what.y},behavior:'instant'})` }])
+        await page.mainFrame.executeJavaScript(`scrollBy({left:${what.x},top:${what.y},behavior:'instant'})`)
         break
       case 'find': keys.find(what); break
       case 'tools': keys.tools(); break

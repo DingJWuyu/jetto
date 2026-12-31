@@ -29,7 +29,7 @@ async function answers(page) {
 }
 
 async function workers(t) {
-  const { top, task } = await tab(t)
+  const { top, task, project } = await tab(t)
   const put = (name, text) => writeFileSync(join(top, name), text)
   mkdirSync(join(top, 'garden'))
   put('garden/page.html', '<h1>Garden</h1>')
@@ -81,6 +81,11 @@ async function workers(t) {
   await title(page, 'F5')
   await answers(page)
   page.close()
+  // The first visit has to forget its worker before it can load. The second one still counts.
+  const call = what => t.run(args => window.jetto.call('browser', args), { task, project, what })
+  await Promise.all([call({ do: 'open', path: 'garden/page.html' }), call({ do: 'open', url: t.w.at + '/next' })])
+  await t.wait(async () => (await call({ do: 'now' })).loading === false, 'the end of both visits')
+  assert.equal((await call({ do: 'now' })).url, t.w.at + '/next')
 }
 
 async function website(t) {
