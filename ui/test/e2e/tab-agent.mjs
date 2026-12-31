@@ -366,6 +366,23 @@ async function userLinks(t) {
   for (const action of actions) assert.ok(action.ok, action.output)
   assert.deepEqual(await page.run('attempts'), [['click', false], ['input', false], ['keydown', false]])
   assert.ok(!t.w.heard.includes('GET /unasked'), 'none of the three actions counts as a user press')
+  // The site waits until the agent has finished. A click in the text box meanwhile cannot open its popup.
+  await page.run(url => {
+    document.querySelector('button').onclick = () => {
+      window.later = () => window.open(url)
+    }
+  }, external)
+  const click = use(t, { do: 'click', at: 'Try' })
+  await page.until('!!window.later', 'the agent clicked the button')
+  await press(page, 'input')
+  assert.equal(steps(t).length, actions.length, 'the agent was still using the page')
+  const [clicked] = await click
+  assert.ok(clicked.ok, clicked.output)
+  await page.run('later()')
+  await t.wait(async () => /^url /m.test(t.w.outside()) || await t.run('!!document.querySelector(".web-q")'), 'a request to open the other site')
+  assert.doesNotMatch(t.w.outside(), /^url /m)
+  await sees(t, external, '.web-q')
+  await t.click('.web-q .b', 'Close')
   for (const button of ['left', 'right']) {
     // The missing picture keeps the visit active until the user follows the local link.
     const before = steps(t).length

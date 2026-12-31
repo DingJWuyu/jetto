@@ -110,5 +110,10 @@ export class PageUses {
     this.ids.add(id)
     return first
   }
-  finish(id: string) { return this.ids.delete(id) && !this.active }
+  finish(id: string) {
+    if (!this.ids.delete(id) || this.active) return false
+    // A delayed popup cannot borrow a press made while the agent was using the page.
+    this.since = performance.now()
+    return true
+  }
 }

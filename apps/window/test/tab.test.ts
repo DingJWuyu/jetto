@@ -41,7 +41,10 @@ test('only the last page use can start cleanup, including after reconnecting', (
     assert.ok(!uses.finish(first))
     assert.ok(!uses.finish('did-not-start'))
     assert.ok(uses.active)
+    assert.equal(uses.since, since)
+    const press = performance.now()
     assert.ok(uses.finish(last))
+    assert.ok(uses.since >= press)
     assert.ok(!uses.active)
     assert.ok(!uses.finish(last))
   }
