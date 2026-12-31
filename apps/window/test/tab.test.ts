@@ -96,6 +96,24 @@ test('reconnecting keeps a page only while its task has the same folder and proj
   }
 })
 
+test('the first folder a chat reveals belongs to the same page until it changes', () => {
+  for (const next of [undefined, 'other']) {
+    const folders = new Folders('data')
+    const learn = (folder?: string) => folders.learn({ t: 'changes', changes: [
+      { is: 'task', task: { id: 'T', project: '', folder } as Task },
+    ] })
+    learn()
+    let closed = 0
+    const stop = folders.watchTask('T', () => { closed++; stop() })
+    learn('chat')
+    learn('chat')
+    assert.equal(closed, 0)
+    assert.equal(folders.task('T'), 'chat')
+    learn(next)
+    assert.equal(closed, 1)
+  }
+})
+
 test('only this computer is local', () => {
   for (const yes of ['http://localhost:5173/a', 'https://localhost', 'http://127.0.0.1:8000', 'http://127.1/',
     'http://2130706433/', 'http://127.0.0.9/', 'http://[::1]:3000/', 'http://shop.localhost:5173/', 'http://LOCALHOST/']) {

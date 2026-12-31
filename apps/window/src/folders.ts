@@ -20,11 +20,14 @@ export class Folders {
     else this.tasks.delete(task.id)
   }
 
-  // Each open page belongs to the project and folder the engine gave it at creation.
+  // A chat without a project names its folder only when the first file appears.
   watchTask(id: string, close: () => void) {
-    const project = this.profile(id), folder = this.tasks.get(id)
+    const project = this.profile(id)
+    let folder = this.tasks.get(id)
     this.watching.set(id, () => {
-      if (this.profile(id) !== project || this.tasks.get(id) !== folder) close()
+      const next = this.tasks.get(id)
+      if (this.profile(id) !== project || (folder !== undefined && next !== folder)) close()
+      else folder = next
     })
     return () => this.watching.delete(id)
   }

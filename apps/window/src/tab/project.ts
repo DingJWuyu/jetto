@@ -80,13 +80,13 @@ type Paused = {
 }
 
 export class ProjectFiles {
-  private readonly top?: string
+  private readonly folders: Folders
   private readonly task: string
   private readonly page: WebContents
   readonly folder: PageFolder
 
   constructor(folders: Folders, task: string, page: WebContents) {
-    this.top = folders.task(task)
+    this.folders = folders
     this.task = task
     this.page = page
     this.folder = new PageFolder(task)
@@ -127,14 +127,14 @@ export class ProjectFiles {
     const url = new URL(request.url), document = resourceType === 'Document'
     // A first image can need its folder before the navigation notice. getURL reports the committed document.
     const base = this.folder.forPage(document ? request.url : page.getURL())
-    const top = this.top
+    const top = this.folders.task(this.task)
     const range = new Headers(request.headers).get('range')
     // Fetch.fulfillRequest takes the whole answer in one message. Even an open range must fit in one piece.
     const response = request.method === 'GET' && top && base !== undefined && url.origin === ownSite(this.task)
       ? await site(top, base, url.pathname, range, false) : nothing()
     if (page.isDestroyed() || !addresses.has(page)) return
     const { bytes, status, headers } = response
-    if (!Buffer.isBuffer(bytes)) throw new Error()
+    if (top !== this.folders.task(this.task) || !Buffer.isBuffer(bytes)) throw new Error()
     await page.debugger.sendCommand('Fetch.fulfillRequest', {
       requestId, responseCode: status, body: bytes.toString('base64'),
       responseHeaders: Array.from(headers, ([name, value]) => ({ name, value })),

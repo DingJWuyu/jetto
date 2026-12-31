@@ -1,9 +1,9 @@
 import { existsSync, mkdirSync, symlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { assert, fact, shop, str } from './lib.mjs'
+import { assert, fact, shop, str, windows } from './lib.mjs'
 import { go, loaded, openTab, press, tab, visit, web } from './tab.mjs'
-import { sees, still } from './things.mjs'
+import { answered, sees, still } from './things.mjs'
 
 const outside = t => t.w.outside().split('\n').filter(line => /^url |^own |^save /.test(line))
 const site = task => 'http://' + task.toLowerCase() + '.files.localhost'
@@ -119,6 +119,29 @@ async function profiles(t) {
   await t.wait(async () => await t.w.pages() === 1, 'the visible page and its hidden host closed')
   a.close()
   b.close()
+}
+
+async function firstFile(t) {
+  if (windows && await t.run('innerWidth < 1200')) {
+    await t.main.send('Emulation.setDeviceMetricsOverride', { width: 1360, height: 860, deviceScaleFactor: 0, mobile: false })
+  }
+  await t.say('say: [Shop](' + t.w.at + '/cart)')
+  await answered(t, /Shop/, 1)
+  await still(t)
+  const task = await t.task()
+  assert.ok(!t.list().get(task).project && !t.list().get(task).folder)
+  await t.click('[data-chat] .md a', 'Shop')
+  const page = await t.w.page(x => x.url === t.w.at + '/cart')
+  await loaded(t, page, '/cart')
+  await press(page, '#box')
+  await page.type('rosemary')
+  await t.say('append made.html')
+  await answered(t, /added a line/, 2)
+  await t.wait(() => t.list().get(task)?.folder, 'the engine named the working folder')
+  assert.equal(await page.run('document.querySelector("#box").value'), 'rosemary')
+  await go(t, 'made.html')
+  await page.until('location.pathname === "/made.html" && document.body?.innerText.includes("one more line")', 'the first file in that folder')
+  page.close()
 }
 
 async function changedFolder(t) {
@@ -240,6 +263,7 @@ async function guard(t) {
 export default [
   ['The tab asks before a page or a redirect opens another site', links, { web: webLinks }],
   ['Two projects and the interface keep their own cookies', profiles, { web }],
+  ['The first file in a chat keeps its website and form', firstFile, { web }],
   ['Taking the folder away closes the website before the next chat', changedFolder, { web }],
   ['A hostile page cannot leave its tab or read private files', guard, { web }],
 ]
