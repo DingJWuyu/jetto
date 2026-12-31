@@ -100,8 +100,6 @@ The page listens for draft requests as soon as it connects. Waiting for the upda
 
 Once Jetto has decided to leave, it asks once more with `updates-last` and allows one second for a missing reply. A page that already stopped taking input just answers again. This also covers a signal that came without the earlier checks. Hiding the windows would stop the typing too, but a page whose window goes in the middle of a drawing can stand still until the window is shown again (on X11: 7 of 20 on a display that draws without a graphics card, and up to a second in 2 of 48 on one with it). The reply can overtake what the page wrote just before, because the two reach the store by different ways: with an exit right after the reply, 5 of 300 ends under load lost the last letter. So Jetto waits another quarter second before the last flush, and 600 such ends lost nothing. Only `session-end` on Windows, which has done its own waiting, leaves at once. Linux shutdown takes the same route without a question. Before the first picture there is nothing to lose, so then both a signal and Quit end Jetto at once: Electron can hand a signal from the first tenths of a second to us as Quit. A Mac always brings the window back for a question. Without a window Electron shows it in a loop of its own that holds the main process, and then no signal or sign-out gets through. Electron looks for a `shutdown` listener just before it adds the first `powerMonitor` listener of any kind, so on Linux another one has to come first (`suspend`), or Jetto never hears of a shutdown. systemd-logind waits for Jetto only while that event is prevented. The tests announce it on a private system bus (`logind.py`), which also says how long it was held up. A signal can come while Quit waits for an answer, so each draft check waits on its own. A later check used to end the earlier one, and the last edit was lost. A Mac shutdown waits for one save and asks only about active work, with a 25-second deadline for the whole decision.
 
-On X11 a hide now asks the page once for a reply. After half a second without one, Jetto turns off background throttling for 200 ms so the compositor can finish a pending frame. On Xvfb with software drawing, hiding 45 ms into a 300 ms script left 20 of 20 pages waiting for the window to show. A hidden capture, invalidation and a size change each failed twice. A short change of throttling freed 20 of 20. With the repair in the window another 20 of 20 answered while hidden. The `lifetime` flow used to ask to quit without checking drafts. It now quits without asking and restores the draft on the next start.
-
 On Windows, `query-session-end` asks for the draft early. Electron can end the process as soon as `session-end` returns, before the reply runs on the main thread. Inside that last event Jetto gives the page half a second to save, calls `flushStorageData()` and gives Chromium's storage service another quarter second for the write. Both run independently of the main thread. The test types the final letter separately, sends the session messages and checks both storage and the composer after a restart.
 
 Chromium can announce the first paint while the window still holds just a background. The preload restores zoom before layout and waits for the first usable screen, including a backup or an error. The window asks the compositor for one pixel before showing. On Wayland the compositor needs the window first. The page draws the first snapshot without waiting for an animation frame, and the window skips the capture there. The welcome screen asks about imports as soon as its script arrives. Waiting for React to reveal a suspended screen added about 300 ms.
@@ -183,6 +181,68 @@ The Debian helper passes the signed list and package through standard input to t
 The helper reopens the installed version after success or failure, in the tray for a quiet update and without reopening after Quit. On a Mac, `/usr/bin/open -n` asks Launch Services to open the bundle so the window and microphone permission belong to Jetto. A quiet start adds `--args --tray`. Only a test passes its settings through `--env`. A refusal is shown once. Its time stays with a saved offer so the next automatic try waits a day.
 
 `packaging/test-self-update.mjs` starts two versions built from the same checkout with a temporary key. It compares the installed files, links and permissions, checks the engine's version in `format.json` and sends a draft from the first version in the second. After killing the helper it opens the installation at the original path. A page that has yet to show can report itself visible. The tray test therefore checks the native window's first show event.
+
+### Light and fast
+
+The [Window comparison](../.github/workflows/window-compare.yml) runs on request. It builds Tauri at `c2d56bd0` in its own worktree and Cargo target directory, including the interface and engine of that revision. Both builds use the release window and the pretend agent. Immediately after each Vite build, `node ui/test/window/compare.mjs --prepare <ui/dist>` adds the same small measuring script to that copy of the interface. This keeps the debugging port closed. Use a fresh Vite build for distribution.
+
+With Python 3 and psutil installed, run `node ui/test/window/compare.mjs <Tauri release> <Electron folder>`. The table and `compare.tsv` give five starts of each program in turn and their medians. On a private Linux display, set `JETTO_COMPARE_DISPLAY=1` and use a session bus. X11 also needs xdotool. A final `5` or `5000` selects one history. Add `--once` for a single pair, `--times` for five pairs without the idle measurements, or `--focus` on Xvfb for one pair with a blinking cursor. Each option writes its own file.
+
+Each window gets a copy of the same chats and opens it once to finish indexing. The larger history has 20 projects and 5,000 tasks. Each has 12 to 60 events except one with 2,000. Start ends two frames after the editor takes an `x`. The script inserts the letter in the active editor and checks that the box containing it is visible. This measures the page without the delay of a physical keyboard.
+
+A mouse press in Chromium gave the chat button focus before the click. Calling `click()` alone left focus in the editor that React removed. The script starts the clock before giving the button focus and clicking it. It waits for the chosen chat's final answer, waits two animation frames, then checks that the answer is visible. It discards the first round of five chats and takes the median of the next 20 clicks.
+
+Memory includes the window, renderer, engine and helpers 30 seconds after launch. The counters are proportional set size on Linux, private working set on Windows and physical footprint on macOS. Processor use is the percentage of one core over 60 seconds after 30 seconds at rest, first without focus, then hidden in the tray. The test uses the window's ordinary hide action with its offscreen stand-in for the tray icon.
+
+**31 December 2026, Linux.** The machine ran CachyOS with Linux 7.4.0-6-cachyos on an Intel Core Ultra 7 255HX with 20 logical processors and 14 GiB of memory. Xvfb drew in software at 1600 by 1000. The Wayland desktop used niri at 2560 by 1600, 165 Hz and 150% scale.
+
+The times in the table come from separate runs of `--times` that began at one-minute loads of 1.77 on Xvfb and 1.46 on Wayland. Each time is the median of five alternating starts or five sets of 20 clicks. The memory and processor readings on Xvfb come from five pairs per history on separate displays, with the two histories staggered by one launch. On Wayland they come from one pair per history.
+
+| Display | Tasks | Window | Start (ms) | Switch (ms) | Memory (MiB) | Open (%) | Tray (%) |
+| --- | ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| Xvfb | 5 | Tauri | 474 | 32.50 | 317.37 | 0.083 | 0.083 |
+| Xvfb | 5 | Electron | 310 | 33.05 | 343.46 | 0.216 | 0.116 |
+| Xvfb | 5,000 | Tauri | 523 | 39.00 | 490.20 | 0.183 | 0.200 |
+| Xvfb | 5,000 | Electron | 367 | 33.35 | 480.80 | 0.299 | 0.249 |
+| Wayland | 5 | Tauri | 453 | 32.50 | 307.99 | 0.083 | 0.100 |
+| Wayland | 5 | Electron | 414 | 36.50 | 375.21 | 0.183 | 0.100 |
+| Wayland | 5,000 | Tauri | 498 | 38.50 | 479.25 | 0.133 | 0.083 |
+| Wayland | 5,000 | Electron | 471 | 42.10 | 500.13 | 0.250 | 0.200 |
+
+On Xvfb, Electron used 1.08 times Tauri's memory with five tasks and 0.98 times with 5,000. Switching took 0.55 ms longer with five tasks and 5.65 ms less with 5,000. The longer runs that included the idle samples began at loads of 0.41 and 0.44. In those runs Tauri took 1,282 and 1,297 ms to start, and Electron took 334 and 351 ms. Switching took 32.00 and 39.00 ms in Tauri and 33.10 and 33.80 ms in Electron.
+
+On Wayland, Electron used 1.22 times Tauri's memory with five tasks and 1.04 times with 5,000. Switching took 4.0 and 3.6 ms longer respectively.
+
+In a separate Xvfb sample with five tasks and the cursor blinking in the focused editor, Tauri used 1.446% of one core and Electron 0.532%. The 0.5% limit applies with focus elsewhere and in the tray.
+
+The main process reads the engine's list for folders, notifications and the tray, and sends the same JSON to the interface. With 5,000 chats on Linux, `performance.now()` around those steps gave a median of 10.16 ms in five starts. Parsing took 6.21 ms. A task absent from the previous list now supplies just its starting state to `News`. Only a task seen before needs the comparison that can produce a notification. The five starts then gave 9.60 ms for the whole list, including 6.20 ms for parsing.
+
+On X11, hiding a window during a long script can leave Chromium waiting for a frame that the compositor has stopped drawing. The window asks the page to evaluate `void 0` on Hide. With no answer in half a second, it lets the compositor draw in the background for 100 ms. The window stays hidden. There is no check while the window sits idle.
+
+On 31 December 2026 on Xvfb with software drawing, the test changed the page colour for six frames, then asked Jetto to close during a 300 ms script. It began with a fresh window for each first hide. Taking a picture with `stayHidden`, asking for a repaint and changing the size each left 18 of 20 pages waiting. With the same 30 attempts on both builds, 29 needed Show before the change. After the change, all 30 answered while hidden, including 29 that needed the extra frame. All 30 answered again and reported that they were hidden after background throttling came back on. The `lifetime` flow used to ask whether to quit without checking drafts when this happened. It quits without asking now and restores the draft on the next start.
+
+The [Linux x64 AppImage](https://github.com/DingJWuyu/jetto/actions/runs/53005481766) was 156,146,168 bytes. These were the ten largest files after extraction, in decimal MB. The four dictionaries are part of Electron's offline spelling support. The spelling test also checks for both versions of the Ukrainian dictionary in Electron's archive. Chromium uses its own translations for native controls. The package had one copy of the Chromium notices, no source maps inside or outside `app.asar`, and no duplicate files over 2 MB.
+
+| File | MB | File | MB |
+| --- | ---: | --- | ---: |
+| `jetto` | 235.67 | `tr-TR-4-0.bdic` | 9.64 |
+| `jetto-engine` | 21.55 | `app.asar` | 8.20 |
+| `resources.pak` | 13.43 | `de-DE-3-0.bdic` | 6.81 |
+| `ko-3-0.bdic` | 11.48 | `el-GR-3-0.bdic` | 6.45 |
+| `icudtl.dat` | 10.82 | `LICENSES.chromium.html` | 5.61 |
+
+**31 December 2026, Windows.** The [Windows Server 2025 comparison](https://github.com/DingJWuyu/jetto/actions/runs/53025986764) used a separate x64 machine for each history. Five tasks ran on an AMD EPYC 9V74 and 5,000 on an AMD EPYC 7763. Each pair used the same machine. A small tool window held the keyboard during the open sample. Each row gives the medians of five runs.
+
+| Tasks | Window | Start (ms) | Switch (ms) | Memory (MiB) | Open (%) | Tray (%) |
+| ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| 5 | Tauri | 604 | 43.20 | 209.82 | 0.182 | 0.078 |
+| 5 | Electron | 417 | 45.00 | 155.70 | 0.182 | 0.104 |
+| 5,000 | Tauri | 891 | 57.00 | 294.31 | 0.286 | 0.156 |
+| 5,000 | Electron | 594 | 62.85 | 240.29 | 0.312 | 0.104 |
+
+Electron used 0.74 and 0.82 times Tauri's private working set. Switching took 1.80 ms longer with five tasks. With 5,000, all five Electron runs (60.35 to 63.55 ms) took longer than all five Tauri runs (55.30 to 57.90 ms). This misses both the 50 ms target and the comparison with Tauri. The largest differences came from the two longest of the five chats. Across 20 visits to each, the median rose from 59.15 to 74.10 ms for 14 exchanges and from 60.55 to 78.60 ms for 12 exchanges.
+
+**31 December 2026, macOS.** The [macOS 26 comparison](https://github.com/DingJWuyu/jetto/actions/runs/53025560268) was waiting for a machine at 20:35 UTC. Both histories still need measurements.
 
 ## Desktop platform checks
 

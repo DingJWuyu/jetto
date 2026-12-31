@@ -764,4 +764,10 @@ An automation pause without a new run has no event id. If a reconnect repeats th
 
 The sound tests check the saved choices, the options passed to each service and what Jetto would play. The Windows toast sound, a changed or empty Windows sound, system mute and actual player fallback on Linux remain untested.
 
-Packages and updates have later milestones. The [ledger](ledger.tsv) lists them. The Linux trial used X11 and software rendering with a new folder. In a 30-second sample with a focused message box, the window, engine and helpers used 0.83% of a core with Electron and 0.93% with Tauri. Both exceed the 0.5% goal there. M16 still needs the same tests with 5 and 5,000 tasks, on all three systems.
+Packages and updates have later milestones. The [ledger](ledger.tsv) lists them.
+
+The [release comparison](PARTS.md#light-and-fast) uses the editor and chat buttons in the page. It checks visibility after two animation frames. The time from a physical key press to a change on the monitor remains unmeasured. The 0.5% idle limit is for an unfocused window or a window hidden in the tray. The focused editor has a blinking cursor.
+
+With 5,000 tasks on [Windows Server 2025](https://github.com/DingJWuyu/jetto/actions/runs/53025986764), switching chats took 62.85 ms in Electron and 57.00 ms in Tauri. Both exceeded 50 ms. Electron was slower in all five pairs, so it missed the limit even with Tauri as the reference.
+
+The [macOS 26 job](https://github.com/DingJWuyu/jetto/actions/runs/53025560268) was still in the queue on 31 December. The Mac figures for start, switching, idle processor use and physical footprint are outstanding for both histories.
