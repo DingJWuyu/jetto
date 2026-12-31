@@ -123,15 +123,24 @@ const median = values => {
   return (sorted[(n - 1) >> 1] + sorted[n >> 1]) / 2
 }
 
+const run = (program, ...args) => execFileSync(program, args, { encoding: 'utf8', windowsHide: true, timeout: 5000 })
+const niri = process.platform === 'linux' && process.env.WAYLAND_DISPLAY && process.env.NIRI_SOCKET
+
 // A bare X server gives the first window under the pointer the keyboard. Wayland lets
 // the compositor decide. Where a desktop activated Jetto, return the focus before sampling.
 function away(pid) {
-  const run = (program, ...args) => execFileSync(program, args, { encoding: 'utf8', windowsHide: true, timeout: 5000 })
   if (windows) run('python', '-I', '-c', 'import ctypes; u=ctypes.windll.user32; u.SetForegroundWindow(u.FindWindowW("Shell_TrayWnd",None))')
   else if (mac) run('open', '-a', 'Finder')
   else if (!process.env.WAYLAND_DISPLAY) run('xdotool', 'windowfocus', '0')
-  else if (process.env.NIRI_SOCKET && JSON.parse(run('niri', 'msg', '-j', 'focused-window'))?.pid === pid)
+  else if (niri && JSON.parse(run('niri', 'msg', '-j', 'focused-window'))?.pid === pid)
     run('niri', 'msg', 'action', 'focus-window-previous')
+}
+
+// A tiled window can be entirely out of view after the focus moved. Wayland then stops sending frames.
+function showForSwitches(pid) {
+  if (!niri) return
+  const window = JSON.parse(run('niri', 'msg', '-j', 'windows')).find(w => w.pid === pid)
+  if (window && !window.is_focused) run('niri', 'msg', 'action', 'focus-window', '--id', String(window.id))
 }
 
 function cpu(a, b) {
@@ -159,6 +168,8 @@ async function turn(top, name, count, warm) {
   }
   const args = ['--fake']
   if (process.platform === 'linux' && env.WAYLAND_DISPLAY && name === 'Electron') args.push('--ozone-platform=wayland')
+  // Restore Xvfb's initial PointerRoot focus. The previous idle sample set it to None.
+  if (process.platform === 'linux' && !env.WAYLAND_DISPLAY) run('xdotool', 'windowfocus', '1')
   const load = loadavg()[0], start = Date.now()
   const child = spawn(file, args, { env, stdio: 'ignore' })
   const exit = once(child, 'exit')
@@ -192,7 +203,9 @@ async function turn(top, name, count, warm) {
     }
     let memory, open, tray
     if (!quick) {
-      if (focus) execFileSync('xdotool', ['search', '--onlyvisible', '--pid', String(child.pid), '--name', 'Jetto', 'windowfocus'], { timeout: 5000 })
+      if (focus) run('xdotool', 'search', '--onlyvisible', '--pid', String(child.pid), '--name', 'Jetto', 'windowfocus')
+      // On Wayland the compositor can activate the window after the editor has taken the letter.
+      else if (niri) { await wait(1000); away(child.pid) }
       else if (typed[2] === '1') away(child.pid)
       const state = await until('an open window', log => /save compare idle (\d)/.exec(log))
       assert.equal(state[1], focus ? '1' : '0', name + ' has the wrong focus')
@@ -207,6 +220,7 @@ async function turn(top, name, count, warm) {
       assert(!read().includes('save compare round'), 'A switch fell inside the open sample')
       assert(!read().includes('save compare changed focus'), 'Focus changed during the sample')
       if (focus) return { first, memory, open, switches: [], load }
+      showForSwitches(child.pid)
     }
     await until('the hidden window', () => existsSync(join(data, 'closed.once')))
     const rounds = [...read().matchAll(/^save compare round (\d) ([0-9. ]+)\r?$/gm)]
@@ -236,7 +250,8 @@ async function turn(top, name, count, warm) {
 
 const output = resolve('compare' + mode.slice(1) + '.tsv')
 const columns = ['first', 'change', 'memory', 'open', 'tray']
-writeFileSync(output, `tasks\twindow\tturn\tstart_ms\tswitch_ms\tMiB\t${focus ? 'focus' : 'open'}_pct\ttray_pct\tload\tswitches_ms\n`)
+const labels = ['start_ms', 'switch_ms', 'MiB', focus ? 'focus_pct' : 'open_pct', 'tray_pct']
+writeFileSync(output, ['tasks', 'window', 'turn', ...labels, 'load', 'switches_ms'].join('\t') + '\n')
 const result = []
 for (const count of which ? [+which] : focus ? [5] : [5, 5000]) {
   const top = mkdtempSync(join(realpathSync(mac ? '/tmp' : tmpdir()), quick ? 'jetto-compare-quick' : 'jetto-compare-'))
@@ -255,7 +270,7 @@ for (const count of which ? [+which] : focus ? [5] : [5, 5000]) {
     }
     for (const [name, rows] of Object.entries(all)) {
       const values = columns.map(key => rows[0][key] == null ? null : +median(rows.map(r => r[key])).toFixed(3))
-      result.push({ count, name, ...Object.fromEntries(columns.map((key, i) => [key, values[i]])) })
+      result.push({ tasks: count, window: name, ...Object.fromEntries(labels.map((key, i) => [key, values[i]])) })
       appendFileSync(output, [count, name, turns === 1 ? 'trial' : 'median', ...values, '', ''].join('\t') + '\n')
     }
   } finally { rmSync(top, { recursive: true, force: true, maxRetries: 12, retryDelay: 200 }) }
