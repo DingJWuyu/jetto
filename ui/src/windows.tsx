@@ -14,7 +14,7 @@ import type { Id, Task } from './types'
 import { act, cols, fits, go, medium, nextTask, openTask, say, sUi, sView, togglePanel, ui, vacate, view, type View } from './ui'
 
 /// Windows with one chat: what the desktop window says about them, and what you can do with them. The same file works in the main
-/// window and in those windows, where `mine` is the chat. The desktop side is chats.rs.
+/// window and in those windows, where `mine` is the chat. The desktop side is chats.ts.
 
 const readyToMove = (id: Id) => {
   if (!editing.saved(id)) { say('Couldn’t save the draft in this chat', { bad: true }); return false }

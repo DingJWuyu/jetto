@@ -1,5 +1,5 @@
 /// The one long wait of an upgrade: before a new version changes how the chats are saved, the engine copies them all
-/// (crates/engine/src/backup.rs). With thousands of chats that takes minutes. The window says so (link.rs `Backup`),
+/// (crates/engine/src/backup.rs). With thousands of chats that takes minutes. The window says so (link.ts),
 /// and the start screen shows it, so that it can't be taken for a window that hangs.
 
 /// What the window says: `on` while the backup runs, `done` how far it is as [done, of], null while it counts files.

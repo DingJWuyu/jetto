@@ -11,7 +11,7 @@ type Part = 'screen' | 'page' | 'side' | 'bar' | 'extra' | 'whole'
 type Props = { children: ReactNode; part?: Part; name?: string; /** Something new here means another try. */ at?: string; /** Only for `extra`: closes what can't be drawn. */ off?: () => void }
 
 const wins = () => <div className="wins">{([['Minimise', 'M0 5h10', 'minimise'], ['Maximise', 'M.5 .5h9v9h-9z', 'maximise'], ['Close', 'M.5 .5l9 9M9.5 .5l-9 9', 'close']] as const).map(([l, d, f]) =>
-  <button key={l} type="button" className={cx('win', f === 'close' && 'close')} aria-label={l} tabIndex={-1} data-snap={f === 'maximise' || undefined} onClick={() => shell()?.window[f]()}><svg aria-hidden width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor"><path d={d} /></svg></button>)}</div>
+  <button key={l} type="button" className={cx('win', f === 'close' && 'close')} aria-label={l} tabIndex={-1} onClick={() => shell()?.window[f]()}><svg aria-hidden width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor"><path d={d} /></svg></button>)}</div>
 
 const bare = () => <header className="title" data-drag-region><div className="title-l" data-drag-region />{wins()}</header>
 

@@ -1,9 +1,7 @@
 import react from '@vitejs/plugin-react'
 import { readFileSync } from 'node:fs'
 import { pdfFrame } from './pdfframe.ts'
-// Windows has an up to date WebView2. A Mac has the WebKit of its own system: Safari 16.4 is that of macOS 13.3, the oldest one that
-// Jetto is made for. Older ones can't read the regular expressions here, and there Jetto says what it needs (older_mac.rs). WebKitGTK of a supported Linux is newer than that.
-// The page also works around what WebKit lacks: src/idle.ts, src/growing.ts.
+// Electron 45 ships Chromium 156.
 // The first picture waits for the script, so that it already has your theme. Vite leaves this word out of the page it builds.
 const noFlash = { name: 'no-flash', transformIndexHtml: { order: 'post', handler: (html) => html.replace('<script type="module"', '<script type="module" blocking="render"') } }
 // What the first script itself imports (the bundler's own few helpers) is named in the page, so that it's read beside that script instead of after it.
@@ -28,4 +26,4 @@ const grows = { name: 'grows', enforce: 'pre', transform(css: string, id: string
 const apart = { name: 'apart', transform(_: string, id: string) { if (/\/src\/(kit\/more|rows-read|pictures|answers|times-read|terminal-keys|mention-write|usage-held|works-more|ask-cards|browse-open)\.tsx?$/.test(id)) return { moduleSideEffects: false } } }
 // The version stands in one place, for the engine, the window and this.
 const version = /^version = "([^"]+)"/m.exec(readFileSync(new URL('../Cargo.toml', import.meta.url), 'utf8'))![1]
-export default { plugins: [react(), pdfFrame, noFlash, systemMath, grows, apart, beside], base: './', define: { __VERSION__: JSON.stringify(version) }, build: { target: ['chrome140', 'safari16.4'], modulePreload: false }, server: { port: 5199, strictPort: true, fs: { allow: ['..'] } } }
+export default { plugins: [react(), pdfFrame, noFlash, systemMath, grows, apart, beside], base: './', define: { __VERSION__: JSON.stringify(version) }, build: { target: 'chrome156', modulePreload: false }, server: { port: 5199, strictPort: true, fs: { allow: ['..'] } } }

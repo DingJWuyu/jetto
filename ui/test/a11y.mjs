@@ -139,7 +139,7 @@ const found = {}, problem = (key, at, why) => (found[key] ??= new Map()).set(at,
 const scan = async (p, where) => {
   if (!(await p.run('!!window.axe'))) await p.run(axe)
   const r = await p.run(`axe.run(document, { runOnly: { type: 'tag', values: ${J(tags)} }, resultTypes: ['violations'] }).then((r) => r.violations.map((v) => ({ id: v.id, help: v.help, nodes: v.nodes.map((n) => ({ t: n.target.join(' '), why: n.failureSummary.split('\\n').slice(1, 2).join(' ').slice(0, 160), html: n.html.slice(0, 200) })) })))`)
-  // Edge (and so WebView2) puts a part that scrolls and holds nothing to focus in the Tab order by itself, so the keyboard
+  // Chromium puts a part that scrolls and holds nothing to focus in the Tab order by itself, so the keyboard
   // reaches it. axe doesn't know that yet: such a part only counts when the focus can't go there.
   for (const v of r.filter((v) => v.id === 'scrollable-region-focusable')) v.nodes = (await p.run(`${J(v.nodes)}.filter((n) => { const e = document.querySelector(n.t); if (!e) return true; e.focus(); const ok = document.activeElement === e; e.blur(); return !ok })`))
   for (const v of r) for (const n of v.nodes) problem(`${v.id}: ${v.help}`, n.t, `${where}: ${n.why} ${report ? n.html : ''}`)

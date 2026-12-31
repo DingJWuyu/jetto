@@ -12,7 +12,7 @@ export type Do =
   | { do: 'open'; url?: string; path?: string; at?: Area; scroll?: [number, number] } | { do: 'place'; at: Area | null } | { do: 'reload'; fresh: boolean } | { do: 'zoom'; to: number } | { do: 'scheme'; scheme: string }
   | { do: 'find'; text?: string; back?: boolean; focus?: 'remember' | 'restore' }
   | { do: 'aside' | 'back' | 'forward' | 'stop' | 'tools' | 'picture' | 'last' | 'clear' | 'marks' | 'close' | 'now' }
-  | { do: 'where'; sel: string; tag: string; words: string } | { do: 'scroll'; x: number; y: number } | { do: 'answer'; id: number; yes: boolean; path?: string; name?: string; password?: string }
+  | { do: 'where'; sel: string; tag: string; words: string } | { do: 'scroll'; x: number; y: number } | { do: 'answer'; id: number; yes: boolean; name?: string; password?: string }
 /// What the page did or asks. Its words come from the page or from another site: only ever shown as text.
 export type Line = { key: number; is: 'asks' | 'leaves' | 'saved' | 'stuck'; id?: number; what?: string; from?: string; name?: string; size?: number; url?: string; ok?: boolean }
 export type Heard = { task: Id } & (
@@ -83,9 +83,9 @@ export class Page {
       this.set({ picture: { src: l.picture, at: l.at } })
     })
   }
-  answer(l: Line, yes: boolean, extra?: { path?: string; name?: string; password?: string }) {
+  answer(l: Line, yes: boolean, extra?: { name?: string; password?: string }) {
     // The Electron window keeps the question open if the user cancels the save dialog.
-    if (!window.jetto || !yes || l.what !== 'save') this.drop(l)
+    if (!yes || l.what !== 'save') this.drop(l)
     void ask(this.task, { do: 'answer', id: l.id!, yes, ...extra })
   }
   drop(l: Line) { this.set({ lines: this.lines.filter((x) => x !== l) }) }
@@ -96,7 +96,7 @@ export class Page {
         if (!h.url) return
         if (h.url === 'about:blank') {
           // With no committed page, Load again must retry the typed address.
-          if (window.jetto && !h.loading && this.loading) this.set({ opening: false, alive: false, loading: false, restoring: false, picture: null })
+          if (!h.loading && this.loading) this.set({ opening: false, alive: false, loading: false, restoring: false, picture: null })
           return
         }
         // The last files of a page can be slow. It can be used before they come.

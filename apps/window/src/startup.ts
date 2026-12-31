@@ -1,4 +1,4 @@
-// The Tauri and Electron windows must find and remove each other's entry.
+// Find and remove the sign-in entry even when an earlier version wrote it.
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { isAbsolute, join } from 'node:path'
 import { appImage, config, desktopEntry } from './linux-startup.ts'

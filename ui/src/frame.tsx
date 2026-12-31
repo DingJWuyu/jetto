@@ -12,12 +12,11 @@ import './title-bar.css'
 
 // ---------- the title bar
 
-// Windows shows its snap menu over the maximise button. The window finds it by `data-snap`, and says hover and press with `data-snap-state`.
-// Only the one you can see has it: with the sidebar on the right and over the chat, that one stands in the sidebar.
-const win = (l: string, p: string, f: () => void, close = false, snap = false) => <button type="button" className={cx('win', close && 'close')} aria-label={l} tabIndex={-1} data-snap={snap || undefined} onClick={f}><svg aria-hidden width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor"><path d={p} /></svg></button>
-/// A Mac draws its own three buttons over the top left corner (mac_window.rs). There the page only keeps that corner free, whichever bar has it.
+// Linux uses these buttons, as does Windows in full screen. The system draws the others.
+const win = (l: string, p: string, f: () => void, close = false) => <button type="button" className={cx('win', close && 'close')} aria-label={l} tabIndex={-1} onClick={f}><svg aria-hidden width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor"><path d={p} /></svg></button>
+/// A Mac draws its own three buttons over the top left corner (controls.ts). There the page only keeps that corner free, whichever bar has it.
 const MAC = /^Mac/i.test(globalThis.navigator?.platform ?? '')
-const WindowButtons = ({ snap }: { snap: boolean }) => MAC ? null : <div className="wins">{win('Minimise', 'M0 5h10', () => shell()?.window.minimise())}{win('Maximise', 'M.5 .5h9v9h-9z', () => shell()?.window.maximise(), false, snap)}{win('Close', 'M.5 .5l9 9M9.5 .5l-9 9', () => shell()?.window.close(), true)}</div>
+const WindowButtons = () => MAC ? null : <div className="wins">{win('Minimise', 'M0 5h10', () => shell()?.window.minimise())}{win('Maximise', 'M.5 .5h9v9h-9z', () => shell()?.window.maximise())}{win('Close', 'M.5 .5l9 9M9.5 .5l-9 9', () => shell()?.window.close(), true)}</div>
 
 /// How wide the corner is that the Mac buttons need, in points of the window: they don't grow with the zoom or the text.
 const LIGHTS = 78
@@ -39,7 +38,7 @@ export const Arrows = () => { useView(); return <><B k="gho" h={26} icon="arrow-
 /// stand at the start of the title bar, and the button that hides the sidebar on the side of the work.
 export function SideTop() {
   const right = useSettings().sidebar === 'right', lights = useLights() && !right, hide = <B k="gho" h={26} icon={right ? 'panel-right' : 'panel-left'} lab={`Hide the sidebar, ${keyOf('side')}`} onClick={toggleSide} />
-  return <div className={cx('side-t', lights && 'lit')} data-drag-region>{lights && <Lights />}{right && hide}<Logo /><b data-drag-region>Jetto</b>{right ? <WindowButtons snap /> : <><Arrows />{hide}</>}</div>
+  return <div className={cx('side-t', lights && 'lit')} data-drag-region>{lights && <Lights />}{right && hide}<Logo /><b data-drag-region>Jetto</b>{right ? <WindowButtons /> : <><Arrows />{hide}</>}</div>
 }
 
 /// Full screen hides the clock of Windows, so there it stands in the title bar, if you want it. The window says when it
@@ -76,7 +75,7 @@ export function TitleBar({ children, right, bare }: { children?: ReactNode; righ
       <div className="title-r">{right}</div>
       {mirrored && show}
       {col.last && <Clock />}
-      {corner && col.last && <WindowButtons snap={!(mirrored && small && u.over === 'side')} />}
+      {corner && col.last && <WindowButtons />}
     </header>
   )
 }

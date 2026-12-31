@@ -2,7 +2,7 @@ import { mic } from './mic'
 import { keep, shell, Signal, withShell } from './store'
 import { say, speak } from './ui'
 
-/// Speaking a message. The page records, and a program on this computer writes it down (apps/desktop/src/dictation.rs). The
+/// Speaking a message. The page records, and a program on this computer writes it down (apps/window/src/dictation.ts). The
 /// sound is only ever in memory. One message at a time, in the box where you began.
 
 /// What the desktop window says. `mic`: null when only the page can see whether there is one.

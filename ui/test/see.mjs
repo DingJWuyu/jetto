@@ -15,7 +15,7 @@ const PAGES = {
 <p><a id=out href="https://example.org/tides?x=1">The source</a> <a id=low href="#end">Down</a> <a id=more href="more.html">More</a></p><div style="height:1600px"></div><p id=end>The end</p>
 <script>o.textContent = 'It ran'; const tries = {}; const t = (n, f) => { try { f(); tries[n] = 'did' } catch (e) { tries[n] = e.name } }
 t('parent', () => parent.document.title); t('top', () => { top.location = '${OUT}/top' }); t('store', () => localStorage.setItem('a', '1')); t('open', () => { tries.window = String(open('${OUT}/open')) })
-t('socket', () => new WebSocket('${OUT}'.replace('https', 'wss'))); t('beacon', () => navigator.sendBeacon('${OUT}/beacon', 'x')); fetch('${OUT}/fetch').catch(() => { tries.fetch = 'no' }); new Image().src = '${OUT}/b.png'; tries.commands = String(typeof window.__TAURI_INTERNALS__); document.body.dataset.tries = JSON.stringify(tries)
+t('socket', () => new WebSocket('${OUT}'.replace('https', 'wss'))); t('beacon', () => navigator.sendBeacon('${OUT}/beacon', 'x')); fetch('${OUT}/fetch').catch(() => { tries.fetch = 'no' }); new Image().src = '${OUT}/b.png'; tries.commands = String(typeof window.jetto); document.body.dataset.tries = JSON.stringify(tries)
 setTimeout(() => document.body.dataset.fetch = tries.fetch, 500)</script></body></html>`,
   'more.html': '<!doctype html><title>More</title><p>The other page</p>', 'style.css': 'body { font: 16px sans-serif; color: rgb(10, 80, 90); background: #fdfbf5; margin: 32px }', 'dot.svg': '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><circle cx="5" cy="5" r="5" fill="#1d6b78"/></svg>',
   'hints.html': `<!doctype html><html><head><link rel=preconnect href="${OUT}"><link rel="pre&#99;onnect stylesheet" href="${OUT}/b.css"><link rel="dns-prefetch prefetch preload" as=image href="${OUT}/c.png"><base href="${OUT}/"><meta http-equiv=refresh content="0;url=${OUT}/gone"></head><body><p id=t>Reaches out</p><iframe src="${OUT}/frame"></iframe><iframe srcdoc="<link rel=preconnect href='${OUT}'>"></iframe><object data="${OUT}/o"></object><embed src="${OUT}/e"><video src="${OUT}/v.mp4" poster="${OUT}/p.png"></video><svg><image href="${OUT}/i.png"/><foreignObject><link xmlns="http://www.w3.org/1999/xhtml" rel="preconnect" href="${OUT}"/></foreignObject></svg><noscript><link rel=preconnect href="${OUT}"><p id=no>Without scripts</p></noscript><template><link rel=preconnect href="${OUT}"></template></body></html>`,
@@ -85,7 +85,7 @@ await withEdge(async (p) => {
   await part('pdf', async () => {
     await kinds(); await file('Offer.pdf'); await drawn(); assert.match(await text('.fp footer small'), /^\d+ pages?/)
     await till(() => inPdf(`[...document.querySelectorAll('canvas')].some((c) => c.width > 200)`), 'a page is drawn')
-    assert.deepEqual(await inPdf(`(() => { let up; try { up = parent.document.title } catch (e) { up = e.name } return [origin, up, typeof window.__TAURI_INTERNALS__] })()`), ['null', 'SecurityError', 'undefined'], 'the frame has no place of its own and can’t reach the app'); await shot('pdf-dark')
+    assert.deepEqual(await inPdf(`(() => { let up; try { up = parent.document.title } catch (e) { up = e.name } return [origin, up, typeof window.jetto] })()`), ['null', 'SecurityError', 'undefined'], 'the frame has no place of its own and can’t reach the app'); await shot('pdf-dark')
     // Pages, size, and a place to type a page.
     await file('Long.pdf'); await until(p, `document.querySelector('.fp .see-n')?.innerText.includes('of 40')`, '40 pages'); await click('.fp [aria-label="Next page"]'); await until(p, `document.querySelector('.fp .see-n input').value === '2'`, 'the next page')
     await click('.fp .see-n input'); await p.type('30'); await p.key('Enter'); await until(p, `document.querySelector('.fp .see-n input').value === '30'`, 'page 30'); assert.ok(await inPdf(`document.querySelectorAll('canvas').length`) < 14, 'only what is near is drawn')
@@ -212,7 +212,7 @@ await withEdge(async (p) => {
     // A page that never ends is closed, and the window goes on.
     await file('hangs.html'); await click('.see-l .b'); await wait(1500); const t = Date.now(); await p.run('1'); assert.ok(Date.now() - t < 1000, 'the window still answers'); await sees('stopped answering'); await click('.fp .see-a .b'); await sees('Scripts are off'); await file('Offer.pdf'); await drawn()
     // Where a frame has no program of its own, scripts are for the browser.
-    await kinds('&webkit'); await file('report.html'); await there('.see-l'); assert.equal(await text('.see-l .b'), 'Open in your browser')
+    await kinds('&noscripts'); await file('report.html'); await there('.see-l'); assert.equal(await text('.see-l .b'), 'Open in your browser')
   })
 
   await part('play', async () => {

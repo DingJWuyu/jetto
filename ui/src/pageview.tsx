@@ -9,7 +9,7 @@ import { bigPanel, showFile, tabs } from './ui'
 
 /// A web page from a file, as it looks. It stands in a frame that can't reach the app, without scripts and without the internet. When the
 /// page wants one of those, a line above it says so and you can allow it for as long as you look at it. The rules themselves are
-/// in see.rs: what is said here only decides what is asked for.
+/// in see.ts: what is said here only decides what is asked for.
 type FromPage = { jetto?: 'page'; held?: 'script' | 'net'; link?: string; esc?: boolean; here?: boolean | number; ready?: boolean; failed?: boolean }
 
 /// More messages than this in a second, or more milliseconds of it to read them, and the page is only there to hold the app up.

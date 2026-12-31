@@ -1,4 +1,4 @@
-// The same files as apps/desktop/src/dictation.rs. The version is part of each address.
+// Speech models are downloaded on request. The version is part of each address.
 import { createHash } from 'node:crypto'
 import { lstatSync } from 'node:fs'
 import { lstat, mkdir, open, rename, statfs, unlink } from 'node:fs/promises'

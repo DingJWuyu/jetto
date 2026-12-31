@@ -1,7 +1,7 @@
 import type { Where } from './path'
 
 /// Which file of the task a picture in an answer is. An agent wrote the address, so it's only ever a name below the folder of
-/// the task. The window judges it again before it reads anything (apps/desktop/src/files.rs).
+/// the task. The window judges it again before it reads anything (apps/window/src/files.ts).
 
 const decoded = (s: string) => { try { return decodeURIComponent(s) } catch { return s } }
 /// The path from the top of the task's folder, with `/`. Null: it's on the internet, or somewhere else on this computer.

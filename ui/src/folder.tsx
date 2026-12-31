@@ -222,7 +222,7 @@ async function save(t: Task, f: FileChange) {
   if (to && (await tell({ cmd: 'task.save', args: { task: t.id, path: f.path, to, over: true } }))) say(`Saved as ${shownName(to.split(/[\\/]/).at(-1)!)}`)
 }
 const PAGE = /\.html?$/i, READS = /\.(md|txt|json|[jt]sx?|css|py|sql|ya?ml|toml|log|ps1|sh)$/i
-/// What the window opens in a program of its own (`opening` in apps/desktop/src/files.rs). It only points at anything else, such as a
+/// What the window opens in a program of its own (apps/window/src/file-actions.ts). It only points at anything else, such as a
 /// zip, and then the button says that.
 const OPENS = /\.(html?|pdf|docx|xlsx|pptx|[ct]sv|markdown|png|jpe?g|gif|webp|bmp|svg|mp[34]|m4[av]|mov|webm|mkv|avi|wav|aac|og[ag]|opus|flac)$/i, SVG = /\.svg$/i
 function Made1({ task, f }: { task: Task; f: FileChange }) {

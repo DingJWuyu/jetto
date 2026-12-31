@@ -81,7 +81,7 @@ await withEdge(async (p) => {
 
   await part('title', async () => {
     await open('?full&still'); await task('Where do we')
-    // Tauri listens the same way, and would maximise the window.
+    // A double press on the name edits it, without reaching the title bar.
     await p.run(() => { window.max = 0; document.addEventListener('mousedown', (e) => { if (e.target.closest('[data-drag-region]') && e.detail === 2) window.max++ }) })
     await click('.title h1', 0, { times: 2 }); await there('.rename'); assert.equal(await p.run('window.max'), 0)
     await p.type('Prices'); await p.key('Enter'); await until(p, `document.querySelector('.title h1')?.innerText === 'Prices'`, 'the new name')
