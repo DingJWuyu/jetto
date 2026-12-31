@@ -78,6 +78,37 @@ test('either rename can fail. The original folder returns and a later try works'
   discard(staged)
 })
 
+test('what took the place of the copy meanwhile stays: files of the user, or a newer version', unix, t => {
+  const { home, target, write, stage } = folder(t)
+  const first = stage(), second = stage()
+  putInPlace(second)
+  discard(second)
+  write(join(target, 'newer'), 'newer')
+  assert.throws(() => putInPlace(first), /replaced/)
+  assert.equal(readFileSync(join(target, 'newer'), 'utf8'), 'newer')
+  discard(first)
+  const third = stage()
+  renameSync(target, join(home, 'moved'))
+  assert.throws(() => putInPlace(third), /replaced/)
+  write(join(target, 'notes'), 'mine')
+  assert.throws(() => putInPlace(third), /replaced/)
+  discard(third)
+  assert.equal(readFileSync(join(target, 'notes'), 'utf8'), 'mine')
+  assert.ok(existsSync(join(home, 'moved/newer')))
+})
+
+test('an AppImage that another update has replaced stays', unix, t => {
+  const { target, file, write, signed } = trial(t)
+  const copy = { kind: 'appimage', target } as const
+  write(target, 'old')
+  write(file, '#!/bin/sh\necho 1.2.3\n')
+  const first = prepare(copy, file, signed()), second = prepare(copy, file, signed())
+  putInPlace(second)
+  writeFileSync(target, 'newer')
+  assert.throws(() => putInPlace(first), /replaced/)
+  assert.equal(readFileSync(target, 'utf8'), 'newer')
+})
+
 test('a data folder inside a bundle or archive stays where it is', unix, t => {
   const { target, signed, write } = folder(t)
   const saved = join(target, 'data/update/download')

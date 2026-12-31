@@ -9,7 +9,7 @@ import type { Release } from './release.ts'
 import { newer } from './version.ts'
 
 export type Portable = { kind: 'folder' | 'appimage' | 'bundle'; target: string }
-export type Staged = Portable & { scratch: string; next: string }
+export type Staged = Portable & { scratch: string; next: string; was: string }
 export class Refusal extends Error {}
 
 const marks = ['jetto', 'app/jetto', 'app/jetto-engine', 'app/resources/app.asar', 'LICENSE.txt', 'third-party.txt']
@@ -65,13 +65,18 @@ function checkBundle(app: string) {
   if (run('/usr/bin/codesign', ['--verify', '--deep', '--strict', app]).status !== 0) throw new Refusal('signature')
 }
 
+// What stands under a name. Another folder or file with the same name has another identity.
+function identity(path: string) {
+  const entry = lstatSync(path, { bigint: true, throwIfNoEntry: false })
+  return entry ? entry.dev + ' ' + entry.ino : ''
+}
+
 // The download lives in the data folder. An archive can have been unpacked around that folder.
 // Check directory identities so that a difference in case on a Mac cannot hide the same directory.
 function protectData(target: string, file: string) {
-  const app = lstatSync(target, { bigint: true })
+  const app = identity(target)
   for (let dir = dirname(file); ; dir = dirname(dir)) {
-    const here = lstatSync(dir, { bigint: true })
-    if (here.dev === app.dev && here.ino === app.ino) throw new Refusal('data')
+    if (identity(dir) === app) throw new Refusal('data')
     if (dir === dirname(dir)) return
   }
 }
@@ -79,9 +84,10 @@ function protectData(target: string, file: string) {
 export function prepare(copy: Portable, file: string, release: Release, unpacked = () => {}) {
   const { target, kind } = copy
   if (kind !== 'appimage') protectData(target, file)
+  const was = identity(target)
   const scratch = mkdtempSync(join(dirname(target), name(target)))
   const next = join(scratch, kind === 'bundle' ? 'Jetto.app' : kind === 'folder' ? 'Jetto' : 'Jetto.AppImage')
-  const stage = { ...copy, scratch, next }
+  const stage = { ...copy, scratch, next, was }
   try {
     writeFileSync(join(scratch, 'owner'), String(process.pid), { flag: 'wx', mode: 0o600 })
     const image = kind === 'appimage', download = image ? next : join(scratch, 'archive')
@@ -119,8 +125,10 @@ export function exchange(a: string, b: string) {
 }
 
 export function putInPlace(stage: Staged, swap = exchange, move = renameSync) {
-  const { kind, target, scratch, next } = stage
+  const { kind, target, scratch, next, was } = stage
   if (!complete(stage)) throw new Refusal('incomplete')
+  // The user can have moved Jetto away, or Jetto with another data folder can have put in a newer version meanwhile.
+  if (identity(target) !== was) throw new Refusal('replaced')
   if (kind === 'appimage') return move(next, target)
   if (swap(next, target)) return
   const old = join(scratch, 'old')

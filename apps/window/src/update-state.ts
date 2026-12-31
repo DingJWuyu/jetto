@@ -91,6 +91,7 @@ export function refused(folder: string, tried: string, current: string): Problem
     signature: 'the new app’s code signature is broken',
     password: 'the computer didn’t give Jetto permission to install it',
     deb: 'the system couldn’t install the package',
+    replaced: 'something else took the place of this copy meanwhile',
     older: 'this computer has a newer version already',
     windows: 'it needs Windows 10 version 1809 or newer',
     busy: 'Jetto was still working',
