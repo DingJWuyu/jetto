@@ -18,6 +18,8 @@ on:
       - 'packaging/**'
       - 'LICENSE'
       - '!**/*.md'
+      - 'crates/engine/src/plugins/skills/ready/**'
+      - 'THIRD_PARTY.md'
   pull_request:
     paths: *sources
   workflow_dispatch:

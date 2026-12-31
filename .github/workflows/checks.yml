@@ -16,6 +16,7 @@ on:
       - 'packaging/**'
       - 'LICENSE'
       - '!**/*.md'
+      - 'crates/engine/src/plugins/skills/ready/**'
   pull_request:
     paths: *sources
   workflow_dispatch:
