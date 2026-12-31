@@ -754,8 +754,8 @@ The sound tests check the saved choices, the options passed to each service and 
 
 Packages and updates have later milestones. The [ledger](ledger.tsv) lists them.
 
-The [release comparison](PARTS.md#light-and-fast) uses the editor and chat buttons in the page. It checks visibility after two animation frames. The time from a physical key press to a change on the monitor remains unmeasured. The 0.5% idle limit is for an unfocused window or a window hidden in the tray. The focused editor has a blinking cursor.
+The [release comparison](PARTS.md#light-and-fast) uses the editor and chat buttons in the page. It checks the editor after two animation frames and waits for the system to show the native window. Wayland measurements currently require niri to report the window. The time from a physical key press to a change on the monitor remains unmeasured. The 0.5% idle limit is for an unfocused window or a window hidden in the tray. The focused editor has a blinking cursor.
 
-With 5,000 tasks on [Windows Server 2025](https://github.com/DingJWuyu/jetto/actions/runs/53025986764), switching chats took 62.85 ms in Electron and 57.00 ms in Tauri. Both exceeded 50 ms. Electron was slower in all five pairs, so it missed the limit even with Tauri as the reference.
+On [Windows Server 2025](https://github.com/DingJWuyu/jetto/actions/runs/53039677716) with 5,000 tasks, the slower EPYC 7763 took 61.35 ms to switch chats in Tauri and 62.05 ms in Electron. Both exceeded 50 ms. The 0.70 ms difference was within the variation of repeated runs. On the EPYC 9V45 both took less than 50 ms.
 
-The [macOS 26 job](https://github.com/DingJWuyu/jetto/actions/runs/53025560268) was still in the queue on 31 December. The Mac figures for start, switching, idle processor use and physical footprint are outstanding for both histories.
+The two Mac runs stopped when the counter could not identify Tauri's WebKit processes during warm-up. The [new macOS 26 comparison](https://github.com/DingJWuyu/jetto/actions/runs/53042969670) still needs to confirm the process count and give the start, switch, idle processor use and physical footprint for both histories.
