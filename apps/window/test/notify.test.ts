@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import { withdraw } from '../src/notify.ts'
 import { consoleLocked, macNotifications } from '../src/notify-mac.ts'
-import { register, setActivator, windowsNotifications } from '../src/notify-win.ts'
+import { group, register, setActivator, windowsNotifications } from '../src/notify-win.ts'
 import { card, stillHere, words } from '../src/words.ts'
 import { asking } from './news-data.ts'
 
@@ -34,7 +34,7 @@ function system() {
     actions, shown, plain, clears: () => clears, lock: (on: boolean) => { locked = on },
     mac: (bundle = true, check: () => Promise<boolean | undefined> = async () => false) =>
       macNotifications(native, act, () => locked, bundle, c => plain.push(c.title), check),
-    win: (registered = Promise.resolve()) => windowsNotifications(native, act, registered),
+    win: (registered = Promise.resolve()) => windowsNotifications(native, act, 'jetto-test', registered),
     activate: (args: string, actionIndex: number) => activate({ type: 'action', arguments: args, actionIndex }),
   }
 }
@@ -148,7 +148,7 @@ test('an unpacked Jetto leaves the installed notification server registered', ()
   assert.deepEqual([...servers.values()], ['installed.exe', 'second.exe'])
 })
 
-test('Windows clears the history of a crashed window before showing a new toast', async t => {
+test('Windows clears the toasts of a crashed window with the same data before showing a new one', async t => {
   const folder = mkdtempSync(join(tmpdir(), 'jetto-toasts-')), root = process.env.SystemRoot
   t.after(() => {
     if (root === undefined) delete process.env.SystemRoot
@@ -160,7 +160,8 @@ test('Windows clears the history of a crashed window before showing a new toast'
   const registered = register(folder, folder, async (program: string, args: string[]) => {
     if (program.endsWith('powershell.exe')) {
       assert.match(args.at(-1)!, /ToastNotificationManager.*::History/)
-      assert.ok(args.at(-1)!.includes(".Clear('dev.jetto.desktop')"))
+      assert.ok(args.at(-1)!.includes(`.RemoveGroup('${group(folder)}', 'dev.jetto.desktop')`))
+      assert.notEqual(group(folder), group(folder + '-other'))
       await ready.promise
       history.length = 0
     }
@@ -183,7 +184,7 @@ test('Windows takes a button number and returns the exact toast that supplied it
   await Promise.resolve()
   const first = s.shown[0], xml = first.options.toastXml!
   assert.equal(first.options.id, 'task')
-  assert.equal(first.options.groupId, 'jetto')
+  assert.equal(first.options.groupId, 'jetto-test')
   assert.ok(xml.includes('<text>A &lt;b&gt; &amp; B</text><text>Run this command?</text><text>echo &quot;&lt;b&gt;&amp;&quot;</text>'))
   assert.ok(xml.includes('<audio silent="true"/>'))
   assert.ok(!xml.includes('allow|') && !xml.includes('deny|'))
