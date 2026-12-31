@@ -33,7 +33,7 @@ for side in before after; do
     cp target/release/jetto-dictation.exe target/window-test/
     # One file that belongs only to the old installation must go too.
     if [[ $side == before ]]; then echo test > target/window-test/resources/retired.pak; fi
-    node packaging/build.mjs --electron --with target/window-test --try "$RUNNER_TEMP/jetto-trial/data" --runonce
+    node packaging/build.mjs --electron --with target/window-test --try "$RUNNER_TEMP/jetto-trial/Jetto" --runonce
     for file in target/packaging/Jetto-*-setup-try.exe; do
       name=${file##*/}
       mv "$file" "$dir/downloads/${name/-try/}"

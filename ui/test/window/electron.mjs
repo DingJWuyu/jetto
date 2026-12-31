@@ -95,7 +95,8 @@ export async function withElectron(web, use, env, seed, { programs, lost }) {
       ...process.env, HOME: home, USERPROFILE: home, XDG_CONFIG_HOME: join(home, 'config'), XDG_CACHE_HOME: join(home, 'cache'),
       GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: join(top, 'none'), JETTO_POS: hosted ? '20,40' : '-6000,60',
       JETTO_FAKE_SPEED: '20', ...env, ...extra, JETTO_DATA: data, JETTO_TEST_LOG: log,
-      ...(login && { LOCALAPPDATA: home, JETTO_DATA: undefined, JETTO_POS: undefined }),
+      ...(windows && { LOCALAPPDATA: home }),
+      ...(login && { JETTO_DATA: undefined, JETTO_POS: undefined }),
     }
     if (!hosted && !all.JETTO_POS) throw new Error('The test needs its own display')
     process.once('exit', stop)

@@ -696,7 +696,7 @@ The Windows Server 2025 trials use two test builds, a temporary key and a local 
 
 A RunOnce command longer than 260 characters is left out. A start of Jetto can still request repair when the window can load. If it cannot load and there is no command, run setup again. The window and the engine can still be ended with the terminal job that started them on Windows. A change of signing key across two consecutive installed upgrades remains untried.
 
-The draft and attachment checks cover two Electron versions. Drafts in the old window's WebView2 local storage stay in that profile. The Windows update trial uses a data folder set when building setup. The ordinary installer uses the per-user Jetto folder for recovery even when the window starts with a different `JETTO_DATA`.
+The draft and attachment checks cover two Electron versions. Drafts in the old window's WebView2 local storage stay in that profile. The Windows recovery trial uses a separate `JETTO_DATA` with a test installer built for the runner's private `LOCALAPPDATA`. An upgrade of a published build with that override remains untested.
 
 ### Installing an Electron update on Mac and Linux, 30 December 2026
 

@@ -207,7 +207,7 @@ function show(data: string, link: Link, theme: ReturnType<typeof appearance>, lo
 
 function begin() {
   const data = dataFolder(process.env)
-  if (process.platform === 'win32' ? finishSetup(data) : waitForUpdate(data)) process.exit(0)
+  if (process.platform === 'win32' ? finishSetup() : waitForUpdate(data)) process.exit(0)
   const login = startup(data)
   login.follow()
   const here = profile(data)

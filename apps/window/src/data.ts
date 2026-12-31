@@ -101,9 +101,12 @@ function privateData(given: string | undefined, home: string | undefined) {
   return data
 }
 
+// Setup keeps its lock and recovery program here even when a profile has its own JETTO_DATA.
+export const windowsData = (env: NodeJS.ProcessEnv) => resolve(env.LOCALAPPDATA || tmpdir(), 'Jetto')
+
 export function dataFolder(env: NodeJS.ProcessEnv) {
   if (process.platform !== 'win32') return privateData(env.JETTO_DATA, env.HOME)
-  const data = resolve(env.JETTO_DATA || join(env.LOCALAPPDATA || tmpdir(), 'Jetto'))
+  const data = env.JETTO_DATA ? resolve(env.JETTO_DATA) : windowsData(env)
   mkdirSync(data, { recursive: true })
   return data
 }

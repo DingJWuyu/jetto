@@ -12,7 +12,7 @@ assert.ok(hosted && process.platform === 'win32', 'This test changes RunOnce on 
 const temp = process.env.RUNNER_TEMP
 const work = mkdtempSync(join(temp, 'Jetto repair ')), target = join(work, 'Jetto & test')
 const program = join(target, 'jetto.exe'), stage = join(target, '.jetto-new')
-const top = join(temp, 'jetto-trial'), data = join(top, 'data'), update = join(data, 'update')
+const top = join(temp, 'jetto-trial'), data = join(top, 'Jetto'), update = join(data, 'update')
 const log = join(top, 'test.log'), mend = join(update, 'mend.exe'), pause = join(update, 'paused')
 const trace = () => existsSync(log) ? readFileSync(log, 'utf8') : ''
 const installer = folder => resolve(folder, readdirSync(folder).find(name => name.endsWith('-setup.exe')))
@@ -74,17 +74,24 @@ async function checkWindow(start) {
   for (const prefix of ['Started window ', 'Started engine ', 'Window shown.']) assert.equal(trace().split(prefix).length, 2, trace())
 }
 
-async function startAndRepair() {
+async function startAndRepair(environment = env) {
   writeFileSync(log, '')
-  const child = spawn(program, ['--fake'], { env, stdio: 'ignore', windowsHide: true })
+  const child = spawn(program, ['--fake'], { env: environment, stdio: 'ignore', windowsHide: true })
   assert.equal((await once(child, 'exit'))[0], 0, trace())
   assert.match(trace(), /Started setup /)
   await checkWindow()
 }
 
 async function interrupted(point, how, want) {
+  // Both the saved program and a running setup's lock belong to the installation, even with another profile.
+  const profile = how === 'profile' || how === 'wait' ? join(top, 'other profile') : data
+  const environment = { ...env, JETTO_DATA: profile }
+  if (profile !== data) {
+    mkdirSync(join(profile, 'update'), { recursive: true })
+    writeFileSync(join(profile, 'update/state.json'), JSON.stringify({ off: true }))
+  }
   const child = spawn(next, ['/S', '/UPDATE', '/D=' + target], {
-    ...options(next), stdio: 'ignore', env: { ...env, JETTO_TEST_PAUSE_AFTER: point },
+    ...options(next), stdio: 'ignore', env: { ...environment, JETTO_TEST_PAUSE_AFTER: point },
   })
   const end = once(child, 'exit')
   try {
@@ -114,7 +121,7 @@ async function interrupted(point, how, want) {
       assert.ok(!existsSync(join(target, '.jetto-old')) && !existsSync(stage))
     } else if (how === 'wait') {
       assert.equal(line, command)
-      const start = spawnSync(program, ['--fake'], { env, windowsHide: true, stdio: 'ignore', timeout: 20_000 })
+      const start = spawnSync(program, ['--fake'], { env: environment, windowsHide: true, stdio: 'ignore', timeout: 20_000 })
       assert.equal(start.status, 0)
       assert.match(trace(), /Waiting for the update\./)
       assert.doesNotMatch(trace(), /Started (engine|window)/)
@@ -139,8 +146,12 @@ async function interrupted(point, how, want) {
         signIn(line)
       } else {
         assert.equal(line, how === 'marked' ? command : undefined)
-        await startAndRepair()
+        await startAndRepair(environment)
       }
+    }
+    if (profile !== data) {
+      assert.ok(existsSync(join(profile, 'webview/chromium')))
+      assert.ok(!existsSync(join(data, 'webview')))
     }
     assert.deepEqual(inventory(target), want, point)
     assert.equal(runOnce(), undefined)
@@ -173,7 +184,7 @@ try {
 
   for (const [point, how, want] of [
     ['jetto.exe', 'held', current],
-    ['writing', 'start', old], ['record', 'start', old], ['unpacked', 'start', old],
+    ['writing', 'profile', old], ['record', 'start', old], ['unpacked', 'start', old],
     ['backup:jetto.exe', 'start', old], ['before', 'marked', old], ['jetto-engine.exe', 'missing', old],
     ['uninstall.exe', 'login', old], ['resources\\app.asar', 'marked', old], ['jetto-files.txt', 'login', old],
     ['jetto.exe', 'login', current], ['retire:resources\\retired.pak', 'marked', current],

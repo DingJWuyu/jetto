@@ -2,7 +2,7 @@
 import { closeSync, lstatSync, openSync, readFileSync, unlinkSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { detect } from './copy.ts'
-import { StartupError } from './data.ts'
+import { StartupError, windowsData } from './data.ts'
 import { whole, type Ready } from './download.ts'
 import type { Helper, How } from './install.ts'
 import { working } from './locks.ts'
@@ -107,7 +107,7 @@ function askToOpen(folder: string) {
 }
 
 // This has to run before the window takes its lock or the updater clears unneeded downloads.
-export function finishSetup(data: string, target = dirname(process.execPath)) {
+export function finishSetup(data = windowsData(process.env), target = dirname(process.execPath)) {
   try {
     const folder = join(data, 'update')
     if (entry(folder)?.isDirectory() && installing(folder) && askToOpen(folder)) return true

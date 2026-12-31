@@ -139,7 +139,7 @@ function report(text) {
 async function trial(label, body, inside = false) {
   const top = win ? join(temp, 'jetto-trial') : mkdtempSync(join(temp, 'jetto-self-')), log = join(top, 'test.log')
   if (win) mkdirSync(top)
-  const data = join(inside ? target : top, 'data')
+  const data = join(inside ? target : top, win ? 'Jetto' : 'data')
   const update = join(data, 'update'), kept = () => JSON.parse(read(join(update, 'state.json')) || '{}')
   mkdirSync(update, { recursive: true, mode: 0o700 })
   writeFileSync(join(update, 'state.json'), JSON.stringify({ looked: Date.now() }))

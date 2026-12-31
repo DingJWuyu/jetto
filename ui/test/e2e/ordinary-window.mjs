@@ -29,6 +29,7 @@ export async function ordinary(t) {
   const env = {
     ...process.env, HOME: home, USERPROFILE: home, XDG_CONFIG_HOME: join(home, 'config'), XDG_CACHE_HOME: join(home, 'cache'),
     GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: join(home, 'none'), JETTO_DATA: data, JETTO_POS: '-6000,60',
+    ...(windows && { LOCALAPPDATA: join(home, 'local') }),
     JETTO_UPDATES: `${t.w.at}/ ${owner.key} 50`,
   }
   // The built-in key must reject an offer signed by the key in JETTO_UPDATES.
