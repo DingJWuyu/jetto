@@ -182,7 +182,12 @@ async function run(what: PageDo, view: View, signal: AbortSignal, untilLogin: Ab
   // A stopped first visit leaves the address bar ready for Load again. An attachment leaves a Save question.
   if (url === 'about:blank') {
     if (what.do !== 'open') return no(unopened)
-    if (!at.asks) return no('The visit stopped before the page loaded.')
+    // Chromium ends the visit before it announces the download. On a busy computer that took longer than the page has to settle.
+    if (!at.asks) {
+      const soon = AbortSignal.any([signal, AbortSignal.timeout(3000)])
+      try { await once(view.page.session, 'will-download', { signal: soon }) } catch { signal.throwIfAborted() }
+    }
+    if (!view.now().asks) return no('The visit stopped before the page loaded.')
     return { ok: true, line: 'A download is waiting for the user to choose where to save it.', text: '', url: '', picture: null }
   }
   const lines = await errors(signal)
