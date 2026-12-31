@@ -4,7 +4,7 @@ import { once } from 'node:events'
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:net'
 import { join } from 'node:path'
-import { mac, win32 } from '../window/desktop.mjs'
+import { desktop, mac, win32 } from '../window/desktop.mjs'
 import { engineLives } from '../../../apps/window/src/locks.ts'
 import { crash } from './crash.mjs'
 import { assert, fact, shop, sleep, str, windows } from './lib.mjs'
@@ -234,8 +234,7 @@ export default [
   ['A hung page has an explicit way out without stopping the engine', async t => {
     await ready(t)
     const [engine] = t.w.engines()
-    await t.main.send('Debugger.enable')
-    await t.main.send('Debugger.pause')
+    await t.main.hold()
     const start = performance.now()
     t.w.control('quit')
     await hear(t, 'quit blocked by draft')
@@ -251,8 +250,7 @@ export default [
 
   ['A session end still gets through a hung page and a pending Quit', async t => {
     await hear(t, 'Window shown.')
-    await t.main.send('Debugger.enable')
-    await t.main.send('Debugger.pause')
+    await t.main.hold()
     t.w.control('quit')
     await hear(t, 'quit blocked by draft')
     if (windows) win32(t, 'session')
@@ -285,10 +283,35 @@ export default [
     await restored(t)
   }, asks]]),
 
+  // Letters from the keyboard of the system go on until the window is gone. Those of the test driver would reach a hidden page too.
+  ...(process.platform === 'linux' ? ['Quit', 'SIGTERM'].map(way => [way + ' keeps every letter that someone types while it ends', async t => {
+    await hear(t, 'Window shown.')
+    await ready(t)
+    await t.main.send('Emulation.setFocusEmulationEnabled', { enabled: false })
+    await t.click('.start textarea')
+    await t.until('document.hasFocus() && document.activeElement.matches(".start textarea")', 'the focus of the system')
+    await t.run('document.activeElement.addEventListener("input", e => localStorage.setItem("typed", e.target.value))')
+    const typing = spawn('xdotool', ['type', '--delay', '25', 'pears and plums '.repeat(20)], { stdio: 'ignore', timeout: 20_000 })
+    const typed = once(typing, 'exit')
+    await t.until('localStorage.getItem("typed")?.length > 30', 'the first words')
+    if (way === 'Quit') t.w.control('quit')
+    else process.kill(t.w.pid, way)
+    await waitForExit(t)
+    typing.kill()
+    await typed
+    // It can end in the middle of a letter. That key would stay down for every flow after this one.
+    desktop('xdotool', 'keyup', 'space', ...new Set('pearsandplums'))
+    await t.w.again()
+    await ready(t)
+    const [all, kept] = await t.run('[localStorage.getItem("typed"), document.querySelector(".start textarea").value]')
+    fact(way + ' came after more than 30 letters and kept all ' + kept.length + '.')
+    assert.ok(all.length > 30 && all.length < 320)
+    assert.equal(kept, all)
+  }, { env: { JETTO_POS: undefined } }]) : []),
+
   ...(process.platform === 'linux' ? [['Linux waits a second for a hung page before it shuts down', async t => {
     await hear(t, 'Window shown.')
-    await t.main.send('Debugger.enable')
-    await t.main.send('Debugger.pause')
+    await t.main.hold()
     await shutdown(t, async released => {
       await waitForExit(t, 5000)
       const delay = await released()

@@ -50,7 +50,10 @@ export function choice(entry: Entry | undefined, exe: string) {
 
 export function startup(data: string, env = process.env, exe = process.execPath) {
   const image = process.platform === 'linux' ? appImage(exe, env) : undefined
-  if (env.JETTO_DATA !== undefined || env.JETTO_POS !== undefined) return choice(inFile(data), image ?? exe)
+  // In the Linux archive the launcher beside add-to-menu must run before Electron.
+  const script = process.platform === 'linux' && exe.endsWith('/app/jetto') && !image ? join(exe, '../../jetto') : undefined
+  const program = script && existsSync(script) ? script : image ?? exe
+  if (env.JETTO_DATA !== undefined || env.JETTO_POS !== undefined) return choice(inFile(data), program)
   if (process.platform === 'win32') return runKey(exe)
   if (process.platform === 'darwin') {
     const home = env.HOME
@@ -58,5 +61,5 @@ export function startup(data: string, env = process.env, exe = process.execPath)
   }
   const root = config(env)
   const available = root && env.FLATPAK_ID === undefined && env.SNAP === undefined
-  return choice(available ? desktopEntry(root, !!image) : undefined, image ?? exe)
+  return choice(available ? desktopEntry(root, !!image, program === script ? exe : undefined) : undefined, program)
 }

@@ -2,23 +2,24 @@
 // Header and load command definitions: XNU EXTERNAL_HEADERS/mach-o/{loader,fat}.h.
 const cpuNames = new Map([[0x01000007, 'x86_64'], [0x0100000c, 'arm64']])
 
-// This bundle ships no private libraries. Inspect required, re-exported, lazy
-// and upward loads, plus dyld. LC_LOAD_WEAK_DYLIB explicitly permits absence.
+// Only Electron's launcher takes a library from the bundle. The engine, speech and Tauri still use system paths only.
+export const framework = '@rpath/Electron Framework.framework/Electron Framework'
 const dependencies = new Set([0xc, 0x8000001f, 0x20, 0x80000023, 0xe])
-function checkDependency(command, cmd, arch) {
+function checkDependency(command, cmd, arch, launcher) {
   const loader = cmd === 0xe
   const header = loader ? 12 : 24
   if (command.length <= header) throw Error('Truncated dependency command.')
   const start = command.readUInt32LE(8), end = command.indexOf(0, start)
   if (start < header || end <= start) throw Error('Invalid dependency path.')
   const name = command.toString('utf8', start, end)
+  if (launcher && cmd === 0xc && name === framework) return
   const system = loader ? name === '/usr/lib/dyld'
     : name.startsWith('/usr/lib/') || name.startsWith('/System/Library/')
   if (!system || name.endsWith('/') || name.split('/').includes('..'))
     throw Error('Review a non-system dependency for ' + arch + ' with otool -L and otool -l.')
 }
 
-function slice(bytes, expected) {
+function slice(bytes, expected, launcher) {
   const u32 = at => bytes.readUInt32LE(at)
   if (bytes.length < 32 || u32(0) !== 0xfeedfacf || u32(12) !== 2)
     throw Error('Expected a 64-bit Mach-O executable.')
@@ -32,7 +33,7 @@ function slice(bytes, expected) {
     const cmd = u32(at), size = u32(at + 4)
     if (size < 8 || size % 8 !== 0 || at + size > end) throw Error('Invalid load command size.')
     if (dependencies.has(cmd)) {
-      checkDependency(bytes.subarray(at, at + size), cmd, arch)
+      checkDependency(bytes.subarray(at, at + size), cmd, arch, launcher)
     } else if (cmd === 0x32 || cmd === 0x24) {
       // LC_BUILD_VERSION includes a platform. LC_VERSION_MIN_MACOSX predates it.
       if (minimum !== undefined || (cmd === 0x32
@@ -51,10 +52,10 @@ function slice(bytes, expected) {
   return { arch, subtype: u32(8) & 0x00ffffff, minimum, bytes }
 }
 
-function slices(bytes) {
+function slices(bytes, launcher = false) {
   if (bytes.length < 8) throw Error('Missing Mach-O header.')
   const magic = bytes.readUInt32BE(0)
-  if (magic !== 0xcafebabe && magic !== 0xcafebabf) return [slice(bytes)]
+  if (magic !== 0xcafebabe && magic !== 0xcafebabf) return [slice(bytes, undefined, launcher)]
   const wide = magic === 0xcafebabf, row = wide ? 32 : 20
   const count = bytes.readUInt32BE(4), end = 8 + row * count
   if (!count || end > bytes.length) throw Error('Invalid universal binary table.')
@@ -69,7 +70,7 @@ function slices(bytes) {
       stop > bytes.length || ranges.some(([a, b]) => a < stop && offset < b))
       throw Error('Invalid universal binary slice.')
     ranges.push([offset, stop])
-    const part = slice(bytes.subarray(offset, stop), cpu)
+    const part = slice(bytes.subarray(offset, stop), cpu, launcher)
     if (part.subtype !== (bytes.readUInt32BE(at + 4) & 0x00ffffff))
       throw Error('Universal binary CPU subtype differs from its ' + cpu + ' slice.')
     result.push(part)
@@ -79,9 +80,16 @@ function slices(bytes) {
 
 const version = packed => [packed >>> 16, (packed >>> 8) & 255, packed & 255].join('.')
 
-/// The desktop and the engine first. A program after these may need a newer macOS: the window doesn't start it on an older one.
+/// Tauri can start without speech on an older Mac. The Electron bundle has one minimum for all three programs.
 export function targets(...programs) {
-  const all = programs.map(slices)
+  return matching(programs.map(bytes => slices(bytes)), 2)
+}
+
+export function electronTargets(launcher, engine, speech) {
+  return matching([slices(launcher, true), slices(engine), slices(speech)], 3)
+}
+
+function matching(all, required) {
   const architectures = all[0].map(s => s.arch).sort()
   for (const [i, one] of all.entries()) for (const two of all.slice(i + 1)) {
     if (two.length !== one.length || two.some(s => !architectures.includes(s.arch)))
@@ -95,14 +103,13 @@ export function targets(...programs) {
         throw Error('Two programs are identical for ' + arch + '.')
     }
   }
-  // Use the higher minimum where these two differ.
-  const packed = Math.max(...all.slice(0, 2).flat().map(s => s.minimum))
+  const packed = Math.max(...all.slice(0, required).flat().map(s => s.minimum))
   return { architectures, minimum: version(packed) }
 }
 
 /// What each slice of a program takes from the system: its libraries, and every name that isn't its own. `weak`: it also starts without.
-export function takes(bytes) {
-  return slices(bytes).map(({ arch, minimum, bytes: b }) => {
+export function takes(bytes, launcher = false) {
+  return slices(bytes, launcher).map(({ arch, minimum, bytes: b }) => {
     const u32 = at => b.readUInt32LE(at), text = at => b.toString('utf8', at, b.indexOf(0, at))
     const libraries = []
     let table

@@ -78,7 +78,8 @@ function rust() {
     for (const id of seen) used.set(id, Math.min(place, used.get(id) ?? 2))
     return m
   }
-  let all = walk('x86_64-pc-windows-msvc', 0)
+  const target = electron && process.argv.includes('--linux') ? 'x86_64-unknown-linux-gnu' : 'x86_64-pc-windows-msvc'
+  let all = walk(target, 0)
   if (texts < 0) {
     walk('aarch64-apple-darwin', 1)
     walk('x86_64-unknown-linux-gnu', 1)

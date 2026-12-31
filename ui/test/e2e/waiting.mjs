@@ -4,6 +4,7 @@ import { desktop, mac, win32 } from '../window/desktop.mjs'
 import { crash } from './crash.mjs'
 import { keys, panel, touch, withPanel } from './tray.mjs'
 import { assert, fact, sleep, str, windows } from './lib.mjs'
+import { detach, row, start } from './windows.mjs'
 
 // Menus of the system take a single ampersand for a keyboard shortcut and leave it out.
 const first = 'Apples & pears', second = 'Bananas'
@@ -165,13 +166,59 @@ async function behind(t) {
   assert.doesNotMatch(t.w.outside(), /^waiting 1$/m)
   rmSync(gate)
   await t.wait(() => /^waiting 1$/m.test(t.w.outside()), 'the tray counts the question behind the plain page')
+  const alerts = () => t.w.outside().split('\n').filter(line => line.startsWith('tell '))
+  const before = alerts()
+  assert.equal(before.length, 1)
+  assert.match(before[0], /<text>echo apple<\/text>.*arguments="allow\|/)
   await t.w.again()
   await t.click('.nav.task')
   await t.until(`!!${t.find('section.card h2', 'Run this command?')}`, 'the question in the new window')
+  assert.deepEqual(alerts(), before)
+}
+
+// Each window has its own button in the taskbar. The main window can be in the tray while a chat keeps the only one.
+async function everywhere(t) {
+  const a = await start(t, 'Apple.'), b = await start(t, 'A pear.')
+  await detach(t, b)
+  await t.click('aside[aria-label=Tasks] .nav', 'New task')
+  await t.until('!!document.querySelector(".start textarea")', 'the next message box')
+  const gate = join(t.data, 'wait-for-desk'), turns = () => t.events().filter(e => e.type === 'turn.started').length, before = turns()
+  writeFileSync(gate, '')
+  await t.mode('Ask me')
+  await t.say('first: echo plum\nsay: The plum is blue.')
+  await t.wait(() => turns() > before, 'the agent at work')
+  const c = await t.wait(() => t.task(), 'its task')
+  let at = 0
+  const from = () => { at = t.w.outside().length }
+  const numbers = async (...given) => {
+    const seen = () => [...t.w.outside().slice(at).matchAll(/^Number (\d+ on \d+)\.$/gm)].map(m => m[1])
+    await t.wait(() => seen().length >= given.length, 'the number on each window')
+    assert.deepEqual(seen(), given)
+  }
+  from()
+  await t.run('window.jetto.call("window", { do: "close" })')
+  await t.wait(() => t.w.outside().slice(at).includes('Window hidden.'), 'the main window in the tray')
+  rmSync(gate)
+  await numbers('1 on 1', '1 on 2')
+  from()
+  assert.equal(t.w.tryStart(), 0)
+  await numbers('1 on 1')
+  await t.click(row(a))
+  await t.until(`document.querySelector('.nav.task.on')?.dataset.key === ${str(a)}`, 'the first chat')
+  from()
+  await detach(t, a)
+  await numbers('1 on 3')
+  await t.click(row(c))
+  from()
+  await t.until(`!!${t.find('section.card h2', 'Run this command?')}`, 'the question')
+  await sleep(700) // A question ignores clicks in its first 600 ms.
+  await t.click('section.card .acts button', 'Allow once')
+  await numbers('0 on 1', '0 on 2', '0 on 3')
 }
 
 export default [
   ['Two waiting tasks survive a window restart and clear as each question is answered', offscreen],
   ['A question behind the plain page still counts in the tray', behind, { env: { JETTO_FAKE_COMMAND_GATE: '1' } }],
   ['The tray follows the chosen colour and opens both waiting tasks by name', system, { env: { JETTO_POS: undefined } }],
+  ...(windows ? [['Every window has the number of waiting tasks in the taskbar', everywhere, { env: { JETTO_POS: undefined, JETTO_FAKE_COMMAND_GATE: '1' } }]] : []),
 ]

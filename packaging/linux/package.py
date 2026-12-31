@@ -10,6 +10,7 @@ import re
 import shutil
 import stat
 import struct
+import subprocess
 import sys
 
 
@@ -244,13 +245,36 @@ def valid_icon(png):
     return False
 
 
-def package(root, binaries, metadata, destination):
+def electron_files(folder):
+    # build.ts starts with a clean folder. Keep all of it, including locales and spelling dictionaries.
+    if not stat.S_ISDIR(folder.lstat().st_mode):
+        raise ValueError('Expected the folder of the Electron build')
+    files = []
+    for path in sorted(folder.rglob('*')):
+        name = path.relative_to(folder)
+        if name.parts[0] in ('jetto-dictation', 'LICENSE.txt', 'THIRD_PARTY.md', 'third-party.txt',
+                             'jetto.png', 'dev.jetto.desktop') or name.as_posix() == 'resources/default_app.asar':
+            raise ValueError(f'Unexpected file in the Electron build: {name}')
+        if not stat.S_ISDIR(path.lstat().st_mode):
+            files.append(regular(path))
+    for name in ('resources/app.asar', 'locales/en-US.pak', 'icudtl.dat', 'resources.pak', 'libffmpeg.so',
+                 'LICENSE', 'LICENSES.chromium.html'):
+        regular(folder / name)
+    for name in ('chrome-sandbox', 'chrome_crashpad_handler'):
+        check_program(folder / name)
+    return files
+
+
+def package(root, binaries, metadata, destination, electron=False):
     # Desktop Exec is a field-code format, not a shell. Spaces are quoted.
     out = destination.parent.resolve(strict=True) / destination.name
     path = out.as_posix()
     if re.search(r'[\x00-\x1f\x7f"\\`$%=]', path):
         raise ValueError('Choose a simpler folder name for the desktop entry')
     programs = [binaries / name for name in PROGRAMS]
+    if electron:
+        programs[-1] = metadata  # The separately built speech program.
+        files = electron_files(binaries)
     for program in programs:
         check_program(program)
     for one, other in itertools.combinations(programs, 2):
@@ -261,16 +285,33 @@ def package(root, binaries, metadata, destination):
         raise ValueError('Expected the complete 256 pixel RGBA Jetto PNG')
     license_file = regular(root / 'LICENSE')
     list_file = root / 'THIRD_PARTY.md'
-    third_party = notices(root, json.loads(text(metadata)), inventory(text(list_file)))
+    reviewed = inventory(text(list_file))
+    if electron:
+        check_ui(root, reviewed['Interface'])
+    else:
+        third_party = notices(root, json.loads(text(metadata)), reviewed)
     entry = ('[Desktop Entry]\nType=Application\nName=Jetto\nComment=Work with coding agents\n'
              f'Exec="{path}/jetto"\nIcon={path}/jetto.png\nTerminal=false\nCategories=Development;\n')
     out.mkdir(mode=0o700)
     (out / 'jetto.png').write_bytes(icon)
     for source, name in [(license_file, 'LICENSE.txt'), (list_file, 'THIRD_PARTY.md')]:
         shutil.copyfile(source, out / name)
-    (out / 'third-party.txt').write_text(third_party, encoding='utf8', newline='\n')
-    for program in programs:
-        target = out / program.name
+    if electron:
+        for source in files:
+            if source in programs:
+                continue
+            target = out / source.relative_to(binaries)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(source, target)
+            target.chmod(0o755 if source.stat().st_mode & 0o111 else 0o644)
+        # The shared generator checks the dictionaries in the folder it writes to.
+        subprocess.run(['node', root / 'packaging/licences.mjs', '--electron', '--linux',
+                        '--texts', out / 'third-party.txt'], check=True)
+        text(out / 'third-party.txt')
+    else:
+        (out / 'third-party.txt').write_text(third_party, encoding='utf8', newline='\n')
+    for program, name in zip(programs, PROGRAMS):
+        target = out / name
         shutil.copyfile(program, target)
         target.chmod(0o755)
     (out / 'dev.jetto.desktop').write_text(entry, encoding='utf8', newline='\n')
@@ -279,13 +320,14 @@ def package(root, binaries, metadata, destination):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--electron', action='store_true', help='Use the folder of build.ts and the speech executable')
     parser.add_argument('binaries', type=Path)
-    parser.add_argument('metadata', type=Path)
+    parser.add_argument('metadata', type=Path, help='Cargo metadata, or jetto-dictation with --electron')
     parser.add_argument('destination', type=Path)
     args = parser.parse_args()
     if sys.platform != 'linux':
         parser.error('Create the folder on Linux so the paths and executable bits are correct.')
     try:
-        print(package(Path(__file__).resolve().parents[2], args.binaries, args.metadata, args.destination))
-    except (OSError, ValueError, KeyError) as error:
+        print(package(Path(__file__).resolve().parents[2], args.binaries, args.metadata, args.destination, args.electron))
+    except (OSError, ValueError, KeyError, subprocess.CalledProcessError) as error:
         parser.error(str(error))
