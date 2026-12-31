@@ -64,7 +64,8 @@ cargo fmt --all --check
 cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo build --workspace --examples --locked        # the pretend agents for the tests
 cargo test --workspace --locked
-npm --prefix ui run test:click                     # the interface in Chrome or Edge, headless
+npm --prefix apps/window ci                        # the Chromium version Jetto uses
+npm --prefix ui run test:click                     # the interface in a hidden Electron window
 npm --prefix ui run sizes                          # and in every window size
 ```
 

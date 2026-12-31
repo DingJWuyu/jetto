@@ -23,6 +23,8 @@ const tests = [
   'palette-draft', 'goes', 'search-sidebar', 'follow-clear', 'first-quota', 'first-accepted', 'first-navigation', 'first-send', 'first-enter', 'appearance-search', 'subagent-model-attachment', 'account-attachment', 'access-folder', 'sa-providers', 'recovery-width', 'send-restart', 'overview-handoff', 'overview-owner', 'low-chat', 'clock', 'first-press', 'chat-loading', 'chat-news', 'large-text', 'schedule-retry', 'back', 'motion', 'first-crash', 'schedule-damaged', 'recovery-design', 'review-keys', 'ai-review-click',
   'keyboard', 'a11y', 'update-looks', 'as-webkit',
   'news', 'copy', 'errors', 'waiting', 'waiting-scroll', 'motion-off', 'sense', 'speak', 'usage-meter', 'firstrun', 'settle', 'aside', 'see', 'smallchat', 'edit-kept', 'links-click', 'exact', 'menus', 'agents-new', 'mac-lights', 'logo-room', 'no-gap', 'edge-limit', 'second-press', 'plain-words', 'side-hover',
+  'agent-found', 'backup-screen', 'chat-states', 'copy-undo', 'motion-feel',
+  'offline', 'offline-send', 'plugsign-look', 'quiet', 'work',
 ]
 const [mode, part] = process.argv.slice(2)
 const list = mode === '--list'
