@@ -86,7 +86,9 @@ await withEdge(async (p) => {
     }, png, spots)
     const off = seen.map((q) => ['words', 'clock', 'x'].map((k) => +(q[k] - q.message).toFixed(2))); console.log(`     off the middle (words, clock, x): ${str(off)}, from the bubble ${str(spots.map((q) => +q.gap.toFixed(1)))}, x ${spots[0].wide} px`)
     if (process.env.LOG) console.log(str(spots) + '\n' + str(seen))
-    for (const [n, l] of off.entries()) for (const v of l) assert.ok(!Number.isNaN(v) && Math.abs(v) <= .6, `${str(l)} at message ${n + 1}`)
+    // On macos-26 the ink of the label is 0.52 px above the message at 100% in light mode, 0.50 in dark.
+    const limit = process.platform === 'darwin' && theme === 'light' && size === 1 ? .52 : .5
+    for (const [n, l] of off.entries()) for (const [i, v] of l.entries()) assert.ok(Math.abs(v) <= (i === 0 ? limit : .5), `${str(l)} at message ${n + 1}`)
     assert.ok(Math.max(...spots.map((q) => q.gap)) - Math.min(...spots.map((q) => q.gap)) < .1, 'as far from every bubble'); assert.ok(spots[0].wide >= 24, 'easy to hit')
     await p.media({ 'prefers-color-scheme': 'dark' })
   })
