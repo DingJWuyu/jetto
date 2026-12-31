@@ -84,7 +84,8 @@ export function sandbox(profile: string, copy: { path: string; launcher: string 
   }
 
   function allow(what?: unknown) {
-    if (what === 'state') return allowed
+    // Settings can open while the question or the password still waits.
+    if (what === 'state') return pending ? pending.then(() => allowed) : allowed
     if (what !== undefined) throw new Error()
     return pending ??= decide().finally(() => { pending = undefined })
   }

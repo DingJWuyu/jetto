@@ -90,6 +90,15 @@ for (const part of ['path', 'launcher'] as const) {
   })
 }
 
+test('Settings hears the state after the open question, not the one before it', async t => {
+  const window = trial(t).open([true, false])
+  assert.equal(window.allow('state'), false)
+  const first = window.first(), state = window.allow('state')
+  assert.equal(await state, true)
+  assert.equal(await first, true)
+  assert.equal(window.allow('state'), true)
+})
+
 test('a failed password or a missing tool says why once and leaves Settings available', async t => {
   const { open, installed, asked, restarted } = trial(t)
   const path = '/tmp/Jetto.AppImage'
