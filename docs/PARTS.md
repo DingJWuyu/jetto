@@ -80,7 +80,7 @@ The pipe from Electron waits for each asynchronous write and releases the block'
 
 ### Agreeing to restart in Electron
 
-Only the main window hears about updates. A separate chat answers a numbered draft check and gets an empty receipt. Returning the state with that receipt had let a chat read an offer even though it could not ask for one.
+Only the main window hears about updates. A separate chat answers a numbered draft check and gets an empty receipt. Returning the state with that receipt had let a chat read an offer even though it could not ask for one. Settings and the update dialog listen for changes within tasks. On Windows the sidebar had already shown the task as finished while the dialog still said **Restart when agents finish**.
 
 `restart.ts` decides after `engine.calm` and a fresh answer from every page. A click accepts recent typing. A delayed restart waits for typing to stop. A quiet one also waits for all saved drafts, websites, pending questions and imminent work to clear. A missing answer or a save still in progress blocks all three. Only **Restart anyway** can stop a website. If a site appears while Jetto stops the engine, the question comes back.
 

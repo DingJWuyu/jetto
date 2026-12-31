@@ -3,7 +3,7 @@ import './update.css'
 import { Jetto, B, Dialog, Icon, Ring, cx } from './kit/kit'
 import { hold, late } from './nav'
 import type { Task } from './protocol'
-import { busy, shell, useSignal, useWorld } from './store'
+import { busy, sAny, shell, useSignal, world } from './store'
 import { asked, installNow, looking, lookNow, notesOf, openNew, phaseOf, seenProblem, untilWords, update, type Updates, useUpdates, whyOf, type Why } from './updates'
 
 /// The one quiet line in the sidebar, and what is new when you click on it. It never opens by itself.
@@ -72,7 +72,9 @@ export function Problem({ why, u, first, bare }: { why: Why; u: Updates; first?:
 }
 
 function WhatsNew({ u, close }: { u: Updates; close: () => void }) {
-  const w = useWorld(), it = u.ready ?? u.done, all = [...w.tasks.values()].filter(waitsForTask), works = all.length > 0, asks = works && all.every((t) => t.state === 'question'), runs = u.doing === null && u.calm?.runs.length ? u.calm.runs : null
+  // An agent can finish while the dialog is open, without changing the list of tasks.
+  useSignal(sAny)
+  const it = u.ready ?? u.done, all = [...world.tasks.values()].filter(waitsForTask), works = all.length > 0, asks = works && all.every((t) => t.state === 'question'), runs = u.doing === null && u.calm?.runs.length ? u.calm.runs : null
   const why = u.problem ? whyOf(u.problem, u) : null, getting = u.doing === 'getting' || u.doing === 'looking'
   // Nothing is left to show: it was seen, thrown away, or the problem went.
   const empty = !it && !why && !getting

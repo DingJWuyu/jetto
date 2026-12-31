@@ -175,24 +175,29 @@ export default [
   }),
 
   offer('Cancelling a waiting restart leaves the chat working and a new click works', async (t, release) => {
-    await work(t)
-    await click(t)
-    await waiting(t)
-    await t.click('.nav.upd')
+    const id = await work(t)
+    await t.key(',', { ctrl: true })
+    await t.click('button.nav', 'General')
+    await t.click('.set-version button', 'What is new')
+    await action(t, 'Restart when agents finish')
+    await t.until('document.querySelector(".set-version")?.dataset.phase === "waiting"', 'waiting in Settings')
+    assert.ok((await call(t)).calm.works.length)
+    assert.deepEqual(asked(t), [])
     await action(t, 'Don’t restart')
-    await offered(t)
-    await t.key('Escape')
+    await t.until(`!!${t.find('.upd-d .acts button', 'Restart when agents finish')}`, 'the offer again while the agent works')
     await minuteLater(t)
     rmSync(gate(t))
-    await sees(t, answer, '[data-chat] .md p')
+    await t.wait(() => t.events().some(e => e.type === 'turn.done'), 'the agent finished after Cancel')
+    await t.until(`!!${t.find('.set-version button', 'Restart now')}`, 'Settings sees the agent finish')
     const s = await call(t)
     assert.equal(s.doing, null)
     assert.equal(s.calm, null)
     assert.deepEqual(asked(t), [])
-    await running(t)
-    await t.click('.nav.upd')
+    assert.deepEqual((await running(t)).works, [])
     await action(t, 'Restart now')
     await ended(t, release)
+    await t.click(row(id))
+    await sees(t, answer, '[data-chat] .md p')
   }),
 
   offer('A restart names the website and stops it only after Restart anyway', async (t, release) => {
