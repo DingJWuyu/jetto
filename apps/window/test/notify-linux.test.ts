@@ -122,6 +122,23 @@ test('a slow second question leaves the first one clickable and both can be with
   assert.deepEqual(await service.next(), [7])
 })
 
+test('the question after a late one does not share its number', linux, async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const serve = await privateBus(t), service = await serve('actions')
+  const fallback = Promise.withResolvers<string>()
+  const desktop = linuxNotifications(() => assert.fail(), c => fallback.resolve(c.title), () => assert.fail())
+  const reminder = card(stillHere(false))
+  for (const title of ['First', 'Slow']) desktop.show({ ...reminder, title }, false)
+  assert.deepEqual((await service.next()).slice(1, 4), [0, 'dev.jetto', 'First'])
+  assert.deepEqual((await service.next()).slice(1, 4), [7, 'dev.jetto', 'Slow'])
+  t.mock.timers.tick(5200)
+  assert.equal(await fallback.promise, 'Slow')
+  desktop.show({ ...reminder, title: 'Third' }, false)
+  // The late answer still names 7 and withdraws it.
+  assert.deepEqual((await service.next()).slice(1, 4), [0, 'dev.jetto', 'Third'])
+  await desktop.clear()
+})
+
 test('only the current service can answer its question, and a new one can reuse the number', linux, async t => {
   const serve = await privateBus(t), first = await serve('actions', 'body-markup', 'sound')
   const { question } = asking('a', 'echo <b>&')
