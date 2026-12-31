@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
 import { Refusal } from '../contract.ts'
 import { console, type Result } from './agent.ts'
+import { bind } from './input.ts'
 import { capture } from './last.ts'
 
 let script: string | undefined
@@ -54,19 +55,17 @@ export function inspect(page: WebContents) {
       const line = console(method, params)
       if (line) lines.push(line)
     }
-    // Runtime.enable replays what Chromium kept. The Mac wheel binding already listens on this session.
-    const mac = process.platform === 'darwin'
     const disable = (name: string) => { if (!page.isDestroyed()) void debug.sendCommand(name + '.disable').catch(() => {}) }
-    if (mac) disable('Runtime')
-    debug.on('message', listen)
     function stop() {
       debug.off('message', listen)
       disable('Log')
-      if (!mac) disable('Runtime')
     }
     signal.addEventListener('abort', stop, { once: true })
     try {
-      await debug.sendCommand('Runtime.enable')
+      // Runtime is on for the wheel and the print dialog. Turning it on again replays what Chromium kept.
+      disable('Runtime')
+      debug.on('message', listen)
+      await Promise.all([debug.sendCommand('Runtime.enable'), bind(page)])
       signal.throwIfAborted()
       await debug.sendCommand('Log.enable')
       await wait(100, undefined, { signal })

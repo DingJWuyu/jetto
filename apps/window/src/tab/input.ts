@@ -9,9 +9,12 @@ import type { Send } from './state.ts'
 
 const mac = process.platform === 'darwin'
 
+const worldName = 'JettoInput', name = 'jettoInput'
+// Runtime.disable takes the binding away from every document after this one.
+export const bind = (page: WebContents) => page.debugger.sendCommand('Runtime.addBinding', { name, executionContextName: worldName })
+
 // The site cannot call this binding. Only trusted events in an isolated world reach the window.
 async function watchPage(page: WebContents, turn: (key: string) => void, printing: (open: boolean) => void) {
-  const worldName = 'JettoInput', name = 'jettoInput'
   page.debugger.on('message', (_event, method, params, worker) => {
     if (worker || method !== 'Runtime.bindingCalled' || params.name !== name || page.isDestroyed()) return
     const event = params.payload
@@ -20,7 +23,7 @@ async function watchPage(page: WebContents, turn: (key: string) => void, printin
   })
   await Promise.all([page.debugger.sendCommand('Runtime.enable'), page.debugger.sendCommand('Page.enable')])
   if (page.isDestroyed()) return
-  await page.debugger.sendCommand('Runtime.addBinding', { name, executionContextName: worldName })
+  await bind(page)
   if (page.isDestroyed()) return
   await page.debugger.sendCommand('Page.addScriptToEvaluateOnNewDocument', {
     worldName,

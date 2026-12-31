@@ -146,9 +146,16 @@ async function shop(t, hidden) {
   assert.deepEqual(await page.run('[customer.value, result.textContent, window.numbers, window.clicked]'),
     ['Sam', 'Ordered by Sam', 'the page cannot choose the numbers', [false, false]])
   assert.equal(t.w.heard.filter(s => s === 'GET /shop').length, 1)
+  // After the agent has read the console, the next document must still tell the window about its wheel and print dialog.
+  await go(t, t.w.at + '/home')
+  await loaded(t, page, '/home')
+  const { frame } = (await page.send('Page.getFrameTree')).result.frameTree
+  const { executionContextId } = (await page.send('Page.createIsolatedWorld', { frameId: frame.id, worldName: 'JettoInput' })).result
+  const { result } = (await page.send('Runtime.evaluate', { expression: 'typeof jettoInput', contextId: executionContextId })).result
+  assert.equal(result.value, 'function')
   if (process.platform === 'darwin') {
     const scale = await page.run('devicePixelRatio')
-    t.w.control('key ' + str({ url, keyCode: 'WheelUp', modifiers: ['meta'] }))
+    t.w.control('key ' + str({ url: t.w.at + '/home', keyCode: 'WheelUp', modifiers: ['meta'] }))
     await page.until(`Math.abs(devicePixelRatio - ${scale * 1.1}) < 0.01`, 'wheel zoom still works after reading the console')
   }
   await ask(t, 'term.close', { term: term.id })
