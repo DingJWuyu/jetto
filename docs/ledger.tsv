@@ -407,7 +407,7 @@ ui/test/window/kit.mjs	M1	ui/test/window/electron.mjs and kit.mjs, CDP and priva
 ui/test/window/look.py	M1	ui/test/window/electron.mjs and kit.mjs, CDP and private profiles	Window on WML, open.mjs, real input and frames	-
 ui/test/window/mac-drive.m	M1	ui/test/window/electron.mjs and kit.mjs, CDP and private profiles	Window on WML, open.mjs, real input and frames	-
 ui/test/window/webkit.mjs	M1	ui/test/window/electron.mjs and kit.mjs, CDP and private profiles	Window on WML, open.mjs, real input and frames	-
-ui/test/window/windows.mjs	M7	ui/test/e2e/windows.mjs and chat-desktop.mjs (browser tab in M10)	Window on WML, two windows, one answer, draft, deletion, pin, restart and tray. Weston on Linux	-
+ui/test/window/windows.mjs	M7	ui/test/e2e/windows.mjs, chat-desktop.mjs and tab-life.mjs	Window on WML, two windows, one answer, draft, deletion, pin, restart, tray and the live browser tab. Weston on Linux	-
 ui/test/e2e/asks.mjs	M8	-	-	-
 ui/test/e2e/autos.mjs	M8	-	-	-
 ui/test/e2e/basics.mjs	M1	ui/test/e2e/open.mjs, first start and the visible answer	Window on WML, open.mjs	-

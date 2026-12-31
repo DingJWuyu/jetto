@@ -16,11 +16,12 @@ type Options = {
   data: string; offscreen: boolean; wayland: boolean; main: One
   make: (chat: Chat) => One
   load: (one: Own) => void
+  home: (task: string, one: One) => void
   front: (go?: Go) => void
   changed: () => void
 }
 
-export function windows({ data, offscreen, wayland, main, make, load, front, changed }: Options) {
+export function windows({ data, offscreen, wayland, main, make, load, home, front, changed }: Options) {
   const chats = new Chats(data)
   const all = new Map<number, One | Own>([[main.page.id, main]])
   let begun = false, ending = false
@@ -67,6 +68,7 @@ export function windows({ data, offscreen, wayland, main, make, load, front, cha
     session.flushStorageData()
     setTimeout(() => session.flushStorageData(), 250)
     const one = of(chat)
+    home(left.task, main)
     if (one && !one.win.isDestroyed()) one.win.destroy()
     if (left.then !== 'nothing') front()
     // Navigation consults the list. Send it before asking the main window to open the chat.
@@ -138,7 +140,7 @@ export function windows({ data, offscreen, wayland, main, make, load, front, cha
       clearTimeout(one.timer)
       link.close()
     })
-    try { load(one) }
+    try { load(one); home(chat.saved.task, one) }
     catch (e) { win.destroy(); throw e }
     return one
   }
@@ -256,6 +258,9 @@ export function windows({ data, offscreen, wayland, main, make, load, front, cha
 
   return {
     all, begin, ready, failed, handle, go, allFront, allBack,
+    owns(one: One | Own, task: string) {
+      return chats.all.get(task) === ('chat' in one ? one.chat : undefined)
+    },
     any: () => chats.all.size > 0,
     end() {
       ending = true

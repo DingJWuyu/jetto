@@ -12,6 +12,7 @@ import { last, picture, remember, sweep } from './last.ts'
 import { menu } from './menu.ts'
 import { navigation } from './navigation.ts'
 import { profile, ProjectFiles } from './project.ts'
+import { response } from './response.ts'
 import { address, mayGo, PageUses, puttingAway, request } from './rules.ts'
 import { type Send, state } from './state.ts'
 
@@ -19,7 +20,7 @@ const tabs = new Map<string, ReturnType<typeof make>>()
 const rest = /^\d+$/.test(process.env.JETTO_BROWSER_REST ?? '') ? Number(process.env.JETTO_BROWSER_REST) : 300_000
 
 function make(win: BrowserWindow, folders: Folders, offscreen: boolean, task: string, project: string, initial?: Area) {
-  const owner = win.webContents, { seen } = outside(folders.data, offscreen)
+  const location = folders.location(task), { seen } = outside(folders.data, offscreen)
   const view = new WebContentsView({ webPreferences: {
     session: profile(folders.data, project), sandbox: true, contextIsolation: true, nodeIntegration: false,
     safeDialogs: true, backgroundThrottling: false, disableHtmlFullscreenWindowResize: true, plugins: true,
@@ -28,7 +29,8 @@ function make(win: BrowserWindow, folders: Folders, offscreen: boolean, task: st
   const page = view.webContents, uses = new PageUses()
   let timer: NodeJS.Timeout | undefined, closed = false
   const send: Send = what => {
-    if (closed && what.is !== 'rests') return
+    if (closed && what.is !== 'rests' && what.is !== 'crashed') return
+    const { owner } = place
     if (!owner.isDestroyed() && !owner.isCrashed()) tell(owner, 'browser', { task, ...what })
   }
   const files = new ProjectFiles(folders, task, page)
@@ -42,44 +44,59 @@ function make(win: BrowserWindow, folders: Folders, offscreen: boolean, task: st
     const turn = timer = setTimeout(() => { if (still()) close() }, rest)
     void remember(folders.data, task, page, current, still).catch(() => {})
   })
-  const keys = input(win, page, send, seen, place.visible)
-  const go = navigation({ win, page, task, uses, seen, ask: current.leave, visible: place.visible })
-  menu(win, page, keys, go, place.visible, seen)
+  const keys = input(place, page, send, seen)
+  const go = navigation({ place, page, task, uses, seen, ask: current.leave })
+  menu(place, page, keys, go, seen)
+  const answers = response(page, send)
 
-  function close() {
+  function close() { end('rests') }
+  function end(is: 'rests' | 'crashed') {
     if (closed) return
     closed = true
     unwatch()
     files.close()
     asks.close()
     clearTimeout(timer)
-    if (!win.isDestroyed()) win.off('closed', close)
+    if (!place.win.isDestroyed()) place.win.off('closed', close)
     tabs.delete(task)
     place.close()
+    answers.close()
     if (!page.isDestroyed()) page.close({ waitForBeforeUnload: false })
     if (!tabs.size) finished()
-    send({ is: 'rests' })
+    send({ is })
   }
-  const unwatch = folders.watchTask(task, close)
+  let unwatch = folders.watchTask(task, close)
+  function home(to: BrowserWindow, next: Folders) {
+    if (closed || to.isDestroyed() || place.win === to) return
+    send({ is: 'rests' })
+    if (!place.win.isDestroyed()) place.win.off('closed', close)
+    place.home(to)
+    to.once('closed', close)
+    unwatch()
+    unwatch = next.watchTask(task, close, location)
+  }
   win.once('closed', close)
   page.once('destroyed', close)
+  page.once('render-process-gone', () => end('crashed'))
   const ready = files.start().then(keys.watchWheel).catch(() => {
     close()
     throw new Refusal("The browser can't start.")
   })
 
-  async function act(what: Do, choose: Choose, url?: URL) {
+  async function act(from: BrowserWindow, what: Do, choose: Choose, url?: URL) {
     await ready
-    if (closed || page.isDestroyed() || win.isDestroyed()) return null
+    if (closed || page.isDestroyed() || from.isDestroyed()) return null
+    if (from !== place.win) throw unavailable
+    if (!puttingAway(what)) answers.check()
     switch (what.do) {
       case 'open':
         // A restored page stays behind its picture until the interface uncovers it.
         if (what.at && !what.scroll) place.place(what.at)
         current.open(url!, what.scroll)
         break
-      case 'now': asks.repeat(); return current.now()
+      case 'now': asks.repeat(); answers.repeat(); return current.now()
       case 'answer':
-        if (what.yes && (!win.isVisible() || win.isMinimized())) throw unavailable
+        if (what.yes && (!from.isVisible() || from.isMinimized())) throw unavailable
         // A user choosing a folder can take longer than the deadline for a call to the page.
         void asks.answer(what, choose)
         break
@@ -103,12 +120,18 @@ function make(win: BrowserWindow, folders: Folders, offscreen: boolean, task: st
     }
     return null
   }
-  return { win, project, act }
+  return { get win() { return place.win }, project, act, home }
 }
 
-export async function browser(win: BrowserWindow, folders: Folders, offscreen: boolean, args: unknown, choose: Choose) {
+export function home(task: string, win: BrowserWindow, folders: Folders) {
+  tabs.get(task)?.home(win, folders)
+}
+
+export async function browser(win: BrowserWindow, folders: Folders, offscreen: boolean, args: unknown, choose: Choose,
+    owns: (task: string) => boolean) {
   if (win.isDestroyed()) throw unavailable
   const { task, project, what } = request(folders, args)
+  if (!owns(task)) throw unavailable
   if (what.do === 'last') return last(folders.data, task)
   let tab = tabs.get(task), url
   if (tab && (tab.win !== win || (tab.project !== project && !puttingAway(what)))) throw unavailable
@@ -124,7 +147,7 @@ export async function browser(win: BrowserWindow, folders: Folders, offscreen: b
   if (!tab) return null
   let timeout: NodeJS.Timeout | undefined
   try {
-    return await Promise.race([tab.act(what, choose, url), new Promise<never>((_, reject) => {
+    return await Promise.race([tab.act(win, what, choose, url), new Promise<never>((_, reject) => {
       timeout = setTimeout(() => reject(new Refusal("The page doesn't answer.")), 20_000)
     })])
   } finally { clearTimeout(timeout) }

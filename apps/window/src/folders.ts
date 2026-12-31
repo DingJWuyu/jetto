@@ -9,6 +9,7 @@ export class Folders {
   private readonly projects = new Map<string, string>()
   private readonly profiles = new Map<string, string>()
   private readonly tasks = new Map<string, string>()
+  private received = false
   private readonly watching = new Map<string, () => void>()
 
   constructor(data: string) { this.data = data }
@@ -21,16 +22,18 @@ export class Folders {
   }
 
   // Each open page belongs to the project and folder the engine gave it at creation.
-  watchTask(id: string, close: () => void) {
-    const project = this.profile(id), folder = this.tasks.get(id)
-    this.watching.set(id, () => {
-      if (this.profile(id) !== project || this.tasks.get(id) !== folder) close()
-    })
+  location(id: string) { return { project: this.profile(id), folder: this.tasks.get(id) } }
+  watchTask(id: string, close: () => void, { project, folder } = this.location(id)) {
+    const changed = () => this.profile(id) !== project || this.tasks.get(id) !== folder
+    // A new chat window still has to hear its first snapshot. When returning, the main window already has it.
+    if (this.received && changed()) { close(); return () => {} }
+    this.watching.set(id, () => { if (changed()) close() })
     return () => this.watching.delete(id)
   }
 
   learn(push: Push) {
     if (push.t === 'snapshot') {
+      this.received = true
       this.projects.clear()
       this.tasks.clear()
       this.profiles.clear()

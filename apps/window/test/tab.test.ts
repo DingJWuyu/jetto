@@ -96,6 +96,30 @@ test('reconnecting keeps a page only while its task has the same folder and proj
   }
 })
 
+test('a page keeps its original project and folder while its chat changes windows', () => {
+  const main = new Folders('data'), own = new Folders('data')
+  const task = { id: 'T', project: 'P', folder: 'shop' } as Task
+  const snapshot = (folders: Folders, ...tasks: Task[]) =>
+    folders.learn({ t: 'snapshot', snapshot: { projects: [{ id: 'P', folder: 'shop' }], tasks } as World })
+  snapshot(main, task)
+  const location = main.location(task.id)
+  let closed = 0
+  const stop = own.watchTask(task.id, () => closed++, location)
+  snapshot(own, task)
+  snapshot(main)
+  assert.equal(closed, 0)
+  stop()
+  main.watchTask(task.id, () => closed++, location)
+  assert.equal(closed, 1, 'the destination already knows the task has gone')
+  snapshot(own, { ...task, folder: 'other' })
+  snapshot(main)
+  assert.equal(closed, 1, 'neither window watches a closed page')
+  const fresh = new Folders('data')
+  fresh.watchTask(task.id, () => closed++, location)
+  snapshot(fresh, { ...task, project: 'Q' })
+  assert.equal(closed, 2, 'the new window checks its first snapshot')
+})
+
 test('only this computer is local', () => {
   for (const yes of ['http://localhost:5173/a', 'https://localhost', 'http://127.0.0.1:8000', 'http://127.1/',
     'http://2130706433/', 'http://127.0.0.9/', 'http://[::1]:3000/', 'http://shop.localhost:5173/', 'http://LOCALHOST/']) {

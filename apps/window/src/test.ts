@@ -28,6 +28,9 @@ const targets = new Map<number, WebContents>()
 export function driveKeys(page: WebContents) {
   const id = page.id
   targets.set(id, page)
+  page.on('did-finish-load', () => {
+    if (!page.isDestroyed() && page.getURL() !== 'about:blank') trace('Tab loaded in ' + page.getOSProcessId() + '.')
+  })
   page.once('destroyed', () => targets.delete(id))
 }
 

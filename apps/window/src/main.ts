@@ -105,10 +105,12 @@ function show(data: string, link: Link, theme: ReturnType<typeof appearance>, lo
   const dark = () => theme.dark(nativeTheme.shouldUseDarkColors)
   const main = make(link, placement(read(file)), wayland, test, dark())
   const { win, start } = main
+  let tabs: typeof import('./tab/tab.ts') | undefined
   const chats = windows({
     data, wayland, offscreen: !!test, main,
     make: chat => make(link, chat.saved.kept ?? undefined, wayland, test, dark(), chat),
     load, front: where => life.front(where), changed: () => life.menus(),
+    home: (task, one) => tabs?.home(task, one.win, one.link.folders),
   })
   const { protect, see } = shared(link.folders, page => chats.all.get(page.id)?.page === page)
   const life = lifetime(win, data, link, chats, !!test, visible, () => {
@@ -151,7 +153,10 @@ function show(data: string, link: Link, theme: ReturnType<typeof appearance>, lo
       ...fileActions(page, link.folders, !!test),
       see_file: args => see.see_file(args, link.folders), see_page: args => see.see_page(args, link.folders),
       browser: app.commandLine.hasSwitch('no-sandbox') ? undefined :
-        args => import('./tab/tab.ts').then(m => m.browser(win, link.folders, !!test, args, choices.save_as)),
+        async args => {
+          tabs ??= await import('./tab/tab.ts')
+          return tabs.browser(win, link.folders, !!test, args, choices.save_as, task => chats.owns(one, task))
+        },
       ...controls(win, remember, () => screen.getCursorScreenPoint(), start.size),
       clock_hours: () => clock(systemPreferences), app_icon: icon.app_icon,
     })

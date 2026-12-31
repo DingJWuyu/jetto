@@ -117,10 +117,12 @@ export class Page {
         this.read = undefined
         this.set({ opening: false, alive: false, loading: false, restoring: false, picture: null, lines: [] })
         return
-      case 'crashed': this.set({ alive: false, loading: false, error: 'crashed', lines: [] }); return
+      case 'crashed': this.set({ opening: false, alive: false, loading: false, restoring: false, error: 'crashed', lines: [] }); return
       case 'over': this.set({ lines: this.lines.filter((l) => l.id !== h.id) }); return
       default: {
         const { task: _, ...l } = h as { task: Id } & Omit<Line, 'key'>
+        // Looking again after a handover can repeat a question already on screen.
+        if (l.id !== undefined && this.lines.some(x => x.id === l.id)) return
         // A page that keeps trying gets one line, not a hundred.
         this.set({ lines: [...this.lines.filter((x) => x.is !== l.is || (l.is === 'asks' && x.what !== l.what)), { ...l, key: ++keys }] })
       }

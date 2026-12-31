@@ -1,13 +1,16 @@
-import { type BrowserWindow, clipboard, Menu, type MenuItemConstructorOptions as Item, type WebContents } from 'electron'
+import { clipboard, Menu, type MenuItemConstructorOptions as Item, type WebContents } from 'electron'
 import { drive } from '../test.ts'
+import type { Display } from './display.ts'
 import type { input } from './input.ts'
 import type { navigation } from './navigation.ts'
 import { savePicture } from './project.ts'
 
-export function menu(win: BrowserWindow, page: WebContents, keys: ReturnType<typeof input>, go: ReturnType<typeof navigation>,
-    visible: () => boolean, seen: (line: string) => boolean) {
+export function menu(place: Display, page: WebContents, keys: ReturnType<typeof input>, go: ReturnType<typeof navigation>,
+    seen: (line: string) => boolean) {
   page.on('context-menu', (event, p) => {
     event.preventDefault()
+    const { win } = place
+    const visible = () => win === place.win && place.visible()
     if (!visible()) return
     const items: Item[] = [], edit = p.editFlags, history = page.navigationHistory
     const add = (label: string, act: () => void, enabled = true) => {

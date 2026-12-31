@@ -1,7 +1,8 @@
 // A text box in the site keeps its editing keys. Jetto gets the same commands as when the chat has focus.
-import type { BrowserWindow, WebContents } from 'electron'
+import type { WebContents } from 'electron'
 import type { Do } from '../../../../ui/src/webpage.ts'
 import { drive, driveKeys } from '../test.ts'
+import type { Display } from './display.ts'
 import type { Send } from './state.ts'
 
 const mac = process.platform === 'darwin'
@@ -34,8 +35,8 @@ function ours(key: string, ctrl: boolean, alt: boolean, shift: boolean) {
   return alt ? key === 'b' : !shift && /^[bfjklnw]$/.test(key)
 }
 
-export function input(win: BrowserWindow, page: WebContents, send: Send, seen: (line: string) => boolean, visible: () => boolean) {
-  const owner = win.webContents
+export function input(place: Display, page: WebContents, send: Send, seen: (line: string) => boolean) {
+  const { visible } = place
   const history = page.navigationHistory
   const step = (back: boolean) => {
     if (back ? history.canGoBack() : history.canGoForward()) {
@@ -65,6 +66,7 @@ export function input(win: BrowserWindow, page: WebContents, send: Send, seen: (
   }
   if (drive) driveKeys(page)
   page.on('before-input-event', (event, e) => {
+    const { owner } = place
     if (e.type !== 'keyDown' || e.isComposing || page.isDestroyed() || owner.isDestroyed()) return
     const { shift, alt } = e, ctrl = mac ? e.meta || (e.control && e.key === 'Tab') : e.control
     // On a Mac Option+B can be the integral sign.
@@ -107,7 +109,7 @@ export function input(win: BrowserWindow, page: WebContents, send: Send, seen: (
     else {
       request = 0
       page.stopFindInPage('clearSelection')
-      if (focus === 'restore' && visible() && win.isFocused()) {
+      if (focus === 'restore' && visible() && place.win.isFocused()) {
         // The renderer can receive this script before it hears that its view has focus.
         page.focus()
         inPage('globalThis.beforeFind?.focus({preventScroll:true}); delete globalThis.beforeFind')

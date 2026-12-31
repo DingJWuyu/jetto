@@ -1,25 +1,25 @@
-import { dialog, type BrowserWindow, type WebContents } from 'electron'
+import { dialog, type WebContents } from 'electron'
 import { openLink } from '../file-actions.ts'
+import type { Display } from './display.ts'
 import { files, local, mayGo, type PageUses } from './rules.ts'
 
 type Options = {
   task: string
-  win: BrowserWindow
+  place: Display
   page: WebContents
   uses: PageUses
   seen: (line: string) => boolean
   ask: (url: string) => void
-  visible: () => boolean
 }
 
-export function navigation({ task, win, page, uses, seen, ask, visible }: Options) {
+export function navigation({ task, place, page, uses, seen, ask }: Options) {
   let input = -Infinity
   page.on('input-event', (_event, event) => {
     if (!uses.active && ['mouseDown', 'mouseUp', 'keyDown', 'rawKeyDown'].includes(event.type)) input = performance.now()
   })
   // One press can open at most one site. A redirect is a choice by the server.
   function clicked() {
-    const yes = !uses.active && input >= uses.since && performance.now() - input < 1000 && visible()
+    const yes = !uses.active && input >= uses.since && performance.now() - input < 1000 && place.visible()
     input = -Infinity
     return yes
   }
@@ -71,8 +71,8 @@ export function navigation({ task, win, page, uses, seen, ask, visible }: Option
   page.on('will-attach-webview', event => event.preventDefault())
   page.on('content-bounds-updated', event => event.preventDefault())
   page.on('will-prevent-unload', event => {
-    if (!visible()) return
-    if (seen('Leave this page?') || dialog.showMessageBoxSync(win, {
+    if (!place.visible()) return
+    if (seen('Leave this page?') || dialog.showMessageBoxSync(place.win, {
       type: 'question', message: 'Leave this page?', detail: 'Changes you made may not be saved.',
       buttons: ['Leave', 'Stay'], defaultId: 0, cancelId: 1,
     }) === 0) event.preventDefault()

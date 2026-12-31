@@ -15,7 +15,7 @@ function web(url, _req, res) {
   return html
 }
 // The driver puts a physical key through Electron, ahead of the page and the Edit menu.
-async function chord(t, page, key, m = {}) {
+export async function chord(t, page, key, m = {}) {
   const modifiers = [m.ctrl && (mac ? 'meta' : 'control'), m.alt && 'alt', m.shift && 'shift'].filter(Boolean)
   const keyCode = key === 'ArrowLeft' ? 'Left' : key === 'ArrowRight' ? 'Right' : key.length === 1 ? key.toUpperCase() : key
   t.w.control('key ' + str({ url: await page.run('location.href'), keyCode, modifiers }))
