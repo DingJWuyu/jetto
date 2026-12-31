@@ -50,7 +50,7 @@ apps/desktop/src/dictation.rs::the_program_goes_with_the_page_that_speaks	M9	app
 apps/desktop/src/dictation.rs::the_microphone_opens_only_right_after_a_press	M9	apps/window/src/session.ts and src/dictation.ts	Window on WML, dictation.test.ts, twenty seconds, and speak.mjs, audio alone after a press	-
 apps/desktop/src/dictation.rs::a_yes_for_the_microphone_is_not_kept	M9	apps/window/src/session.ts and src/dictation.ts	Window on WML, dictation.test.ts, consumed press, and speak.mjs, permission refused after Stop	-
 apps/desktop/src/dictation.rs::a_language_is_a_few_letters	M9	apps/window/src/dictation.ts	Window on WML, dictation.test.ts, Whisper language arguments	-
-apps/desktop/src/dictation.rs::the_page_says_what_it_wants	M9	apps/window/src/dictation.ts	Window on WML, dictation.test.ts, checked commands, model, run and sound	-
+apps/desktop/src/dictation.rs::the_page_says_what_it_wants	M9	apps/window/src/dictation.ts	Window on WML, dictation.test.ts, checked commands, model, run and sound. Also words buffered when a write fails, cancellation and a change of window	-
 apps/desktop/src/editors.rs	M5	apps/window/src/editor-places.ts, editors.ts and file-actions.ts	Window on WML, editors.test.ts and file-actions.mjs check the selected program and arguments	-
 apps/desktop/src/editors.rs::editors_are_found_without_path	M5	apps/window/test/editors.test.ts	Window on WML, Windows locations and the newest versions with an empty PATH	-
 apps/desktop/src/editors.rs::a_relative_folder_in_path_never_counts	M5	apps/window/test/editors.test.ts	Window on WML, only absolute PATH entries	-

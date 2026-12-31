@@ -147,6 +147,39 @@ test('a broken program reports once and an invalid line is ignored', async t => 
   assert.deepEqual(events, [{ run: 1, heard: { is: 'words', text: 'kept' } }, heard(1, 'broken')])
 })
 
+for (const last of ['end of file', 'done', 'cancel', 'another window']) {
+  test('a failed write leaves the words in the pipe for the same run until ' + last, async t => {
+    const script = `console.log('{"is":"words","text":"kept"}'); process.stdin.resume()`
+    const { d, listen, events, children } = waiting(t, script + (last === 'done' ? `; console.log('{"is":"done"}')` : ''))
+    await d.command(1, state)
+    const done = listen(1)
+    const { stdin, stdout } = children[0]
+    // Hold the words in stdout until the other pipe reports its error.
+    const ready = Promise.withResolvers<void>()
+    stdout!.on('readable', ready.resolve)
+    await ready.promise
+    const failed = once(stdin!, 'error')
+    stdin!.destroy(new Error('broken pipe'))
+    await failed
+    d.sound(1, sound)
+    assert.throws(() => d.sound(2, sound))
+    assert.throws(() => d.sound(1, { ...sound, run: 2 }))
+    assert.equal(events.length, 0)
+    if (last === 'cancel') await d.command(1, cancel)
+    if (last === 'another window') {
+      const next = listen(2)
+      d.leave(2)
+      await next
+    }
+    stdout!.off('readable', ready.resolve)
+    stdout!.resume()
+    await done
+    if (last === 'cancel') assert.deepEqual(events, [])
+    else if (last === 'another window') assert.deepEqual(events, [heard(1, 'elsewhere')])
+    else assert.deepEqual(events, [{ run: 1, heard: { is: 'words', text: 'kept' } }, heard(1, 'broken')])
+  })
+}
+
 test('a slow pipe takes whole parts and the end in order, only after drain', async () => {
   const parts: Buffer[] = []
   let next!: () => void

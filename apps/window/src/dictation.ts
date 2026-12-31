@@ -20,7 +20,7 @@ type Options = {
 }
 type Run = {
   page: number; n: number; child: ChildProcess; hear: (heard: Dictated) => void
-  pass: (sound?: Uint8Array) => void; ending: boolean
+  pass?: (sound?: Uint8Array) => void; ending: boolean
 }
 const object = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object'
 const number = (v: unknown): v is number => typeof v === 'number' && Number.isSafeInteger(v) && v > 0
@@ -158,7 +158,7 @@ export class Dictation {
       case 'end':
         if (this.run?.page === page && this.run.n === run && !this.run.ending) {
           this.run.ending = true
-          this.run.pass()
+          this.run.pass?.()
         }
         break
       default: throw unavailable
@@ -186,7 +186,9 @@ export class Dictation {
       try { setPriority(child.pid!, constants.priority.PRIORITY_BELOW_NORMAL) } catch { /* It may already be gone. */ }
     })
     child.on('error', broken)
-    child.stdin!.on('error', broken)
+    // A write can fail before the last words reach the reader. Drop more sound without
+    // rejecting it: a rejection starts the page's own timer for a missing answer.
+    child.stdin!.on('error', () => { run.pass = undefined; child.stdin!.destroy() })
     const lines = createInterface({ input: child.stdout! })
     lines.on('error', broken)
     lines.on('close', broken)
@@ -194,8 +196,10 @@ export class Dictation {
       if (this.run !== run) return
       const heard = message(line)
       if (!heard) return
+      const last = heard.is === 'failed' || heard.is === 'done'
+      if (last && !run.pass) return broken()
       hear(heard)
-      if (heard.is === 'failed' || heard.is === 'done') this.end()
+      if (last) this.end()
     })
   }
 
@@ -204,6 +208,6 @@ export class Dictation {
     if (!run || run.ending || run.page !== page || !object(args) || args.run !== run.n ||
         !(args.part instanceof Uint8Array) || !(args.part.buffer instanceof ArrayBuffer) ||
         args.part.length > 16_000 * 2 * 10 || args.part.length % 2) throw unavailable
-    run.pass(args.part)
+    run.pass?.(args.part)
   }
 }
