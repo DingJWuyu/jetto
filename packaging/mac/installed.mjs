@@ -35,7 +35,7 @@ async function check(app) {
     assert(readFileSync(join(resources, name)).equals(readFileSync(join(root, 'apps/window/node_modules/electron/dist', name))), name)
   const notices = readFileSync(join(resources, 'third-party.txt'), 'utf8')
   for (const name of ['transcribe-cpp-sys ', 'tokio ', 'react-dom ', 'LICENSES.chromium.html']) assert(notices.includes(name), name)
-  assert.doesNotMatch(notices, /WebView2 loader|\btauri \d+\./)
+  assert.doesNotMatch(notices, /\b(?:windows-sys|linux-raw-sys) \d+\./)
 
   const { getCurrentFuseWire, FuseV1Options: Fuse, FuseState } = createRequire(join(root, 'apps/window/package.json'))('@electron/fuses')
   const wire = await getCurrentFuseWire(app)
@@ -156,7 +156,7 @@ async function trial(dir, testing) {
       await check(app)
       if (testing) {
         const flows = folder === from ? 'open' : 'open,startup'
-        execFileSync(process.execPath, ['ui/test/e2e/run.mjs', folder, '--electron', '--only', flows], {
+        execFileSync(process.execPath, ['ui/test/e2e/run.mjs', folder, '--only', flows], {
           cwd: root, stdio: 'inherit', env: { ...process.env, E2E_INSTALLED: '1', E2E_OUT: join(root, 'window-results', basename(folder)) },
         })
       } else await open(app, folder)

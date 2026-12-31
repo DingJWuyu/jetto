@@ -1,12 +1,12 @@
 // Unsigned local assembly only. Does not build, sign, run or publish the app.
-import { chmodSync, copyFileSync, cpSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, rmdirSync, writeFileSync } from 'node:fs'
+import { chmodSync, copyFileSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, rmdirSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { crc32 } from 'node:zlib'
 import { OLDEST_MAC } from '../speech.mjs'
-import { checkFrameworks, plist, prepareFrameworks, settings } from './frameworks.mjs'
+import { checkFrameworks, copyFrameworks, plist, prepareFrameworks, settings } from './frameworks.mjs'
 import { macNotices } from './licences.mjs'
-import { electronTargets, targets } from './macho.mjs'
+import { targets } from './macho.mjs'
 import { older } from './oldest.mjs'
 
 const programs = ['jetto', 'jetto-engine', 'jetto-dictation']
@@ -29,38 +29,29 @@ function text(path) {
   return contents
 }
 
-function info(root, minimum, electron = false) {
-  const conf = JSON.parse(read(join(root, 'apps/desktop/tauri.conf.json')).toString())
+function info(root, minimum) {
   const manifest = read(join(root, 'Cargo.toml')).toString().replaceAll('\r', '')
   const section = /^\[workspace\.package\]\n([^[]*)/m.exec(manifest)?.[1]
   const version = /^version\s*=\s*"(\d+\.\d+\.\d+)"\s*$/m.exec(section ?? '')?.[1]
   if (!version) throw Error('Expected a three-part workspace version.')
-  if (conf.productName !== 'Jetto' || conf.identifier !== 'dev.jetto.desktop')
-    throw Error('Check the Jetto product name and bundle identifier.')
   // Only fixed values and validated numeric versions enter this XML.
   const values = {
-    CFBundleName: conf.productName, CFBundleDisplayName: conf.productName, CFBundleIdentifier: conf.identifier,
+    CFBundleName: 'Jetto', CFBundleDisplayName: 'Jetto', CFBundleIdentifier: 'dev.jetto.desktop',
     CFBundleExecutable: programs[0], CFBundlePackageType: 'APPL', CFBundleInfoDictionaryVersion: '6.0',
     CFBundleIconFile: 'Jetto.icns', CFBundleShortVersionString: version, CFBundleVersion: version,
     LSMinimumSystemVersion: minimum,
-    // macOS shows this when it asks for the microphone. Without it the app would be ended at that moment.
-    NSMicrophoneUsageDescription: 'So you can speak a message instead of typing it. What you say is written down on this Mac.',
+    // macOS ends the app if a website requests the microphone or camera without a usage description.
+    NSMicrophoneUsageDescription: 'So you can speak a message instead of typing it. What you say is written down on this Mac. A website in the browser tab can use the microphone when you allow it.',
     // macOS asks before a program that Jetto starts can read these, also for an agent. A chat without a folder works in Documents.
-    ...Object.fromEntries(Object.entries({
-      NSDocumentsFolderUsageDescription: 'So agents can work on your projects there. A chat without a folder of its own keeps its files in Documents too.',
-      NSDesktopFolderUsageDescription: 'So agents can work on a project that you keep on your desktop.',
-      NSDownloadsFolderUsageDescription: 'So agents can work with files that you downloaded.',
-      NSRemovableVolumesUsageDescription: 'So agents can work on a project that you keep on this disk.',
-      NSNetworkVolumesUsageDescription: 'So agents can work on a project that you keep on this network disk.',
-    })),
+    NSDocumentsFolderUsageDescription: 'So agents can work on your projects there. A chat without a folder of its own keeps its files in Documents too.',
+    NSDesktopFolderUsageDescription: 'So agents can work on a project that you keep on your desktop.',
+    NSDownloadsFolderUsageDescription: 'So agents can work with files that you downloaded.',
+    NSRemovableVolumesUsageDescription: 'So agents can work on a project that you keep on this disk.',
+    NSNetworkVolumesUsageDescription: 'So agents can work on a project that you keep on this network disk.',
+    NSPrincipalClass: 'AtomApplication',
+    NSCameraUsageDescription: 'A website in the browser tab can use the camera when you allow it.',
   }
-  if (electron) {
-    values.NSPrincipalClass = 'AtomApplication'
-    // A website in the browser tab can ask for both. Without these texts macOS ends Jetto as soon as one does.
-    values.NSMicrophoneUsageDescription += ' A website in the browser tab can use the microphone when you allow it.'
-    values.NSCameraUsageDescription = 'A website in the browser tab can use the camera when you allow it.'
-  }
-  return plist(values, ['  <key>NSHighResolutionCapable</key><true/>', ...(electron ? settings : [])])
+  return plist(values, ['  <key>NSHighResolutionCapable</key><true/>', ...settings])
 }
 
 // Keep the checked-in 256-pixel PNG unchanged as a single ic08 representation.
@@ -95,40 +86,33 @@ export function prepare(bundle, electron, root = workspace) {
   mkdirSync(join(contents, 'Resources'))
   copyFileSync(electron, join(contents, 'MacOS/jetto'))
   prepareFrameworks(resolve(dirname(electron), '../Frameworks'), join(contents, 'Frameworks'))
-  writeFileSync(join(contents, 'Info.plist'), info(root, OLDEST_MAC, true))
+  writeFileSync(join(contents, 'Info.plist'), info(root, OLDEST_MAC))
   writeFileSync(join(contents, 'Resources/Jetto.icns'), icon(read(join(root, 'apps/window/icons/icon.png'))))
 }
 
-function plan({ root = workspace, bin, out, notices, reviewed, electron = false }) {
+function plan({ root = workspace, bin, out, notices, reviewed }) {
   if (reviewed && notices) throw Error('Use --reviewed without --notices.')
   if (basename(out) !== 'Jetto.app') throw Error('Choose a path ending in Jetto.app.')
   directory(bin)
   const contents = join(bin, 'Jetto.app/Contents')
-  const code = programs.map(name => read(join(electron && name !== 'jetto-dictation' ? join(contents, 'MacOS') : bin, name)))
-  const target = electron ? electronTargets(...code) : targets(...code)
-  let credits = text(join(root, 'packaging/notices.txt'))
-  const extra = reviewed ? Buffer.from(macNotices(root, target.architectures, undefined, electron)) : notices ? text(notices) : null
+  const code = programs.map(name => read(join(name !== 'jetto-dictation' ? join(contents, 'MacOS') : bin, name)))
+  const target = targets(...code)
+  const credits = text(join(root, 'packaging/notices.txt'))
+  const extra = reviewed ? Buffer.from(macNotices(root, target.architectures)) : notices ? text(notices) : null
   const dist = join(root, 'apps/window/node_modules/electron/dist')
-  let frameworks
-  if (electron) {
-    if (older(OLDEST_MAC, target.minimum)) throw Error('A program needs macOS ' + target.minimum + ', newer than ' + OLDEST_MAC + '.')
-    target.minimum = OLDEST_MAC
-    if (lstatSync(join(contents, '_CodeSignature'), { throwIfNoEntry: false })) throw Error('Use build.ts --unsigned before packaging.')
-    frameworks = { original: join(dist, 'Electron.app/Contents/Frameworks'), prepared: join(contents, 'Frameworks') }
-    credits = Buffer.from(credits.toString().split('='.repeat(80) + '\nWebView2 loader,')[0] +
-      'Electron and Chromium have their own notices in LICENSE and LICENSES.chromium.html.\n')
-  }
+  if (older(OLDEST_MAC, target.minimum)) throw Error('A program needs macOS ' + target.minimum + ', newer than ' + OLDEST_MAC + '.')
+  target.minimum = OLDEST_MAC
+  if (lstatSync(join(contents, '_CodeSignature'), { throwIfNoEntry: false })) throw Error('Use build.ts --unsigned before packaging.')
+  const frameworks = { original: join(dist, 'Electron.app/Contents/Frameworks'), prepared: join(contents, 'Frameworks') }
   const files = {
-    'Info.plist': info(root, target.minimum, electron),
+    'Info.plist': info(root, target.minimum),
     ...Object.fromEntries(programs.map((name, i) => ['MacOS/' + name, code[i]])),
     'Resources/Jetto.icns': icon(read(join(root, 'apps/window/icons/icon.png'))),
     'Resources/LICENSE.txt': text(join(root, 'LICENSE')),
     'Resources/third-party.txt': extra ? Buffer.concat([credits, Buffer.from('\n\n'), extra]) : credits,
-    ...(electron && {
-      'Resources/app.asar': read(join(contents, 'Resources/app.asar')),
-      'Resources/LICENSE': text(join(dist, 'LICENSE')),
-      'Resources/LICENSES.chromium.html': text(join(dist, 'LICENSES.chromium.html')),
-    }),
+    'Resources/app.asar': read(join(contents, 'Resources/app.asar')),
+    'Resources/LICENSE': text(join(dist, 'LICENSE')),
+    'Resources/LICENSES.chromium.html': text(join(dist, 'LICENSES.chromium.html')),
   }
   return { files, target, frameworks }
 }
@@ -143,8 +127,9 @@ function verify(out, { files, target, frameworks }, applications = false) {
   }
   const contents = join(out, 'Contents')
   verifyDirectory(out, ['Contents'])
-  verifyDirectory(contents, ['Info.plist', 'MacOS', 'Resources', ...(frameworks ? ['Frameworks'] : [])])
-  if (frameworks) checkFrameworks(frameworks, join(contents, 'Frameworks'))
+  verifyDirectory(contents, ['Info.plist', 'MacOS', 'Resources', 'Frameworks'])
+  directory(join(contents, 'Frameworks'), 0o755)
+  checkFrameworks(frameworks, join(contents, 'Frameworks'))
   for (const dir of ['MacOS', 'Resources']) {
     verifyDirectory(join(contents, dir), Object.keys(files).filter(name => name.startsWith(dir + '/')).map(name => basename(name)))
   }
@@ -175,7 +160,7 @@ export function build(options) {
       mkdirSync(dir, { mode: 0o755 })
       if (process.platform !== 'win32') chmodSync(dir, 0o755)
     }
-    if (expected.frameworks) cpSync(expected.frameworks.prepared, join(contents, 'Frameworks'), { recursive: true, verbatimSymlinks: true })
+    copyFrameworks(expected.frameworks.prepared, join(contents, 'Frameworks'))
     for (const [name, bytes] of Object.entries(expected.files)) {
       const path = join(contents, name)
       writeFileSync(path, bytes, { flag: 'wx', mode: 0o600 })
@@ -203,9 +188,9 @@ export function build(options) {
 if (import.meta.main) {
   try {
     const [action, ...args] = process.argv.slice(2)
-    const { values } = parseArgs({ args, options: { with: { type: 'string' }, out: { type: 'string' }, notices: { type: 'string' }, reviewed: { type: 'boolean' }, applications: { type: 'boolean' }, electron: { type: 'boolean' } } })
+    const { values } = parseArgs({ args, options: { with: { type: 'string' }, out: { type: 'string' }, notices: { type: 'string' }, reviewed: { type: 'boolean' }, applications: { type: 'boolean' } } })
     if (!['build', 'check'].includes(action) || !values.with || !values.out || values.notices === '')
-      throw Error('Use build or check --with <binary folder> --out <path to Jetto.app> [--electron] [--reviewed | --notices <additional text>] [--applications]')
+      throw Error('Use build or check --with <binary folder> --out <path to Jetto.app> [--reviewed | --notices <additional text>] [--applications]')
     const result = (action === 'build' ? build : check)({ ...values, bin: resolve(values.with), out: resolve(values.out) })
     console.log('Jetto.app checked for ' + result.architectures.join(' and ') + ', minimum macOS ' + result.minimum + '.')
     console.log('Local testing only. No signing or distribution licence review was performed.')

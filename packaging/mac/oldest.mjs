@@ -5,7 +5,7 @@
 // something is there, and clang reads them: a small file that uses every name is compiled for the oldest macOS, never linked or run.
 // A name that no header has must be in BEFORE. What is asked for while Jetto runs, such as an Objective-C class, isn't seen here.
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { OLDEST_MAC } from '../speech.mjs'
@@ -97,15 +97,14 @@ if (import.meta.main) {
   const [app, out] = process.argv.slice(2)
   if (!app || process.platform !== 'darwin') { console.error('On a Mac: node packaging/mac/oldest.mjs <Jetto.app> [<folder for what it found>]'); process.exit(1) }
   const said = spawnSync('/usr/libexec/PlistBuddy', ['-c', 'Print :LSMinimumSystemVersion', join(resolve(app), 'Contents/Info.plist')], { encoding: 'utf8' }).stdout.trim()
-  const electron = existsSync(join(resolve(app), 'Contents/Resources/app.asar'))
-  if (electron && said !== OLDEST_MAC) throw Error('Jetto needs macOS ' + OLDEST_MAC + '.')
+  if (said !== OLDEST_MAC) throw Error('Jetto needs macOS ' + OLDEST_MAC + '.')
   const folder = mkdtempSync(join(tmpdir(), 'jetto-oldest-')), wrong = []
   if (out) mkdirSync(out, { recursive: true })
   try {
     headers(folder)
     for (const program of ['jetto', 'jetto-engine', 'jetto-dictation']) {
-      const speech = program === 'jetto-dictation', oldest = speech ? OLDEST_MAC : said
-      const launcher = electron && program === 'jetto'
+      const speech = program === 'jetto-dictation', oldest = OLDEST_MAC
+      const launcher = program === 'jetto'
       for (const { arch, minimum, libraries, names: imports } of takes(readFileSync(join(resolve(app), 'Contents/MacOS', program)), launcher)) {
         const no = line => wrong.push(`${program} (${arch}): ${line}`), full = v => [...v.split('.'), '0', '0'].slice(0, 3).join('.')
         // The pinned launcher starts on 13.0. Its own framework comes with it, so only ask Apple about the system libraries.

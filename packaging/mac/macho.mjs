@@ -2,7 +2,7 @@
 // Header and load command definitions: XNU EXTERNAL_HEADERS/mach-o/{loader,fat}.h.
 const cpuNames = new Map([[0x01000007, 'x86_64'], [0x0100000c, 'arm64']])
 
-// Only Electron's launcher takes a library from the bundle. The engine, speech and Tauri still use system paths only.
+// Only Electron's launcher takes a library from the bundle. The engine and speech program use only system paths.
 export const framework = '@rpath/Electron Framework.framework/Electron Framework'
 const dependencies = new Set([0xc, 0x8000001f, 0x20, 0x80000023, 0xe])
 function checkDependency(command, cmd, arch, launcher) {
@@ -80,16 +80,9 @@ function slices(bytes, launcher = false) {
 
 const version = packed => [packed >>> 16, (packed >>> 8) & 255, packed & 255].join('.')
 
-/// Tauri can start without speech on an older Mac. The Electron bundle has one minimum for all three programs.
-export function targets(...programs) {
-  return matching(programs.map(bytes => slices(bytes)), 2)
-}
-
-export function electronTargets(launcher, engine, speech) {
-  return matching([slices(launcher, true), slices(engine), slices(speech)], 3)
-}
-
-function matching(all, required) {
+// All three programs must start on the same Mac.
+export function targets(launcher, engine, speech) {
+  const all = [slices(launcher, true), slices(engine), slices(speech)]
   const architectures = all[0].map(s => s.arch).sort()
   for (const [i, one] of all.entries()) for (const two of all.slice(i + 1)) {
     if (two.length !== one.length || two.some(s => !architectures.includes(s.arch)))
@@ -103,7 +96,7 @@ function matching(all, required) {
         throw Error('Two programs are identical for ' + arch + '.')
     }
   }
-  const packed = Math.max(...all.slice(0, required).flat().map(s => s.minimum))
+  const packed = Math.max(...all.flat().map(s => s.minimum))
   return { architectures, minimum: version(packed) }
 }
 

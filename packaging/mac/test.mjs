@@ -59,24 +59,47 @@ function png() {
 function fixture(t) {
   const root = mkdtempSync(join(import.meta.dirname, '.fixture-'))
   t.after(() => rmSync(root, { recursive: true, force: true }))
-  const bin = join(root, 'two programs é'), out = join(root, 'Jetto.app')
+  const bin = join(root, 'programs é'), out = join(root, 'Jetto.app')
   const file = (name) => join(out, 'Contents', name)
   const desktop = join(root, 'apps/window')
   mkdirSync(join(desktop, 'icons'), { recursive: true })
   mkdirSync(join(root, 'packaging'))
   mkdirSync(bin)
   writeFileSync(join(desktop, 'icons/icon.png'), png())
-  writeFileSync(join(desktop, 'tauri.conf.json'), JSON.stringify({ productName: 'Jetto', identifier: 'dev.jetto.desktop' }))
   writeFileSync(join(root, 'Cargo.toml'), '[workspace.package]\r\nversion = "0.12.3"\r\n')
   writeFileSync(join(root, 'LICENSE'), 'Synthetic licence')
   writeFileSync(join(root, 'packaging/notices.txt'), 'Synthetic notices')
-  writeFileSync(join(bin, 'jetto'), thin())
-  writeFileSync(join(bin, 'jetto-engine'), thin(arm, 0x0c0102))
   const speech = thin(arm, 0x0b0000)
   speech.write('speech', 80)
   writeFileSync(join(bin, 'jetto-dictation'), speech)
   writeFileSync(join(bin, 'not-requested'), 'unrelated')
-  return { root, bin, out, file }
+  const dist = join(root, 'apps/window/node_modules/electron/dist'), original = join(dist, 'Electron.app/Contents')
+  const input = join(bin, 'Jetto.app'), contents = join(input, 'Contents')
+  const electron = join(original, 'MacOS/Electron')
+  mkdirSync(join(original, 'MacOS'), { recursive: true })
+  writeFileSync(electron, linked('@rpath/Electron Framework.framework/Electron Framework'))
+  writeFileSync(join(original, 'Info.plist'), 'NSCameraUsageDescription')
+  writeFileSync(join(dist, 'LICENSE'), 'Electron licence')
+  writeFileSync(join(dist, 'LICENSES.chromium.html'), 'Chromium notices')
+  for (const suffix of ['', ' (GPU)', ' (Renderer)', ' (Plugin)']) {
+    const name = 'Electron Helper' + suffix, dir = join(original, 'Frameworks', name + '.app', 'Contents')
+    mkdirSync(join(dir, 'MacOS'), { recursive: true })
+    writeFileSync(join(dir, 'MacOS', name), 'helper' + suffix)
+    writeFileSync(join(dir, 'Info.plist'), 'old')
+  }
+  const framework = 'Frameworks/Electron Framework.framework', version = join(original, framework, 'Versions/A')
+  mkdirSync(version, { recursive: true })
+  writeFileSync(join(version, 'Electron Framework'), 'fuses on')
+  if (process.platform !== 'win32') {
+    symlinkSync('A', join(version, '../Current'))
+    symlinkSync('Versions/Current/Electron Framework', join(original, framework, 'Electron Framework'))
+  }
+  mac.prepare(input, electron, root)
+  writeFileSync(join(contents, framework, 'Versions/A/Electron Framework'), 'fuses off')
+  writeFileSync(join(contents, 'Resources/app.asar'), 'packed interface')
+  const source = name => name === 'jetto-dictation' ? join(bin, name) : join(contents, 'MacOS', name)
+  writeFileSync(source('jetto-engine'), thin(arm, 0x0c0102))
+  return { root, bin, out, file, source, contents, framework }
 }
 
 test('assembles a Finder bundle with its engine and speech program beside the desktop and no unrelated files', t => {
@@ -87,7 +110,7 @@ test('assembles a Finder bundle with its engine and speech program beside the de
   for (const [k, v] of Object.entries({
     CFBundleExecutable: 'jetto', CFBundleName: 'Jetto', CFBundlePackageType: 'APPL',
     CFBundleIdentifier: 'dev.jetto.desktop', CFBundleShortVersionString: '0.12.3',
-    CFBundleVersion: '0.12.3', LSMinimumSystemVersion: '12.1.2', CFBundleIconFile: 'Jetto.icns',
+    CFBundleVersion: '0.12.3', LSMinimumSystemVersion: OLDEST_MAC, CFBundleIconFile: 'Jetto.icns',
   })) assert.ok(plist.includes('<key>' + k + '</key><string>' + v + '</string>'), k)
   assert.match(plist, /<key>NSMicrophoneUsageDescription<\/key><string>[^<]+<\/string>/)
   for (const place of ['DocumentsFolder', 'DesktopFolder', 'DownloadsFolder', 'RemovableVolumes', 'NetworkVolumes'])
@@ -96,7 +119,7 @@ test('assembles a Finder bundle with its engine and speech program beside the de
   assert.deepEqual(readdirSync(f.file('MacOS')).sort(), ['jetto', 'jetto-dictation', 'jetto-engine'])
   for (const program of ['jetto', 'jetto-engine', 'jetto-dictation']) {
     const path = f.file('MacOS/' + program)
-    assert.deepEqual(readFileSync(path), readFileSync(join(f.bin, program)))
+    assert.deepEqual(readFileSync(path), readFileSync(f.source(program)))
     if (process.platform !== 'win32') assert.equal(statSync(path).mode & 0o7777, 0o755)
   }
   const icon = readFileSync(f.file('Resources/Jetto.icns'))
@@ -109,27 +132,11 @@ test('assembles a Finder bundle with its engine and speech program beside the de
   assert.equal(readFileSync(f.file('Resources/third-party.txt'), 'utf8'), 'Synthetic notices')
 })
 
-test('the oldest macOS is the same in the message, the page, the program for speech, the install script and what people read', () => {
-  const read = (path) => readFileSync(join(import.meta.dirname, '../..', path), 'utf8')
-  // The programs start on an older one too, to say what they need.
-  assert.match(read('.github/workflows/mac-build.yml'), /^      MACOSX_DEPLOYMENT_TARGET: '11\.0'$/m)
-  // Tauri gives the window another one than the other programs, unless this says it.
-  assert.equal(JSON.parse(read('apps/desktop/tauri.conf.json')).bundle.macOS.minimumSystemVersion, '11.0')
-  const [, oldest] = /^const NEEDS: &str = "(\d+\.\d+)";$/m.exec(read('apps/desktop/src/older_mac.rs').replaceAll('\r', ''))
-  assert.equal(OLDEST_MAC, oldest)
-  // Which Safari a macOS came with. The page is built for that one, because its WebKit shows it.
-  const safari = { '13.3': '16.4', '14.0': '17.0', '15.0': '18.0' }[oldest]
-  assert.ok(safari, 'say here which Safari macOS ' + oldest + ' came with')
-  assert.match(read('ui/vite.config.ts'), new RegExp("target: \\['chrome\\d+', 'safari" + safari.replace('.0', '(\\.0)?').replace('.4', '\\.4') + "'\\]"))
-  for (const path of ['README.md', 'docs/guide/faq.md', 'packaging/mac/install.sh']) assert.ok(read(path).includes('macOS ' + oldest + ' or newer'), path)
-})
-
-test('only the program for speech may need a newer macOS than the app says', t => {
-  const f = fixture(t), speech = thin(arm, 0x0d0300)
-  speech.write('speech', 80)
-  writeFileSync(join(f.bin, 'jetto-dictation'), speech)
-  mac.build(f)
-  assert.match(readFileSync(f.file('Info.plist'), 'utf8'), /<key>LSMinimumSystemVersion<\/key><string>12\.1\.2<\/string>/)
+test('the bundle, the build, the install script and the documentation agree on the minimum macOS', () => {
+  const read = path => readFileSync(join(import.meta.dirname, '../..', path), 'utf8')
+  assert.ok(read('.github/workflows/window-packages.yml').includes(`MACOSX_DEPLOYMENT_TARGET: '${OLDEST_MAC}'`))
+  for (const path of ['README.md', 'docs/guide/faq.md', 'packaging/mac/install.sh'])
+    assert.ok(read(path).includes('macOS ' + OLDEST_MAC + ' or newer'), path)
 })
 
 test('what a program takes from the system is read with its library, and whether it starts without', () => {
@@ -160,14 +167,14 @@ test('a permissive umask cannot make the app or its directories writable by othe
   try { mac.build(f) } finally { process.umask(previous) }
   mac.check(f)
   assert.equal(statSync(f.out).mode & 0o7777, 0o700)
-  for (const dir of [f.file(''), f.file('MacOS'), f.file('Resources')])
+  for (const dir of [f.file(''), f.file('MacOS'), f.file('Resources'), f.file('Frameworks')])
     assert.equal(statSync(dir).mode & 0o7777, 0o755)
 })
 
 test('check refuses writable bundle directories without repairing them', { skip: process.platform === 'win32' }, t => {
   const f = fixture(t)
   mac.build(f)
-  for (const dir of [f.out, f.file(''), f.file('MacOS'), f.file('Resources')]) {
+  for (const dir of [f.out, f.file(''), f.file('MacOS'), f.file('Resources'), f.file('Frameworks')]) {
     const original = statSync(dir).mode & 0o7777
     try {
       chmodSync(dir, 0o775)
@@ -179,7 +186,7 @@ test('check refuses writable bundle directories without repairing them', { skip:
 
 test('prepared Mac notices accompany the project notices in a universal build', t => {
   const f = fixture(t)
-  for (const name of ['jetto', 'jetto-engine', 'jetto-dictation']) writeFileSync(join(f.bin, name), fat(name))
+  for (const name of ['jetto', 'jetto-engine', 'jetto-dictation']) writeFileSync(f.source(name), fat(name))
   const notices = join(f.root, 'mac-extra.txt')
   writeFileSync(notices, 'Additional Mac licences')
   mac.build({ ...f, notices })
@@ -197,17 +204,17 @@ test('accepts a legacy Intel deployment target from LC_VERSION_MIN_MACOSX', t =>
   b.copy(b, 48, 56, 80)
   for (const name of ['jetto', 'jetto-engine', 'jetto-dictation']) {
     b.fill(0, 80).write(name.slice(0, 16).replace('jetto-', ''), 80)
-    writeFileSync(join(f.bin, name), b)
+    writeFileSync(f.source(name), b)
   }
   assert.deepEqual(mac.build(f).architectures, ['x86_64'])
-  assert.ok(readFileSync(f.file('Info.plist'), 'utf8').includes('10.15.0'))
+  assert.ok(readFileSync(f.file('Info.plist'), 'utf8').includes('<key>LSMinimumSystemVersion</key><string>' + OLDEST_MAC + '</string>'))
 })
 
 test('rejects an arm64e engine paired with a generic arm64 desktop', t => {
   const f = fixture(t)
   const engine = thin(arm, 0x0c0102)
   engine.writeUInt32LE(2, 8)
-  writeFileSync(join(f.bin, 'jetto-engine'), engine)
+  writeFileSync(f.source('jetto-engine'), engine)
   assert.throws(() => mac.build(f), /CPU subtype/)
   assert.equal(existsSync(f.out), false)
 })
@@ -216,9 +223,9 @@ test('rejects an Intel universal entry whose subtype differs from its slice', t 
   const f = fixture(t)
   const engine = fat('jetto-engine')
   engine.writeUInt32BE(8, 12) // x86_64h in the table, generic x86_64 in the slice.
-  writeFileSync(join(f.bin, 'jetto'), fat())
-  writeFileSync(join(f.bin, 'jetto-dictation'), fat('jetto-dictation'))
-  writeFileSync(join(f.bin, 'jetto-engine'), engine)
+  writeFileSync(f.source('jetto'), fat())
+  writeFileSync(f.source('jetto-dictation'), fat('jetto-dictation'))
+  writeFileSync(f.source('jetto-engine'), engine)
   assert.throws(() => mac.build(f), /CPU subtype/)
   assert.equal(existsSync(f.out), false)
 })
@@ -227,15 +234,15 @@ test('Intel capability bits do not change the CPU subtype', t => {
   const f = fixture(t)
   const engine = fat('jetto-engine')
   engine.writeUInt32LE(0x80000003, 4096 + 8)
-  writeFileSync(join(f.bin, 'jetto-dictation'), fat('jetto-dictation'))
-  writeFileSync(join(f.bin, 'jetto'), fat())
-  writeFileSync(join(f.bin, 'jetto-engine'), engine)
+  writeFileSync(f.source('jetto-dictation'), fat('jetto-dictation'))
+  writeFileSync(f.source('jetto'), fat())
+  writeFileSync(f.source('jetto-engine'), engine)
   assert.deepEqual(mac.build(f).architectures, ['arm64', 'x86_64'])
 })
 
 test('rejects a second copy of the desktop in place of its engine', t => {
   const f = fixture(t)
-  copyFileSync(join(f.bin, 'jetto'), join(f.bin, 'jetto-engine'))
+  copyFileSync(f.source('jetto-engine'), f.source('jetto'))
   assert.throws(() => mac.build(f), /identical.*arm64/)
   assert.equal(existsSync(f.out), false)
 })
@@ -243,34 +250,34 @@ test('rejects a second copy of the desktop in place of its engine', t => {
 test('rejects a universal bundle even when only the Intel slice is duplicated', t => {
   const f = fixture(t), desktop = fat(), engine = fat('jetto-engine')
   desktop.copy(engine, 4096, 4096, 4096 + 96)
-  writeFileSync(join(f.bin, 'jetto-dictation'), fat('jetto-dictation'))
-  writeFileSync(join(f.bin, 'jetto'), desktop)
-  writeFileSync(join(f.bin, 'jetto-engine'), engine)
+  writeFileSync(f.source('jetto-dictation'), fat('jetto-dictation'))
+  writeFileSync(f.source('jetto'), desktop)
+  writeFileSync(f.source('jetto-engine'), engine)
   assert.throws(() => mac.build(f), /identical.*x86_64/)
   assert.equal(existsSync(f.out), false)
 })
 
 for (const [label, change] of [
   ['missing engine', f => {
-    renameSync(join(f.bin, 'jetto-engine'), join(f.bin, 'old-engine'))
-    assert.deepEqual(readdirSync(f.bin).sort(), ['jetto', 'jetto-dictation', 'not-requested', 'old-engine'])
+    renameSync(f.source('jetto-engine'), join(f.bin, 'old-engine'))
+    assert.deepEqual(readdirSync(f.bin).sort(), ['Jetto.app', 'jetto-dictation', 'not-requested', 'old-engine'])
   }],
-  ['missing speech program', f => renameSync(join(f.bin, 'jetto-dictation'), join(f.bin, 'old-speech'))],
-  ['engine in place of the speech program', f => copyFileSync(join(f.bin, 'jetto-engine'), join(f.bin, 'jetto-dictation'))],
+  ['missing speech program', f => renameSync(f.source('jetto-dictation'), join(f.bin, 'old-speech'))],
+  ['engine in place of the speech program', f => copyFileSync(f.source('jetto-engine'), f.source('jetto-dictation'))],
   ['empty notices', f => writeFileSync(join(f.root, 'packaging/notices.txt'), '  ')],
   ['missing licence', f => rmSync(join(f.root, 'LICENSE'))],
   ['invalid version', f => writeFileSync(join(f.root, 'Cargo.toml'), '[workspace.package]\nversion = "1.0&"')],
   ['wrong icon size', f => { const b = png(); b.writeUInt32BE(64, 16); writeFileSync(join(f.root, 'apps/window/icons/icon.png'), b) }],
-  ['Windows executable', f => writeFileSync(join(f.bin, 'jetto'), 'MZ')],
-  ['mismatched architecture', f => writeFileSync(join(f.bin, 'jetto-engine'), thin(intel))],
-  ['iOS executable', f => writeFileSync(join(f.bin, 'jetto-engine'), thin(arm, 0x0b0000, 2))],
-  ['dynamic library', f => { const b = thin(); b.writeUInt32LE(6, 12); writeFileSync(join(f.bin, 'jetto'), b) }],
-  ['truncated load commands', f => writeFileSync(join(f.bin, 'jetto'), thin().subarray(0, 60))],
+  ['Windows executable', f => writeFileSync(f.source('jetto'), 'MZ')],
+  ['mismatched architecture', f => writeFileSync(f.source('jetto-engine'), thin(intel))],
+  ['iOS executable', f => writeFileSync(f.source('jetto-engine'), thin(arm, 0x0b0000, 2))],
+  ['dynamic library', f => { const b = thin(); b.writeUInt32LE(6, 12); writeFileSync(f.source('jetto'), b) }],
+  ['truncated load commands', f => writeFileSync(f.source('jetto'), thin().subarray(0, 60))],
   ['overlapping slices', f => {
     for (const name of ['jetto', 'jetto-engine', 'jetto-dictation']) {
       const b = fat(name)
       b.writeUInt32BE(4096, 36)
-      writeFileSync(join(f.bin, name), b)
+      writeFileSync(f.source(name), b)
     }
   }],
 ]) test('refuses ' + label + ' before creating any app', t => {
@@ -290,7 +297,7 @@ for (const [source, path, command] of [
   ['jetto', '/opt/local/dyld', 0xe],
 ]) test('rejects a machine-specific dependency in ' + source + ' at ' + path, t => {
   const f = fixture(t)
-  writeFileSync(join(f.bin, source), linked(path, command))
+  writeFileSync(f.source(source), linked(path, command))
   assert.throws(() => mac.build(f), /dependency/)
   assert.equal(existsSync(f.out), false)
 })
@@ -298,17 +305,17 @@ for (const [source, path, command] of [
 test('accepts system libraries, frameworks and the macOS loader', t => {
   const f = fixture(t)
   for (const [name, path] of [['jetto', '/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit'],
-    ['jetto-engine', '/usr/lib/libSystem.B.dylib']]) writeFileSync(join(f.bin, name), linked(path))
+    ['jetto-engine', '/usr/lib/libSystem.B.dylib']]) writeFileSync(f.source(name), linked(path))
   mac.build(f)
   mac.check(f)
-  writeFileSync(join(f.bin, 'jetto-engine'), linked('/usr/lib/dyld', 0xe))
+  writeFileSync(f.source('jetto-engine'), linked('/usr/lib/dyld', 0xe))
   assert.throws(() => mac.check(f), /Bundle differs/)
 })
 
 test('requires a terminated dependency name inside its own load command', t => {
   const f = fixture(t), b = linked('/usr/lib/libSystem.B.dylib')
   b.fill(65, 80 + 24, b.readUInt32LE(64))
-  writeFileSync(join(f.bin, 'jetto'), b)
+  writeFileSync(f.source('jetto'), b)
   assert.throws(() => mac.build(f), /dependency/)
 })
 
@@ -383,11 +390,15 @@ test('the CLI assembles and rechecks the synthetic bundle, never signing or star
 
 test('Applications accepts a shared app root while keeping private and staging roots private', async t => {
   const f = fixture(t)
-  const { constants } = await import('node:fs')
+  const { constants, readlinkSync } = await import('node:fs')
   function drag(source, target) {
     mkdirSync(target, { mode: 0o755 })
     for (const entry of readdirSync(source, { withFileTypes: true })) {
       const from = join(source, entry.name), to = join(target, entry.name)
+      if (entry.isSymbolicLink()) {
+        symlinkSync(readlinkSync(from), to)
+        continue
+      }
       if (entry.isDirectory()) drag(from, to)
       else {
         assert.ok(entry.isFile())
@@ -411,7 +422,7 @@ test('Applications accepts a shared app root while keeping private and staging r
   mac.check(installed)
   for (const program of ['jetto', 'jetto-engine', 'jetto-dictation']) {
     const path = join(install, 'Contents/MacOS', program)
-    assert.deepEqual(readFileSync(path), readFileSync(join(f.bin, program)))
+    assert.deepEqual(readFileSync(path), readFileSync(f.source(program)))
     if (process.platform !== 'win32') assert.equal(statSync(path).mode & 0o7777, 0o755)
   }
   if (process.platform !== 'win32') {
@@ -422,40 +433,8 @@ test('Applications accepts a shared app root while keeping private and staging r
   }
 })
 
-// Use the same layout as the two Darwin downloads. Nothing here runs the synthetic programs.
-function electron(t) {
-  const f = fixture(t)
-  const dist = join(f.root, 'apps/window/node_modules/electron/dist'), original = join(dist, 'Electron.app/Contents')
-  const input = join(f.bin, 'Jetto.app'), contents = join(input, 'Contents')
-  const electron = join(original, 'MacOS/Electron')
-  mkdirSync(join(original, 'MacOS'), { recursive: true })
-  writeFileSync(electron, linked('@rpath/Electron Framework.framework/Electron Framework'))
-  writeFileSync(join(original, 'Info.plist'), 'NSCameraUsageDescription')
-  writeFileSync(join(dist, 'LICENSE'), 'Electron licence')
-  writeFileSync(join(dist, 'LICENSES.chromium.html'), 'Chromium notices')
-  writeFileSync(join(f.root, 'packaging/notices.txt'), 'Our notices\n' + '='.repeat(80) + '\nWebView2 loader, not shipped')
-  for (const suffix of ['', ' (GPU)', ' (Renderer)', ' (Plugin)']) {
-    const name = 'Electron Helper' + suffix, dir = join(original, 'Frameworks', name + '.app', 'Contents')
-    mkdirSync(join(dir, 'MacOS'), { recursive: true })
-    writeFileSync(join(dir, 'MacOS', name), 'helper' + suffix)
-    writeFileSync(join(dir, 'Info.plist'), 'old')
-  }
-  const framework = 'Frameworks/Electron Framework.framework', version = join(original, framework, 'Versions/A')
-  mkdirSync(version, { recursive: true })
-  writeFileSync(join(version, 'Electron Framework'), 'fuses on')
-  if (process.platform !== 'win32') {
-    symlinkSync('A', join(version, '../Current'))
-    symlinkSync('Versions/Current/Electron Framework', join(original, framework, 'Electron Framework'))
-  }
-  mac.prepare(input, electron, f.root)
-  writeFileSync(join(contents, framework, 'Versions/A/Electron Framework'), 'fuses off')
-  copyFileSync(join(f.bin, 'jetto-engine'), join(contents, 'MacOS/jetto-engine'))
-  writeFileSync(join(contents, 'Resources/app.asar'), 'packed interface')
-  return { ...f, electron: true, applications: true, contents, framework }
-}
-
 test('the Electron app uses Jetto’s icon, identifiers, permissions and minimum version on the Mac', t => {
-  const f = electron(t)
+  const f = fixture(t)
   assert.deepEqual(mac.build(f), { architectures: ['arm64'], minimum: '13.3' })
   mac.check(f)
   const read = name => readFileSync(f.file(name), 'utf8')
@@ -465,8 +444,7 @@ test('the Electron app uses Jetto’s icon, identifiers, permissions and minimum
   assert.equal(read('Resources/app.asar'), 'packed interface')
   assert.equal(read('Resources/LICENSE'), 'Electron licence')
   assert.equal(read('Resources/LICENSES.chromium.html'), 'Chromium notices')
-  assert.doesNotMatch(read('Resources/third-party.txt'), /WebView2/)
-  assert.match(read('Resources/third-party.txt'), /Our notices[\s\S]*LICENSES\.chromium\.html/)
+  assert.equal(read('Resources/third-party.txt'), 'Synthetic notices')
   assert.deepEqual(readFileSync(f.file('Resources/Jetto.icns')).subarray(16), png())
   const plist = read('Info.plist')
   assert.equal(plist, readFileSync(join(f.contents, 'Info.plist'), 'utf8'))
@@ -495,7 +473,7 @@ test('the Electron app uses Jetto’s icon, identifiers, permissions and minimum
 })
 
 test('the Electron check compares the archive, the changed framework and its helpers with the inputs', t => {
-  const f = electron(t)
+  const f = fixture(t)
   mac.build(f)
   for (const name of ['Resources/app.asar', 'Resources/LICENSE', 'Resources/LICENSES.chromium.html',
     f.framework + '/Versions/A/Electron Framework', 'Frameworks/Jetto Helper.app/Contents/Info.plist',
@@ -511,7 +489,7 @@ test('the Electron check compares the archive, the changed framework and its hel
 })
 
 test('each relative link in the original framework stays a link with the same destination', { skip: process.platform === 'win32' }, t => {
-  const f = electron(t)
+  const f = fixture(t)
   mac.build(f)
   const link = f.file(f.framework + '/Electron Framework')
   assert.equal(readFileSync(link, 'utf8'), 'fuses off')
@@ -524,23 +502,21 @@ test('each relative link in the original framework stays a link with the same de
 })
 
 test('a Mac download cannot silently require a newer macOS or change a signed app', t => {
-  const f = electron(t)
-  writeFileSync(join(f.bin, 'jetto-dictation'), thin(arm, 0x0d0301))
+  const f = fixture(t)
+  writeFileSync(f.source('jetto-dictation'), thin(arm, 0x0d0301))
   assert.throws(() => mac.build(f), /newer than 13\.3/)
-  writeFileSync(join(f.bin, 'jetto-dictation'), thin(arm, 0x0d0300))
+  writeFileSync(f.source('jetto-dictation'), thin(arm, 0x0d0300))
   mkdirSync(join(f.contents, '_CodeSignature'))
   assert.throws(() => mac.build(f), /unsigned/)
   assert.ok(!existsSync(f.out))
 })
 
 test('only the Electron launcher may load its own framework by a relative path', t => {
-  const f = electron(t), path = '@rpath/Electron Framework.framework/Electron Framework'
-  writeFileSync(join(f.bin, 'jetto'), linked(path))
-  assert.throws(() => mac.build({ ...f, electron: false }), /dependency/)
+  const f = fixture(t), path = '@rpath/Electron Framework.framework/Electron Framework'
   writeFileSync(join(f.contents, 'MacOS/jetto'), linked('@rpath/libexample.dylib'))
   assert.throws(() => mac.build(f), /dependency/)
   writeFileSync(join(f.contents, 'MacOS/jetto'), linked(path))
-  for (const program of [join(f.contents, 'MacOS/jetto-engine'), join(f.bin, 'jetto-dictation')]) {
+  for (const program of [join(f.contents, 'MacOS/jetto-engine'), f.source('jetto-dictation')]) {
     const old = readFileSync(program)
     writeFileSync(program, linked(path))
     assert.throws(() => mac.build(f), /dependency/)

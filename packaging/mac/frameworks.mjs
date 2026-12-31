@@ -1,5 +1,5 @@
 // The helper names have to agree in Finder, the property lists and the paths Electron opens.
-import { cpSync, lstatSync, readFileSync, readdirSync, readlinkSync, renameSync, writeFileSync } from 'node:fs'
+import { chmodSync, cpSync, lstatSync, readFileSync, readdirSync, readlinkSync, renameSync, writeFileSync } from 'node:fs'
 import { isAbsolute, join, relative, sep } from 'node:path'
 
 const roles = ['', 'GPU', 'Plugin', 'Renderer']
@@ -27,8 +27,20 @@ function helperInfo(role) {
   }, [...settings, '  <key>LSUIElement</key><true/>'])
 }
 
-export function prepareFrameworks(original, to) {
+// cpSync can give newly created directories the permissions of the build process.
+export function copyFrameworks(original, to) {
   cpSync(original, to, { recursive: true, verbatimSymlinks: true })
+  if (process.platform === 'win32') return
+  chmodSync(to, 0o755)
+  for (const entry of readdirSync(original, { recursive: true, withFileTypes: true })) {
+    if (!entry.isDirectory()) continue
+    const dir = join(entry.parentPath, entry.name)
+    chmodSync(join(to, relative(original, dir)), lstatSync(dir).mode & 0o777)
+  }
+}
+
+export function prepareFrameworks(original, to) {
+  copyFrameworks(original, to)
   for (const role of roles) {
     const name = helper(role), old = name.replace('Jetto', 'Electron')
     const app = join(to, name + '.app'), bin = join(app, 'Contents/MacOS')
