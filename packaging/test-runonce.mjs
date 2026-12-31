@@ -74,8 +74,7 @@ async function checkWindow({ start, quiet = false, click = false } = {}) {
   const line = trace(), pid = Number(/^Started window (\d+)\./m.exec(line)?.[1])
   assert.ok(pid > 1 && live(pid))
   if (click) {
-    const second = spawnSync(program, ['--fake'], { env, windowsHide: true, stdio: 'ignore', timeout: 20_000 })
-    assert.equal(second.status, 0, trace())
+    startAgain()
     assert.equal(trace().match(/^Started setup /gm)?.length, 1, 'a second click started setup again')
     await wait(() => trace().includes('Window shown.'), 'the existing tray window to come forward')
     assert.ok(live(pid))
@@ -89,6 +88,11 @@ async function checkWindow({ start, quiet = false, click = false } = {}) {
 }
 
 const startArgs = quiet => quiet ? ['--fake', '--tray'] : ['--fake']
+
+function startAgain(environment = env, quiet = false) {
+  const start = spawnSync(program, startArgs(quiet), { env: environment, windowsHide: true, stdio: 'ignore', timeout: 20_000 })
+  assert.equal(start.status, 0, trace())
+}
 
 async function startAndRepair({ environment = env, quiet = false, click = false } = {}) {
   writeFileSync(log, '')
@@ -107,9 +111,10 @@ function requestWindow(quiet = false) {
   assert.ok(!existsSync(join(update, 'refused.txt')))
 }
 
-async function duringSignIn(quiet) {
+async function duringSignIn(how) {
+  const quiet = how === 'tray-race', fail = how === 'failed'
   const first = spawn(mend, ['/S', '/UPDATE', '/MEND', '/D=' + target], {
-    ...options(mend), env: { ...env, JETTO_TEST_PAUSE_AFTER: 'clean:old' }, stdio: 'ignore',
+    ...options(mend), env: { ...env, JETTO_TEST_PAUSE_AFTER: fail ? 'undo:jetto-engine.exe' : 'clean:old' }, stdio: 'ignore',
   })
   const end = once(first, 'exit')
   try {
@@ -117,6 +122,23 @@ async function duringSignIn(quiet) {
       assert.equal(first.exitCode, null)
       return existsSync(pause)
     }, 'RunOnce to hold the setup lock')
+    if (fail) {
+      startAgain()
+      assert.equal(trace().trim(), 'Waiting for the update.')
+      assert.ok(existsSync(join(update, 'open')))
+      const held = openSync(join(target, 'LICENSE.txt'), constants.O_RDWR | 0x10000000)
+      try {
+        unlinkSync(pause)
+        assert.equal((await end)[0], 5)
+        assert.equal(readFileSync(join(update, 'refused.txt'), 'utf8'), 'files')
+        assert.ok(existsSync(join(update, 'restore-failed')), 'RunOnce left the waiting click without an explanation')
+        assert.ok(!existsSync(join(update, 'open')))
+        assert.doesNotMatch(trace(), /Started (engine|window)/)
+      } finally { closeSync(held) }
+      writeFileSync(log, '')
+      signIn(runOnce())
+      return
+    }
     requestWindow(quiet)
     assert.ok(existsSync(join(update, quiet ? 'open-tray' : 'open')))
     assert.equal(trace(), '')
@@ -182,10 +204,7 @@ async function interrupted(point, how, want) {
     } else if (how.startsWith('wait')) {
       assert.equal(line, command)
       const requests = how === 'wait-both' ? [true, false, true] : [how === 'wait-tray']
-      for (const quiet of requests) {
-        const start = spawnSync(program, startArgs(quiet), { env: environment, windowsHide: true, stdio: 'ignore', timeout: 20_000 })
-        assert.equal(start.status, 0)
-      }
+      for (const quiet of requests) startAgain(environment, quiet)
       assert.equal(trace().match(/Waiting for the update\./g)?.length, requests.length)
       assert.doesNotMatch(trace(), /Started (engine|window)/)
       unlinkSync(pause)
@@ -196,9 +215,9 @@ async function interrupted(point, how, want) {
       await end
       unlinkSync(pause)
       assert.equal(runOnce(), line)
-      if (how === 'race' || how === 'tray-race') {
+      if (how === 'race' || how === 'tray-race' || how === 'failed') {
         assert.equal(line, command)
-        await duringSignIn(how === 'tray-race')
+        await duringSignIn(how)
       } else if (how === 'login' || how === 'missing') {
         assert.equal(line, command)
         if (how === 'missing') {
@@ -257,7 +276,7 @@ try {
     ['unpacked', 'refused', old],
     ['record', 'tray', old], ['before', 'tray-race', old],
     ['before', 'wait-tray', current], ['before', 'wait-both', current],
-    ['jetto.exe', 'held', current],
+    ['jetto.exe', 'held', current], ['third-party.txt', 'failed', old],
     ['writing', 'profile', old], ['before', 'race', old], ['record', 'start', old], ['unpacked', 'start', old],
     ['backup:jetto.exe', 'start', old], ['before', 'marked', old], ['jetto-engine.exe', 'missing', old],
     ['uninstall.exe', 'login', old], ['resources\\app.asar', 'marked', old], ['jetto-files.txt', 'login', old],

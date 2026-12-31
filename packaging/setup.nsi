@@ -318,15 +318,22 @@ Var Refused     ; why this update changes nothing, one word for Jetto
   Call TellWhy
 !macroend
 Function TellWhy
-  !ifdef ELECTRON
-    !ifndef TRY
-      ; A start passed on to /MEND has no window left to explain a failed repair.
-      ${If} $Mending = 1
-      ${AndIf} $Restart = 1
+  !ifdef RECOVERY
+    ; RunOnce starts without /R, but a click may have handed off to it while it was working.
+    ${If} $Mending = 1
+      Call DropSetupLock
+      ${If} $Restart = 1
         StrCpy $Restart 0
-        MessageBox MB_ICONSTOP "Jetto couldn't finish restoring the previous version. Close any programs using its files and open Jetto again."
+        !ifdef TESTUPDATE
+          Push $0
+          FileOpen $0 "${DATA}\update\restore-failed" w
+          FileClose $0
+          Pop $0
+        !else
+          MessageBox MB_ICONSTOP "Jetto couldn't finish restoring the previous version. Close any programs using its files and open Jetto again."
+        !endif
       ${EndIf}
-    !endif
+    ${EndIf}
   !endif
   ${If} $Update = 1
   ${AndIf} ${FileExists} "${DATA}\update\*.*"
