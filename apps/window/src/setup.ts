@@ -2,10 +2,10 @@
 import { closeSync, lstatSync, openSync, readFileSync, unlinkSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { detect } from './copy.ts'
-import { StartupError, windowsData } from './data.ts'
+import { StartupError } from './data.ts'
 import { whole, type Ready } from './download.ts'
 import type { Helper, How } from './install.ts'
-import { working } from './locks.ts'
+import { engineLives, working } from './locks.ts'
 import { start } from './process.ts'
 import { trace } from './test.ts'
 
@@ -108,17 +108,25 @@ function askToOpen(folder: string, tray: boolean) {
   }
 }
 
-// This has to run before the window takes its lock or the updater clears unneeded downloads.
-export function finishSetup(data = windowsData(process.env), target = dirname(process.execPath)) {
+const restoreFailed = () => new StartupError("Jetto couldn't finish restoring the previous version. Close any programs using its files and open Jetto again.")
+
+// Hand off to a running setup now. Otherwise leave repair to the first instance, before it takes window.lock or clears downloads.
+export function finishSetup(data: string, target: string, profile = data) {
   try {
     const folder = join(data, 'update'), tray = process.argv.includes('--tray')
     if (entry(folder)?.isDirectory() && installing(folder) && askToOpen(folder, tray)) return true
     if (!needsRepair(target) || process.argv.includes('--cleanup-pending')) return false
+    // Setup holds the engine lock during the swap. An agent can still need an answer while cleanup waits.
+    if (!entry(join(target, '.jetto-new', '.window')) && engineLives(profile)) return false
     const file = join(folder, 'mend.exe')
     if (entry(folder)?.isDirectory()) {
       const copy = entry(file)
-      if (copy?.isFile() && copy.nlink === 1 && launch(file, target, ['/MEND', ...reopen(tray)])) return true
+      if (copy?.isFile() && copy.nlink === 1) return () => {
+        try { if (launch(file, target, ['/MEND', ...reopen(tray)])) return }
+        catch { /* The recovery program may have gone away. */ }
+        throw restoreFailed()
+      }
     }
   } catch { /* Setup or the data folder may no longer be accessible. */ }
-  throw new StartupError("Jetto couldn't finish restoring the previous version. Close any programs using its files and open Jetto again.")
+  throw restoreFailed()
 }

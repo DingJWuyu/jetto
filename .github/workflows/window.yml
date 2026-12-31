@@ -151,7 +151,8 @@ jobs:
   mac:
     name: Mac (macos-15-intel)
     runs-on: macos-15-intel
-    timeout-minutes: 60
+    # The first run of a branch also builds the engine, 20 minutes on an Intel Mac.
+    timeout-minutes: 90
     continue-on-error: true
     outputs:
       started: ${{ steps.machine.outputs.started }}
@@ -165,7 +166,7 @@ jobs:
     if: ${{ !cancelled() && !needs.mac.outputs.started }}
     name: Retry unassigned job (macos-26)
     runs-on: macos-26
-    timeout-minutes: 60
+    timeout-minutes: 90
     env:
       SYSTEM: macos-26
     steps: *checks

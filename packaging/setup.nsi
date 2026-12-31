@@ -318,15 +318,23 @@ Var Refused     ; why this update changes nothing, one word for Jetto
   Call TellWhy
 !macroend
 Function TellWhy
-  !ifdef ELECTRON
-    !ifndef TRY
-      ; A start passed on to /MEND has no window left to explain a failed repair.
-      ${If} $Mending = 1
-      ${AndIf} $Restart = 1
+  !ifdef RECOVERY
+    ; RunOnce starts without /R, but a click may have handed off to it while it was working.
+    ${If} $Mending = 1
+      Call DropSetupLock
+      ${If} $Restart = 1
+      ${AndIf} ${Silent}
         StrCpy $Restart 0
-        MessageBox MB_ICONSTOP "Jetto couldn't finish restoring the previous version. Close any programs using its files and open Jetto again."
+        !ifdef TESTUPDATE
+          Push $0
+          FileOpen $0 "${DATA}\update\restore-failed" w
+          FileClose $0
+          Pop $0
+        !else
+          MessageBox MB_ICONSTOP "Jetto couldn't finish restoring the previous version. Close any programs using its files and open Jetto again."
+        !endif
       ${EndIf}
-    !endif
+    ${EndIf}
   !endif
   ${If} $Update = 1
   ${AndIf} ${FileExists} "${DATA}\update\*.*"
@@ -1156,8 +1164,8 @@ FunctionEnd
       Pop $0
       Pop $SetupLock
       StrCmp $SetupLock -1 0 done
-      StrCmp $Mending 1 0 conflict
       StrCmp $0 32 0 conflict
+      StrCmp $Mending 1 0 busy
       ${If} $Restart = 1
         StrCpy $1 "${OPEN}"
         StrCmp $Tray "" +2
@@ -1176,11 +1184,21 @@ FunctionEnd
       Quit
       done:
         Return
+      busy:
+        StrCpy $Why "setup"
+        Goto refused
       conflict:
+        StrCpy $Why "lock"
+      refused:
         Call Release
         !insertmacro Tell "locked"
         Call Again
         SetErrorLevel 3
+        ${If} $Why == "setup"
+          MessageBox MB_ICONSTOP "Another Jetto setup is running. Wait until it finishes and run setup again." /SD IDOK
+        ${Else}
+          MessageBox MB_ICONSTOP "Setup can't check whether Jetto is still working. Close other programs using its files and run setup again." /SD IDOK
+        ${EndIf}
         Quit
     FunctionEnd
 
@@ -1489,6 +1507,10 @@ FunctionEnd
 Function CheckRestored
   ${If} $Failed = 1
     Call Release
+    !ifdef RECOVERY
+      ; A failed rollback needs the same warning as a failed /MEND. Visible setup explains it below.
+      StrCpy $Mending 1
+    !endif
     !insertmacro Tell "files"
     MessageBox MB_ICONSTOP "Jetto couldn't finish putting the previous version back. Close programs using its files and run setup again. Keep both recovery folders until then." /SD IDOK
     SetErrorLevel 5
@@ -1695,14 +1717,15 @@ Section
   !endif
   !insertmacro Each Keep
   !ifdef ELECTRON
+    !ifdef RECOVERY
+      ${If} $Failed = 0
+      ${AndIf} $Staging = 1
+        Call AtSignIn
+      ${EndIf}
+    !endif
+    ; With .backed in place, cleanup can make a missing .window look like a completed swap.
     ${If} $Failed = 0
       !insertmacro Mark "${BACKED}"
-      !ifdef RECOVERY
-        ${If} $Staging = 1
-        ${AndIf} $Failed = 0
-          Call AtSignIn
-        ${EndIf}
-      !endif
     ${EndIf}
   !endif
   !ifdef TRY
@@ -1766,6 +1789,13 @@ Section
     WriteRegDWORD HKCU "${UNINSTALL}" "EstimatedSize" $0
   !endif
   Call Release
+  !ifdef RECOVERY
+    ; The last page can stay open long after the files are ready.
+    ${IfNot} ${Silent}
+      Call Again
+      StrCpy $Restart 0
+    ${EndIf}
+  !endif
 SectionEnd
 
 Function .onInstSuccess

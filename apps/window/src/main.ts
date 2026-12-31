@@ -8,7 +8,7 @@ import { FolderError } from './backup.ts'
 import { bridge } from './bridge.ts'
 import { clock } from './clock.ts'
 import { controls } from './controls.ts'
-import { dataFolder, noAccess, profile, StartupError } from './data.ts'
+import { dataFolder, noAccess, profile, StartupError, windowsData } from './data.ts'
 import { dialogs } from './dialogs.ts'
 import { fileActions } from './file-actions.ts'
 import { icons, lightTaskbar } from './icons.ts'
@@ -207,7 +207,8 @@ function show(data: string, link: Link, theme: ReturnType<typeof appearance>, lo
 
 function begin() {
   const data = dataFolder(process.env)
-  if (process.platform === 'win32' ? finishSetup() : waitForUpdate(data)) process.exit(0)
+  const pending = process.platform === 'win32' ? finishSetup(windowsData(process.env), dirname(process.execPath), data) : waitForUpdate(data)
+  if (pending === true) process.exit(0)
   const login = startup(data)
   login.follow()
   const here = profile(data)
@@ -220,6 +221,12 @@ function begin() {
   if (process.platform === 'linux') app.setDesktopName(appId)
   // Chromium also says no when it cannot create its own lock. A running Jetto holds both.
   const primary = app.requestSingleInstanceLock()
+  // A window in the tray can still have cleanup pending. Only the first instance needs to start repair.
+  if (primary && pending) {
+    app.releaseSingleInstanceLock()
+    pending()
+    process.exit(0)
+  }
   let lock: number
   try { lock = windowLock(data) }
   catch (e) {

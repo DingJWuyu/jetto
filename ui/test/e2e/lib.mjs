@@ -44,6 +44,12 @@ export function fact(text) {
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `- ${process.platform}: ${text}\n`)
 }
 
+/// Remembers what each press really met. The page can move between the moment `click` looks and the moment it presses.
+const presses = `window.presses ??= (addEventListener('pointerdown', (e) => {
+  const x = e.target, on = x.closest?.('button,[role],a,textarea') ?? x
+  window.presses.push([Math.round(performance.now()) + ' ms', Math.round(e.clientX) + ',' + Math.round(e.clientY), x.nodeName + '.' + (x.getAttribute?.('class') ?? ''), (on.ariaLabel || on.innerText || '').replace(/\\s+/g, ' ').trim().slice(0, 40)].join(' | '))
+}, true), [])`
+
 /// How a flow ended, on the page of the run at GitHub.
 export function told(name, good, seconds) {
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `- ${good ? 'ok' : '**failed**'} on ${process.platform}: ${name} (${seconds} s)\n`)
@@ -62,7 +68,7 @@ export async function flow(name, body, { env = {}, seed, web, limit = 300, progr
       const look = async () => {
         const missed = [], tries = async (f) => { try { await f() } catch (e) { missed.push(e.message.split('\n')[0]) } }
         await tries(() => w.shot(out('.png')))
-        await tries(async () => writeFileSync(out('.txt'), `${await t.main.run('document.body.innerText')}\n\nErrors in the page:\n${(await t.main.wrong()).join('\n') || 'none'}`))
+        await tries(async () => writeFileSync(out('.txt'), `${await t.main.run('document.body.innerText')}\n\nErrors in the page:\n${(await t.main.wrong()).join('\n') || 'none'}\n\nThe last presses:\n${await t.main.run('(window.presses ?? []).slice(-6).join("\\n")') || 'none'}`))
         if (w.screen && !electron) await tries(() => w.screen(out('.screen.png')))
         return missed
       }
@@ -125,7 +131,7 @@ export function helpers(w) {
     click: async (s, text = '', ms) => {
       await w.main.until(`!!${t.find(s, text)}`, `${s} “${text}”`, ms)
       // Where it is once it stays there: the start screen moves while the agents come in.
-      const where = `(() => { const e = ${t.find(s, text)}; if (!e) return null; e.scrollIntoView({ block: 'nearest' }); const r = e.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2; return e.contains(document.elementFromPoint(x, y)) ? [x, y] : null })()`
+      const where = `(() => { ${presses}; const e = ${t.find(s, text)}; if (!e) return null; e.scrollIntoView({ block: 'nearest' }); const r = e.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2; return e.contains(document.elementFromPoint(x, y)) ? [x, y] : null })()`
       let at = null
       for (let last = '', n = 0; n < 50; n++, await sleep(60)) { const now = await w.main.run(where); if (now && str(now) === last) { at = now; break } last = str(now) }
       if (!at) throw new Error(`${s} “${text}” doesn't stay in one place, or something covers it`)
