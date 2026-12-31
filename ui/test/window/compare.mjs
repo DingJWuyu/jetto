@@ -129,7 +129,7 @@ const niri = process.platform === 'linux' && process.env.WAYLAND_DISPLAY && proc
 // A bare X server gives the first window under the pointer the keyboard. Wayland lets
 // the compositor decide. Where a desktop activated Jetto, return the focus before sampling.
 function away(pid) {
-  if (windows) run('python', '-I', '-c', 'import ctypes; u=ctypes.windll.user32; u.SetForegroundWindow(u.FindWindowW("Shell_TrayWnd",None))')
+  if (windows) helper('unfocus', pid)
   else if (mac) run('open', '-a', 'Finder')
   else if (!process.env.WAYLAND_DISPLAY) run('xdotool', 'windowfocus', '0')
   else if (niri && JSON.parse(run('niri', 'msg', '-j', 'focused-window'))?.pid === pid)
@@ -204,8 +204,8 @@ async function turn(top, name, count, warm) {
     let memory, open, tray
     if (!quick) {
       if (focus) run('xdotool', 'search', '--onlyvisible', '--pid', String(child.pid), '--name', 'Jetto', 'windowfocus')
-      // On Wayland the compositor can activate the window after the editor has taken the letter.
-      else if (niri) { await wait(1000); away(child.pid) }
+      // The desktop can activate the window after the editor has taken the letter.
+      else if (niri || windows) { await wait(1000); away(child.pid) }
       else if (typed[2] === '1') away(child.pid)
       const state = await until('an open window', log => /save compare idle (\d)/.exec(log))
       assert.equal(state[1], focus ? '1' : '0', name + ' has the wrong focus')

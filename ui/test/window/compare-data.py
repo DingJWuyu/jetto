@@ -67,6 +67,28 @@ def indexed(folder, count):
         return db.execute('SELECT count(*) FROM chats WHERE seq > 0').fetchone()[0] == count
 
 
+def unfocus(pid):
+    # Windows can refuse a foreground change from an unrelated thread. Join the
+    # input queue of our own window just long enough to give the taskbar focus.
+    from ctypes import wintypes as w
+    user = ctypes.windll.user32
+    user.GetForegroundWindow.restype = user.FindWindowW.restype = w.HWND
+    taskbar = user.FindWindowW('Shell_TrayWnd', None)
+    caller = ctypes.windll.kernel32.GetCurrentThreadId()
+    owner = w.DWORD()
+    current = user.GetWindowThreadProcessId(w.HWND(user.GetForegroundWindow()), ctypes.byref(owner))
+    if owner.value != pid:
+        return
+    attached = user.AttachThreadInput(caller, current, True)
+    try:
+        if not (taskbar and user.SetForegroundWindow(w.HWND(taskbar))) and attached:
+            user.SetActiveWindow(None)
+            user.SetFocus(None)
+    finally:
+        if attached:
+            user.AttachThreadInput(caller, current, False)
+
+
 def programs(pid):
     root = psutil.Process(pid)
     found = [root, *root.children(recursive=True)]
@@ -115,5 +137,7 @@ if __name__ == '__main__':
         history(Path(arg), int(n))
     elif action == 'indexed':
         print(json.dumps(indexed(Path(arg), int(n))))
+    elif action == 'unfocus':
+        unfocus(int(arg))
     else:
         print(json.dumps(sample(int(arg), n == 'memory')))
