@@ -1,5 +1,6 @@
 ; The installer for one user, without admin rights. build.mjs runs this with /DFILES, /DLIST, /DVERSION, /DNUMBERS, /DICON and /DOUT.
-; /DTRY makes one for tests: no registry, no start menu, and /DTRYDATA instead of the folder with the user's chats.
+; /DTRY makes one for tests, with /DTRYDATA instead of the folder with the user's chats and no start menu.
+; Only /DTESTUPDATE on a disposable machine also uses the RunOnce key in a test.
 ;
 ; Two rules that everything here serves:
 ; - A working agent is never stopped. Setup asks the engine to stop, and it only does so when no agent works and nothing
@@ -317,6 +318,16 @@ Var Refused     ; why this update changes nothing, one word for Jetto
   Call TellWhy
 !macroend
 Function TellWhy
+  !ifdef ELECTRON
+    !ifndef TRY
+      ; A start passed on to /MEND has no window left to explain a failed repair.
+      ${If} $Mending = 1
+      ${AndIf} $Restart = 1
+        StrCpy $Restart 0
+        MessageBox MB_ICONSTOP "Jetto couldn't finish restoring the previous version. Close any programs using its files and open Jetto again."
+      ${EndIf}
+    !endif
+  !endif
   ${If} $Update = 1
   ${AndIf} ${FileExists} "${DATA}\update\*.*"
     Push $0
