@@ -518,6 +518,40 @@ async function userLinks(t) {
   page.close()
 }
 
+function holdFirst() {
+  let first = true
+  return (url, req, res) => {
+    if (url.pathname === '/shop' && first) { first = false; return }
+    return web(url, req, res)
+  }
+}
+
+async function stoppedVisit(t, agent) {
+  await tab(t)
+  const url = t.w.at + '/shop', visits = () => t.w.heard.filter(s => s === 'GET /shop').length
+  const opening = agent && use(t, { do: 'open', at: url })
+  if (!agent) await go(t, url)
+  await t.wait(() => visits() === 1, 'the first visit is waiting for headers')
+  await t.click('.web-h .b', 'Stop loading')
+  await t.until('!document.querySelector(".web-a[aria-busy=true]")', 'the first visit stopped')
+  if (opening) {
+    const [answer] = await opening
+    assert.equal(answer.ok, false, answer.output)
+    assert.match(answer.output, /stopped before/i)
+  }
+  const replies = await use(t, { do: 'read' }, { do: 'errors' })
+  for (const answer of replies) {
+    assert.equal(answer.ok, false, answer.output)
+    assert.equal(answer.output, 'No page is open. Open one first.')
+  }
+  assert.equal(await t.run('document.querySelector(".web-a input").value'), url.slice(7))
+  await t.click('.web-h .b', 'Load again')
+  await t.wait(() => visits() === 2, 'Load again asked the server a second time')
+  const page = await t.w.page(x => x.url === url)
+  await loaded(t, page, '/shop')
+  page.close()
+}
+
 async function trouble(t) {
   await tab(t)
   const open = at => ({ do: 'open', at })
@@ -637,6 +671,8 @@ export default [
   ['The agent gets an answer even when the renderer stops answering', stuck, { web }],
   ['The user can restart a page stuck on a later key from the agent', laterKey, { web }],
   ['Only the user can choose files and open outside links after an agent clicks', guard, { web }],
+  ['The agent leaves a stopped first visit ready for Load again', t => stoppedVisit(t, false), { web: holdFirst() }],
+  ['The user can retry a stopped first visit by the agent', t => stoppedVisit(t, true), { web: holdFirst() }],
   ['The agent can go on after a failed visit, a question and a page that keeps loading', trouble, { web }],
   ['An agent opens the first file of a detached chat and keeps typing across tabs', own, { web, env: { JETTO_BROWSER_REST: '3000' } }],
   ['The agent uses the visible tab and the terminal of its chat', t => shop(t, false), { web, env }],

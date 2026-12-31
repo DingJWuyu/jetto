@@ -38,6 +38,8 @@ export async function address(top: string, at: string) {
   return { path }
 }
 
+export const unopened = 'No page is open. Open one first.'
+
 export function no(line: string, text = '', url = ''): PageSaid {
   return { ok: false, line, text, url, picture: null }
 }
@@ -155,6 +157,7 @@ async function run(what: PageDo, view: View, signal: AbortSignal, untilLogin: Ab
   const read = async () => (await tame(signal, 'read'))?.text ?? ''
   let line = what.do === 'open' ? 'Opened.' : ''
   const changes = what.do === 'click' || what.do === 'type' || what.do === 'press'
+  if (changes && view.now().url === 'about:blank') return no(unopened)
   const before = changes ? await read() : ''
   if (what.do === 'click' || what.do === 'type') {
     const name = done(await tame(signal, what.do, what.at, what.do === 'type' ? what.text : ''))
@@ -176,8 +179,10 @@ async function run(what: PageDo, view: View, signal: AbortSignal, untilLogin: Ab
   const { url, file, error } = at
   if (view.uses.stayed) return no("The page has changes that aren't saved, so it stays open. Only the user can leave it.", '', url)
   if (error) return no(broken(error), '', url)
-  // An attachment leaves the first document blank. The user has already received its Save question.
-  if (what.do === 'open' && url === 'about:blank' && at.asks) {
+  // A stopped first visit leaves the address bar ready for Load again. An attachment leaves a Save question.
+  if (url === 'about:blank') {
+    if (what.do !== 'open') return no(unopened)
+    if (!at.asks) return no('The visit stopped before the page loaded.')
     return { ok: true, line: 'A download is waiting for the user to choose where to save it.', text: '', url: '', picture: null }
   }
   const lines = await errors(signal)
