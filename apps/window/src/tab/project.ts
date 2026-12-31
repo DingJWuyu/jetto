@@ -142,9 +142,10 @@ export class ProjectFiles {
     this.turn++
     this.page.stop()
   }
-  async reload(fresh = false) {
+  async reload(told: () => void, fresh: boolean) {
     const page = this.page
     if (!await this.before(page.getURL())) return
+    told()
     if (fresh) page.reloadIgnoringCache()
     else page.reload()
   }

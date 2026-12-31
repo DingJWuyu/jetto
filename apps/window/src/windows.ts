@@ -267,6 +267,10 @@ export function windows({ data, offscreen, wayland, main, make, load, home, fron
 
   return {
     all, begin, ready, failed, handle, go, looking, allFront, allBack,
+    owner(task: string) {
+      const chat = chats.all.get(task)
+      return (chat && of(chat)) || main
+    },
     owns(one: One | Own, task: string) {
       return chats.all.get(task) === ('chat' in one ? one.chat : undefined)
     },
