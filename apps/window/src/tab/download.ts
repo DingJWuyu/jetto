@@ -1,6 +1,7 @@
 import type { DownloadItem } from 'electron'
 import { lstatSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
+import timers from 'node:timers/promises'
 import { lstat, rm } from '../disk.ts'
 import { moveDownload } from './destination.ts'
 
@@ -27,7 +28,10 @@ export async function quitDownloads() {
   if (!part) return
   // Chromium stops immediately. A local copy can still hold the temporary file open on Windows.
   const copies = [...active].map(stop => stop())
-  if (copies.some(Boolean)) await Promise.allSettled(copies)
+  if (copies.some(Boolean)) {
+    // A network drive can stop answering even after cancellation.
+    await Promise.race([Promise.allSettled(copies), timers.setTimeout(2000, undefined, { ref: false })])
+  }
   try { rmSync(part, { recursive: true, force: true }) } catch { /* The first visit will try again. */ }
 }
 
