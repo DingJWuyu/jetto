@@ -1,5 +1,5 @@
 // These are pictures of the interface. tab-place also checks the native view on the runner's desktop.
-import { assert } from './lib.mjs'
+import { assert, hosted } from './lib.mjs'
 import { drawn } from './things.mjs'
 import { go, loaded, openTab, shop, tab, visit, web } from './tab.mjs'
 
@@ -84,8 +84,28 @@ async function retry(t) {
   await again('/empty')
 }
 
+async function dialogs(t) {
+  await tab(t)
+  const page = await visit(t)
+  await t.click('aside[aria-label=Tasks] .nav', 'New task')
+  await t.until('document.querySelector(".start textarea")', 'the new task')
+  await t.wait(() => t.w.outside().includes('Browser out of sight.'), 'the old page in the hidden window')
+  await page.run(() => {
+    setTimeout(() => {
+      alert('Your cart has changed.')
+      fetch(confirm('Place the order?') ? '/yes' : '/no')
+    })
+  })
+  await t.wait(() => t.w.heard.includes('GET /no'), 'the hidden page continues after alert and gets no for confirm', 5000)
+  assert.ok(!t.w.heard.includes('GET /yes'))
+  await t.say('a fresh message', { send: false })
+  assert.equal(await t.run('document.querySelector(".start textarea").value'), 'a fresh message')
+  page.close()
+}
+
 let hold = false, waiting
 export default [
+  ...(hosted ? [['A hidden page cannot put a dialog over the next chat', dialogs, { web }]] : []),
   ['A first request can be retried after a redirect, Stop or HTTP 204', retry,
     { env: { JETTO_BROWSER_REST: '1500' }, web: cancelled }],
   ['A menu covers a picture until the same page comes back', async t => {
