@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { area, click, desktop, mac } from '../window/desktop.mjs'
 import { hosted } from '../window/kit.mjs'
 import { assert, str } from './lib.mjs'
-import { makePng } from './things.mjs'
+import { makePng, sees } from './things.mjs'
 import { go, item, loaded, press, shop, tab, visit } from './tab.mjs'
 
 const ctrl = { ctrl: true }, shift = { ...ctrl, shift: true }
@@ -270,7 +270,9 @@ async function context(t) {
     link.download = 'again.png'
     link.click()
   })
-  await t.wait(() => t.w.outside().includes('A download was refused.'), 'a second download is refused')
+  await sees(t, 'wants to save again.png', '.web-q')
+  await t.click('.web-q .b', 'No')
+  await t.until('!document.querySelector(".web-q")', 'the site did not save the picture')
   assert.ok(!existsSync(saved))
   assert.deepEqual(downloads(), ['Picture download completed.'])
   // The same name on another origin must save that origin's bytes.

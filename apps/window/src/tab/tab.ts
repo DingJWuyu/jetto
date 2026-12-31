@@ -5,6 +5,7 @@ import { tell } from '../bridge.ts'
 import { Refusal, unavailable } from '../contract.ts'
 import type { Folders } from '../folders.ts'
 import { outside } from '../outside.ts'
+import { type Choose, questions } from './asks.ts'
 import { display, finished } from './display.ts'
 import { input } from './input.ts'
 import { last, picture, remember, sweep } from './last.ts'
@@ -31,7 +32,8 @@ function make(win: BrowserWindow, folders: Folders, offscreen: boolean, task: st
     if (!owner.isDestroyed() && !owner.isCrashed()) tell(owner, 'browser', { task, ...what })
   }
   const files = new ProjectFiles(folders, task, page)
-  const current = state(page, task, files.folder, send)
+  const asks = questions(page, folders.data, send)
+  const current = state(page, task, files.folder, send, asks)
   const place = display(win, view, initial, out => {
     clearTimeout(timer)
     timer = undefined
@@ -49,6 +51,7 @@ function make(win: BrowserWindow, folders: Folders, offscreen: boolean, task: st
     closed = true
     unwatch()
     files.close()
+    asks.close()
     clearTimeout(timer)
     if (!win.isDestroyed()) win.off('closed', close)
     tabs.delete(task)
@@ -65,7 +68,7 @@ function make(win: BrowserWindow, folders: Folders, offscreen: boolean, task: st
     throw new Refusal("The browser can't start.")
   })
 
-  async function act(what: Do, url?: URL) {
+  async function act(what: Do, choose: Choose, url?: URL) {
     await ready
     if (closed || page.isDestroyed() || win.isDestroyed()) return null
     switch (what.do) {
@@ -74,7 +77,12 @@ function make(win: BrowserWindow, folders: Folders, offscreen: boolean, task: st
         if (what.at && !what.scroll) place.place(what.at)
         current.open(url!, what.scroll)
         break
-      case 'now': return current.now()
+      case 'now': asks.repeat(); return current.now()
+      case 'answer':
+        if (what.yes && (!win.isVisible() || win.isMinimized())) throw unavailable
+        // A user choosing a folder can take longer than the deadline for a call to the page.
+        void asks.answer(what, choose)
+        break
       case 'place': place.place(what.at); break
       case 'aside': place.aside(); break
       case 'back': keys.step(true); break
@@ -98,7 +106,7 @@ function make(win: BrowserWindow, folders: Folders, offscreen: boolean, task: st
   return { win, project, act }
 }
 
-export async function browser(win: BrowserWindow, folders: Folders, offscreen: boolean, args: unknown) {
+export async function browser(win: BrowserWindow, folders: Folders, offscreen: boolean, args: unknown, choose: Choose) {
   if (win.isDestroyed()) throw unavailable
   const { task, project, what } = request(folders, args)
   if (what.do === 'last') return last(folders.data, task)
@@ -116,7 +124,7 @@ export async function browser(win: BrowserWindow, folders: Folders, offscreen: b
   if (!tab) return null
   let timeout: NodeJS.Timeout | undefined
   try {
-    return await Promise.race([tab.act(what, url), new Promise<never>((_, reject) => {
+    return await Promise.race([tab.act(what, choose, url), new Promise<never>((_, reject) => {
       timeout = setTimeout(() => reject(new Refusal("The page doesn't answer.")), 20_000)
     })])
   } finally { clearTimeout(timeout) }

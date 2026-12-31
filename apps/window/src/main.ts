@@ -20,7 +20,7 @@ import { read, replace } from './save.ts'
 import { placement } from './screen.ts'
 import { shared } from './session.ts'
 import { startup } from './startup.ts'
-import { drive, trace } from './test.ts'
+import { drive, fakeMedia, trace } from './test.ts'
 import { firstScreen, make } from './window.ts'
 import { type One, type Own, windows } from './windows.ts'
 
@@ -139,6 +139,7 @@ function show(data: string, link: Link, theme: ReturnType<typeof appearance>, lo
     })
     if (!own) appear = present
     const recovery = recover(win, link, present, fail, !!test, own?.chat.saved.task)
+    const choices = dialogs(win, link.folders, !!test, last)
     bridge(win, data, link, own ? 'chat' : 'main', {
       came_back: recovery.came_back, updates: args => life.updates(page, args),
       windows: args => chats.handle(one, args), startup: login.on,
@@ -146,11 +147,11 @@ function show(data: string, link: Link, theme: ReturnType<typeof appearance>, lo
         if (!args || typeof args !== 'object' || !('on' in args) || typeof args.on !== 'boolean') throw new Error()
         return login.set(args.on)
       },
-      ...dialogs(win, link.folders, !!test, last),
+      ...choices,
       ...fileActions(page, link.folders, !!test),
       see_file: args => see.see_file(args, link.folders), see_page: args => see.see_page(args, link.folders),
       browser: app.commandLine.hasSwitch('no-sandbox') ? undefined :
-        args => import('./tab/tab.ts').then(m => m.browser(win, link.folders, !!test, args)),
+        args => import('./tab/tab.ts').then(m => m.browser(win, link.folders, !!test, args, choices.save_as)),
       ...controls(win, remember, () => screen.getCursorScreenPoint(), start.size),
       clock_hours: () => clock(systemPreferences), app_icon: icon.app_icon,
     })
@@ -195,6 +196,7 @@ function begin() {
     throw new StartupError("Jetto can't open its window profile. Check that its lock file can be created.")
   }
   if (drive) app.commandLine.appendSwitch('remote-debugging-port', '0')
+  if (fakeMedia) app.commandLine.appendSwitch('use-fake-device-for-media-stream')
   log = join(data, 'webview', 'window.log')
   const theme = appearance(here)
   // The user can choose X11 in a Wayland session too.

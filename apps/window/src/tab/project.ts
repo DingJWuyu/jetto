@@ -5,6 +5,8 @@ import type { Folders } from '../folders.ts'
 import { sameName } from '../save-file.ts'
 import { nothing, site } from '../site.ts'
 import { drive, trace } from '../test.ts'
+import { permissions, requests } from './asks.ts'
+import { prepareDownloads } from './download.ts'
 import { files, local, ownSite, PageFolder } from './rules.ts'
 
 // A choice in the native menu allows a single Save As dialog for that picture, in that document.
@@ -25,9 +27,8 @@ export function profile(data: string, project: string) {
     ses.setSpellCheckerDictionaryDownloadURL('http://127.0.0.1:9/')
     ses.setSpellCheckerLanguages(session.defaultSession.getSpellCheckerLanguages())
   }
-  ses.setPermissionCheckHandler((_page, permission) => permission === 'fullscreen')
-  ses.setPermissionRequestHandler((_page, permission, done) => done(permission === 'fullscreen'))
-  ses.setDevicePermissionHandler(() => false)
+  permissions(ses)
+  prepareDownloads(data)
   let refused = false
   ses.on('will-download', (event, item, page) => {
     const picture = page && pictures.get(page)
@@ -41,6 +42,7 @@ export function profile(data: string, project: string) {
       } else item.setSaveDialogOptions({ defaultPath: sameName(item.getFilename()), properties: ['showOverwriteConfirmation'] })
       return
     }
+    if (page && requests.get(page)?.download(item)) return
     event.preventDefault()
     if (drive && !refused) { refused = true; trace('A download was refused.') }
   })

@@ -16,14 +16,14 @@ function reason(code: number) {
   }
 }
 
-export function state(page: WebContents, task: string, project: PageFolder, send: Send) {
+export function state(page: WebContents, task: string, project: PageFolder, send: Send, questions: { pending: boolean }) {
   let zoom = 1, scheme = '', loading = false, left = false, started = false
   let error: string | null = null, failed = '', scroll: [number, number] | undefined
   function now() {
     const url = failed || page.getURL(), address = URL.parse(url), history = page.navigationHistory
     return {
       is: 'page' as const, url, file: address && fileOf(task, address), title: page.getTitle(), loading, error,
-      back: history.canGoBack(), forward: history.canGoForward(), asks: false, left,
+      back: history.canGoBack(), forward: history.canGoForward(), asks: questions.pending, left,
     }
   }
   function show() {

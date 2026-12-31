@@ -206,6 +206,8 @@ async function guard(t) {
   assert.equal(info.frames, 4)
   await t.wait(() => t.w.outside().includes('A download was refused.'), 'a download reached the window and was refused')
   await sees(t, link + 'hostile', '.web-q')
+  await sees(t, 'wants to save unwanted.txt', '.web-q')
+  assert.equal(await t.run('document.querySelectorAll(".web-q").length'), 2, 'one line each for leaving and saving')
   assert.deepEqual(t.w.heard.filter(s => s.includes('/popup/')), [])
   assert.deepEqual(outside(t), [])
   assert.equal(await t.w.pages(), before + 1)

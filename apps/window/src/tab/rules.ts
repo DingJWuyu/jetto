@@ -69,6 +69,9 @@ function action(a: unknown): a is Do {
     case 'find':
       if (a.focus !== undefined) return (a.focus === 'remember' || a.focus === 'restore') && a.text === undefined && a.back === undefined
       return (a.text === undefined || typeof a.text === 'string') && (a.back === undefined || typeof a.back === 'boolean')
+    case 'answer':
+      return finite(a.id) && Number.isSafeInteger(a.id) && a.id > 0 && typeof a.yes === 'boolean' && a.path === undefined &&
+        ((a.name === undefined && a.password === undefined) || (a.yes && typeof a.name === 'string' && typeof a.password === 'string'))
     case 'reload': return typeof a.fresh === 'boolean'
     case 'zoom': return finite(a.to)
     case 'scheme': return typeof a.scheme === 'string'

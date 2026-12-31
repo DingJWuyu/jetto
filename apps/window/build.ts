@@ -50,6 +50,8 @@ if (mac) {
   const info = join(bundle, 'Contents/Info.plist')
   for (const [key, value] of Object.entries({
     CFBundleIdentifier: 'dev.jetto.desktop', CFBundleName: 'Jetto', CFBundleDisplayName: 'Jetto',
+    NSCameraUsageDescription: 'A website in the browser tab can use the camera when you allow it.',
+    NSMicrophoneUsageDescription: 'You can speak a message or allow a website in the browser tab to use the microphone.',
     CFBundleExecutable: 'jetto', CFBundleShortVersionString: version, CFBundleVersion: version, LSMinimumSystemVersion: '13.3',
   })) execFileSync('/usr/bin/plutil', ['-replace', key, '-string', value, info])
   const sign = (...args: string[]) => execFileSync('/usr/bin/codesign', args, { stdio: 'inherit' })
