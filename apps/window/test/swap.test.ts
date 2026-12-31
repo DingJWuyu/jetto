@@ -155,6 +155,31 @@ test('a shared installation folder stays in place, even if a file arrives after 
   assert.equal(readFileSync(join(target, 'jetto.png'), 'utf8'), 'old')
 })
 
+test('a regular .directory keeps Dolphin’s latest settings across the exchange', unix, t => {
+  const { target, stage } = folder(t)
+  const view = join(target, '.directory'), latest = Buffer.from([0, 255, 10, 13])
+  writeFileSync(view, '[Desktop Entry]\nIcon=folder\n')
+  const staged = stage()
+  writeFileSync(view, latest)
+  putInPlace(staged)
+  discard(staged)
+  assert.deepEqual(readFileSync(view), latest)
+  assert.equal(readFileSync(join(target, 'app/jetto-engine'), 'utf8'), 'new')
+})
+
+test('a directory or link called .directory still prevents an update', unix, t => {
+  const { target, stage } = folder(t)
+  const view = join(target, '.directory')
+  mkdirSync(view)
+  assert.throws(stage, /foreign/)
+  rmSync(view, { recursive: true })
+  const staged = stage()
+  symlinkSync('LICENSE.txt', view)
+  assert.throws(() => putInPlace(staged), /foreign/)
+  discard(staged)
+  assert.equal(readFileSync(view, 'utf8'), 'old')
+})
+
 test('a later archive may add a top-level file of its own', unix, t => {
   const { target, src, write, pack, stage } = folder(t)
   write(join(src, 'new-file'), 'from the new version')
