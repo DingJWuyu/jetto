@@ -78,7 +78,7 @@ export function sandbox(profile: string, copy: { path: string; launcher: string 
 
   const allow = () => pending ??= decide().finally(() => { pending = undefined })
   return {
-    first() { if (typeof saved[copy.path] !== 'boolean') return allow() },
+    first() { if (saved[copy.path] !== false) return allow() },
     allow,
   }
 }

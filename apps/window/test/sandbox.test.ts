@@ -50,6 +50,15 @@ test('Not now belongs to this path, even with two copies using the same profile'
   assert.equal(await open([false]).first(), false)
 })
 
+test('a blocked copy asks again when its old permission no longer works', async t => {
+  const { open, asked, installed } = trial(t)
+  assert.equal(await open([true, false]).first(), true)
+  assert.equal(await open([false]).first(), false)
+  assert.deepEqual(asked[2], asked[0])
+  assert.equal(installed.length, 1)
+  assert.equal(open([]).first(), undefined)
+})
+
 test('a failed password or a missing tool says why once and leaves Settings available', async t => {
   const { open, installed, asked, restarted } = trial(t)
   const path = '/tmp/Jetto.AppImage'
