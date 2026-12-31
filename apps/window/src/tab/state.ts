@@ -23,7 +23,7 @@ export function state(page: WebContents, task: string, project: PageFolder, send
   function now() {
     // A new window can take over the first visit before Chromium commits a document.
     const committed = page.getURL()
-    const url = failed || (loading && visit && (!committed || committed === 'about:blank') ? visit : committed)
+    const url = failed || (loading && visit && (questions.pending || !committed || committed === 'about:blank') ? visit : committed)
     const address = URL.parse(url), history = page.navigationHistory
     return {
       is: 'page' as const, url, file: address && fileOf(task, address), title: page.getTitle(), loading, ready, error,

@@ -5,7 +5,7 @@ import { join, sep } from 'node:path'
 import { test, type TestContext } from 'node:test'
 import { pathToFileURL } from 'node:url'
 import { Refusal } from '../src/contract.ts'
-import { address, broken, console, done } from '../src/tab/agent.ts'
+import { act, address, broken, console, done } from '../src/tab/agent.ts'
 
 function folder(t: TestContext) {
   const top = mkdtempSync(join(tmpdir(), 'jetto-page-'))
@@ -90,10 +90,22 @@ test('an agent hears the reason a page failed to load', () => {
   assert.equal(broken('other'), 'Something went wrong with this address.')
 })
 
+test('actions wait for the user instead of asking the debugger for a document held at sign-in', async () => {
+  const url = 'http://localhost/members'
+  const view = { now: () => ({ loading: true, asks: true, url }), tame: assert.fail } as unknown as Parameters<typeof act>[1]
+  for (const doIt of [{ do: 'click', at: 'Buy' }, { do: 'type', at: 'Name', text: 'Lee' }, { do: 'press', keys: 'Enter' }] as const) {
+    const answer = await act(doIt, view, new AbortController().signal)
+    assert.equal(answer.ok, false)
+    assert.equal(answer.url, url)
+    assert.match(answer.line, /Only the user can answer that\./)
+    assert.equal(answer.picture, null)
+  }
+})
+
 test('a disconnect releases the held key before the page rests and starts no further key', async () => {
-  const { act } = await import('../src/tab/agent.ts')
   const pipe = new AbortController(), keys: string[] = []
   const view = {
+    now: () => ({ loading: false, asks: false }),
     tame: async (_signal: AbortSignal, what: string, key: string, way: string) => {
       if (what === 'read') return { text: 'Start' }
       keys.push(key + ' ' + way)

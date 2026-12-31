@@ -32,7 +32,7 @@ export function permissions(ses: Session) {
   })
 }
 
-export function questions(page: WebContents, data: string, send: Send, downloading: (active: boolean) => void) {
+export function questions(page: WebContents, data: string, send: Send, downloading: (active: boolean) => void, asking: () => void) {
   const waiting = new Map<number, { ask: Ask; reply: Reply; choosing?: boolean }>()
   let grants = new Set<string>()
   let login: { key: string; replies: Reply[] } | undefined
@@ -49,6 +49,7 @@ export function questions(page: WebContents, data: string, send: Send, downloadi
     for (const other of waiting.values()) if (other.ask.what === ask.what) { reply(); return }
     const id = ++next
     waiting.set(id, { ask, reply })
+    asking()
     send({ is: 'asks', id, ...ask })
     return id
   }

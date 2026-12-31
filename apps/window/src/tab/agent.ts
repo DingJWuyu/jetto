@@ -1,6 +1,5 @@
 // The engine names the task. Only the agent of that task can use these actions.
-import type { WebContents } from 'electron'
-import { once } from 'node:events'
+import { type EventEmitter, once } from 'node:events'
 import { setTimeout as wait } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import type { PageDo, PageSaid } from '../../../../ui/src/protocol.ts'
@@ -104,18 +103,22 @@ export function console(method: string, v: Message) {
 }
 
 const settles = 400, loads = 20_000, keyTime = 70, keysAtOnce = 60, short = 4000
+const question = 'The page asks the user something. Only the user can answer that.'
 type Now = ReturnType<typeof state>['now']
+type View = ReturnType<typeof inspect> & { visit: EventEmitter; uses: PageUses; now: Now; send: Send }
 
 // Wait for the document and its pictures, but still read a page with a picture that never comes.
-async function still(page: WebContents, now: Now, signal: AbortSignal) {
+async function still({ visit, now }: View, signal: AbortSignal) {
   const start = performance.now()
   await wait(settles, undefined, { signal })
-  while (now().loading) {
+  for (;;) {
+    const at = now()
+    if (!at.loading || at.asks) break
     const left = loads - (performance.now() - start)
     if (left <= 0) break
     const clock = new AbortController()
     const timer = setTimeout(() => clock.abort(), left)
-    try { await once(page, 'did-stop-loading', { signal: AbortSignal.any([clock.signal, signal]) }) }
+    try { await once(visit, 'change', { signal: AbortSignal.any([clock.signal, signal]) }) }
     catch { signal.throwIfAborted(); break }
     finally { clearTimeout(timer) }
   }
@@ -123,13 +126,20 @@ async function still(page: WebContents, now: Now, signal: AbortSignal) {
   return now()
 }
 
-type View = ReturnType<typeof inspect> & { page: WebContents; uses: PageUses; now: Now; send: Send }
+// A sign-in holds debugger commands. The visit hasn't succeeded and has no picture for the chat.
+function waiting({ loading, asks, url }: ReturnType<Now>): PageSaid | undefined {
+  if (loading && asks) return no('Now at ' + url + '\n' + question, '', url)
+}
 
 export async function act(what: PageDo, view: View, signal: AbortSignal): Promise<PageSaid> {
-  const { page, now, send, tame, errors, small } = view
+  const { now, send, tame, errors, small } = view
   const read = async () => (await tame(signal, 'read'))?.text ?? ''
   let line = what.do === 'open' ? 'Opened.' : ''
   const changes = what.do === 'click' || what.do === 'type' || what.do === 'press'
+  if (changes) {
+    const pending = waiting(now())
+    if (pending) return pending
+  }
   const before = changes ? await read() : ''
   if (what.do === 'click' || what.do === 'type') {
     const name = done(await tame(signal, what.do, what.at, what.do === 'type' ? what.text : ''))
@@ -150,10 +160,12 @@ export async function act(what: PageDo, view: View, signal: AbortSignal): Promis
     }
     line = 'Pressed ' + keys.join(' ') + '.'
   }
-  const at = await still(page, now, signal)
+  const at = await still(view, signal)
   const { url, file, error } = at
   if (view.uses.stayed) return no("The page has changes that aren't saved, so it stays open. Only the user can leave it.", '', url)
   if (error) return no(broken(error), '', url)
+  const pending = waiting(at)
+  if (pending) return pending
   const lines = await errors(signal)
   if (what.do === 'errors') {
     line = lines.length ? 'What the console has, the oldest first:' : 'The console has no errors.'
@@ -170,7 +182,7 @@ export async function act(what: PageDo, view: View, signal: AbortSignal): Promis
   line = (line + ' Now at ' + url).trim()
   if (at.loading) line += "\nIt's still loading."
   if (at.left) line += "\nThe page wants to go to another site. That doesn't open here."
-  if (at.asks) line += '\nThe page asks the user something. Only the user can answer that.'
+  if (at.asks) line += '\n' + question
   if (lines.length) line += '\nThe console has ' + (lines.length === 1 ? '1 error or warning' : lines.length + ' errors or warnings') + '.'
   const picture = await small(signal)
   signal.throwIfAborted()

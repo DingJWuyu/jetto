@@ -1,5 +1,6 @@
 // A task has one page. It has no preload and shares neither its session nor its renderer with the interface.
 import { type BrowserWindow, WebContentsView } from 'electron'
+import { EventEmitter } from 'node:events'
 import type { PageDo } from '../../../../ui/src/protocol.ts'
 import type { Area, Do } from '../../../../ui/src/webpage.ts'
 import { tell } from '../bridge.ts'
@@ -45,13 +46,21 @@ function make(win: BrowserWindow, folders: Folders, offscreen: boolean, task: st
     if (!owner.isDestroyed() && !owner.isCrashed()) tell(owner, 'browser', { task, ...what })
   }
   const files = new ProjectFiles(location, folders.data, task, page)
+  const visit = new EventEmitter()
   let hidden = false, saving = false
   const asks = questions(page, folders.data, send, active => {
     if (saving === active) return
     saving = active
     scheduleRest()
+  }, () => {
+    // On the first visit the panel needs the tab before it can show the question.
+    if (!uses.active) return
+    const { url, file } = current.now()
+    send({ is: 'agent', url, file })
+    visit.emit('change')
   })
   const current = state(page, task, files.folder, send, asks)
+  page.on('did-stop-loading', () => visit.emit('change'))
   const place = display(win, view, initial, out => { hidden = out; scheduleRest() })
   function scheduleRest() {
     clearTimeout(timer)
@@ -65,7 +74,7 @@ function make(win: BrowserWindow, folders: Folders, offscreen: boolean, task: st
   const keys = input(place, page, files, send, seen, go.told)
   menu(place, page, keys, go, seen)
   const answers = response(page, send, place.visible)
-  const agent = { page, uses, now: current.now, send, ...inspect(page) }
+  const agent = { visit, uses, now: current.now, send, ...inspect(page) }
 
   function close() { end('rests') }
   function end(is: 'rests' | 'crashed') {

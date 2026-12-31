@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { ask, assert, fact, sleep, str, windows } from './lib.mjs'
 import { go, loaded, openTab, press, tab, visit } from './tab.mjs'
+import { signIn, store } from './tab-asks.mjs'
 import { chord } from './tab-keys.mjs'
 import { sees } from './things.mjs'
 import { detach, start } from './windows.mjs'
@@ -301,6 +302,44 @@ async function unsaved(t) {
   page.close()
 }
 
+function members(url, req, res, body) {
+  // Send the challenge after the agent has begun waiting for the document.
+  if (url.pathname === '/members' && !req.headers.authorization) {
+    setTimeout(() => store(url, req, res, body), 800)
+  } else return store(url, req, res, body)
+}
+
+async function firstLogin(t) {
+  const task = await start(t, 'A chat without a project.'), url = t.w.at + '/members'
+  if (!await t.run('!!document.querySelector("[data-tab=changes]")')) await t.key('p', { ctrl: true })
+  await t.until('document.querySelector("[data-tab=changes]")', 'the side panel')
+  assert.equal(await t.run('!!document.querySelector("[data-tab=web]")'), false)
+  await ask(t, 'task.send', { task, text: 'page: ' + str({ do: 'open', at: url }), files: [], when: 'after_step' })
+  await t.wait(() => t.w.heard.includes('GET /members'), 'the first visit')
+  await t.until('document.querySelector("[data-tab=web]")', 'the browser tab while the site waits for sign-in', 5000)
+  await openTab(t)
+  await sees(t, 'Sign in to', '.web-q')
+  assert.equal(await t.run('document.querySelector(".web-a input").value'), url.slice(7))
+  const first = await t.wait(() => steps(t)[0], 'an answer while the site still waits', 20_000)
+  assert.equal(first.ok, false)
+  assert.ok(first.output.includes('Now at ' + url), first.output)
+  assert.match(first.output, /The page asks the user something\. Only the user can answer that\./)
+  assert.equal(existsSync(first.step.file), false, 'no picture of the previous document')
+  assert.ok(first.ms < 20_000, 'the answer came within one page load')
+  fact('The agent heard about the sign-in after ' + first.ms + ' ms.')
+  await sees(t, 'Only the user can answer that.', '[data-chat] .md')
+  await t.shot('The first visit waits for the user to sign in')
+  assert.equal(await t.run('!!document.querySelector(".shots")'), false, 'the chat has no missing picture')
+  await signIn(t, 'pears')
+  const page = await t.w.page(x => x.url === url)
+  await loaded(t, page, '/members')
+  const [read] = await use(t, { do: 'read' })
+  assert.ok(read.ok, read.output)
+  assert.match(read.output, /# Members only/)
+  assert.doesNotMatch(read.output, /The page asks|buyer|pears/)
+  page.close()
+}
+
 async function trouble(t) {
   await tab(t)
   const open = at => ({ do: 'open', at })
@@ -381,6 +420,7 @@ const env = { JETTO_SHELL: windows ? 'cmd' : 'sh' }
 export default [
   programs,
   ['Only the user can leave an unsaved form while the agent works', unsaved, { web }],
+  ['The first visit by the agent shows the sign-in in a new browser tab', firstLogin, { web: members }],
   ['A hidden page rests after the agent finishes reading a long page', rest, { web, env: { JETTO_BROWSER_REST: '2500' } }],
   ['The agent gets an answer even when the renderer stops answering', stuck, { web }],
   ['Only the user can choose files and open outside links after an agent clicks', guard, { web }],
