@@ -188,6 +188,16 @@ On X11, hiding the main window during a long script can leave Chromium waiting f
 
 On 31 December 2026 on Xvfb with software drawing, the test changed the page colour for six frames, then asked Jetto to close during a 300 ms script. It began with a fresh window for each first hide. Before the change, 19 of 20 pages answered only after Show. Taking a picture with `stayHidden`, asking for a repaint and changing the size each left 18 of 20 waiting. With the change, all 30 answered, including 29 that needed the extra frame. All 30 answered again and reported that they were hidden after background throttling came back on.
 
+The [Linux x64 AppImage](https://github.com/DingJWuyu/jetto/actions/runs/53005481766) was 156,146,168 bytes. These were the ten largest files after extraction, in decimal MB. The four dictionaries are part of Electron's offline spelling support. Chromium uses its own translations for native controls. The package had one copy of the Chromium notices, no source maps inside or outside `app.asar`, and no duplicate files over 2 MB.
+
+| File | MB | File | MB |
+| --- | ---: | --- | ---: |
+| `jetto` | 235.67 | `tr-TR-4-0.bdic` | 9.64 |
+| `jetto-engine` | 21.55 | `app.asar` | 8.20 |
+| `resources.pak` | 13.43 | `de-DE-3-0.bdic` | 6.81 |
+| `ko-3-0.bdic` | 11.48 | `el-GR-3-0.bdic` | 6.45 |
+| `icudtl.dat` | 10.82 | `LICENSES.chromium.html` | 5.61 |
+
 ## Desktop platform checks
 
 Linux account folders use device and inode identity when both exist. An absolute Linux path keeps its trailing spaces. Migration checks the expected file and folder types for accounts, recovery and automations. **Finding programs there** (`crates/computer/src/login.rs`): from the Dock or a menu PATH is short, so the engine asks the user's shell once for its PATH (`computer::begin`), and again when its settings changed (`computer::refresh` looks at their times). Nobody waits but `computer::settle`, 5 seconds at most, and `agents::ready` before an agent is looked for or started. The PATH of our own process never changes: `computer::folders` gives the merged one, and `computer::equip` gives it to every program we start, so a new place that starts programs has to call that. The order is that of the shell, unless a terminal started Jetto. `keep_out` holds for all that is added. The manual packaging trials live in packaging/mac and packaging/linux.
