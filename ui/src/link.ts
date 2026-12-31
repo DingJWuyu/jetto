@@ -54,6 +54,8 @@ export interface Link {
   /// Whether Jetto starts with Windows, in the tray. Null: this system can't do it.
   startup(): Promise<boolean | null>
   setStartup(on: boolean): Promise<void>
+  /// A portable Linux copy without the sandbox can ask for it again in Privacy.
+  allowSandbox?(): Promise<boolean>
   /// How this computer writes a time. Null: not known, then the language decides.
   clockHours?(): Promise<'12' | '24' | null>
   /// The icon of the program in Windows, as pixels in every size (see appicon.ts).
@@ -144,6 +146,7 @@ function electron(b: Bridge): Link {
     notificationSounds: edit => b.call('notification_sounds', { edit: edit ?? null }),
     newsSound: kinds => void b.call('news_sound', { kinds }).catch(() => {}),
     startup: () => b.call('startup'), setStartup: on => b.call('set_startup', { on }),
+    allowSandbox: b.can.browser ? undefined : () => b.call('allow_sandbox').catch(() => { unavailable(); return false }),
     windows: what => b.call('windows', what),
     onWindows(f) {
       b.on('chats', all => f({ is: 'list', all }))
