@@ -188,7 +188,9 @@ The [Window comparison](../.github/workflows/window-compare.yml) runs on request
 
 With Python 3 and psutil installed, run `node ui/test/window/compare.mjs <Tauri release> <Electron folder>`. The table and `compare.tsv` give five starts of each program in turn and their medians. On a private Linux display, set `JETTO_COMPARE_DISPLAY=1` and use a session bus. X11 also needs xdotool. A final `5` or `5000` selects one history. Add `--once` for a single pair, `--times` for five pairs without the idle measurements, or `--focus` on Xvfb for one pair with a blinking cursor. Each option writes its own file.
 
-Each window gets a copy of the same chats and opens it once to finish indexing. The larger history has 20 projects and 5,000 tasks. Each has 12 to 60 events except one with 2,000. Start ends two frames after the editor takes an `x`. A switch ends two frames after the chosen chat's final answer appears. The script checks that the letter and answer are visible. It discards the first round of five chats and takes the median of the next 20 clicks.
+Each window gets a copy of the same chats and opens it once to finish indexing. The larger history has 20 projects and 5,000 tasks. Each has 12 to 60 events except one with 2,000. Start ends two frames after the editor takes an `x`. The script inserts the letter in the active editor and checks that the box containing it is visible. This measures the page without the delay of a physical keyboard.
+
+A mouse press in Chromium gave the chat button focus before the click. Calling `click()` alone left focus in the editor that React removed. The script starts the clock before giving the button focus and clicking it. It waits for the chosen chat's final answer, waits two animation frames, then checks that the answer is visible. It discards the first round of five chats and takes the median of the next 20 clicks.
 
 Memory includes the window, renderer, engine and helpers 30 seconds after launch. The counters are proportional set size on Linux, private working set on Windows and physical footprint on macOS. Processor use is the percentage of one core over 60 seconds after 30 seconds at rest, first without focus, then hidden in the tray. The test uses the window's ordinary hide action with its offscreen stand-in for the tray icon.
 
@@ -198,7 +200,7 @@ On X11, hiding the main window during a long script can leave Chromium waiting f
 
 On 31 December 2026 on Xvfb with software drawing, the test changed the page colour for six frames, then asked Jetto to close during a 300 ms script. It began with a fresh window for each first hide. Before the change, 19 of 20 pages answered only after Show. Taking a picture with `stayHidden`, asking for a repaint and changing the size each left 18 of 20 waiting. With the change, all 30 answered, including 29 that needed the extra frame. All 30 answered again and reported that they were hidden after background throttling came back on.
 
-The [Linux x64 AppImage](https://github.com/DingJWuyu/jetto/actions/runs/53005481766) was 156,146,168 bytes. These were the ten largest files after extraction, in decimal MB. The four dictionaries are part of Electron's offline spelling support. Chromium uses its own translations for native controls. The package had one copy of the Chromium notices, no source maps inside or outside `app.asar`, and no duplicate files over 2 MB.
+The [Linux x64 AppImage](https://github.com/DingJWuyu/jetto/actions/runs/53005481766) was 156,146,168 bytes. These were the ten largest files after extraction, in decimal MB. The four dictionaries are part of Electron's offline spelling support. The spelling test also checks for both versions of the Ukrainian dictionary in Electron's archive. Chromium uses its own translations for native controls. The package had one copy of the Chromium notices, no source maps inside or outside `app.asar`, and no duplicate files over 2 MB.
 
 | File | MB | File | MB |
 | --- | ---: | --- | ---: |
