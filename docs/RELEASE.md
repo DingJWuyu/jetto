@@ -12,7 +12,7 @@ Jetto has no published release, update key or configured release address yet. `R
 4. In the commands below, replace `OWNER/jetto` with it.
 5. For the very first release add `--first-release` after the folder in `owner.mjs ready` and in the steps `upload` and `draft` of `check-release.mjs`. The check asks GitHub which version is out, and before the first one GitHub answers 404. A mistyped address gives the same answer, so look at `RELEASES` once more before.
 
-**Window packages** tests updates on Windows, Linux and both Mac processors. It builds two versions with a temporary key, installs the first and checks that the engine and window both report the new number after the update. The key and test downloads stay on the runner.
+**Window packages** tests updates on Windows, Linux and both Mac processors. It builds two versions with a temporary key, installs the first and checks that the engine and window both report the new number after the update. The private test key stays on the runner. GitHub keeps the Linux test packages in `linux-window-tests` and both Windows test installers in `windows-recovery` for one day.
 
 The rest of this page comes from the project this one started from. It describes a change from a first update key to a second one, in 0.2.0 and 0.2.1. With one key, leave out what is said about the OLD key and about `--key`. None of it has been done for Jetto yet.
 
