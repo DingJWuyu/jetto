@@ -3,6 +3,8 @@ import type { WebContents } from 'electron'
 import type { Do } from '../../../../ui/src/webpage.ts'
 import { drive, driveKeys } from '../test.ts'
 import type { Display } from './display.ts'
+import { historyButtons } from './history.ts'
+import { openTools, type ProjectFiles } from './project.ts'
 import type { Send } from './state.ts'
 
 const mac = process.platform === 'darwin'
@@ -35,18 +37,12 @@ function ours(key: string, ctrl: boolean, alt: boolean, shift: boolean) {
   return alt ? key === 'b' : !shift && /^[bfjklnw]$/.test(key)
 }
 
-export function input(place: Display, page: WebContents, send: Send, seen: (line: string) => boolean) {
+export function input(place: Display, page: WebContents, files: ProjectFiles, send: Send, seen: (line: string) => boolean) {
   const { visible } = place
-  const history = page.navigationHistory
-  const step = (back: boolean) => {
-    if (back ? history.canGoBack() : history.canGoForward()) {
-      if (back) history.goBack()
-      else history.goForward()
-    }
-  }
+  const { step, home } = historyButtons(place.win, page, visible)
   function tools(x?: number, y?: number) {
     if (seen('tools')) return
-    if (!page.isDevToolsOpened()) page.openDevTools({ mode: 'detach' })
+    if (!page.isDevToolsOpened()) openTools(page)
     if (x !== undefined && y !== undefined) page.inspectElement(x, y)
   }
   function print() { if (visible() && !seen('print')) page.print() }
@@ -74,24 +70,14 @@ export function input(place: Display, page: WebContents, send: Send, seen: (line
     if (ours(key, ctrl, alt, shift)) {
       owner.focus()
       send({ is: 'key', key, ctrl, alt, shift })
-    } else if (!alt && (key === 'F5' || (ctrl && key === 'r'))) {
-      if (shift) page.reloadIgnoringCache()
-      else page.reload()
-    } else if (alt && !ctrl && !shift && (key === 'ArrowLeft' || key === 'ArrowRight')) step(key === 'ArrowLeft')
+    } else if (!alt && (key === 'F5' || (ctrl && key === 'r'))) void files.reload(shift).catch(() => {})
+    else if (alt && !ctrl && !shift && (key === 'ArrowLeft' || key === 'ArrowRight')) step(key === 'ArrowLeft')
     else if (mac && ctrl && !alt && !shift && (key === '[' || key === ']')) step(key === '[')
     else if (ctrl && !alt && ['+', '=', '-', '0'].includes(key)) zoom(key === '=' ? '+' : key)
     else if (!alt && (key === 'F12' || (ctrl && shift && key === 'i'))) tools()
     else if (ctrl && !alt && !shift && key === 'p') print()
     else return
     event.preventDefault()
-  })
-  page.on('before-mouse-event', (event, e) => {
-    // Chromium reports side buttons even though Electron's type omits them. On Linux
-    // handling the window's app-command as well would take a second step at the press.
-    const button: string | undefined = e.button
-    if ((button !== 'back' && button !== 'forward') || !visible()) return
-    event.preventDefault()
-    if (e.type === 'mouseUp') step(button === 'back')
   })
 
   let request = 0
@@ -116,5 +102,5 @@ export function input(place: Display, page: WebContents, send: Send, seen: (line
       } else if (text === undefined) inPage('delete globalThis.beforeFind')
     }
   }
-  return { find, tools, print, step, watchWheel }
+  return { find, tools, print, step, home, watchWheel }
 }

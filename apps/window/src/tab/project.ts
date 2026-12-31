@@ -1,7 +1,7 @@
 // Only this view answers for its task's files. Chromium handles every other request, including redirects and streams.
-import { session, type Session, type WebContents } from 'electron'
+import { app, session, type Session, type WebContents } from 'electron'
 import { join } from 'node:path'
-import type { Folders } from '../folders.ts'
+import type { Location } from '../folders.ts'
 import { sameName } from '../save-file.ts'
 import { nothing, site } from '../site.ts'
 import { drive, trace } from '../test.ts'
@@ -18,6 +18,19 @@ export function savePicture(page: WebContents, url: string, visible: () => boole
 
 const ready = new WeakSet<Session>()
 const addresses = new WeakMap<WebContents, string>()
+const inspectors = new WeakMap<WebContents, WebContents>()
+
+// Electron sets page.devToolsWebContents only after the frontend loads. Its first
+// request belongs to the remote contents created synchronously by openDevTools.
+export function openTools(page: WebContents) {
+  function created(_event: Electron.Event, tools: WebContents) {
+    if (tools.getType() === 'remote' && tools.session === page.session) inspectors.set(tools, page)
+  }
+  app.once('web-contents-created', created)
+  try { page.openDevTools({ mode: 'detach' }) }
+  finally { app.off('web-contents-created', created) }
+}
+
 export function profile(data: string, project: string) {
   const ses = session.fromPath(join(data, 'browser', 'chromium', project))
   if (ready.has(ses)) return ses
@@ -48,6 +61,10 @@ export function profile(data: string, project: string) {
   })
   ses.webRequest.onBeforeRequest((request, done) => {
     const url = URL.parse(request.url)
+    if (url?.protocol === 'devtools:') {
+      const page = request.webContents && inspectors.get(request.webContents)
+      return done({ cancel: url.host !== 'devtools' || !page || !addresses.has(page) })
+    }
     const own = request.webContents ? addresses.get(request.webContents) : request.initiatorOrigin
     const deny = !url || (files(url) && url.origin !== own) || ['file:', 'jetto:', 'pic:', 'run:', 'doc:'].includes(url.protocol) ||
       (request.resourceType === 'mainFrame' && url.href !== 'about:blank' && !local(url))
@@ -65,20 +82,62 @@ type Paused = {
 }
 
 export class ProjectFiles {
-  readonly top?: string
+  private readonly location: Location
+  private readonly copy: string
   private readonly task: string
   private readonly page: WebContents
+  private watching = false
   readonly folder: PageFolder
 
-  constructor(folders: Folders, task: string, page: WebContents) {
-    this.top = folders.task(task)
+  constructor(location: Location, data: string, task: string, page: WebContents) {
+    this.location = location
+    this.copy = join(data, 'copies', task)
     this.task = task
     this.page = page
     this.folder = new PageFolder(task)
     addresses.set(page, ownSite(task))
-    page.on('did-start-navigation', event => {
-      if (event.isMainFrame && !event.isSameDocument) pictures.delete(page)
+    if (drive) page.on('devtools-opened', () => {
+      const tools = !page.isDestroyed() && page.devToolsWebContents
+      if (tools && inspectors.get(tools) === page) trace('Developer tools opened.')
     })
+    page.on('did-start-navigation', event => {
+      if (!event.isMainFrame || event.isSameDocument) return
+      pictures.delete(page)
+      if (this.own(event.url)) this.watch(true)
+    })
+    // A visit that ends without a new document leaves the page that was there.
+    const here = () => { if (!page.isDestroyed()) this.watch(this.own(page.getURL())) }
+    page.on('did-navigate', here)
+    page.on('did-stop-loading', here)
+  }
+
+  // A task without a folder of its own works in its managed copy.
+  get top() { return this.location.folder ?? this.copy }
+  private own(url: string) { return URL.parse(url)?.origin === ownSite(this.task) }
+
+  // Workers of project files wait at their start until the debugger answers for them. It has to know plain workers too:
+  // they would wait forever, although the page's own session answers for them. On a website nothing may wait: its service
+  // worker also belongs to the tabs of other chats.
+  private watch(on: boolean) {
+    if (on === this.watching) return
+    this.watching = on
+    void this.page.debugger.sendCommand('Target.setAutoAttach', { autoAttach: on, waitForDebuggerOnStart: on, flatten: true,
+      filter: [{ type: 'worker' }, { type: 'service_worker' }, { exclude: true }] }).catch(() => {})
+    if (!on) void this.forget().catch(() => {})
+  }
+
+  // Chromium looks for a newer service worker past the debugger and gets nothing, so an old one would go on showing old files.
+  // Every visit that the user asks for starts without one, and the page registers it again.
+  private forget() {
+    return this.page.session.clearStorageData({ origin: ownSite(this.task), storages: ['serviceworkers'] })
+  }
+  async before(url: string) { if (this.own(url)) await this.forget() }
+  async reload(fresh = false) {
+    const page = this.page
+    await this.before(page.getURL())
+    if (page.isDestroyed()) return
+    if (fresh) page.reloadIgnoringCache()
+    else page.reload()
   }
 
   close() {
@@ -91,34 +150,47 @@ export class ProjectFiles {
     // The debugger has no target until the first document has loaded.
     await page.loadURL('about:blank')
     if (page.isDestroyed() || !addresses.has(page)) return
+    await this.forget()
+    if (page.isDestroyed() || !addresses.has(page)) return
     page.debugger.attach('1.3')
-    page.debugger.on('message', (_event, method, params) => {
-      if (method === 'Fetch.requestPaused') void this.serve(params).catch(() => {
+    const intercept = (worker?: string) =>
+      page.debugger.sendCommand('Fetch.enable', { patterns: [{ urlPattern: ownSite(this.task) + '/*' }] }, worker)
+    page.debugger.on('message', (_event, method, params, worker) => {
+      if (method === 'Fetch.requestPaused') void this.serve(params, worker || undefined).catch(() => {
         // A navigation can cancel the request while its file is being read.
         if (!page.isDestroyed()) void page.debugger.sendCommand('Fetch.failRequest',
-          { requestId: params.requestId, errorReason: 'Failed' }).catch(() => {})
+          { requestId: params.requestId, errorReason: 'Failed' }, worker || undefined).catch(() => {})
       })
+      else if (method === 'Target.targetCreated' && URL.parse(params.targetInfo.url)?.origin === ownSite(this.task))
+        void page.debugger.sendCommand('Target.attachToTarget', { targetId: params.targetInfo.targetId, flatten: true }).catch(() => {})
+      // A shared worker that starts again under the same session would wait for a debugger that thinks it runs.
+      else if (method === 'Inspector.targetCrashed' && worker)
+        void page.debugger.sendCommand('Target.detachFromTarget', { sessionId: worker }).catch(() => {})
+      else if (method === 'Target.attachedToTarget') void intercept(params.sessionId).catch(() => {}).then(() =>
+        params.waitingForDebugger && page.debugger.sendCommand('Runtime.runIfWaitingForDebugger', {}, params.sessionId)).catch(() => {})
     })
-    await page.debugger.sendCommand('Fetch.enable', { patterns: [{ urlPattern: ownSite(this.task) + '/*' }] })
+    await intercept()
+    // A shared worker belongs to no page. The page's session answers for its script.
+    await page.debugger.sendCommand('Target.setDiscoverTargets', { discover: true, filter: [{ type: 'shared_worker' }, { exclude: true }] })
   }
 
-  private async serve({ requestId, resourceType, request }: Paused) {
+  private async serve({ requestId, resourceType, request }: Paused, worker?: string) {
     const page = this.page
     if (page.isDestroyed() || !addresses.has(page)) return
     const url = new URL(request.url), document = resourceType === 'Document'
     // A first image can need its folder before the navigation notice. getURL reports the committed document.
     const base = this.folder.forPage(document ? request.url : page.getURL())
-    const top = this.top
+    const { top } = this
     const range = new Headers(request.headers).get('range')
     // Fetch.fulfillRequest takes the whole answer in one message. Even an open range must fit in one piece.
-    const response = request.method === 'GET' && top && base !== undefined && url.origin === ownSite(this.task)
+    const response = request.method === 'GET' && base !== undefined && url.origin === ownSite(this.task)
       ? await site(top, base, url.pathname, range, false) : nothing()
     if (page.isDestroyed() || !addresses.has(page)) return
     const { bytes, status, headers } = response
-    if (!Buffer.isBuffer(bytes)) throw new Error()
+    if (top !== this.top || !Buffer.isBuffer(bytes)) throw new Error()
     await page.debugger.sendCommand('Fetch.fulfillRequest', {
       requestId, responseCode: status, body: bytes.toString('base64'),
       responseHeaders: Array.from(headers, ([name, value]) => ({ name, value })),
-    })
+    }, worker)
   }
 }

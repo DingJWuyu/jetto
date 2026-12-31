@@ -17,7 +17,7 @@ const alive = pid => { try { process.kill(pid, 0); return true } catch { return 
 export async function withElectron(web, use, env, seed, { programs, lost }) {
   let bin, program, engine
   function select(folder) {
-    bin = resolve(folder, mac ? 'Jetto.app/Contents/MacOS' : '.')
+    bin = resolve(folder, mac ? (existsSync(join(folder, 'Contents/MacOS/jetto')) ? 'Contents/MacOS' : 'Jetto.app/Contents/MacOS') : '.')
     program = join(bin, 'jetto' + exe)
     engine = join(bin, 'jetto-engine' + exe)
     for (const file of [program, engine]) if (!existsSync(file)) throw new Error('Program missing: ' + file)
@@ -57,6 +57,7 @@ export async function withElectron(web, use, env, seed, { programs, lost }) {
     if (file !== program) throw new Error('The sign-in entry names another program.')
     rmSync(portFile, { force: true })
     // On Windows STARTF_USESHOWWINDOW with SW_HIDE also hides the first GUI window.
+    if (all.JETTO_TEST_PROXY_PORT) args = [...args, '--proxy-server=127.0.0.1:' + all.JETTO_TEST_PROXY_PORT]
     child = spawn(file, ['--fake', ...args], { env: all, windowsHide: !hosted || !!all.JETTO_POS, stdio: 'ignore' })
     let error
     child.once('error', e => { error = e })

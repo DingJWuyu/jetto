@@ -222,18 +222,22 @@ async function native(t) {
 async function context(t) {
   const { top } = await tab(t)
   const page = await visit(t)
-  async function menu(selector) {
+  async function menu(selector, left) {
     const menus = () => [...t.w.outside().matchAll(/^Browser menu (.+)$/gm)]
     const before = menus().length
-    const xy = await page.run(s => {
+    const [x, y, width] = await page.run(s => {
       const r = document.querySelector(s).getBoundingClientRect()
-      return [r.x + r.width / 2, r.y + r.height / 2]
+      return [r.x, r.y + r.height / 2, r.width]
     }, selector)
-    await page.right(...xy)
+    await page.right(x + (left ?? width / 2), y)
     return JSON.parse(await t.wait(() => menus()[before]?.[1], 'the menu of ' + selector))
   }
   const common = ['Back', 'Forward', 'Reload', 'Print', 'Inspect']
   await focus(page)
+  // The languages of the interface hold for a site too. The first answer of the dictionary can take a moment.
+  await page.type('wateer ')
+  await t.wait(async () => (await menu('#box', 15)).slice(0, 5).includes('water'), 'a suggestion for a word in the site')
+  await page.run('document.querySelector("#box").select()')
   await page.type('water')
   await page.run('document.querySelector("#box").select()')
   const edit = await menu('#box')
@@ -293,5 +297,5 @@ export default [
   ...(hosted && process.platform === 'linux' && process.env.DISPLAY ? [
     ['Side buttons and typing after Find in the browser tab on X11', native, { web }],
   ] : []),
-  ['Right clicking on text, a link and a picture in the tab', context, { web, env: { JETTO_TEST_TAB_SAVE: '1' } }],
+  ['Right clicking on text, a link and a picture in the tab', context, { web, env: { JETTO_TEST_TAB_SAVE: '1', JETTO_TEST_LANGUAGES: 'en-US' } }],
 ]

@@ -17,7 +17,7 @@ apps/desktop/src/browser/agent.rs::the_console_becomes_lines	M11	-	-	-
 apps/desktop/src/browser/agent.rs::a_name_from_the_page_stays_a_name	M11	-	-	-
 apps/desktop/src/browser/ask.rs	M10	apps/window/src/tab/asks.ts, wish.ts, download.ts and state.ts	Window on WML, tab-asks.test.ts, tab-asks.mjs and tab-guard.mjs. Linux also checks a second disk	-
 apps/desktop/src/browser/marks.js	M10	apps/window/src/tab/page/marks.js and tab/point.ts	Window on WML, tab-point.mjs points at both buttons and checks the pictures and notes	-
-apps/desktop/src/browser/site.rs	M10	apps/window/src/site.ts, tab/rules.ts and tab/project.ts	Window on WML, tab.test.ts, tab.mjs and tab-guard.mjs	-
+apps/desktop/src/browser/site.rs	M10	apps/window/src/site.ts, tab/rules.ts and tab/project.ts	Window on WML, tab.test.ts, tab.mjs, tab-guard.mjs and tab-workers.mjs	-
 apps/desktop/src/browser/site.rs::only_this_computer_is_local	M10	apps/window/test/tab.test.ts	Window on WML, loopback addresses and lookalikes	-
 apps/desktop/src/browser/site.rs::a_very_large_file_only_comes_in_parts	M10	apps/window/test/tab.test.ts	Window on WML, the 64 MiB boundary and a partial read	-
 apps/desktop/src/browser/site.rs::serves_the_project_and_not_its_secrets	M10	apps/window/test/tab.test.ts	Window on WML, public files, encodings and private names	-
@@ -42,15 +42,15 @@ apps/desktop/src/crash.rs::the_plain_page_has_what_the_script_changes	M3	apps/wi
 apps/desktop/src/crash.rs::the_plain_page_is_found_without_an_address	M3	apps/window/test/crash.test.ts	Window on WML, a fixed address without the lost URL	-
 apps/desktop/src/crash.rs::waits_longer_each_time_and_then_stops	M3	apps/window/test/crash.test.ts	Window on WML, waits and the manual try	-
 apps/desktop/src/crash.rs::an_old_crash_does_not_count	M3	apps/window/test/crash.test.ts	Window on WML, the two minute boundary	-
-apps/desktop/src/dictation.rs	M9	-	-	-
-apps/desktop/src/dictation.rs::a_whole_model_is_kept_and_nothing_else	M9	-	-	-
-apps/desktop/src/dictation.rs::both_models_are_named_fully	M9	-	-	-
-apps/desktop/src/dictation.rs::a_page_hears_that_its_run_was_taken_away	M9	-	-	-
-apps/desktop/src/dictation.rs::the_program_goes_with_the_page_that_speaks	M9	-	-	-
-apps/desktop/src/dictation.rs::the_microphone_opens_only_right_after_a_press	M9	-	-	-
-apps/desktop/src/dictation.rs::a_yes_for_the_microphone_is_not_kept	M9	-	-	-
-apps/desktop/src/dictation.rs::a_language_is_a_few_letters	M9	-	-	-
-apps/desktop/src/dictation.rs::the_page_says_what_it_wants	M9	-	-	-
+apps/desktop/src/dictation.rs	M9	apps/window/src/dictation.ts, src/speech.ts, src/processor.ts and src/model.ts	Window on WML, dictation.test.ts, model.test.ts and speak.mjs	-
+apps/desktop/src/dictation.rs::a_whole_model_is_kept_and_nothing_else	M9	apps/window/src/model.ts and src/fetch.ts	Window on WML, model.test.ts, whole, wrong, short, long, stopped and full disk	-
+apps/desktop/src/dictation.rs::both_models_are_named_fully	M9	apps/window/src/model.ts	Window on WML, model.test.ts, versions, sizes and sums	-
+apps/desktop/src/dictation.rs::a_page_hears_that_its_run_was_taken_away	M9	apps/window/src/dictation.ts	Window on WML, dictation.test.ts, replacement and removal, and speak.mjs on Linux with two windows	-
+apps/desktop/src/dictation.rs::the_program_goes_with_the_page_that_speaks	M9	apps/window/src/dictation.ts and src/speech.ts	Window on WML, dictation.test.ts, page loss and Quit, and speak.mjs, pid after a crash and a reload	-
+apps/desktop/src/dictation.rs::the_microphone_opens_only_right_after_a_press	M9	apps/window/src/session.ts and src/dictation.ts	Window on WML, dictation.test.ts, twenty seconds, and speak.mjs, audio alone after a press	-
+apps/desktop/src/dictation.rs::a_yes_for_the_microphone_is_not_kept	M9	apps/window/src/session.ts and src/dictation.ts	Window on WML, dictation.test.ts, consumed press, and speak.mjs, permission refused after Stop	-
+apps/desktop/src/dictation.rs::a_language_is_a_few_letters	M9	apps/window/src/dictation.ts	Window on WML, dictation.test.ts, Whisper language arguments	-
+apps/desktop/src/dictation.rs::the_page_says_what_it_wants	M9	apps/window/src/dictation.ts	Window on WML, dictation.test.ts, checked commands, model, run and sound. Also words buffered when a write fails, cancellation and a change of window	-
 apps/desktop/src/editors.rs	M5	apps/window/src/editor-places.ts, editors.ts and file-actions.ts	Window on WML, editors.test.ts and file-actions.mjs check the selected program and arguments	-
 apps/desktop/src/editors.rs::editors_are_found_without_path	M5	apps/window/test/editors.test.ts	Window on WML, Windows locations and the newest versions with an empty PATH	-
 apps/desktop/src/editors.rs::a_relative_folder_in_path_never_counts	M5	apps/window/test/editors.test.ts	Window on WML, only absolute PATH entries	-
@@ -88,9 +88,9 @@ apps/desktop/src/link.rs::a_backup_is_waited_for_and_its_failure_is_the_last_wor
 apps/desktop/src/link.rs::quit_timeout_cannot_stop_a_new_engine	M4	apps/window/src/link.ts, stopEngine stays with one pipe	Window on WML, engine.test.ts, a late reply after the timeout and a replacement engine	-
 apps/desktop/src/link.rs::stalled_handshake_retries_without_starting_another_engine	M1	apps/window/src/engine.ts, findEngine	Window on WML, engine.test.ts, a missing engine, a stalled hello and a refusal are distinct	-
 apps/desktop/src/link.rs::handshake_accepts_an_answer_but_distinguishes_a_missing_engine	M1	apps/window/src/engine.ts, open	Window on WML, engine.test.ts, hello uses version two and reads the secret again for each connection	-
-apps/desktop/src/link.rs::automation_changes_reach_desktop_notifications_without_a_task	M8	-	-	-
+apps/desktop/src/link.rs::automation_changes_reach_desktop_notifications_without_a_task	M8	apps/window/src/link.ts and src/news.ts	Window on WML, engine.test.ts, automation changes reach desktop notifications without a task	-
 apps/desktop/src/link.rs::one_reading_of_the_first_list_learns_projects_and_task_folders	M5	apps/window/src/folders.ts and link.ts	Window on WML, engine.test.ts changes projects and tasks on the same pipe	-
-apps/desktop/src/link.rs::only_the_main_pipe_announces_quick_answers_after_reconnect	M8	-	-	-
+apps/desktop/src/link.rs::only_the_main_pipe_announces_quick_answers_after_reconnect	M8	apps/window/src/link.ts and src/news.ts	Window on WML, engine.test.ts, only the main pipe announces quick answers after reconnect	-
 apps/desktop/src/link.rs::a_detached_page_uses_the_folder_on_its_own_pipe	M11	-	-	-
 apps/desktop/src/link.rs::a_disconnected_page_stays_closed_after_reconnect	M11	-	-	-
 apps/desktop/src/link.rs::page_results_stay_with_their_original_pipe	M11	-	-	-
@@ -98,9 +98,9 @@ apps/desktop/src/link.rs::page_acknowledgements_stay_private_on_both_pipes	M1	ap
 apps/desktop/src/link.rs::replies_are_recognised	M1	apps/window/src/link.ts, Link	Window on WML, engine.test.ts, Private replies stay on their pipe	-
 apps/desktop/src/linux_desktop.rs	M1	apps/window/src/main.ts, src/screen.ts and src/bus.ts, startup errors, Wayland and the dock count	Window on Linux, open.mjs for a denied folder, place.mjs on Weston and waiting.mjs on the session bus	-
 apps/desktop/src/linux_desktop.rs::the_dock_hears_how_many_wait	M4	apps/window/src/bus.ts, launcher	Window on Linux, linux-tray.test.ts, the dock hears how many wait and when to clear the number	-
-apps/desktop/src/linux_notify.rs	M8	-	-	-
-apps/desktop/src/linux_notify.rs::the_service_hears_the_words_the_sound_and_gives_the_click	M8	-	-	-
-apps/desktop/src/linux_notify.rs::markup_characters_are_text	M8	-	-	-
+apps/desktop/src/linux_notify.rs	M8	apps/window/src/notify-linux.ts and src/bus.ts	Window on Linux, notifications.mjs, a question and an answer through dunst, notify-send when it stops. bus.test.ts and notify-linux.test.ts, replies, replacement and service ownership	-
+apps/desktop/src/linux_notify.rs::the_service_hears_the_words_the_sound_and_gives_the_click	M8	apps/window/src/notify-linux.ts	Window on Linux, notify-linux.test.ts, the service hears the words, the sound and gives the click	-
+apps/desktop/src/linux_notify.rs::markup_characters_are_text	M8	apps/window/src/notify-linux.ts	Window on WML, notify-linux.test.ts, markup characters are text	-
 apps/desktop/src/linux_reopen.rs	M4	apps/window/src/main.ts, second-instance on the Chromium profile	Window on Linux, open.mjs and lifetime.mjs, two hidden profiles and quiet starts	-
 apps/desktop/src/linux_reopen.rs::a_second_launch_wakes_only_the_locked_profile_without_changing_its_contents	M4	apps/window/src/main.ts and src/locks.ts	Window on Linux, open.mjs and lifetime.mjs, only the requested window comes back	-
 apps/desktop/src/linux_reopen.rs::a_missing_lock_does_not_create_a_listener	M4	-	-	Electron delivers a second start through the Chromium profile. Jetto no longer creates an inotify listener for window.lock.
@@ -124,8 +124,8 @@ apps/desktop/src/linux_tray.rs::incomplete_first_provider_cannot_be_rescued_by_a
 apps/desktop/src/linux_tray.rs::each_supported_provider_can_be_used_alone	M4	-	-	Electron supplies the StatusNotifierItem and GTK tray implementations. Jetto loads no AppIndicator symbols. tray.mjs checks both implementations on Linux.
 apps/desktop/src/mac_menu.rs	M4	apps/window/src/menus.ts and src/lifetime.ts, application and window menus	Window on Mac, keys.mjs and tray.mjs	-
 apps/desktop/src/mac_menu.rs::only_our_own_items_lead_somewhere	M4	apps/window/src/menus.ts, separate callbacks for tray and application items	Window on Mac, menus.test.ts and tray.mjs, New Task, Settings and Quit	-
-apps/desktop/src/mac_notify.rs	M8	-	-	-
-apps/desktop/src/mac_notify.rs::a_notification_has_a_sound_only_when_it_was_chosen	M8	-	-	-
+apps/desktop/src/mac_notify.rs	M8	apps/window/src/notify-mac.ts	Window on Mac, notifications.mjs, the reply from Notification Center and osascript outside the bundle. notify.test.ts, Allow on a locked Mac and late actions	-
+apps/desktop/src/mac_notify.rs::a_notification_has_a_sound_only_when_it_was_chosen	M8	apps/window/src/notify-mac.ts	Window on WML, notify.test.ts, a notification has a sound only when it was chosen	-
 apps/desktop/src/mac_profile.rs	M1	apps/window/src/data.ts and src/main.ts, sessionData per folder	Window on macOS, open.mjs and data.test.ts	-
 apps/desktop/src/mac_profile.rs::an_unknown_or_older_version_cannot_silently_share_the_default_store	M1	-	-	Chromium has a separate profile path on every supported Mac. The WebKit store identifier API is gone.
 apps/desktop/src/mac_profile.rs::detached_windows_and_restarts_share_only_their_own_profile	M7	apps/window/src/main.ts and src/session.ts	Window on WML, windows.mjs, two data folders with separate drafts and preferences across a restart	-
@@ -143,30 +143,30 @@ apps/desktop/src/mac_window.rs	M2	apps/window/src/controls.ts, src/icons.ts and 
 apps/desktop/src/mac_window.rs::a_double_click_does_what_the_mac_is_set_to	M2	apps/window/src/window.ts, native title with drag regions in ui/src/electron.css	Window on Mac, drag.mjs double clicks with Minimize, None, Maximize and Fill in the process defaults	-
 apps/desktop/src/mac_window.rs::the_dock_icon_has_an_empty_edge_and_multiplied_colours	M2	apps/window/src/icon.ts, bitmap	Window on WML, icon.test.ts, the Dock has an empty margin and the colours include alpha	-
 apps/desktop/src/main.rs	M1	apps/window/src/main.ts, src/data.ts, src/window.ts and src/screen.ts, startup and frame, with src/lifetime.ts for close and quit	Window on WML, open.mjs, place.mjs, paint.mjs, bars.mjs and data.test.ts, lifetime.mjs and tray.mjs	-
-apps/desktop/src/news.rs	M8	-	-	-
-apps/desktop/src/news.rs::a_no_on_macos_is_not_the_same_as_no_notification_centre	M8	-	-	-
-apps/desktop/src/news.rs::scheduled_arrival_review_and_cancellation_have_no_answer_to_announce	M8	-	-	-
-apps/desktop/src/news.rs::a_first_message_that_waits_for_the_internet_is_no_answer	M8	-	-	-
-apps/desktop/src/news.rs::scheduled_retry_can_fail_again_before_the_agent_reads_anything	M8	-	-	-
-apps/desktop/src/news.rs::scheduled_retry_ignores_other_chats_and_stale_or_cancelled_drafts	M8	-	-	-
-apps/desktop/src/news.rs::scheduled_answer_after_a_missed_working_state_sounds_once	M8	-	-	-
-apps/desktop/src/news.rs::scheduled_result_requests_sound_once_in_the_windows_notice	M8	-	-	-
-apps/desktop/src/news.rs::reconnect_keeps_the_notice_but_silences_a_repeated_sound	M8	-	-	-
-apps/desktop/src/news.rs::fast_answers_match_only_their_own_main_turn_across_batches	M8	-	-	-
-apps/desktop/src/news.rs::importing_a_batch_of_old_chats_is_not_a_batch_of_answers	M8	-	-	-
-apps/desktop/src/news.rs::old_tasks_do_not_allocate_sound_history	M8	-	-	-
-apps/desktop/src/news.rs::only_news_is_told	M8	-	-	-
-apps/desktop/src/news.rs::an_automation_says_what_no_task_says	M8	-	-	-
-apps/desktop/src/news.rs::notifications_are_xml_that_holds_anything	M8	-	-	-
-apps/desktop/src/news.rs::cards_match_the_windows_notification_and_route_clicks	M8	-	-	-
-apps/desktop/src/news.rs::a_button_answers_only_its_own_question_and_once	M8	-	-	-
-apps/desktop/src/news.rs::work_in_your_own_folder_is_simply_done	M8	-	-	-
-apps/desktop/src/news.rs::a_finished_chat_names_its_agent	M8	-	-	-
+apps/desktop/src/news.rs	M8	apps/window/src/news.ts, src/words.ts, src/outside.ts and src/lifetime.ts	Window on WML, news.test.ts, words.test.ts, outside.test.ts, news.mjs and waiting.mjs, including the plain page	-
+apps/desktop/src/news.rs::a_no_on_macos_is_not_the_same_as_no_notification_centre	M8	apps/window/src/notify-mac.ts	Window on WML, notify.test.ts, a no on macOS is not the same as no notification centre	-
+apps/desktop/src/news.rs::scheduled_arrival_review_and_cancellation_have_no_answer_to_announce	M8	apps/window/src/news.ts	Window on WML, news.test.ts, scheduled arrival review and cancellation have no answer to announce	-
+apps/desktop/src/news.rs::a_first_message_that_waits_for_the_internet_is_no_answer	M8	apps/window/src/news.ts	Window on WML, news.test.ts, a first message that waits for the internet is no answer	-
+apps/desktop/src/news.rs::scheduled_retry_can_fail_again_before_the_agent_reads_anything	M8	apps/window/src/news.ts	Window on WML, news.test.ts, scheduled retry can fail again before the agent reads anything	-
+apps/desktop/src/news.rs::scheduled_retry_ignores_other_chats_and_stale_or_cancelled_drafts	M8	apps/window/src/news.ts	Window on WML, news.test.ts, scheduled retry ignores other chats and stale or cancelled drafts	-
+apps/desktop/src/news.rs::scheduled_answer_after_a_missed_working_state_sounds_once	M8	apps/window/src/news.ts	Window on WML, news.test.ts, scheduled answer after a missed working state sounds once	-
+apps/desktop/src/news.rs::scheduled_result_requests_sound_once_in_the_windows_notice	M8	apps/window/src/outside.ts and src/words.ts	Window on WML, outside.test.ts, scheduled result requests sound once in the Windows notice	-
+apps/desktop/src/news.rs::reconnect_keeps_the_notice_but_silences_a_repeated_sound	M8	apps/window/src/news.ts	Window on WML, news.test.ts, reconnect keeps the notice but silences a repeated sound	-
+apps/desktop/src/news.rs::fast_answers_match_only_their_own_main_turn_across_batches	M8	apps/window/src/news.ts	Window on WML, news.test.ts, fast answers match only their own main turn across batches	-
+apps/desktop/src/news.rs::importing_a_batch_of_old_chats_is_not_a_batch_of_answers	M8	apps/window/src/news.ts	Window on WML, news.test.ts, importing a batch of old chats is not a batch of answers	-
+apps/desktop/src/news.rs::old_tasks_do_not_allocate_sound_history	M8	apps/window/src/news.ts	Window on WML, news.test.ts, old tasks do not allocate sound history	-
+apps/desktop/src/news.rs::only_news_is_told	M8	apps/window/src/news.ts	Window on WML, news.test.ts, only news is told	-
+apps/desktop/src/news.rs::an_automation_says_what_no_task_says	M8	apps/window/src/news.ts	Window on WML, news.test.ts, an automation says what no task says	-
+apps/desktop/src/news.rs::notifications_are_xml_that_holds_anything	M8	apps/window/src/words.ts	Window on WML, words.test.ts, notifications are XML that holds anything	-
+apps/desktop/src/news.rs::cards_match_the_windows_notification_and_route_clicks	M8	apps/window/src/words.ts	Window on WML, words.test.ts, cards match the Windows notification and route clicks	-
+apps/desktop/src/news.rs::a_button_answers_only_its_own_question_and_once	M8	apps/window/src/words.ts	Window on WML, words.test.ts, a button answers only its own question and once	-
+apps/desktop/src/news.rs::work_in_your_own_folder_is_simply_done	M8	apps/window/src/news.ts	Window on WML, news.test.ts, work in your own folder is simply done	-
+apps/desktop/src/news.rs::a_finished_chat_names_its_agent	M8	apps/window/src/news.ts	Window on WML, news.test.ts, a finished chat names its agent	-
 apps/desktop/src/news.rs::the_number_can_be_read	M4	apps/window/src/badge.ts, the circle and digits in the tray and Windows overlay	Window on WML, waiting.test.ts, the number can be read, with two digits at most, and leaves the other corner of the icon untouched	-
-apps/desktop/src/news.rs::allow_only_for_what_can_be_read_whole	M8	-	-	-
-apps/desktop/src/news/history.rs	M8	-	-	-
-apps/desktop/src/news/history.rs::reconnects_suppress_only_the_exact_occurrence	M8	-	-	-
-apps/desktop/src/news/history.rs::completed_task_ids_can_be_retired_without_scanning_the_rest	M8	-	-	-
+apps/desktop/src/news.rs::allow_only_for_what_can_be_read_whole	M8	apps/window/src/news.ts	Window on WML, words.test.ts, allow only for what can be read whole	-
+apps/desktop/src/news/history.rs	M8	apps/window/src/history.ts	Window on WML, history.test.ts and news.test.ts, new occurrences, replays and removal	-
+apps/desktop/src/news/history.rs::reconnects_suppress_only_the_exact_occurrence	M8	apps/window/src/history.ts	Window on WML, history.test.ts, reconnects suppress only the exact occurrence	-
+apps/desktop/src/news/history.rs::completed_task_ids_can_be_retired_without_scanning_the_rest	M8	apps/window/src/history.ts	Window on WML, history.test.ts, completed task ids can be retired without scanning the rest	-
 apps/desktop/src/old_engine.rs	M3	apps/window/src/old-engine.ts and src/pipe.ts	Window on WML, old-engine.test.ts with a real pipe and lock	-
 apps/desktop/src/old_engine.rs::an_older_engine_with_nothing_to_do_makes_room	M3	apps/window/test/old-engine.test.ts	Window on WML, idle and the lock released	-
 apps/desktop/src/old_engine.rs::one_that_works_is_used_and_ends_when_it_is_done	M3	apps/window/test/old-engine.test.ts	Window on WML, busy and available until a later yes	-
@@ -198,25 +198,25 @@ apps/desktop/src/see.rs::sound_and_film_come_in_parts	M6	apps/window/test/see.te
 apps/desktop/src/see.rs::a_pdf_comes_whole_or_says_why	M6	apps/window/test/see.test.ts	Window on WML, the exact bytes and the reasons for refusing a missing, empty, oversized or misnamed PDF	-
 apps/desktop/src/see/page.js	M6	apps/window/src/see/page.js	Window on WML, files.mjs and frames.mjs. Local Linux, see.mjs uses this script in the demo	-
 apps/desktop/src/see/policy.txt	M6	apps/window/src/see/policy.txt and html.ts	Window on WML, see.test.ts and the connection counters in files.mjs and frames.mjs	-
-apps/desktop/src/shell.rs	M4	apps/window/src/tray.ts, src/waiting.ts, src/outside.ts, src/lifetime.ts and src/quitting.ts (notifications in M8)	Window on WML, tray.mjs, waiting.mjs, lifetime.mjs and outside.test.ts, first close, menus, count and quit	-
+apps/desktop/src/shell.rs	M4	apps/window/src/tray.ts, src/waiting.ts, src/outside.ts, src/lifetime.ts, src/quitting.ts, src/words.ts and src/notify.ts	Window on WML, tray.mjs, waiting.mjs, lifetime.mjs, news.mjs, notifications.mjs and outside.test.ts, first close, menus, count, notification actions and quit	-
 apps/desktop/src/shell.rs::quitting_without_a_stop_confirmation_skips_update	M4	apps/window/src/quitting.ts, only a confirmed stop after the second check returns stopped	Window on WML, quitting.test.ts and engine.test.ts, timeout and busy work	-
-apps/desktop/src/shell.rs::a_title_never_becomes_an_option_of_osascript	M8	-	-	-
-apps/desktop/src/shell.rs::the_page_hears_what_no_notification_says	M8	-	-	-
+apps/desktop/src/shell.rs::a_title_never_becomes_an_option_of_osascript	M8	apps/window/src/words.ts	Window on WML, words.test.ts, a title never becomes an option of osascript	-
+apps/desktop/src/shell.rs::the_page_hears_what_no_notification_says	M8	apps/window/src/news.ts	Window on WML, words.test.ts, the page hears what no notification says	-
 apps/desktop/src/sound.rs	M6	apps/window/src/pictures.ts, part and servePicture	Window on WML, files.test.ts checks the speech player at pic:	-
 apps/desktop/src/sound.rs::a_player_gets_the_part_it_asks_for	M6	apps/window/test/files.test.ts	Window on WML, the speech player gets full, partial and suffix ranges and rejects invalid ranges	-
-apps/desktop/src/sounds.rs	M8	-	-	-
-apps/desktop/src/sounds.rs::master_alone_and_old_preferences_never_enable_events	M8	-	-	-
-apps/desktop/src/sounds.rs::mute_is_saved_without_changing_the_visible_notice_or_buttons	M8	-	-	-
-apps/desktop/src/sounds.rs::a_peer_already_muted_before_a_stale_window_lost_access	M8	-	-	-
-apps/desktop/src/sounds.rs::saved_mute_survives_reload_without_enabling_other_profiles_or_replays	M8	-	-	-
-apps/desktop/src/sounds.rs::damaged_or_unreadable_preferences_keep_the_notice_quiet	M8	-	-	-
-apps/desktop/src/spelling.rs	M9	-	-	-
-apps/desktop/src/spelling.rs::the_best_of_each_language_comes_first	M9	-	-	-
-apps/desktop/src/spelling.rs::windows_knows_better	M9	-	-	-
+apps/desktop/src/sounds.rs	M8	apps/window/src/sounds.ts, src/play.ts and ui/src/link.ts	Window on WML, sounds.test.ts and news-sound.mjs, saved choices and one sound request for the group	-
+apps/desktop/src/sounds.rs::master_alone_and_old_preferences_never_enable_events	M8	apps/window/src/sounds.ts	Window on WML, sounds.test.ts, master alone and old preferences never enable events	-
+apps/desktop/src/sounds.rs::mute_is_saved_without_changing_the_visible_notice_or_buttons	M8	apps/window/src/sounds.ts	Window on WML, sounds.test.ts, mute is saved without changing the visible notice or buttons	-
+apps/desktop/src/sounds.rs::a_peer_already_muted_before_a_stale_window_lost_access	M8	apps/window/src/sounds.ts	Window on WML, sounds.test.ts, a peer already muted before a stale window lost access	-
+apps/desktop/src/sounds.rs::saved_mute_survives_reload_without_enabling_other_profiles_or_replays	M8	apps/window/src/sounds.ts	Window on WML, sounds.test.ts, saved mute survives reload without enabling other profiles or replays	-
+apps/desktop/src/sounds.rs::damaged_or_unreadable_preferences_keep_the_notice_quiet	M8	apps/window/src/sounds.ts	Window on WML, sounds.test.ts, damaged or unreadable preferences keep the notice quiet	-
+apps/desktop/src/spelling.rs	M9	apps/window/src/spelling.ts, src/session.ts and ui/src/menus.tsx	Window on WML, spelling.mjs and spelling.test.ts, including two right clicks in one box and two languages offline on Windows and Linux	-
+apps/desktop/src/spelling.rs::the_best_of_each_language_comes_first	M9	-	-	Chromium supplies one ordered list for all the languages. Jetto takes its first five words.
+apps/desktop/src/spelling.rs::windows_knows_better	M9	-	-	Electron supplies the suggestions on Windows too. There is no second list to combine with them.
 apps/desktop/src/startup.rs	M4	apps/window/src/startup.ts, src/windows-startup.ts and src/main.ts	Window on WML, startup.mjs, Settings, the system entry, a quiet start and uninstall	-
 apps/desktop/src/startup.rs::it_is_off_until_chosen_and_leaves_nothing_behind	M4	apps/window/src/startup.ts, choice	Window on WML, startup.test.ts, either test override uses startup.txt, off until chosen, following a move and leaving nothing behind	-
-apps/desktop/src/system.rs	M2	apps/window/src/window.ts and src/controls.ts, native window, buttons and snap area, with src/lifetime.ts for close and quit (spelling in M9)	Window on WML, drag.mjs, keys.mjs, lifetime.mjs and tray.mjs. On Windows bars.mjs checks the system hit codes	-
-apps/desktop/src/toast.rs	M8	-	-	-
+apps/desktop/src/system.rs	M2	apps/window/src/window.ts and src/controls.ts, native window, buttons and snap area, with src/lifetime.ts for close and quit and src/session.ts for spelling	Window on WML, drag.mjs, keys.mjs, lifetime.mjs, tray.mjs and spelling.mjs. On Windows bars.mjs checks the system hit codes	-
+apps/desktop/src/toast.rs	M8	apps/window/src/notify-win.ts and src/words.ts	Window on Windows, notifications.mjs, shortcut, registry and Action Center before and after answering and Quit. notify.test.ts, delayed actions and withdrawal	-
 apps/desktop/src/update.rs	M14	-	-	-
 apps/desktop/src/update.rs::update_checks_both_download_and_install_drives_when_known	M14	-	-	-
 apps/desktop/src/update.rs::a_restart_keeps_the_engine_from_coming_back_until_jetto_is_gone	M14	-	-	-
@@ -408,8 +408,8 @@ ui/test/window/look.py	M1	ui/test/window/electron.mjs and kit.mjs, CDP and priva
 ui/test/window/mac-drive.m	M1	ui/test/window/electron.mjs and kit.mjs, CDP and private profiles	Window on WML, open.mjs, real input and frames	-
 ui/test/window/webkit.mjs	M1	ui/test/window/electron.mjs and kit.mjs, CDP and private profiles	Window on WML, open.mjs, real input and frames	-
 ui/test/window/windows.mjs	M7	ui/test/e2e/windows.mjs, chat-desktop.mjs and tab-life.mjs	Window on WML, two windows, one answer, draft, deletion, pin, restart, tray and the live browser tab. Weston on Linux	-
-ui/test/e2e/asks.mjs	M8	-	-	-
-ui/test/e2e/autos.mjs	M8	-	-	-
+ui/test/e2e/asks.mjs	M8	ui/test/e2e/asks.mjs and news.mjs	Window on WML, accept and decline, refusal by an ACP agent and one answer per notification button	-
+ui/test/e2e/autos.mjs	M8	ui/test/e2e/autos.mjs	Window on WML, automation fires once on the pretend clock and keeps its run	-
 ui/test/e2e/basics.mjs	M1	ui/test/e2e/open.mjs, first start and the visible answer	Window on WML, open.mjs	-
 ui/test/e2e/edits.mjs	M7	ui/test/e2e/edits.mjs, shared with the old window	Window on WML, saving with a clash and switching branches	-
 ui/test/e2e/files.mjs	M5	ui/test/e2e/files.mjs, file-actions.mjs, attachments.mjs and dialogs.mjs	Window on WML, the task picture, file actions and attachments in M5. In M6 the PDF, recorded sound and film, web pages, Office documents and a picture	-
@@ -417,12 +417,12 @@ ui/test/e2e/frames.mjs	M6	ui/test/e2e/frames.mjs, isolated	Window on WML, the vi
 ui/test/e2e/lib.mjs	M1	ui/test/e2e/lib.mjs, evidence in every successful flow	Window on WML, open.mjs	-
 ui/test/e2e/mac-linux-desktop.mjs	M1	ui/test/e2e/open.mjs, bars.mjs, controls.mjs, drag.mjs crash.mjs, lifetime.mjs and tray.mjs	Window on ML for a denied folder and a crashed page, on Mac for the three buttons and double click, the application menu and Dock Quit	-
 ui/test/e2e/mac-linux-engine.mjs	M3	ui/test/e2e/mac-linux-engine.mjs uses the shared driver and the unchanged engine	Electron on local Linux and Real window systems on ML for the shell and sleep inhibitor	-
-ui/test/e2e/mac-linux-page.mjs	M3	ui/test/e2e/mac-linux-page.mjs, first flow shared by both windows (the WebKit text menu changes in M9)	Electron on local Linux, field sizing, selection, copy menu and Settings wording. Window on WML, keys.mjs	-
+ui/test/e2e/mac-linux-page.mjs	M3	ui/test/e2e/mac-linux-page.mjs, first flow shared by both windows, with writing.mjs for the Electron text menu	Electron on local Linux, field sizing, selection, copy menu and Settings wording. Window on WML, keys.mjs and writing.mjs. Linux also checks editing a title with a selected draft and leaving with F6, and a file on the X11 clipboard by menu and key	-
 ui/test/e2e/paid.mjs	M16	-	-	-
 ui/test/e2e/recovery.mjs	M3	ui/test/e2e/recovery.mjs runs against both windows, backup.mjs checks the error and progress	Window on WML, recovery.mjs and backup.mjs	-
 ui/test/e2e/review.mjs	M16	-	-	-
 ui/test/e2e/run.mjs	M1	ui/test/e2e/run.mjs, strict file and flow selection	Window on WML, open.mjs	-
-ui/test/e2e/speak.mjs	M9	-	-	-
+ui/test/e2e/speak.mjs	M9	ui/test/e2e/speak.mjs with speak-window.mjs	Window on WML, made-up microphone and pretend-dictation. Linux also checks two windows	-
 ui/test/e2e/stays.mjs	M4	ui/test/e2e/stays.mjs, shared with the old window	Window on WML, first answer with and without a project	-
 ui/test/e2e/things.mjs	M10	ui/test/e2e/things.mjs shared by both drivers	Window on WML, files.mjs, frames.mjs and tab.mjs	-
 ui/test/e2e/things.test.mjs	M10	ui/test/e2e/things.test.mjs	Window on WML, the interface suite checks pictures, files and the test listener	-

@@ -2,6 +2,7 @@
 import { join } from 'node:path'
 import type { Push, Task } from '../../../ui/src/protocol.ts'
 
+export type Location = { project?: string; folder?: string }
 export const isId = (id: string) => /^[a-zA-Z0-9]+$/.test(id)
 
 export class Folders {
@@ -21,10 +22,16 @@ export class Folders {
     else this.tasks.delete(task.id)
   }
 
-  // Each open page belongs to the project and folder the engine gave it at creation.
-  location(id: string) { return { project: this.profile(id), folder: this.tasks.get(id) } }
-  watchTask(id: string, close: () => void, { project, folder } = this.location(id)) {
-    const changed = () => this.profile(id) !== project || this.tasks.get(id) !== folder
+  // A page keeps the project and folder the engine gave it, also when its chat changes windows. A chat without a project
+  // names its folder only when the first file appears.
+  location(id: string): Location { return { project: this.profile(id), folder: this.tasks.get(id) } }
+  watchTask(id: string, close: () => void, location = this.location(id)) {
+    const changed = () => {
+      const next = this.tasks.get(id)
+      if (this.profile(id) !== location.project || (location.folder !== undefined && next !== location.folder)) return true
+      location.folder = next
+      return false
+    }
     // A new chat window still has to hear its first snapshot. When returning, the main window already has it.
     if (this.received && changed()) { close(); return () => {} }
     this.watching.set(id, () => { if (changed()) close() })

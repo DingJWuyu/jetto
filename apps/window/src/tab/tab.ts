@@ -34,7 +34,7 @@ function make(win: BrowserWindow, folders: Folders, offscreen: boolean, task: st
     const { owner } = place
     if (!owner.isDestroyed() && !owner.isCrashed()) tell(owner, 'browser', { task, ...what })
   }
-  const files = new ProjectFiles(folders, task, page)
+  const files = new ProjectFiles(location, folders.data, task, page)
   const asks = questions(page, folders.data, send)
   const current = state(page, task, files.folder, send, asks)
   const place = display(win, view, initial, out => {
@@ -45,9 +45,9 @@ function make(win: BrowserWindow, folders: Folders, offscreen: boolean, task: st
     const turn = timer = setTimeout(() => { if (still()) close() }, rest)
     void remember(folders.data, task, page, current, still).catch(() => {})
   })
-  const keys = input(place, page, send, seen)
+  const keys = input(place, page, files, send, seen)
   const go = navigation({ place, page, task, uses, seen, ask: current.leave })
-  menu(place, page, keys, go, seen)
+  menu(place, page, files, keys, go, seen)
   const answers = response(page, send)
 
   function close() { end('rests') }
@@ -66,12 +66,13 @@ function make(win: BrowserWindow, folders: Folders, offscreen: boolean, task: st
     if (!tabs.size) finished()
     send({ is })
   }
-  let unwatch = folders.watchTask(task, close)
+  let unwatch = folders.watchTask(task, close, location)
   function home(to: BrowserWindow, next: Folders) {
     if (closed || to.isDestroyed() || place.win === to) return
     send({ is: 'rests' })
     if (!place.win.isDestroyed()) place.win.off('closed', close)
     place.home(to)
+    keys.home(to)
     to.once('closed', close)
     unwatch()
     unwatch = next.watchTask(task, close, location)
@@ -93,6 +94,9 @@ function make(win: BrowserWindow, folders: Folders, offscreen: boolean, task: st
       case 'open':
         // A restored page stays behind its picture until the interface uncovers it.
         if (what.at && !what.scroll) place.place(what.at)
+        await files.before(url!.href)
+        if (closed || page.isDestroyed()) return null
+        go.told()
         current.open(url!, what.scroll)
         break
       case 'now': asks.repeat(); answers.repeat(); return current.now()
@@ -103,10 +107,10 @@ function make(win: BrowserWindow, folders: Folders, offscreen: boolean, task: st
         break
       case 'place': place.place(what.at); break
       case 'aside': place.aside(); break
-      case 'back': keys.step(true); break
-      case 'forward': keys.step(false); break
+      case 'back': if (keys.step(true)) go.told(); break
+      case 'forward': if (keys.step(false)) go.told(); break
       case 'stop': page.stop(); break
-      case 'reload': if (what.fresh) page.reloadIgnoringCache(); else page.reload(); break
+      case 'reload': go.told(); await files.reload(what.fresh); break
       case 'scheme': await current.colour(what.scheme); break
       case 'zoom': current.zoom(what.to); break
       case 'scroll':

@@ -1,16 +1,32 @@
 // Every interface window has the same profile, protocols and preview addresses.
-import { app, session, webFrameMain, type WebContents } from 'electron'
+import { app, session, systemPreferences, webFrameMain, type WebContents } from 'electron'
 import { join } from 'node:path'
-import { origin } from './contract.ts'
+import { tell } from './bridge.ts'
+import { interfaceUrl, origin } from './contract.ts'
 import type { Folders } from './folders.ts'
 import { serve } from './page.ts'
 import { servePicture } from './pictures.ts'
 import { previews } from './see.ts'
+import { languages } from './spelling.ts'
 import { drive, trace } from './test.ts'
 
-export function shared(folders: Folders, owns: (page: WebContents) => boolean) {
+// Set the address before the first window. Even a missing dictionary must stay on this computer.
+export function spelling(linked: boolean) {
+  if (process.platform === 'darwin') return
   const ses = session.defaultSession
-  ses.setSpellCheckerEnabled(false)
+  ses.setSpellCheckerDictionaryDownloadURL('http://127.0.0.1:9/')
+  const preferred = drive && process.env.JETTO_TEST_LANGUAGES ? process.env.JETTO_TEST_LANGUAGES.split(',') : app.getPreferredSystemLanguages()
+  const lists = linked ? languages(preferred, ses.availableSpellCheckerLanguages) : []
+  if (drive) {
+    ses.on('spellcheck-dictionary-initialized', (_, language) => trace('Dictionary ready: ' + language))
+    ses.on('spellcheck-dictionary-download-begin', (_, language) => trace('Dictionary missing: ' + language))
+  }
+  ses.setSpellCheckerLanguages(lists)
+  ses.setSpellCheckerEnabled(lists.length > 0)
+}
+
+export function shared(folders: Folders, owns: (page: WebContents) => boolean, pressed: (page: WebContents) => boolean) {
+  const ses = session.defaultSession
   ses.on('will-download', event => event.preventDefault())
   const see = previews(folders, app.getAppPath(), !app.commandLine.hasSwitch('no-sandbox'))
   // Only a web page with permission can ask for parts from the internet. It cannot go there itself.
@@ -31,13 +47,30 @@ export function shared(folders: Folders, owns: (page: WebContents) => boolean) {
     }
     return serve(root, request)
   })
-  // The interface can copy a picture. Pasting is a user action and needs no clipboard read permission.
-  const copy = (page: Electron.WebContents | null, permission: string, main: boolean) =>
-    permission === 'clipboard-sanitized-write' && main && !!page && !page.isDestroyed() && owns(page) && page.mainFrame.origin === origin
-  ses.setPermissionRequestHandler((page, permission, answer, details) => answer(copy(page, permission, details.isMainFrame)))
-  ses.setPermissionCheckHandler((page, permission, _, details) => copy(page, permission, details.isMainFrame))
+  function allowed(page: WebContents | null, permission: string, main: boolean, audio: boolean) {
+    if (!main || !page || page.isDestroyed() || !owns(page) || page.mainFrame.origin !== origin || !interfaceUrl(page.mainFrame.url)) return false
+    if (permission === 'clipboard-sanitized-write' || permission === 'clipboard-read') return true
+    return permission === 'media' && audio && process.env.JETTO_POS === undefined && pressed(page)
+  }
+  ses.setPermissionCheckHandler((page, permission, _, details) => allowed(page, permission, details.isMainFrame, details.mediaType === 'audio'))
+  ses.setPermissionRequestHandler((page, permission, answer, details) => {
+    const media = 'mediaTypes' in details && details.mediaTypes
+    const ok = () => allowed(page, permission, details.isMainFrame, !!media && media.length === 1 && media[0] === 'audio')
+    if (!ok()) return answer(false)
+    if (permission !== 'media' || process.platform !== 'darwin' || (drive && process.env.JETTO_TEST_MICROPHONE === '1')) return answer(true)
+    // The page or its press may have gone while the system question was open.
+    void systemPreferences.askForMediaAccess('microphone').then(yes => answer(yes && ok()), () => answer(false))
+  })
 
   function protect(page: WebContents) {
+    page.on('context-menu', (_, details) => {
+      if (!page.isDestroyed() && details.isEditable && details.frame === page.mainFrame) {
+        const zoom = page.getZoomFactor()
+        tell(page, 'jetto-spelling', {
+          x: details.x / zoom, y: details.y / zoom, word: details.misspelledWord, suggestions: details.dictionarySuggestions.slice(0, 5),
+        })
+      }
+    })
     page.on('will-attach-webview', event => event.preventDefault())
     page.on('will-frame-navigate', event => {
       if (!event.isMainFrame && !see.frame(event.url, event.initiator?.url ?? '')) event.preventDefault()

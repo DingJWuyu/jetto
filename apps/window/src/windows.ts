@@ -4,7 +4,7 @@ import type { Events } from '../../../ui/src/bridge.ts'
 import type { Then } from '../../../ui/src/link.ts'
 import { tell } from './bridge.ts'
 import { type Chat, Chats, command, patience } from './chats.ts'
-import { Refusal, unavailable } from './contract.ts'
+import { interfaceUrl, Refusal, unavailable } from './contract.ts'
 import type { Link } from './link.ts'
 import { nextChat, type place, smallest } from './screen.ts'
 import { drive, trace } from './test.ts'
@@ -173,6 +173,15 @@ export function windows({ data, offscreen, wayland, main, make, load, home, fron
     announce()
   }
 
+  // A focused chat speaks for itself. Only the main page knows which of its chats are visible.
+  function looking(task: string) {
+    const at = ({ win, page }: One) => !win.isDestroyed() && !page.isDestroyed() && win.isVisible() && win.isFocused() &&
+      !win.isMinimized() && !page.isCrashed() && interfaceUrl(page.getURL())
+    if (at(main)) return 'main'
+    const chat = chats.all.get(task), own = chat && of(chat)
+    return own && at(own) ? 'chat' : 'away'
+  }
+
   function go(task: string | null, where?: Go) {
     const chat = task && chats.all.get(task)
     if (!chat) return front(where)
@@ -257,7 +266,7 @@ export function windows({ data, offscreen, wayland, main, make, load, home, fron
   }
 
   return {
-    all, begin, ready, failed, handle, go, allFront, allBack,
+    all, begin, ready, failed, handle, go, looking, allFront, allBack,
     owns(one: One | Own, task: string) {
       return chats.all.get(task) === ('chat' in one ? one.chat : undefined)
     },

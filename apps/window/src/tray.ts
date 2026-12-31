@@ -23,7 +23,7 @@ function numbered(n: number, base?: NativeImage) {
   return nativeImage.createFromBitmap(badge(n, size, base?.toBitmap()), { width: size, height: size })
 }
 
-export function tray(all: () => BrowserWindow[], open: Parameters<typeof trayMenu>[0], quit: () => void, offscreen: boolean) {
+export function tray(all: () => BrowserWindow[], act: Parameters<typeof trayMenu>[0], quit: () => void, offscreen: boolean) {
   let current: Tray | undefined, host: string | undefined, base: NativeImage | undefined
   let menu: Menu, tasks: Waiting[] = [], chats: ChatMenu | undefined
   const count = launcher()
@@ -37,7 +37,7 @@ export function tray(all: () => BrowserWindow[], open: Parameters<typeof trayMen
     return mac || !tasks.length ? base : numbered(tasks.length, base)
   }
   function update(icon: Tray) {
-    const next = Menu.buildFromTemplate(trayMenu(open, quit, tasks, chats))
+    const next = Menu.buildFromTemplate(trayMenu(act, quit, tasks, chats))
     if (drive) next.on('menu-will-show', () => trace('Tray menu ' + JSON.stringify(next.items.map(item => item.label)) + '.'))
     menu = next
     if (mac) icon.setTitle(tasks.length ? String(tasks.length) : '')
@@ -60,7 +60,7 @@ export function tray(all: () => BrowserWindow[], open: Parameters<typeof trayMen
       const pixels = drawing()
       const icon = current = new Tray(pixels)
       update(icon)
-      icon.on('click', () => open())
+      icon.on('click', () => act('open|'))
       // A permanently attached NSMenu also opens on a left click. That click should just bring Jetto back.
       if (mac) {
         icon.setIgnoreDoubleClickEvents(true)

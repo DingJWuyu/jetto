@@ -1,5 +1,5 @@
 // These are pictures of the interface. tab-place also checks the native view on the runner's desktop.
-import { assert } from './lib.mjs'
+import { assert, hosted } from './lib.mjs'
 import { drawn } from './things.mjs'
 import { go, loaded, openTab, shop, tab, visit, web } from './tab.mjs'
 
@@ -84,8 +84,28 @@ async function retry(t) {
   await again('/empty')
 }
 
-let hold = false, waiting
+async function dialogs(t) {
+  await tab(t)
+  const page = await visit(t)
+  await t.click('aside[aria-label=Tasks] .nav', 'New task')
+  await t.until('document.querySelector(".start textarea")', 'the new task')
+  await t.wait(() => t.w.outside().includes('Browser out of sight.'), 'the old page in the hidden window')
+  await page.run(() => {
+    setTimeout(() => {
+      alert('Your cart has changed.')
+      fetch(confirm('Place the order?') ? '/yes' : '/no')
+    })
+  })
+  await t.wait(() => t.w.heard.includes('GET /no'), 'the hidden page continues after alert and gets no for confirm', 5000)
+  assert.ok(!t.w.heard.includes('GET /yes'))
+  await t.say('a fresh message', { send: false })
+  assert.equal(await t.run('document.querySelector(".start textarea").value'), 'a fresh message')
+  page.close()
+}
+
+let hold = false, waiting, slow = false
 export default [
+  ...(hosted ? [['A hidden page cannot put a dialog over the next chat', dialogs, { web }]] : []),
   ['A first request can be retried after a redirect, Stop or HTTP 204', retry,
     { env: { JETTO_BROWSER_REST: '1500' }, web: cancelled }],
   ['A menu covers a picture until the same page comes back', async t => {
@@ -118,7 +138,7 @@ export default [
     }
     let page = await visit(t)
     await page.until('innerWidth > 200 && innerWidth < 1000', 'the narrow cart')
-    const size = await page.run('[innerWidth, innerHeight]')
+    let size = await page.run('[innerWidth, innerHeight]')
     assert.deepEqual(await page.run('firstSize'), size, 'the first layout of the cart')
     const away = async (action, y) => {
       const start = t.w.outside().length
@@ -161,12 +181,25 @@ export default [
     await t.shot('Last picture while loading')
     waiting.writeHead(200, { 'content-type': 'text/html' }).end(cart)
     page = await there(730)
+    // The window of a small screen can come back in another size.
+    size = await page.run('[innerWidth, innerHeight]')
+    hold = false
+    slow = true
+    await away(() => t.click('[data-tab=changes]'), 730)
+    page.close()
+    await rest(730)
+    await openTab(t)
+    page = await t.w.page(x => x.url === t.w.at + '/cart')
+    await t.until('!document.querySelector(".web-i")', 'the page before its last picture came')
+    assert.equal(await t.run('!!document.querySelector(".web-a[aria-busy=true]")'), true)
+    await page.until('scrollY === 730', 'the scroll position of a page that still loads')
     page.close()
   }, { env: { JETTO_BROWSER_REST: '3000' }, web(url, req, res, body) {
     if (url.pathname === '/cart') {
       if (hold) { waiting = res; return }
-      return cart
+      return cart + (slow ? '<img src="/slow">' : '')
     }
+    if (url.pathname === '/slow') return
     return web(url, req, res, body)
   } }],
 ]

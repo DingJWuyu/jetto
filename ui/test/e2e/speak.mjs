@@ -6,6 +6,7 @@ import { chmodSync, copyFileSync, existsSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { assert, exe, hosted, sleep, windows } from './lib.mjs'
 import { makeWav } from './things.mjs'
+import { electron } from '../window/kit.mjs'
 
 const BUTTON = '.box-r .b[aria-label^="Speak your message"]'
 /// The window as a user has it, with a microphone that is made up. JETTO_FAKE_MICROPHONE: the name of the sound that the
@@ -17,7 +18,7 @@ const pretend = (t) => t.run((windows) => {
   navigator.mediaDevices?.dispatchEvent(new Event('devicechange'))
 }, windows)
 
-export default [
+export default electron ? (await import('./speak-window.mjs')).default : [
   ['no button to speak without its program', async (t) => {
     assert.ok(!existsSync(join(t.w.bin, 'jetto-dictation' + exe))); await t.until(`!!${t.find('.start textarea')}`, 'the start screen')
     // The rest is there, so that only the program is missing.

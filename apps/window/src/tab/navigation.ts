@@ -12,10 +12,23 @@ type Options = {
   ask: (url: string) => void
 }
 
+// Electron 45 offers disableDialogs only at creation. Keep its own safeDialogs
+// handler for visible pages and answer hidden ones before a native dialog opens.
+type ShowDialog = (info: unknown, done: (yes: boolean, text: string) => void) => void
+function dialogs(page: NodeJS.EventEmitter, visible: () => boolean) {
+  const [show] = page.listeners('-run-dialog') as ShowDialog[]
+  if (!show) return
+  page.off('-run-dialog', show)
+  page.on('-run-dialog', (info, done) => visible() ? show.call(page, info, done) : done(false, ''))
+}
+
 export function navigation({ task, place, page, uses, seen, ask }: Options) {
+  const { visible } = place
+  dialogs(page, visible)
   let input = -Infinity
   page.on('input-event', (_event, event) => {
-    if (!uses.active && ['mouseDown', 'mouseUp', 'keyDown', 'rawKeyDown'].includes(event.type)) input = performance.now()
+    // A release belongs to the same gesture, even if the page opened a site on the press.
+    if (!uses.active && ['mouseDown', 'keyDown', 'rawKeyDown'].includes(event.type)) input = performance.now()
   })
   // One press can open at most one site. A redirect is a choice by the server.
   function clicked() {
@@ -70,12 +83,16 @@ export function navigation({ task, place, page, uses, seen, ask }: Options) {
   })
   page.on('will-attach-webview', event => event.preventDefault())
   page.on('content-bounds-updated', event => event.preventDefault())
+  // The menu of Jetto covers the page with its picture, and its commands still come from the user.
+  let told = false
+  page.on('did-start-navigation', event => { if (event.isMainFrame) told = false })
   page.on('will-prevent-unload', event => {
-    if (!place.visible()) return
+    if (!visible() && !told) return
+    told = false
     if (seen('Leave this page?') || dialog.showMessageBoxSync(place.win, {
       type: 'question', message: 'Leave this page?', detail: 'Changes you made may not be saved.',
       buttons: ['Leave', 'Stay'], defaultId: 0, cancelId: 1,
     }) === 0) event.preventDefault()
   })
-  return { link }
+  return { link, told() { told = true } }
 }
