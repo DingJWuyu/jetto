@@ -9,25 +9,33 @@ import type { Send } from './state.ts'
 
 const mac = process.platform === 'darwin'
 
-// Chromium omits wheel zoom on macOS. Only a trusted wheel in an isolated world can send its direction.
-async function macWheel(page: WebContents, turn: (key: string) => void) {
-  const worldName = 'JettoWheel', name = 'turnWheel'
-  page.debugger.on('message', (_event, method, params) => {
-    if (method === 'Runtime.bindingCalled' && params.name === name && (params.payload === '+' || params.payload === '-')) {
-      turn(params.payload)
-    }
+const worldName = 'JettoInput', name = 'jettoInput'
+// Runtime.disable takes the binding away from every document after this one.
+export const bind = (page: WebContents) => page.debugger.sendCommand('Runtime.addBinding', { name, executionContextName: worldName })
+
+// The site cannot call this binding. Only trusted events in an isolated world reach the window.
+async function watchPage(page: WebContents, turn: (key: string) => void, printing: (open: boolean) => void) {
+  page.debugger.on('message', (_event, method, params, worker) => {
+    if (worker || method !== 'Runtime.bindingCalled' || params.name !== name || page.isDestroyed()) return
+    const event = params.payload
+    if (event === 'beforeprint' || event === 'afterprint') printing(event === 'beforeprint')
+    else if (mac && (event === '+' || event === '-')) turn(event)
   })
   await Promise.all([page.debugger.sendCommand('Runtime.enable'), page.debugger.sendCommand('Page.enable')])
   if (page.isDestroyed()) return
-  await page.debugger.sendCommand('Runtime.addBinding', { name, executionContextName: worldName })
+  await bind(page)
   if (page.isDestroyed()) return
   await page.debugger.sendCommand('Page.addScriptToEvaluateOnNewDocument', {
     worldName,
-    source: `addEventListener('wheel', event => {
+    source: `if (window === top) {
+      for (const type of ['beforeprint', 'afterprint']) {
+        addEventListener(type, event => { if (event.isTrusted) jettoInput(type) }, true)
+      }
+    }` + (mac ? `addEventListener('wheel', event => {
       if (!event.isTrusted || !(event.ctrlKey || event.metaKey) || !event.deltaY) return
       event.preventDefault()
-      turnWheel(event.deltaY < 0 ? '+' : '-')
-    }, { capture: true, passive: false })`,
+      jettoInput(event.deltaY < 0 ? '+' : '-')
+    }, { capture: true, passive: false })` : ''),
   })
 }
 
@@ -37,9 +45,10 @@ function ours(key: string, ctrl: boolean, alt: boolean, shift: boolean) {
   return alt ? key === 'b' : !shift && /^[bfjklnw]$/.test(key)
 }
 
-export function input(place: Display, page: WebContents, files: ProjectFiles, send: Send, seen: (line: string) => boolean) {
+export function input(place: Display, page: WebContents, files: ProjectFiles, send: Send, seen: (line: string) => boolean, told: () => void) {
   const { visible } = place
-  const { step, home } = historyButtons(place.win, page, visible)
+  const { step, home } = historyButtons(place.win, page, visible, told)
+  const reload = (fresh = false) => files.reload(told, fresh)
   function tools(x?: number, y?: number) {
     if (seen('tools')) return
     if (!page.isDevToolsOpened()) openTools(page)
@@ -55,10 +64,11 @@ export function input(place: Display, page: WebContents, files: ProjectFiles, se
     setImmediate(() => { wheel = false })
     zoom(key)
   }
-  function watchWheel() {
+  function watch(printing: (open: boolean) => void) {
     if (page.isDestroyed()) return
-    if (mac) return macWheel(page, turn)
-    page.on('zoom-changed', (_event, direction) => turn(direction === 'in' ? '+' : '-'))
+    // Chromium omits wheel zoom on macOS.
+    if (!mac) page.on('zoom-changed', (_event, direction) => turn(direction === 'in' ? '+' : '-'))
+    return watchPage(page, turn, printing)
   }
   if (drive) driveKeys(page)
   page.on('before-input-event', (event, e) => {
@@ -70,7 +80,7 @@ export function input(place: Display, page: WebContents, files: ProjectFiles, se
     if (ours(key, ctrl, alt, shift)) {
       owner.focus()
       send({ is: 'key', key, ctrl, alt, shift })
-    } else if (!alt && (key === 'F5' || (ctrl && key === 'r'))) void files.reload(shift).catch(() => {})
+    } else if (!alt && (key === 'F5' || (ctrl && key === 'r'))) void reload(shift).catch(() => {})
     else if (alt && !ctrl && !shift && (key === 'ArrowLeft' || key === 'ArrowRight')) step(key === 'ArrowLeft')
     else if (mac && ctrl && !alt && !shift && (key === '[' || key === ']')) step(key === '[')
     else if (ctrl && !alt && ['+', '=', '-', '0'].includes(key)) zoom(key === '=' ? '+' : key)
@@ -102,5 +112,5 @@ export function input(place: Display, page: WebContents, files: ProjectFiles, se
       } else if (text === undefined) inPage('delete globalThis.beforeFind')
     }
   }
-  return { find, tools, print, step, home, watchWheel }
+  return { find, tools, print, step, reload, home, watch }
 }

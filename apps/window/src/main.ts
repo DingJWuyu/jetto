@@ -111,6 +111,7 @@ function show(data: string, link: Link, theme: ReturnType<typeof appearance>, lo
   const dark = () => theme.dark(nativeTheme.shouldUseDarkColors)
   const main = make(link, placement(read(file)), wayland, test, dark())
   const { win, start } = main
+  const canBrowse = !app.commandLine.hasSwitch('no-sandbox')
   let tabs: typeof import('./tab/tab.ts') | undefined
   const chats = windows({
     data, wayland, offscreen: !!test, main,
@@ -151,6 +152,11 @@ function show(data: string, link: Link, theme: ReturnType<typeof appearance>, lo
     if (!own) appear = present
     const recovery = recover(win, link, present, fail, !!test, own?.chat.saved.task)
     const choices = dialogs(win, link.folders, !!test, last)
+    // The newest connection gets the request, even when another window has the chat.
+    if (canBrowse) link.page = async (question, signal) => {
+      tabs ??= await import('./tab/tab.ts')
+      return tabs.agent(link.folders, !!test, question, signal, () => chats.owner(question.task))
+    }
     bridge(win, data, link, own ? 'chat' : 'main', {
       came_back: recovery.came_back, updates: args => life.updates(page, args),
       windows: args => chats.handle(one, args), startup: login.on,
@@ -163,7 +169,7 @@ function show(data: string, link: Link, theme: ReturnType<typeof appearance>, lo
       ...choices,
       ...fileActions(page, link.folders, !!test),
       see_file: args => see.see_file(args, link.folders), see_page: args => see.see_page(args, link.folders),
-      browser: app.commandLine.hasSwitch('no-sandbox') ? undefined :
+      browser: !canBrowse ? undefined :
         async args => {
           tabs ??= await import('./tab/tab.ts')
           return tabs.browser(win, link.folders, !!test, args, choices.save_as, task => chats.owns(one, task))
