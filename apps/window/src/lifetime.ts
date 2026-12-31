@@ -124,7 +124,8 @@ export function lifetime(win: BrowserWindow, data: string, link: Link, chats: Re
   async function request(signingOut = false) {
     // Before the first picture there is nothing to lose. Electron can hand us a signal from then as Quit.
     if (!painted) return end()
-    // Quit can still wait for an answer. The end of the session asks something else, after it.
+    // Claim as soon as the restart or Quit lets go. Waiting for the helper here lets the old engine reconnect.
+    const stopped = signingOut && updates.cancelRestart()
     if (signingOut && link.quitting.taken) await link.quitting.wait()
     const cancel = link.quitting.claim()
     if (!cancel || ending) {
@@ -132,6 +133,7 @@ export function lifetime(win: BrowserWindow, data: string, link: Link, chats: Re
       return
     }
     try {
+      if (stopped) await stopped
       const result = await quit({ check: () => drafts.check(), stop: () => link.stopEngine(), ask }, signingOut)
       if (result !== 'cancel') {
         if (result === 'stopped' && !ending && !deadline && !page.isDestroyed()) {
@@ -152,10 +154,10 @@ export function lifetime(win: BrowserWindow, data: string, link: Link, chats: Re
     }
   }
 
-  function shutdown() {
+  function shutdown(signingOut = mac) {
     if (ending || deadline) return
     session.flushStorageData()
-    if (mac) {
+    if (signingOut) {
       // Electron routes the following terminate: through before-quit. Let that event wait for this one decision.
       deadline = setTimeout(() => end(), 25_000)
       void request(true)
@@ -226,6 +228,7 @@ export function lifetime(win: BrowserWindow, data: string, link: Link, chats: Re
       if (command === 'quit') app.quit()
       if (command === 'end') end()
       if (command === 'shutdown') powerMonitor.emit('shutdown')
+      if (command === 'sign-out') { shutdown(true); trace('Signing out.') }
       if (command === 'yes' || command === 'no') { answer?.(command === 'yes'); answer = undefined }
       if (command === 'tray') trace('Tray bounds ' + JSON.stringify(icon.bounds()))
     })

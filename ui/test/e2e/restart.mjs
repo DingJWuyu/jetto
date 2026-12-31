@@ -152,6 +152,11 @@ async function holdHelper(t) {
   return () => rmSync(hold)
 }
 
+async function signOut(t) {
+  t.w.control('sign-out')
+  await t.wait(() => t.w.outside().includes('Signing out.'), 'the Mac sign-out request')
+}
+
 async function website(t) {
   const address = createServer()
   await new Promise(resolve => address.listen(0, '127.0.0.1', resolve))
@@ -440,6 +445,52 @@ export default [
     await t.w.again()
     await t.click(row(id))
     await sees(t, answer, '[data-chat] .md p')
+  }),
+
+  offer('A Mac sign-out during a draft check prevents the restart', async t => {
+    const other = await detach(t, await start(t, 'One apple.'))
+    await other.main.hold()
+    try {
+      await t.run(() => new Promise(resolve => {
+        const off = window.jetto.on('updates-typed', () => { off(); resolve() })
+        void window.jetto.call('updates', { do: 'install', anyway: false })
+      }))
+      await signOut(t)
+    } finally { await other.main.release() }
+    await t.wait(() => t.w.exitCode === 0, 'the session ended')
+    assert.deepEqual(await other.main.wrong(), [])
+    assert.deepEqual(asked(t), [])
+    assert.equal(state(t).tried, null)
+    await t.w.again()
+    await offered(t)
+  }),
+
+  offer('A Mac sign-out after the engine stops calls off the waiting helper', async t => {
+    const resume = await holdHelper(t)
+    await signOut(t)
+    await t.wait(() => t.w.exitCode === 0, 'the session ended')
+    resume()
+    assert.equal(asked(t).length, 1, 'the helper got no permission to install')
+    assert.throws(() => process.kill(asked(t)[0].pid, 0), { code: 'ESRCH' })
+    assert.equal(state(t).tried, null)
+    assert.equal(t.w.started().length, 1)
+    await t.w.again()
+    await offered(t)
+  }),
+
+  offer('Cancelling a Mac sign-out leaves the update on offer instead of waiting to restart', async t => {
+    await work(t)
+    await click(t)
+    await waiting(t)
+    await signOut(t)
+    await t.wait(() => t.w.outside().includes('the end of the session waits for active work'), 'the sign-out question')
+    t.w.control('no')
+    await t.wait(() => t.w.outside().includes('Quit cancelled.'), 'the user stayed signed in')
+    assert.equal((await call(t)).doing, null)
+    await offered(t)
+    rmSync(gate(t))
+    await sees(t, answer, '[data-chat] .md p')
+    assert.deepEqual(asked(t), [])
   }),
 
   offer('The end of a session leaves a ready update for another time', async t => {

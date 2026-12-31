@@ -235,8 +235,8 @@ export class Updater {
 
   // A claim also keeps every connection from starting the old engine between the stop and the end of the window.
   private async restart(request: Restart) {
-    const quietAt = this.quietAt
-    const cancelled = () => this.ended || (request.how === 'quiet' ? !this.state.on || this.quietAt !== quietAt : this.round !== request.round)
+    const quietAt = this.quietAt, round = request.how === 'quiet' ? this.round : request.round
+    const cancelled = () => this.ended || this.round !== round || (request.how === 'quiet' && (!this.state.on || this.quietAt !== quietAt))
     const calm = await this.window.calm().catch(() => undefined)
     if (cancelled() || (request.how === 'delayed' && (!calm || calm.works.length))) return
     if (request.how === 'quiet' && (!calm || !idle(calm))) return
@@ -263,7 +263,7 @@ export class Updater {
       if (this.ended) return
       const gaveUp = !blocked && await helper.refused()
       if (this.ended) return
-      if (gaveUp) {
+      if (gaveUp && this.helper === helper) {
         this.helper = undefined
         // Keep the time of this try. Jetto must not try again by itself today.
         this.say({ doing: null, ...refused(this.folder, this.kept.tried!.new.version, this.state.version) })
@@ -291,6 +291,13 @@ export class Updater {
     const stopped = helper.callOff()
     this.forgetTry()
     await stopped
+  }
+
+  cancelRestart() {
+    this.round++
+    this.say({ doing: this.state.doing === 'waiting' ? null : this.state.doing, calm: null })
+    this.schedule()
+    return this.callOff()
   }
 
   // Quit already holds the claim and has a confirmed stop and two complete saves. The next start belongs to the user.
@@ -340,9 +347,7 @@ export class Updater {
         }
         break
       case 'cancel':
-        this.round++
-        this.say({ doing: this.state.doing === 'waiting' ? null : this.state.doing, calm: null })
-        this.schedule()
+        await this.cancelRestart()
         break
       default: throw unavailable
     }
