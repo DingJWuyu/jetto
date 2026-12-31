@@ -82,7 +82,7 @@ export function inspect(page: WebContents, afterInput: () => void) {
   function small(signal: AbortSignal) {
     return limited(signal, async () => {
       let image = await capture(page)
-      if (image.isEmpty()) return null
+      if (!image) return null
       const { width, height } = image.getSize()
       if (Math.max(width, height) > 1568) image = image.resize(width > height ? { width: 1568 } : { height: 1568 })
       return image.toJPEG(80).toString('base64')

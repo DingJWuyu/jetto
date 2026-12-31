@@ -6,6 +6,7 @@ import { test, type TestContext } from 'node:test'
 import { pathToFileURL } from 'node:url'
 import { Refusal } from '../src/contract.ts'
 import { act, address, broken, console, done } from '../src/tab/agent.ts'
+import { capture } from '../src/tab/last.ts'
 
 function folder(t: TestContext) {
   const top = mkdtempSync(join(tmpdir(), 'jetto-page-'))
@@ -119,4 +120,18 @@ test('a disconnect releases the held key before the page rests and starts no fur
   assert.deepEqual(await act({ do: 'press', keys: 'a '.repeat(61) }, view, new AbortController().signal),
     { ok: false, line: "That's more than 60 keys. Press fewer at once.", url: '', text: '', picture: null })
   assert.equal(keys.length, 2)
+})
+
+test('a page that cannot be drawn for a moment gives an answer without a picture', async () => {
+  let gone = false, asked = 0
+  const page = (problem: string) => ({
+    isDestroyed: () => gone,
+    capturePage: async () => { asked++; throw new Error(problem) },
+  }) as unknown as Parameters<typeof capture>[0]
+  assert.equal(await capture(page('Current display surface not available for capture')), null)
+  assert.equal(asked, 1)
+  assert.equal(await capture(page('UnknownVizError')), null)
+  assert.equal(asked, 3)
+  gone = true
+  await assert.rejects(capture(page('UnknownVizError')))
 })
