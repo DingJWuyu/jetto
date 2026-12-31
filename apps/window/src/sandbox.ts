@@ -54,7 +54,7 @@ function answers(file: string): Record<string, boolean> {
 }
 
 export function sandbox(profile: string, copy: { path: string; launcher: string }, ask: (q: Question) => Promise<boolean | undefined>,
-    restart: (launcher: string) => Promise<void>, put = install, present = executable) {
+    restart: (launcher: string, here: () => boolean) => Promise<void>, put = install, present = executable) {
   const file = join(profile, 'sandbox.json'), saved = answers(file)
   let pending: Promise<boolean> | undefined, allowed = false
   const question = (title: string, message: string, buttons: string[]) => ask({ title, message, buttons, line: message })
@@ -77,8 +77,9 @@ export function sandbox(profile: string, copy: { path: string; launcher: string 
       if (!allowed) return false
     }
     if (await question('Restart Jetto?', 'Protection will turn on the next time Jetto starts.', ['Restart now', 'Later'])) {
-      if (here()) await restart(copy.launcher)
-      else await moved()
+      if (here()) await restart(copy.launcher, here)
+      // Quit can ask something else first. The copy can move until its window ends.
+      if (!here()) await moved()
     }
     return true
   }

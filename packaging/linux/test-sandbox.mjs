@@ -20,6 +20,7 @@ const prompt = 'Question ["Protect web pages and files?","Allow","Not now"]'
 const restart = 'Question ["Restart Jetto?","Restart now","Later"]'
 const refused = 'Question ["Protection is off","OK"]'
 const busy = 'Question ["Jetto","Quit the window","Cancel"]'
+const elsewhere = 'Question ["Jetto has moved","OK"]'
 const turns = (t, type) => t.events().filter(e => e.type === type).length
 const filename = 'shield.html'
 const files = { [filename]: '<!doctype html><h1>Still</h1><script>document.querySelector("h1").textContent="Running"</script>' }
@@ -240,6 +241,15 @@ async function appImage({ t, image, sourceImage, start, close, trace, kept, answ
   await answer(restart, true)
   await answer(busy, false)
   await t.wait(() => trace().includes('Quit cancelled.'), 'the cancelled restart')
+  const moved = image + '.moved'
+  await t.click('.set-privacy button', 'Restart Jetto')
+  await answer(restart, true)
+  await t.wait(() => trace().includes(busy), 'Quit to ask about the working agent')
+  renameSync(image, moved)
+  await answer(busy, true)
+  await answer(elsewhere, true)
+  assert(!trace().includes('Window quitting.'))
+  renameSync(moved, image)
   await finish()
   await t.click('.set-privacy button', 'Restart Jetto')
   await again()
@@ -253,7 +263,6 @@ async function appImage({ t, image, sourceImage, start, close, trace, kept, answ
   assert.notEqual(statSync(image).ino, old)
   await start(image, true)
   await close()
-  const moved = image + '.moved'
   renameSync(image, moved)
   await start(moved)
   await answer(prompt, false)

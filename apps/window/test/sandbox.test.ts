@@ -26,13 +26,13 @@ function trial(t: TestContext) {
   t.after(() => rmSync(profile, { recursive: true, force: true }))
   const asked: Question[] = [], installed: string[] = [], restarted: string[] = []
   const copy = { path: '/opt/Jetto/app/jetto', launcher: '/opt/Jetto/jetto' }
-  const missing = new Set<string>()
+  const missing = new Set<string>(), quit = { asks() {} }
   const open = (choices: (boolean | undefined)[], path = copy.path, problem?: string) => sandbox(profile,
     { path, launcher: path === copy.path ? copy.launcher : path },
     async q => { asked.push(q); assert.ok(choices.length, 'unexpected question: ' + q.title); return choices.shift() },
-    async program => { restarted.push(program) },
+    async (program, here) => { quit.asks(); if (here()) restarted.push(program) },
     async rule => { installed.push(rule.file); return problem }, path => !missing.has(path))
-  return { open, asked, installed, restarted, file: join(profile, 'sandbox.json'), copy, missing }
+  return { open, asked, installed, restarted, file: join(profile, 'sandbox.json'), copy, missing, quit }
 }
 
 test('Not now belongs to this path, even with two copies using the same profile', async t => {
@@ -87,6 +87,14 @@ for (const part of ['path', 'launcher'] as const) {
     assert.deepEqual(restarted, [])
     assert.equal(installed.length, 1)
     assert.match(asked.at(-1)!.message, /Open Jetto from its new/)
+  })
+
+  test('a missing ' + part + ' after the questions of Quit keeps the current window open', async t => {
+    const { open, asked, restarted, missing, copy, quit } = trial(t)
+    quit.asks = () => { missing.add(copy[part]) }
+    assert.equal(await open([true, true, true]).first(), true)
+    assert.deepEqual(restarted, [])
+    assert.deepEqual(asked.map(q => q.title), ['Protect web pages and files?', 'Restart Jetto?', 'Jetto has moved'])
   })
 }
 
