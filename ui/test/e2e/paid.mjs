@@ -20,8 +20,11 @@ const store = (name, what) => {
 }
 let services = null
 /// crates/connect/examples/pretend-services.rs, until this ends.
-async function pretend() {
-  const program = [join(process.argv[2], 'pretend-services' + exe), join(process.argv[2], 'examples/pretend-services' + exe)].find(existsSync); assert.ok(program, 'pretend-services is next to jetto (cargo build --release -p connect --example pretend-services)')
+async function pretend({ bin }) {
+  // The Mac app has its own MacOS folder. The examples stay outside the bundle.
+  const program = [bin, process.argv[2], join(process.argv[2], 'examples')]
+    .map(dir => join(dir, 'pretend-services' + exe)).find(existsSync)
+  assert.ok(program, 'Build pretend-services and put it beside jetto or in examples.')
   const child = spawn(program, [], { stdio: ['pipe', 'pipe', 'inherit'], windowsHide: true }), heard = [], lines = createInterface({ input: child.stdout })
   const first = await new Promise((ok, no) => { child.once('error', no); child.once('exit', () => no(new Error('the pretend services ended'))); lines.once('line', (l) => ok(JSON.parse(l))) }); lines.on('line', (l) => heard.push(JSON.parse(l)))
   services = { ...first, pictures: () => heard.filter((h) => h.path.includes('/images/')), stop: () => child.kill() }; return { JETTO_FAKE_SERVICES: String(first.port) }
@@ -33,6 +36,7 @@ export default [
   ['a question on the side', async (t) => {
     const dir = await chat(t), said = () => t.events().filter((e) => e.type === 'message.user').length, before = said()
     const ask = async (text, n) => { await t.until(`document.activeElement?.closest('.as-b')`, 'you can type'); await t.main.type(text); await t.key('Enter'); await t.until(`document.querySelectorAll('.as-f').length === ${n}`, `answer ${n}`, 40_000) }
+    await sees(t, 'Ready.', '[data-chat] .md')
     await t.say('/btw', { send: false }); await t.click('#pmt [role=option]', 'Ask on the side'); await t.until(`!!document.querySelector('.as-all')`, 'the questions on the side'); await ask('what do you know?', 1)
     assert.match(await words(t, '.as-a'), /I know: .*Ready/, 'it knows the chat'); assert.equal(said(), before, 'the chat doesn\'t hear of it')
     // It changes nothing, also when the agent would.

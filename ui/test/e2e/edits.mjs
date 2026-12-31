@@ -29,6 +29,7 @@ export default [
   ['switch branches', async (t) => {
     const dir = shop(join(t.top, 'shop')); git(dir, 'checkout', '-q', '-b', 'other'); writeFileSync(join(dir, 'only-here.txt'), 'On the other branch\n'); writeFileSync(join(dir, 'src/cart.js'), '// Of the other branch\n'); git(dir, 'add', '-A'); git(dir, 'commit', '-q', '-m', 'A file'); git(dir, 'checkout', '-q', 'main')
     await t.folder(dir, 'shop'); await t.say('say: Ready.'); await answered(t, /Ready\./, 1)
+    await sees(t, 'Ready.', '[data-chat] .md')
     const now = () => git(dir, 'rev-parse', '--abbrev-ref', 'HEAD'), said = (name) => t.until(`[...document.querySelectorAll('[data-pick-branch]')].some((e) => e.checkVisibility() && e.innerText.trim() === ${str(name)})`, `the line says ${name}`, 20_000)
     const menu = async () => { await t.click('[data-pick-branch]'); await t.until(`!!document.querySelector('.menu.br [role=option]')`, 'the branches', 20_000) }
     await said('main'); await menu(); await t.click('.menu.br [role=option]', 'other'); await t.wait(() => now() === 'other', 'Git is on the other branch'); await said('other'); assert.ok(existsSync(join(dir, 'only-here.txt')))
