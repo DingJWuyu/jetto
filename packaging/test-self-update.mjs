@@ -151,6 +151,7 @@ async function trial(label, body, inside = false) {
     child = spawn(program, ['--fake'], { env, stdio: ['ignore', 'ignore', 'pipe'] })
     child.stderr.on('data', bytes => appendFileSync(join(top, 'stderr'), bytes))
     child.on('error', error => { throw error })
+    return child.pid
   }
   async function connect(number, quiet = false) {
     await until(() => windows() >= number, 'window ' + number)
@@ -531,9 +532,19 @@ function interrupted(step, second = false) {
       const saved = kept()
       saved.tried.at -= 10 * 60_000
       writeFileSync(join(t.data, 'update/state.json'), JSON.stringify(saved))
-      launch()
-      await until(() => trace().includes('Waiting for the update.') || windows() > 1, 'the second start')
-      assert.ok(trace().includes('Waiting for the update.'))
+      const pidOfLauncher = launch()
+      // The archive must still be in the shell, before the dynamic loader opens any of the old libraries.
+      const inLauncher = () => {
+        if (kind !== 'folder') return false
+        const proc = '/proc/' + pidOfLauncher
+        try {
+          return readlinkSync(proc + '/exe') !== join(target, 'app/jetto') &&
+            readdirSync(proc + '/fd').some(fd => readlinkSync(proc + '/fd/' + fd) === join(t.data, 'update/working.lock'))
+        } catch { return false }
+      }
+      const inWindow = () => trace().includes('Waiting for the update.')
+      await until(() => inLauncher() || inWindow() || windows() > 1, 'the second start')
+      assert.ok(kind === 'folder' ? inLauncher() : inWindow())
       assert.equal(windows(), 1)
       assert.equal(engineLives(t.data), false)
       process.kill(helper, 'SIGCONT')
