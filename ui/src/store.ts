@@ -258,7 +258,7 @@ export class Chat {
     if (this.state !== 'ready' || e.seq <= (this.events.at(-1)?.seq ?? -1)) return
     if (e.type === 'message.user') {
       // A message that couldn't be sent stays until you send it again: the same words sent later are another message.
-      const m = this.mine.find((x) => x.id === e.data.id) ?? this.mine.find((x) => !x.failed && !x.id && x.text === e.data.text)
+      const m = this.mine.find((x) => x.id === e.data.id) ?? (this.keys.has(e.data.id) ? undefined : this.mine.find((x) => !x.failed && !x.id && x.text === e.data.text))
       // It keeps its name in the list, so the bubble you see stays the same one and nothing moves.
       if (m) { this.mine = this.mine.filter((x) => x !== m); this.keys.set(e.data.id, m.key) }
     }

@@ -128,10 +128,12 @@ let send: (p: Push) => void = () => {}, ids = 1
 /// answer. ?replyfirst: the answer is there 400 ms before the change. Without these the two come right after each other.
 let late: Push[] | null = null
 async function inOrder<T>(r: Request, answer: Promise<T>): Promise<T> {
-  if (r.cmd !== 'task.start' || !(on('replylate') || on('replyfirst'))) return answer
+  // A slow frame can leave the queue update behind the reply to a send.
+  const queue = r.cmd === 'task.send' && on('slowqueue')
+  if (!queue && (r.cmd !== 'task.start' || !(on('replylate') || on('replyfirst')))) return answer
   if (on('replylate')) { const a = await answer; await wait(400); return a }
   late = []
-  return answer.finally(() => setTimeout(() => { const l = late ?? []; late = null; for (const p of l) send(p) }, 400))
+  return answer.finally(() => setTimeout(() => { const l = late ?? []; late = null; for (const p of l) send(p) }, queue ? 500 : 400))
 }
 const id = (p: string) => p + ids++
 

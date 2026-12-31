@@ -58,6 +58,16 @@ await withEdge(async (p) => {
     const turn = went.findIndex((x) => !x.all[0].waits), near = went.filter((x) => x.t <= went[turn].t + 250).map((x) => x.all[0].y)
     assert.ok(Math.max(...near) - Math.min(...near) <= 3, 'in place ' + str([...new Set(near)]))
   })
+  await test('one bubble while the queue arrives late', async () => {
+    await open(T, '?full&still&slowqueue')
+    const frames = await film(async () => {
+      await send(WORDS)
+      await until(p, () => document.querySelectorAll('.waits [data-pen]').length === 3, 'all three messages in the queue')
+    })
+    const shown = frames.slice(frames.findIndex((x) => x.all.length))
+    assert.ok(shown.length > 1 && shown.every((x) => x.all.length === 1), 'one copy in every frame after sending')
+    assert.equal(new Set(shown.map((x) => x.all[0].id)).size, 1, 'the queue keeps the bubble that appeared on Enter')
+  })
   await test('of two that wait the first is sent, and the other stays where it is', async () => {
     await open(T, '?full&still'); await none(); await send(WORDS); await send('And after that the docs', { alt: true }); await until(p, () => document.querySelectorAll('.waits').length === 2, 'both')
     assert.deepEqual(await p.run(() => [...document.querySelectorAll('.waits .q-when')].map((x) => x.innerText.trim())), ['After this step', 'When it’s done']); await wait(400)
