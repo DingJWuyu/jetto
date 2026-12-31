@@ -51,7 +51,6 @@ async function without(t) {
   }
   await t.say('page: ' + JSON.stringify({ do: 'open', at: filename }))
   await sees(t, unavailable, '[data-chat] .md p')
-  await t.wait(() => turns(t, 'turn.done') === 2, 'the agent to finish before Quit')
   console.log('Not now: the agent answered, the file opened, both controls were absent, both calls were refused, and an agent that asked for the tab heard so.')
   return task
 }
@@ -111,6 +110,7 @@ async function trial(test) {
   }
   async function close() {
     assert.deepEqual(await w.main.wrong(), [])
+    await t.calm()
     w.main.close()
     command('quit')
     await t.wait(() => !existsSync('/proc/' + pid + '/exe'), 'Quit')
@@ -135,6 +135,7 @@ async function trial(test) {
   }
   async function again() {
     const old = pid, launcher = child
+    await t.calm()
     w.main.close()
     child = undefined
     await answer(restart, true)
