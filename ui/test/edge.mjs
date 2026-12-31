@@ -154,8 +154,14 @@ async function drive(use, how) {
         platform: 'Win32', userAgentMetadata: { platform: 'Windows', platformVersion: '15.0.0', architecture: 'x86', model: '', mobile: false },
       })
     }
+    const frameSession = async (words, useSession) => {
+      const own = (await ask('Target.getTargets')).targetInfos.find((t) => t.type === 'iframe' && t.url.includes(words))
+      const at = own ? (await ask('Target.attachToTarget', { targetId: own.targetId, flatten: true })).sessionId : session
+      try { return await useSession(at, !!own) }
+      finally { if (own && !hung) await ask('Target.detachFromTarget', { sessionId: at }).catch((e) => { if (e.hung) throw e }) }
+    }
     await use({
-      cdp: ask, run, errors,
+      cdp: ask, run, errors, frameSession,
       /// Hears an event of the browser, such as the frames of a screencast. Without `f` it stops hearing it.
       on: (method, f) => { if (f) hooks.set(method, f); else hooks.delete(method) },
       crashRenderer: async () => {
@@ -175,18 +181,14 @@ async function drive(use, how) {
       /// When the app puts a new frame in its place meanwhile, it asks the new one. A frame that stays and says nothing is a hang, with its address.
       frame: async (words, expression) => {
         const where = `in the frame ${words}: `
-        const once = async () => {
-          const own = (await ask('Target.getTargets')).targetInfos.find((t) => t.type === 'iframe' && t.url.includes(words))
-          const at = own ? (await ask('Target.attachToTarget', { targetId: own.targetId, flatten: true })).sessionId : session
-          try {
-            const seek = (n) => (n.frame.url.includes(words) ? n.frame.id : (n.childFrames ?? []).map(seek).find(Boolean)), frameId = seek((await ask('Page.getFrameTree', {}, at, where)).frameTree)
-            if (!frameId) throw new Error(`no frame at ${words}`)
-            const { executionContextId } = await ask('Page.createIsolatedWorld', { frameId }, at, where)
-            const r = await ask('Runtime.evaluate', { expression, contextId: executionContextId, awaitPromise: true, returnByValue: true }, at, where)
-            if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text)
-            return r.result.value
-          } finally { if (own && !hung) await ask('Target.detachFromTarget', { sessionId: at }).catch((e) => { if (e.hung) throw e }) }
-        }
+        const once = () => frameSession(words, async at => {
+          const seek = (n) => (n.frame.url.includes(words) ? n.frame.id : (n.childFrames ?? []).map(seek).find(Boolean)), frameId = seek((await ask('Page.getFrameTree', {}, at, where)).frameTree)
+          if (!frameId) throw new Error(`no frame at ${words}`)
+          const { executionContextId } = await ask('Page.createIsolatedWorld', { frameId }, at, where)
+          const r = await ask('Runtime.evaluate', { expression, contextId: executionContextId, awaitPromise: true, returnByValue: true }, at, where)
+          if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text)
+          return r.result.value
+        })
         // The new frame can take a moment to come. If it doesn't, the last error says so.
         for (let since; ; await wait(50)) try { return await once() } catch (e) { if (e.replaced) since ??= Date.now(); if (e.hung || !since || Date.now() - since > 10_000) throw e }
       },

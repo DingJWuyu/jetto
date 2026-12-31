@@ -159,7 +159,13 @@ await withEdge(async (p) => {
   })
 
   await part('page-links', async () => {
-    const look = (js) => p.frame('/page/', js), press = async (y, o = {}) => { const [l, t] = await spot('.fp .see-f'), b = { button: 'left', clickCount: 1, ...o }; await send('mouseMoved', l + 60, t + y, { button: 'none' }); await send('mousePressed', l + 60, t + y, b); await send('mouseReleased', l + 60, t + y, b) }
+    const look = (js) => p.frame('/page/', js)
+    // In Electron a click on the outer page stops at the iframe when it has its own renderer.
+    const press = (y, o = {}) => p.frameSession('/page/', async (session, own) => {
+      const [l, t] = own ? [0, 0] : await spot('.fp .see-f'), b = { button: 'left', clickCount: 1, ...o }
+      const mouse = (type, options) => p.cdp('Input.dispatchMouseEvent', { type, x: l + 60, y: t + y, ...options }, session)
+      await mouse('mouseMoved', { button: 'none' }); await mouse('mousePressed', b); await mouse('mouseReleased', b)
+    })
     const opened = async () => { knocks.length = 0; await kinds(); await file('drawing.html'); await until(p, `document.querySelector('.fp .see-f') && !document.querySelector('.fp .see-over')`, 'the drawing'); await wait(300); assert.equal(await look(`document.querySelector('a').href.animVal`), 'trap.svg', 'the link has its address by now') }
     const still = async (what) => { await wait(1500); assert.equal(knocks.length, 0, `${what}: nobody hears of it`); await assert.rejects(p.frame('trap.svg', '1'), /no frame/, `${what}: the drawing isn’t a page`) }
     await opened(); await press(250); await still('a link without an address'); assert.equal(await look(`document.title`), 'Drawing', 'and the page stays')
