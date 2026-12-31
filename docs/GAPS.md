@@ -663,6 +663,18 @@ Tried on 26 December 2026, on one computer with CachyOS (Rust 1.101, Node 22.23,
 
 Still untested in the Tauri version under the new name are Windows and macOS, every installer and package (`setup.exe`, `.deb`, `.rpm`, AppImage, `.dmg`), a real agent with a real account, moving the data of an installed Savrion (nothing does that: Jetto starts with its own empty folder), and updating itself, which is off.
 
+### Running from a Windows job, 31 December 2026
+
+Closing a launcher that owns a [kill-on-close job](https://learn.microsoft.com/en-us/windows/win32/procthread/job-objects) can end both Jetto and its engine. A running answer stops without a normal Quit. Check the chat and any edits before trying again. The [Windows Server 2025 trial](https://github.com/DingJWuyu/jetto/actions/runs/53016430145/job/164158644318) checked membership with `IsProcessInJob` and waited on both process handles after closing the last job handle. Both ended in all four cases, idle and during a pretend turn, with and without `BREAKAWAY_OK`. The old window requested `CREATE_BREAKAWAY_FROM_JOB` when permitted and otherwise started the engine in the job. Electron uses Node's detached spawn, which does not request that flag.
+
+The trial created its own job. The launch paths in [Windows Terminal](https://github.com/microsoft/terminal/blob/main/src/cascadia/TerminalConnection/ConptyConnection.cpp) and [VS Code](https://github.com/microsoft/vscode/blob/main/src/vs/platform/terminal/node/terminalProcess.ts) through [node-pty](https://github.com/microsoft/node-pty/blob/main/src/win/conpty.cc) use a pseudoconsole. Neither launch path sets up this kind of job for the shell. [Closing a VS Code terminal](https://github.com/microsoft/node-pty/blob/main/src/windowsPtyAgent.ts) can still stop console processes explicitly. [npm scripts](https://github.com/npm/run-script/blob/main/lib/run-script-pkg.js) use [Node spawn](https://github.com/npm/promise-spawn/blob/main/lib/index.js). [Node's libuv](https://github.com/nodejs/node/blob/main/deps/uv/src/win/process.c) puts direct, attached children in a kill-on-close job with `SILENT_BREAKAWAY_OK`. It leaves their descendants out. A surrounding launcher can impose a separate job. The terminal and npm findings come from source inspection. Actual sessions remain untested.
+
+### The interface in Electron, 31 December 2026
+
+The `paid` flows use the pretend agent, a made-up key in the system store and a service on this computer. Real sign-ins, payments, local models, external installs and publishing to GitHub remain untested. [The guide rows](parity.md#actions-in-the-user-guide) distinguish the simulated steps from work in other programs. The older Tauri release and WebKit settings still have to be retired.
+
+On Mac and Linux the window now checks a newly arrived name again during a second start. The corresponding check in `crates/engine/src/place.rs` can still refuse a private folder while another engine writes a file. The Linux package test retries `--stop` for three seconds. A lasting failure still fails the test.
+
 ### The Electron installer on Windows, 30 December 2026
 
 The Windows Server 2025 runner has development tools. A clean Windows 10 installation and interference by a virus scanner still need a trial. Silent setup refuses an older version. Choosing to go back to Tauri by hand leaves Electron's extra files behind because Tauri knows only its six names. If Windows locks an obsolete file during removal, it can stay behind because the new inventory no longer names it.
