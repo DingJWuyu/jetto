@@ -1162,8 +1162,23 @@ FunctionEnd
       ${If} $0 <= 260
         ClearErrors
         WriteRegStr HKCU "${ONCE}" "!Jetto" '${RESUME}'
-        !insertmacro Failure
+        IfErrors failed
+        ; KEY_QUERY_VALUE in the same 64-bit view. The default delayed write can outlive the first swap.
+        System::Call 'advapi32::RegOpenKeyExW(p 0x80000001, w "${ONCE}", i 0, i 0x101, *p .r1) i .r0'
+        StrCmp $0 0 0 failed
+        StrCpy $2 $1
+        !ifdef TESTUPDATE
+          ReadEnvStr $0 "JETTO_TEST_FAIL_FLUSH"
+          StrCmp $0 1 0 +2
+          StrCpy $2 0
+        !endif
+        System::Call 'advapi32::RegFlushKey(p r2) i .r0'
+        System::Call 'advapi32::RegCloseKey(p r1)'
+        StrCmp $0 0 0 failed
       ${EndIf}
+      Return
+      failed:
+        StrCpy $Failed 1
     FunctionEnd
   !endif
 

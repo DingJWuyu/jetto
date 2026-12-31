@@ -692,7 +692,7 @@ The restart tests use a stand-in that records permission and can refuse. On Wind
 
 ### Installing an Electron update on Windows, 31 December 2026
 
-The Windows Server 2025 trials use two test builds, a temporary key and a local server. They end setup by process id, read the real RunOnce entry and execute that command. A real power cut, a second interrupted sign-in, Windows starting the command at sign-in, interference by a virus scanner and an update from a published release still need trials. The test installers use faster compression and a shorter wait when a file is busy. The ordinary setup has its own installation test.
+The Windows Server 2025 trials use two test builds, a temporary key and a local server. They end setup by process id, read the real RunOnce entry and execute that command. A test forces the registry flush to fail before the first replacement. A real power cut, a second interrupted sign-in, Windows starting the command at sign-in, interference by a virus scanner and an update from a published release still need trials. The test installers use faster compression and a shorter wait when a file is busy. The ordinary setup has its own installation test.
 
 A RunOnce command longer than 260 characters is left out. A start of Jetto can still request repair when the window can load. If it cannot load and there is no command, run setup again. The window and the engine can still be ended with the terminal job that started them on Windows. A change of signing key across two consecutive installed upgrades remains untried.
 

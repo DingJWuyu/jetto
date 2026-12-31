@@ -160,6 +160,17 @@ assert.equal(runOnce(), undefined, 'leave any existing RunOnce entry alone')
 assert.ok(!existsSync(top))
 try {
   const { old, current, install } = await windowsCopies({ first, next, expected: join(work, 'expected'), work, target, inventory })
+  await install()
+  mkdirSync(update, { recursive: true })
+  const refused = spawnSync(next, ['/S', '/UPDATE', '/D=' + target], {
+    ...options(next), env: { ...env, JETTO_TEST_FAIL_FLUSH: '1', JETTO_TEST_CUT_AFTER: 'jetto-engine.exe' },
+  })
+  assert.equal(refused.status, 5, 'a failed RunOnce flush must stop setup before the first replacement')
+  assert.equal(readFileSync(join(update, 'refused.txt'), 'utf8'), 'files')
+  assert.equal(runOnce(), undefined)
+  assert.deepEqual(inventory(target), old)
+  report('A failed RunOnce flush refused the update and kept every old file.')
+  await gone(top)
   for (const [point, how, want] of [
     ['jetto.exe', 'held', current],
     ['writing', 'start', old], ['record', 'start', old], ['unpacked', 'start', old],
