@@ -349,7 +349,7 @@ Withdraw a faulty release and verify what Latest serves. This does not undo inst
 Copies up to 0.2.0 know only the first key and read `<platform>.txt`. From the version with the new key on a copy knows only the new key and reads `<platform>.2.txt`. From then on each release has both lists for every file, with the same text and another signature, so nobody is left behind.
 
 1. The key holder double-clicks `packaging/NEW-KEY.cmd` in a checkout and passes on the public half: one line of 128 letters and digits.
-2. **Before the build of the first version with the new key**, run `node packaging/release.mjs trust <public half>` and commit. It puts the new key and the new list name in `apps/window/src/source.ts`, and takes the first key out. Compare the key with `jetto-new-update-key-public.txt` of the key holder: with a wrong key here, no copy that has that version can ever update itself. `node packaging/release.mjs which` must now say `OLD key, NEW key`.
+2. **Before the build of the first version with the new key**, run `node packaging/release.mjs trust <public half>`. It saves the first public key in `OLD` in `packaging/release.mjs`, then puts only the new key and its list name in `apps/window/src/source.ts`. Compare the new key with the key holder’s `jetto-new-update-key-public.txt`. Check that `node packaging/release.mjs which` says `OLD key, NEW key`. Commit both files together.
 3. Sign that version and every release after it with both keys, and attach **both** kinds of list to the release. `node packaging/owner.mjs ready <folder>` makes the double-click file for it, see below.
 4. Once hardly anyone has 0.2.0 or older, empty `OLD` in `packaging/release.mjs`. Only the new key signs then.
 

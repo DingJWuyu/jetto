@@ -18,7 +18,7 @@ const tool = (root, ...args) => execFileSync(process.execPath, [join(root, 'pack
 })
 const publicKey = keys => readFileSync(join(keys, 'new-public.txt'), 'utf8').trim()
 function testSource(text, key, releases = 'http://127.0.0.1:9/') {
-  return text.replace(/^(export const KEYS: readonly string\[\] = ).*$/m, `$1['${key}']`)
+  return text.replace(/^(export const KEYS: readonly string\[\] = ).*$/m, key ? `$1['${key}']` : '$1[]')
     .replace(/^export const RELEASES = .*$/m, `export const RELEASES = '${releases}'`)
 }
 // Both builds in this disposable checkout use one test key, even when a real release needs two.
@@ -33,16 +33,14 @@ export function signUpdate(root, keys, input, news, folder) {
 }
 
 /// A checkout with only what a release reads: its version, and the real scripts and source.ts with the first key made up.
-export function checkout(root, version, first, releases, list = '.txt') {
+export function checkout(root, version, first, releases, { old = '' } = {}) {
   mkdirSync(join(root, 'packaging'), { recursive: true })
   for (const f of ['owner.mjs', 'release-file.mjs', 'pick.ps1', 'NEW-KEY.cmd', 'check-release.mjs']) copyFileSync(join(from, 'packaging', f), join(root, 'packaging', f))
   put(join(root, 'packaging/mac/install.sh'), '#!/bin/sh\necho install\n')
-  // A numbered list can stand on its own once the first key has been retired.
-  const old = list === '.txt' ? first : ''
-  put(join(root, 'packaging/release.mjs'), ours('packaging/release.mjs').replace(/const OLD = '(?:[0-9a-f]{128})?'/, () => `const OLD = '${old}'`))
+  put(join(root, 'packaging/release.mjs'), ours('packaging/release.mjs').replace(/^const OLD = '(?:[0-9a-f]{128})?'$/m, () => `const OLD = '${old}'`))
   numbered(root, version)
   put(join(root, 'apps/window/src/source.ts'), testSource(ours('apps/window/src/source.ts'), first, releases)
-    .replace(/^export const LIST = .*$/m, `export const LIST = '${list}'`))
+    .replace(/^export const LIST = .*$/m, "export const LIST = '.txt'"))
   git(root, 'init', '-q'); commit(root)
   return root
 }

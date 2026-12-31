@@ -57,13 +57,16 @@ function step(name, where, fill = '') {
 try {
   mkdirSync(at('home')); writeFileSync(at('gitconfig'), '[user]\nname = Test\nemail = test@example.invalid\n[core]\nautocrlf = false\n')
   const made = (dir, tool) => { good(run(tool, 'owner.mjs', ['new-key'], at(dir))); return readFileSync(at(dir, 'jetto-new-update-key-public.txt'), 'utf8').trim() }
-  const first = made('old stick', checkout(at('before'), BEFORE, 'ab'.repeat(64)))
-  const root = checkout(at('jetto'), BEFORE, first, server.at); released(site, BEFORE)
+  const root = checkout(at('jetto'), BEFORE, '', server.at)
+  const first = made('old stick', root)
+  good(run(root, 'release.mjs', ['trust', first])); commit(root); released(site, BEFORE)
+  assert.match(readFileSync(join(root, 'packaging/release.mjs'), 'utf8'), /^const OLD = ''$/m)
   assert.equal(good(run(root, 'release.mjs', ['which'])), `${BEFORE} key\n`)
 
   let fresh; if (both) {
     fresh = made('new stick', root); say('owner', 'made the new key, and gave its public half')
     assert.match(step('2', root, `PUBLIC=${fresh}`), /^1$/m); say('coordinator', 'put the new key in')
+    assert.ok(readFileSync(join(root, 'packaging/release.mjs'), 'utf8').includes(`const OLD = '${first}'`))
   }
   const who = `${V} ${both ? 'OLD key, NEW key' : 'key'}`; numbered(root, V); commit(root); assert.equal(step('2b', root), `${who}\n`); say('coordinator', `made it ${V}: ${who}`)
 

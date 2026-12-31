@@ -185,7 +185,7 @@ checkouts('something isn’t committed', (at) => appendFileSync(join(at, 'packag
 checkouts('there is no version', (at) => writeFileSync(join(at, 'Cargo.toml'), ''), /no version of three numbers/)
 
 // ---------- 0.2.0 keeps the first key, because the owner chose that. No other version may.
-const kept = checkout(join(top, 'first key'), V, OLD, server.at), KEPT = git(kept, 'rev-parse', 'HEAD'), one = releaseFolder(kept, join(top, 'one key')), PLATFORMS = ['windows-x64', 'macos-arm64', 'macos-x64', 'linux-x64', 'linux-x64-appimage', 'linux-x64-deb']
+const kept = checkout(join(top, 'first key'), V, OLD, server.at, { old: OLD }), KEPT = git(kept, 'rev-parse', 'HEAD'), one = releaseFolder(kept, join(top, 'one key')), PLATFORMS = ['windows-x64', 'macos-arm64', 'macos-x64', 'linux-x64', 'linux-x64-appimage', 'linux-x64-deb']
 const signOne = (dir, key = old, out = join(dir, 'signed')) => tool(kept, 'release.mjs', 'sign-all', join(dir, 'sign-in'), key, join(dir, 'news.txt'), '--out', out)
 const gather = (dir) => {
   cpSync(join(dir, 'signed'), join(dir, 'upload'), { recursive: true })
@@ -204,7 +204,7 @@ test('0.2.0 with the first key: one list for each system, also for a Mac, and ri
   assert.deepEqual(await checkOne('published', one), [])
 })
 for (const version of ['0.1.3', '0.2.1', '0.2.10', '0.3.0', '10.2.0']) test(`the first key in ${version} still means that trust was forgotten`, async () => {
-  const at = checkout(join(top, `first key ${version}`), version, OLD, server.at), dir = releaseFolder(at, join(top, `one key ${version}`)); released(site, '0.1.2')
+  const at = checkout(join(top, `first key ${version}`), version, OLD, server.at, { old: OLD }), dir = releaseFolder(at, join(top, `one key ${version}`)); released(site, '0.1.2')
   for (const stage of STAGES) { const said = await (await checker(at))(stage, dir); assert.equal(said.length, 1); assert.match(said[0], /still trusts the first key/) }
 })
 /// One thing is changed in a copy of the release with one key, and this sentence comes.
