@@ -94,6 +94,7 @@ export function state(page: WebContents, task: string, project: PageFolder, send
 
   return {
     now, colour,
+    begin() { left = false },
     leave(url: string) { left = true; send({ is: 'leaves', url }) },
     open(url: URL, to?: [number, number]) {
       scroll = to

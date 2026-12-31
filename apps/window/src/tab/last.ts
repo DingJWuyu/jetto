@@ -1,6 +1,7 @@
 import type { WebContents } from 'electron'
 import { mkdir, readdir, stat, unlink } from 'node:fs/promises'
 import { join } from 'node:path'
+import { setTimeout as wait } from 'node:timers/promises'
 import { read, replace } from '../save.ts'
 import type { state } from './state.ts'
 
@@ -25,8 +26,19 @@ export function last(data: string, task: string) {
   return null
 }
 
+// The first capture after moving a view to the hidden window can lose its surface while
+// Chromium is replacing the document. Ask for the frame of the new document once.
+export async function capture(page: WebContents) {
+  try { return await page.capturePage() }
+  catch (error) {
+    if (page.isDestroyed() || !(error instanceof Error) || error.message !== 'UnknownVizError') throw error
+    await wait(50)
+    return page.capturePage()
+  }
+}
+
 export async function picture(page: WebContents) {
-  const image = await page.capturePage()
+  const image = await capture(page)
   if (image.isEmpty()) return null
   return 'data:image/jpeg;base64,' + image.toJPEG(88).toString('base64')
 }

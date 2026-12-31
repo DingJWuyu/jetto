@@ -1,13 +1,18 @@
 // A task has one page. It has no preload and shares neither its session nor its renderer with the interface.
 import { type BrowserWindow, WebContentsView } from 'electron'
+import type { PageDo } from '../../../../ui/src/protocol.ts'
 import type { Area, Do } from '../../../../ui/src/webpage.ts'
 import { tell } from '../bridge.ts'
 import { Refusal, unavailable } from '../contract.ts'
-import type { Folders } from '../folders.ts'
+import { type Folders, isId } from '../folders.ts'
+import type { PageQuestion } from '../link.ts'
 import { outside } from '../outside.ts'
+import type { One } from '../windows.ts'
+import { act as agentAct, address as destination, no } from './agent.ts'
 import { type Choose, questions } from './asks.ts'
 import { display, finished } from './display.ts'
 import { input } from './input.ts'
+import { inspect, limited } from './inspect.ts'
 import { last, picture, remember, sweep } from './last.ts'
 import { menu } from './menu.ts'
 import { navigation } from './navigation.ts'
@@ -19,6 +24,8 @@ import { type Send, state } from './state.ts'
 
 const tabs = new Map<string, ReturnType<typeof make>>()
 const rest = /^\d+$/.test(process.env.JETTO_BROWSER_REST ?? '') ? Number(process.env.JETTO_BROWSER_REST) : 300_000
+const goesOn = 20_000
+const gone = "The page isn't open anymore."
 
 function make(win: BrowserWindow, folders: Folders, offscreen: boolean, task: string, project: string, initial?: Area) {
   const location = folders.location(task), { seen } = outside(folders.data, offscreen)
@@ -28,6 +35,7 @@ function make(win: BrowserWindow, folders: Folders, offscreen: boolean, task: st
     devTools: true, spellcheck: true, navigateOnDragDrop: false,
   } })
   const page = view.webContents, uses = new PageUses()
+  const ended = new AbortController()
   let timer: NodeJS.Timeout | undefined, closed = false
   const send: Send = what => {
     if (closed && what.is !== 'rests' && what.is !== 'crashed') return
@@ -37,23 +45,26 @@ function make(win: BrowserWindow, folders: Folders, offscreen: boolean, task: st
   const files = new ProjectFiles(location, folders.data, task, page)
   const asks = questions(page, folders.data, send)
   const current = state(page, task, files.folder, send, asks)
-  const place = display(win, view, initial, out => {
+  function putAway(out: boolean) {
     clearTimeout(timer)
     timer = undefined
     if (!out || uses.active) return
     const still = () => !closed && timer === turn && !uses.active
     const turn = timer = setTimeout(() => { if (still()) close() }, rest)
     void remember(folders.data, task, page, current, still).catch(() => {})
-  })
+  }
+  const place = display(win, view, initial, putAway)
   const keys = input(place, page, files, send, seen)
   const go = navigation({ place, page, task, uses, seen, ask: current.leave })
   menu(place, page, files, keys, go, seen)
   const answers = response(page, send)
+  const agent = { page, now: current.now, send, ...inspect(page) }
 
   function close() { end('rests') }
   function end(is: 'rests' | 'crashed') {
     if (closed) return
     closed = true
+    ended.abort(new Refusal(gone))
     unwatch()
     files.close()
     asks.close()
@@ -67,6 +78,8 @@ function make(win: BrowserWindow, folders: Folders, offscreen: boolean, task: st
     send({ is })
   }
   let unwatch = folders.watchTask(task, close, location)
+  // The asking connection can already know this task while its window awaits the first snapshot.
+  location.project ??= project
   function home(to: BrowserWindow, next: Folders) {
     if (closed || to.isDestroyed() || place.win === to) return
     send({ is: 'rests' })
@@ -85,6 +98,40 @@ function make(win: BrowserWindow, folders: Folders, offscreen: boolean, task: st
     throw new Refusal("The browser can't start.")
   })
 
+  async function open(url: URL, scroll?: [number, number], signal?: AbortSignal) {
+    if (!await files.before(url.href) || closed) return
+    signal?.throwIfAborted()
+    go.told()
+    current.open(url, scroll)
+  }
+
+  async function use(id: string, what: PageDo, url: URL | undefined, folder: string | undefined, connection: AbortSignal) {
+    const signal = AbortSignal.any([connection, ended.signal])
+    signal.throwIfAborted()
+    // The connection with the first file can be ahead of the window showing the chat.
+    location.folder ??= folder
+    if (folder !== location.folder) return no("This task isn't there.")
+    if (uses.begin(id)) {
+      putAway(false)
+      current.begin()
+      place.draw()
+    }
+    try {
+      await limited(signal, async active => {
+        await ready
+        active.throwIfAborted()
+        answers.check()
+        if (url) await open(url, undefined, active)
+      })
+      return await agentAct(what, agent, signal)
+    } catch (error) {
+      signal.throwIfAborted()
+      throw error
+    } finally {
+      if (uses.finish(id) && !closed && place.parked) timer = setTimeout(() => putAway(true), goesOn)
+    }
+  }
+
   async function act(from: BrowserWindow, what: Do, choose: Choose, url?: URL) {
     await ready
     if (closed || page.isDestroyed() || from.isDestroyed()) return null
@@ -94,9 +141,7 @@ function make(win: BrowserWindow, folders: Folders, offscreen: boolean, task: st
       case 'open':
         // A restored page stays behind its picture until the interface uncovers it.
         if (what.at && !what.scroll) place.place(what.at)
-        if (!await files.before(url!.href) || closed) return null
-        go.told()
-        current.open(url!, what.scroll)
+        await open(url!, what.scroll)
         break
       case 'now': asks.repeat(); answers.repeat(); return current.now()
       case 'answer':
@@ -130,11 +175,44 @@ function make(win: BrowserWindow, folders: Folders, offscreen: boolean, task: st
     }
     return null
   }
-  return { get win() { return place.win }, project, act, home }
+  return { get win() { return place.win }, project, act, use, home }
 }
 
 export function home(task: string, win: BrowserWindow, folders: Folders) {
   tabs.get(task)?.home(win, folders)
+}
+
+function create(win: BrowserWindow, folders: Folders, offscreen: boolean, task: string, project: string, at?: Area) {
+  if (!tabs.size) void sweep(folders.data)
+  const tab = make(win, folders, offscreen, task, project, at)
+  tabs.set(task, tab)
+  return tab
+}
+
+export async function agent(folders: Folders, offscreen: boolean, question: PageQuestion, signal: AbortSignal, owner: () => One) {
+  const { task, what, id } = question, project = question.project || task
+  if (!isId(task) || !isId(project)) return no("This task isn't there.")
+  if (!folders.profile(task)) await limited(signal, active => folders.waitForTask(task, active))
+  const top = folders.task(task)
+  if (!top || folders.profile(task) !== project) return no("This task isn't there.")
+  let url: URL | undefined
+  if (what.do === 'open') {
+    const to = await limited(signal, () => destination(top, what.at))
+    url = to.url ? new URL(to.url) : address(task, to.path!)
+    if (folders.task(task) !== top || folders.profile(task) !== project) return no("This task isn't there.")
+  }
+  signal.throwIfAborted()
+  const { win, link } = owner()
+  const { folder } = folders.location(task)
+  const here = link.folders.location(task)
+  if ((here.project && here.project !== project) || (here.folder && here.folder !== folder)) return no("This task isn't there.")
+  let tab = tabs.get(task)
+  if (win.isDestroyed() || (tab && (tab.win !== win || tab.project !== project))) return no(gone)
+  if (!tab) {
+    if (!url) return no('No page is open. Open one first.')
+    tab = create(win, link.folders, offscreen, task, project)
+  }
+  return tab.use(id, what, url, folder, signal)
 }
 
 export async function browser(win: BrowserWindow, folders: Folders, offscreen: boolean, args: unknown, choose: Choose,
@@ -148,11 +226,7 @@ export async function browser(win: BrowserWindow, folders: Folders, offscreen: b
   if (what.do === 'open') {
     url = what.url !== undefined ? URL.parse(what.url) : address(task, what.path!)
     if (!url || !mayGo(task, url)) throw new Refusal("This address isn't on this computer.")
-    if (!tab) {
-      if (!tabs.size) void sweep(folders.data)
-      tab = make(win, folders, offscreen, task, project, what.at)
-      tabs.set(task, tab)
-    }
+    tab ??= create(win, folders, offscreen, task, project, what.at)
   }
   if (!tab) return null
   let timeout: NodeJS.Timeout | undefined

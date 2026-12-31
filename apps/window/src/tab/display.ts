@@ -99,6 +99,9 @@ export function display(win: BrowserWindow, view: WebContentsView, initial: Area
   return {
     get win() { return win },
     get owner() { return owner },
+    get parked() { return host !== win },
+    // A new page can first open while its window is already hidden in the tray.
+    draw() { if (!at || !win.isVisible() || win.isMinimized()) park() },
     home(to: BrowserWindow) {
       out()
       leave()

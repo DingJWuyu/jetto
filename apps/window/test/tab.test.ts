@@ -126,6 +126,24 @@ test('a page keeps its original project and folder while its chat changes window
   assert.equal(closed, 2, 'the new window checks its first snapshot')
 })
 
+test('a prestarted agent can ask before its task reaches the same connection', async t => {
+  const folders = new Folders('data'), other = new Folders('data')
+  const change = (id: string): Push => ({ t: 'changes', changes: [
+    { is: 'task', task: { id, project: 'P', folder: 'shop' } as Task },
+  ] })
+  const waiting = folders.waitForTask('T', t.signal).then(() => folders.location('T'))
+  other.learn(change('T'))
+  folders.learn(change('U'))
+  await Promise.resolve()
+  folders.learn(change('T'))
+  assert.deepEqual(await waiting, { project: 'P', folder: 'shop' })
+  await folders.waitForTask('T', t.signal)
+  const pipe = new AbortController()
+  const gone = folders.waitForTask('V', pipe.signal)
+  pipe.abort()
+  await assert.rejects(gone, { name: 'AbortError' })
+})
+
 test('the first folder a chat reveals belongs to the same page until it changes', () => {
   for (const next of [undefined, 'other']) {
     const folders = new Folders('data')
