@@ -92,6 +92,8 @@ export default [
     // Finding goes over all pages, and to the page where it is.
     await t.click('.fp [aria-label^="Find in this PDF, "]'); await t.until(`document.activeElement?.closest('.see-q')`, 'the box to find in'); await t.main.type('page 9')
     await t.until(`/1 of 1/.test(document.querySelector('.see-q small')?.innerText)`, 'it is found once'); await page(t, 9); await t.key('Escape'); await t.until(`!document.querySelector('.see-q')`, 'the box closes')
+    // Closing Find gives the focus back to the PDF, with a message to its frame. Nobody types before it is there.
+    await t.wait(() => t.main.frame('/pdf/', 'document.hasFocus() && document.activeElement.id === "c"'), 'the PDF has the focus again')
     // The agent puts another one in its place while you read: the new one is there, at the page where you were.
     const old = readFileSync(join(dir, 'Tides.pdf')).length
     // On a Mac the PDF could still get Enter after the message box had received the text.

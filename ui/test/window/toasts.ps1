@@ -18,6 +18,20 @@ switch ($What) {
     })
     ConvertTo-Json -InputObject $rows -Compress -Depth 4
   }
+  # A second Jetto with its own data folder uses the same application id.
+  'other' {
+    $xml = [Windows.Data.Xml.Dom.XmlDocument, Windows.Data.Xml.Dom, ContentType=WindowsRuntime]::new()
+    $xml.LoadXml('<toast><visual><binding template="ToastGeneric"><text>Other</text></binding></visual><audio silent="true"/></toast>')
+    $toast = [Windows.UI.Notifications.ToastNotification, Windows.UI.Notifications, ContentType=WindowsRuntime]::new($xml)
+    $toast.Tag = 'closed'
+    $toast.Group = 'jetto-other'
+    [Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier($id).Show($toast)
+    'true'
+  }
+  'forget' {
+    $history.RemoveGroup('jetto-other', $id)
+    'true'
+  }
   'entry' {
     $folder = [Environment]::GetFolderPath('Programs')
     $file = Join-Path $folder 'Jetto (unpacked).lnk'

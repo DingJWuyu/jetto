@@ -1,4 +1,4 @@
-import { dbus, type Packet, session } from './bus.ts'
+import { dbus, Late, type Packet, session } from './bus.ts'
 import type { Act, Notifications } from './notify.ts'
 import { sound } from './play.ts'
 import { type Card, Cards, withoutButtons } from './words.ts'
@@ -82,7 +82,9 @@ export function linuxNotifications(act: Act, plain: Notifications['show'], play:
     work = work.then(async () => {
       if (ending) return
       try { await send(c, loud) }
-      catch {
+      catch (e) {
+        // The late answer withdraws this number, so the next question of the chat needs a new one.
+        if (e instanceof Late) cards.takeBack(c.tag)
         // One refused Notify must not lose the cards the same service is still showing.
         if (!owner) bus?.socket.destroy()
         if (!ending) plain(c, loud)
