@@ -4,7 +4,7 @@ import { once } from 'node:events'
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:net'
 import { join } from 'node:path'
-import { mac, win32 } from '../window/desktop.mjs'
+import { desktop, mac, win32 } from '../window/desktop.mjs'
 import { engineLives } from '../../../apps/window/src/locks.ts'
 import { crash } from './crash.mjs'
 import { assert, fact, shop, sleep, str, windows } from './lib.mjs'
@@ -299,6 +299,8 @@ export default [
     await waitForExit(t)
     typing.kill()
     await typed
+    // It can end in the middle of a letter. That key would stay down for every flow after this one.
+    desktop('xdotool', 'keyup', 'space', ...new Set('pearsandplums'))
     await t.w.again()
     await ready(t)
     const [all, kept] = await t.run('[localStorage.getItem("typed"), document.querySelector(".start textarea").value]')
