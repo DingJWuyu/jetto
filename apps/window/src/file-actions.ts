@@ -21,32 +21,32 @@ async function show(path: string, select: boolean, failure: string) {
   } catch (e) { throw new Refusal(failure, e) }
 }
 
+export async function openLink(address: string, seen: (line: string) => boolean) {
+  const url = URL.parse(address)
+  if (!url || !['http:', 'https:', 'mailto:'].includes(url.protocol)) return
+  if (!seen('url ' + url.href)) await shell.openExternal(url.href)
+}
+
 export function fileActions(page: WebContents, folders: Folders, offscreen: boolean) {
   const { seen } = outside(folders.data, offscreen)
-
-  async function openLink(address: string) {
-    const url = URL.parse(address)
-    if (!url || !['http:', 'https:', 'mailto:'].includes(url.protocol)) return
-    if (!seen('url ' + url.href)) await shell.openExternal(url.href)
-  }
 
   // The interface stays here. A frame cannot send its parent to an outside address.
   page.on('will-navigate', event => {
     if (!page.isDestroyed() && event.initiator === page.mainFrame && interfaceUrl(page.getURL()) && !interfaceUrl(event.url)) {
       event.preventDefault()
-      void openLink(event.url).catch(() => {})
+      void openLink(event.url, seen).catch(() => {})
     }
   })
   page.setWindowOpenHandler(({ url, referrer }) => {
     // Chromium omits the referrer for our custom scheme. Embedded frames have no popup permission.
-    if (!page.isDestroyed() && interfaceUrl(page.getURL()) && (!referrer.url || interfaceUrl(referrer.url))) void openLink(url).catch(() => {})
+    if (!page.isDestroyed() && interfaceUrl(page.getURL()) && (!referrer.url || interfaceUrl(referrer.url))) void openLink(url, seen).catch(() => {})
     return { action: 'deny' }
   })
 
   return {
     open_url(args: unknown) {
       if (!object(args) || typeof args.url !== 'string') throw unavailable
-      return openLink(args.url)
+      return openLink(args.url, seen)
     },
     async show_in_folder(args: unknown) {
       if (!object(args)) throw unavailable

@@ -30,7 +30,7 @@ export function answer<T extends Buffer<ArrayBuffer> | ReadableStream>(type: str
   const headers = new Headers({ 'Content-Type': type, 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store' })
   return { status, headers, bytes }
 }
-const nothing = () => answer('text/plain; charset=utf-8', Buffer.from("This file isn't part of this page."), 404)
+export const nothing = () => answer('text/plain; charset=utf-8', Buffer.from("This file isn't part of this page."), 404)
 
 function publicName(name: string) {
   return ordinary(name) && !name.startsWith('.') && !/^(auth|credentials)\.json$/i.test(name)
@@ -53,7 +53,7 @@ function wanted(range: string, size: number, media: boolean) {
 }
 
 // The player gets a selected recording. A page gets only the public parts of its own folder.
-async function read(top: string, names: string[], range: string | null, folder?: string) {
+async function read(top: string, names: string[], range: string | null, folder?: string, stream = true) {
   const saved = await opened(top, names)
   if (!saved) return
   const { handle, size, path } = saved
@@ -66,7 +66,7 @@ async function read(top: string, names: string[], range: string | null, folder?:
       const start = await first(handle, Math.min(4, size))
       if (start.length < 4 || startsProgram(start)) return
     }
-    let part = range === null ? undefined : wanted(range, size, /^(audio|video)\//.test(type))
+    let part = range === null ? undefined : wanted(range, size, stream && /^(audio|video)\//.test(type))
     if (player && range !== null && !part) return
     // A large film can start without a Range. Other large files must be asked for in parts.
     if (!part && size > largest && player) part = { from: 0, end: piece }
@@ -102,7 +102,7 @@ export function play(top: string, names: string[], range: string | null) {
   if (plays(names.at(-1) ?? '')) return read(top, names, range)
 }
 
-export async function site(top: string, base: string, path: string, range: string | null) {
+export async function site(top: string, base: string, path: string, range: string | null, stream = true) {
   try {
     const names = path.split('/').map(decodeURIComponent).filter(n => n && n !== '.')
     if (!names.every(publicName)) return nothing()
@@ -113,7 +113,61 @@ export async function site(top: string, base: string, path: string, range: strin
     if ((await stat(found)).isDirectory()) found = await find(root, [...names, 'index.html'].join('/'))
     const folder = await find(root, base)
     if (!found || !folder) return nothing()
-    return await read(root, relative(root, found).split(sep), range, folder) ?? nothing()
+    return await read(root, relative(root, found).split(sep), range, folder, stream) ?? nothing()
   } catch { /* Bad escapes, missing files and refused names have the same answer. */ }
   return nothing()
+}
+
+// An element may name the source file it came from. Treat that name as a suggestion, even when it is absolute.
+export async function known(top: string, named: string, decoded = false) {
+  const root = await find(top, '')
+  if (!root) return
+  const clean = (decoded ? named : named.split(/[?#]/, 1)[0]).replaceAll('\\', '/')
+  const front = root.replaceAll('\\', '/') + '/'
+  const rest = clean.slice(0, front.length).toLowerCase() === front.toLowerCase() ? clean.slice(front.length) : clean.replace(/^\//, '')
+  const names = rest.split('/')
+  if (!names.every(publicName)) return
+  const file = await opened(root, names)
+  if (!file) return
+  await file.handle.close()
+  const parts = relative(root, file.path).split(sep)
+  if (parts.every(publicName)) return parts.join('/')
+}
+
+// The tag or its words identify a line only if they occur once.
+export async function lineOf(top: string, path: string, tag: string, words: string) {
+  const names = path.split('/')
+  if (!names.every(publicName)) return
+  const file = await opened(top, names)
+  if (!file) return
+  try {
+    if (file.size > piece) return
+    const text = (await whole(file.handle, piece))?.toString()
+    if (!text) return
+    for (const [part, least] of [[tag.trim(), 5], [words.trim(), 4]] as const) {
+      if (Buffer.byteLength(part) < least) continue
+      const at = text.indexOf(part)
+      if (at >= 0 && text.indexOf(part, at + part.length) < 0) return text.slice(0, at).split('\n').length
+    }
+  } finally { await file.handle.close() }
+}
+
+// When the page's tools have no usable answer, try the HTML file at this address.
+export async function placeOf(top: string, said: unknown, url: string, tag: string, words: string) {
+  if (said && typeof said === 'object' && 'file' in said && typeof said.file === 'string') {
+    const file = await known(top, said.file)
+    if (file) {
+      const line = 'line' in said && typeof said.line === 'number' ? said.line : 0
+      return { file, line: Number.isInteger(line) && line > 0 && line < 10_000_000 ? line : null }
+    }
+  }
+  let path: string
+  try { path = decodeURIComponent(new URL(url).pathname) } catch { return null }
+  for (const name of [path, path.replace(/\/?$/, '/index.html'), 'public' + path]) {
+    const file = await known(top, name, true)
+    if (!file || !/\.html?$/.test(file)) continue
+    const line = await lineOf(top, file, tag, words)
+    if (line) return { file, line }
+  }
+  return null
 }

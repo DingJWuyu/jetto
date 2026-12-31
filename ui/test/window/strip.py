@@ -36,6 +36,8 @@ def lights(picture, scale):
 if __name__ == '__main__':
     path, x, y, width, height, scale, gap = sys.argv[1:]
     picture = grab(path, int(x), int(y), int(width), int(height), float(scale))
+    if gap == "page":
+        sys.exit(0)
     w, h = picture.size
     assert w and h and picture.convert('L').getextrema()[0] != picture.convert('L').getextrema()[1], 'Empty title bar'
     if sys.platform == 'darwin':

@@ -477,7 +477,9 @@ test('the Electron app uses Jetto’s icon, identifiers, permissions and minimum
   })) assert.ok(plist.includes('<key>' + key + '</key><string>' + value + '</string>'), key)
   assert.match(plist, /<key>LSEnvironment<\/key><dict><key>MallocNanoZone<\/key><string>0<\/string><\/dict>/)
   assert.match(plist, /<key>NSSupportsAutomaticGraphicsSwitching<\/key><true\/>/)
-  assert.doesNotMatch(plist, /Camera|Bluetooth|AudioCapture|NSAppTransportSecurity|Electron/)
+  for (const what of ['Camera', 'Microphone'])
+    assert.match(plist, new RegExp(`<key>NS${what}UsageDescription</key><string>[^<]*A website in the browser tab can use the ${what.toLowerCase()} when you allow it\\.</string>`), what)
+  assert.doesNotMatch(plist, /Bluetooth|AudioCapture|NSAppTransportSecurity|Electron/)
   for (const place of ['Microphone', 'DocumentsFolder', 'DesktopFolder', 'DownloadsFolder', 'RemovableVolumes', 'NetworkVolumes'])
     assert.match(plist, new RegExp('<key>NS' + place + 'UsageDescription</key><string>So [^<]+</string>'))
   for (const role of ['', 'GPU', 'Renderer', 'Plugin']) {
