@@ -31,6 +31,7 @@ await withEdge(async p => {
   await until(p, () => window.asked.some(w => w.attempt === 8), 'queued edit close response')
   assert.deepEqual(await answers(), [{ do: 'blocked', attempt: 8 }])
   assert.equal(await p.run(() => document.querySelector('.q.edit textarea').value), 'Original locally changed')
+  assert.equal(await p.run(() => document.activeElement.matches('.q.edit textarea')), true, 'Enter still saves the queued edit')
   // The fake agent doesn't know about our injected row. Hold its refusal while the user closes.
   await p.run(() => {
     const enqueue = window.queueMicrotask.bind(window)
