@@ -676,7 +676,7 @@ The next setup handles an interruption. Starting that setup automatically and up
 
 [Window packages](../packaging/linux/TESTING.md) uses Xvfb. A real desktop on Ubuntu 22.04 and 24.04, Debian 12 and 13 and Fedora still needs a trial, including Wayland, the desktop menu and a real sign-out and sign-in. The containers extract the AppImage. Only the Ubuntu host checks its FUSE mount during a turn. The Deb and archive tests start the command from a real XDG entry by hand. The AppImage uses the test entry. Removing a system package leaves the user's sign-in choice in place.
 
-Portable copies on a system that blocks user namespaces need the permission question in M13b. These builds precede the spelling dictionaries in M9. Check all four sizes and the AppImage start again once those files are present. Signed updates belong to M14 and M15.
+Portable copies on a system that blocks user namespaces need the permission question in M13b. Signed updates belong to M14 and M15.
 
 ### The Electron downloads for Mac, 30 December 2026
 
