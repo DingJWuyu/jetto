@@ -31,7 +31,7 @@ function notifications(data: string, act: Act): Notifications {
 }
 
 export function lifetime(win: BrowserWindow, data: string, link: Link, chats: ReturnType<typeof windows>, offscreen: boolean, visible: boolean,
-    firstShow: () => () => void, over: () => void) {
+    firstShow: () => () => void, over: () => Promise<void> | undefined) {
   const page = win.webContents, session = page.session
   const updates = updatesFor(page, data, link)
   const drafts = new Drafts(() => [...chats.all.values()].filter(w => !w.page.isDestroyed()).map(w => w.page))
@@ -113,7 +113,7 @@ export function lifetime(win: BrowserWindow, data: string, link: Link, chats: Re
   function end(now = false) {
     if (ending) return
     ending = true
-    over()
+    const downloads = over()
     chats.end()
     save?.()
     const leave = () => {
@@ -131,7 +131,7 @@ export function lifetime(win: BrowserWindow, data: string, link: Link, chats: Re
     // The answer of a page can overtake what it wrote just before: the two go to Chromium's store by different ways.
     const saved = drafts.ask(1000, true).then(() => wait(250))
     // Give the service at most one second, alongside the last save.
-    void Promise.allSettled([saved, cleared]).then(leave)
+    void Promise.allSettled([saved, cleared, downloads]).then(leave)
   }
 
   async function ask({ title, message, buttons, line }: Question) {

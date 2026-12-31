@@ -113,16 +113,17 @@ export function questions(page: WebContents, data: string, send: Send, downloadi
     for (const id of [...waiting.keys()]) over(id)
     saving?.cancel()
   }
+  function stopLogin() {
+    for (const [id, { ask }] of waiting) if (ask.what === 'login') over(id)
+  }
   // An address can turn into a download. Only a committed document replaces the old one.
   page.on('did-navigate', reset)
   page.on('did-start-navigation', event => {
-    if (event.isMainFrame && !event.isSameDocument) {
-      for (const [id, { ask }] of waiting) if (ask.what === 'login') over(id)
-    }
+    if (event.isMainFrame && !event.isSameDocument) stopLogin()
   })
 
   const tab = {
-    permission, allowed,
+    permission, allowed, stopLogin,
     get pending() { return !!waiting.size },
     repeat() { for (const [id, { ask }] of waiting) send({ is: 'asks', id, ...ask }) },
     download(item: DownloadItem) {
