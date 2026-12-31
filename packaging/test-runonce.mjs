@@ -61,7 +61,7 @@ function signIn(line) {
   assert.equal(trace(), '', 'RunOnce opened no window')
 }
 
-async function checkWindow({ start, quiet = false } = {}) {
+async function checkWindow({ start, quiet = false, click = false } = {}) {
   const opened = quiet ? 'Quiet start.' : 'Window shown.'
   const unexpected = quiet ? 'Window shown.' : 'Quiet start.'
   await wait(() => {
@@ -73,21 +73,29 @@ async function checkWindow({ start, quiet = false } = {}) {
   }, 'one window')
   const line = trace(), pid = Number(/^Started window (\d+)\./m.exec(line)?.[1])
   assert.ok(pid > 1 && live(pid))
+  if (click) {
+    const second = spawnSync(program, ['--fake'], { env, windowsHide: true, stdio: 'ignore', timeout: 20_000 })
+    assert.equal(second.status, 0, trace())
+    assert.equal(trace().match(/^Started setup /gm)?.length, 1, 'a second click started setup again')
+    await wait(() => trace().includes('Window shown.'), 'the existing tray window to come forward')
+    assert.ok(live(pid))
+  }
   appendFileSync(log + '.commands', 'quit\n')
   await wait(() => !live(pid), 'the window to quit')
   const end = trace()
-  assert.ok(!end.includes(unexpected), end)
+  if (click) assert.equal(end.split('Window shown.').length, 2, end)
+  else assert.ok(!end.includes(unexpected), end)
   for (const prefix of ['Started window ', 'Started engine ', opened]) assert.equal(end.split(prefix).length, 2, end)
 }
 
 const startArgs = quiet => quiet ? ['--fake', '--tray'] : ['--fake']
 
-async function startAndRepair(environment = env, quiet = false) {
+async function startAndRepair({ environment = env, quiet = false, click = false } = {}) {
   writeFileSync(log, '')
   const child = spawn(program, startArgs(quiet), { env: environment, stdio: 'ignore', windowsHide: true })
   assert.equal((await once(child, 'exit'))[0], 0, trace())
   assert.match(trace(), /Started setup /)
-  await checkWindow({ quiet })
+  await checkWindow({ quiet, click })
 }
 
 // A click can hand off to /MEND just before RunOnce takes the lock or finishes the repair.
@@ -161,10 +169,10 @@ async function interrupted(point, how, want) {
         unlinkSync(pause)
         assert.equal((await end)[0], 0)
         assert.equal(runOnce(), undefined)
-        for (let i = 0; i < 2; i++) {
+        for (const options of [{ quiet: true, click: true }, {}]) {
           assert.ok(existsSync(join(stage, 'installing')) && existsSync(mend))
           writeFileSync(join(update, 'obsolete'), 'old download')
-          await startAndRepair()
+          await startAndRepair(options)
           assert.ok(!existsSync(join(update, 'obsolete')))
           assert.ok(existsSync(backup) && existsSync(mend))
         }
@@ -208,7 +216,7 @@ async function interrupted(point, how, want) {
         }
       } else {
         assert.equal(line, how === 'marked' ? command : undefined)
-        await startAndRepair(environment, how === 'tray')
+        await startAndRepair({ environment, quiet: how === 'tray' })
       }
     }
     if (profile !== data) {

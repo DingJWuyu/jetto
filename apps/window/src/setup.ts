@@ -108,7 +108,9 @@ function askToOpen(folder: string, tray: boolean) {
   }
 }
 
-// This has to run before the window takes its lock or the updater clears unneeded downloads.
+const restoreFailed = () => new StartupError("Jetto couldn't finish restoring the previous version. Close any programs using its files and open Jetto again.")
+
+// Hand off to a running setup now. Otherwise leave repair to the first instance, before it takes window.lock or clears downloads.
 export function finishSetup(data = windowsData(process.env), target = dirname(process.execPath)) {
   try {
     const folder = join(data, 'update'), tray = process.argv.includes('--tray')
@@ -117,8 +119,12 @@ export function finishSetup(data = windowsData(process.env), target = dirname(pr
     const file = join(folder, 'mend.exe')
     if (entry(folder)?.isDirectory()) {
       const copy = entry(file)
-      if (copy?.isFile() && copy.nlink === 1 && launch(file, target, ['/MEND', ...reopen(tray)])) return true
+      if (copy?.isFile() && copy.nlink === 1) return () => {
+        try { if (launch(file, target, ['/MEND', ...reopen(tray)])) return }
+        catch { /* The recovery program may have gone away. */ }
+        throw restoreFailed()
+      }
     }
   } catch { /* Setup or the data folder may no longer be accessible. */ }
-  throw new StartupError("Jetto couldn't finish restoring the previous version. Close any programs using its files and open Jetto again.")
+  throw restoreFailed()
 }
