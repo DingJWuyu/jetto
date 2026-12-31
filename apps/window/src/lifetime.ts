@@ -12,6 +12,7 @@ import { macNotifications } from './notify-mac.ts'
 import { group, register, windowsNotifications } from './notify-win.ts'
 import { outside } from './outside.ts'
 import { play } from './play.ts'
+import { start } from './process.ts'
 import { type Question, quit } from './quitting.ts'
 import { commands, drive, trace } from './test.ts'
 import { tray } from './tray.ts'
@@ -161,8 +162,13 @@ export function lifetime(win: BrowserWindow, data: string, link: Link, chats: Re
       const result = await quit({ check: () => drafts.check(), stop: () => link.stopEngine(), ask }, signingOut)
       if (!ending && result !== 'cancel') {
         if (drive && result === 'stopped') trace('Engine confirmed stop.')
-        // A cancelled Quit must not leave a relaunch waiting for the next ordinary exit.
-        if (restart) app.relaunch({ execPath: restart, args: process.argv.slice(1).filter(a => a !== '--no-sandbox' && a !== '--tray') })
+        if (restart) {
+          // Electron's relauncher lives on the AppImage mount that goes away with this window.
+          // The system shell waits for our pipe to close on exit before starting the permanent launcher.
+          const args = process.argv.slice(1).filter(a => a !== '--no-sandbox' && a !== '--tray')
+          start('/bin/sh', ['-c', 'read -r wait; exec "$@"', 'jetto', restart, ...args],
+            { detached: true, stdio: ['pipe', 'ignore', 'ignore'] }).unref()
+        }
         end()
       }
     } finally {
