@@ -29,7 +29,26 @@ export function make(link: Link, old: Kept | undefined, wayland: boolean, positi
     if (drive) trace('Requested ' + JSON.stringify(wanted) + ', created ' + JSON.stringify(bounds) + '.')
     if (bounds.width !== wanted.width || bounds.height !== wanted.height) win.setBounds(wanted)
   }
+  if (process.platform === 'linux' && !wayland) win.on('hide', () => finishFrame(win))
   return { win, page: win.webContents, link: chat ? link.other() : link, start }
+}
+
+// On X11 with software drawing a page can wait for the last frame until the window shows again.
+// Give the compositor a turn only if the hidden page has stopped answering.
+function finishFrame(win: BrowserWindow) {
+  const page = win.webContents
+  if (page.isDestroyed() || page.isCrashed() || !page.getBackgroundThrottling()) return
+  const check = setTimeout(() => {
+    if (win.isDestroyed() || win.isVisible() || page.isDestroyed() || page.isCrashed()) return
+    page.setBackgroundThrottling(false)
+    setTimeout(() => { if (!page.isDestroyed()) page.setBackgroundThrottling(true) }, 200)
+  }, 500)
+  function answered() {
+    clearTimeout(check)
+    win.off('show', answered)
+  }
+  win.once('show', answered)
+  void page.mainFrame.executeJavaScript('1').then(answered, answered)
 }
 
 export function firstScreen({ win, page, start }: One, wayland: boolean, chat: boolean, ending: () => boolean, ready: () => void) {
