@@ -1,4 +1,4 @@
-import { type At, known, sWeb } from './browse'
+import { type At, agentAt, known, sWeb } from './browse'
 import { shell } from './store'
 import type { Id, Task } from './types'
 import { openTab, view } from './ui'
@@ -30,4 +30,4 @@ export const openLink = (url: string) => { if (!openHere(url)) shell()?.openUrl(
 /// The html files that a project has and the website in it, once they were looked up.
 export const sites = new Map<Id, string[]>()
 /// Whether there is something to show: a website that runs or ran, a page that was open here, or an html file.
-export const hasSite = (t: Task) => !!shell()?.browser && (wanted.has(t.id) || !!lastAt(t.id) || !!t.programs?.some((p) => p.address) || !!sites.get(t.id)?.length)
+export const hasSite = (t: Task) => !!shell()?.browser && (agentAt.has(t.id) || wanted.has(t.id) || !!lastAt(t.id) || !!t.programs?.some((p) => p.address) || !!sites.get(t.id)?.length)

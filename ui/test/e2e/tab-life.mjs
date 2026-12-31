@@ -222,16 +222,14 @@ async function loopDuringVisit(t) {
   page.close()
 }
 
-async function printing(t, key) {
+async function printing(t, key, from = 'window') {
   await tab(t)
   const page = await visit(t)
   await press(page, '#box')
   await page.type('Four pears')
-  await page.run(() => {
-    for (const event of ['beforeprint', 'afterprint']) {
-      addEventListener(event, e => { if (e.isTrusted) navigator.sendBeacon('/' + event) })
-    }
-  })
+  await page.run(`for (const event of ['beforeprint', 'afterprint']) {
+    ${from}.addEventListener(event, e => { if (e.isTrusted) navigator.sendBeacon('/' + event) })
+  }`)
   // GTK can put the dialog in a desktop portal with its own process.
   const dialog = () => {
     try { return desktop('xdotool', 'search', '--onlyvisible', '--name', 'Print').split('\n')[0] }
@@ -259,6 +257,9 @@ export default [
     ['The print dialog from Ctrl P leaves the page alone', t => printing(t, true), { web, env: { JETTO_POS: undefined } }],
     ['The print dialog from a website leaves the page alone', t => printing(t, false), {
       web: () => shop + '<button id="print" onclick="window.print()">Print</button>', env: { JETTO_POS: undefined },
+    }],
+    ['The print dialog from a frame in a website leaves the page alone', t => printing(t, false, 'frames[0]'), {
+      web: () => shop + '<iframe srcdoc="A bill"></iframe><button id="print" onclick="frames[0].print()">Print</button>', env: { JETTO_POS: undefined },
     }],
   ] : []),
   ['The old page keeps working while a clicked link waits for the server', t => slowVisit(t, false), { web: site }],
