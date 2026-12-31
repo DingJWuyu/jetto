@@ -147,7 +147,8 @@ async function trial(test) {
   try {
     await test({ t, data, programs, folder, launcher, image, sourceImage, sourceFolder, start, close, trace, command, answer, allow, again, kept, outside })
   } catch (error) {
-    console.error(read(log), read(outside))
+    // Stopping the engine below can fail as well and would hide this one.
+    console.error(read(log), read(outside), error)
     throw error
   } finally {
     w.main?.close()
