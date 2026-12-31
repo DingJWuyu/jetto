@@ -108,6 +108,11 @@ class Menu(unittest.TestCase):
                         self.assertIn(result.stderr.strip(), message)
                     else:
                         self.assertEqual(result.stdout, '')
+                    for mode in ('--version', '--finish-update'):
+                        silent = self.run_it('/bin/sh', self.home / 'start', mode, PATH=str(tools))
+                        self.assertEqual(silent.returncode, 127)
+                        self.assertEqual(silent.stderr, result.stderr)
+                        self.assertEqual(silent.stdout, '', 'an update check must not open a dialog')
             if dialog:
                 (tools / dialog).unlink()
 

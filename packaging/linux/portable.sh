@@ -11,6 +11,8 @@ check_libraries() {
   [ -n "$missing" ] || return 0
   message="Jetto can't start. This system is missing $missing. Install these libraries with your system's package manager."
   printf '%s\n' "$message" >&2
+  # The running window explains a refused update. No dialog should hold up its helper.
+  case ${2:-} in --version | --finish-update) exit 127 ;; esac
   if command -v zenity >/dev/null; then zenity --error --title=Jetto --text="$message"
   elif command -v kdialog >/dev/null; then kdialog --title Jetto --error "$message"
   elif command -v notify-send >/dev/null; then notify-send Jetto "$message"

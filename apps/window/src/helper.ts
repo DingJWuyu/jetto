@@ -24,20 +24,22 @@ function checkpoint(step: string) {
 function finish(mine: string) {
   const folder = join(dataFolder(process.env), 'update')
   const lock = windowLock(folder, working)
-  const copy = detect()
+  const copy = detect(), open = process.argv.includes('--open'), tray = process.argv.includes('--tray')
   let stage: Staged | undefined, input: number | undefined, agreed = false, done = false
   try {
     if (copy.kind !== 'folder' && copy.kind !== 'appimage' && copy.kind !== 'bundle' && copy.kind !== 'deb') throw new Refusal('permission')
     const place = source(copy.kind)
     const saved = place && savedRelease(folder, place, mine)
     if (!saved || saved.release.version !== process.argv[2] || saved.release.sha256 !== process.argv[3]) throw new Refusal('changed')
+    // Quit already stopped the engine. Once we hold the lock it can close while we unpack.
+    if (!open) writeSync(1, 'waiting\n')
     if (copy.kind === 'deb') {
-      if (!copy.tools || !process.argv.includes('--open') || process.argv.includes('--tray')) throw new Refusal('permission')
+      if (!copy.tools || !open || tray) throw new Refusal('permission')
       input = send(saved.file, saved.list, saved.release)
     } else {
       stage = prepare({ kind: copy.kind, target: copy.target }, saved.file, saved.release, () => checkpoint('unpacked'))
     }
-    writeSync(1, 'waiting\n')
+    if (open) writeSync(1, 'waiting\n')
     checkpoint('waiting')
     // The last draft and the engine have to agree. Even then it is EOF that says the window has really gone.
     if (readFileSync(0, 'utf8') !== '1') return 0
@@ -56,9 +58,9 @@ function finish(mine: string) {
     try { unlinkSync(join(folder, working)) } catch { /* The lock itself goes when closed. */ }
     closeSync(lock)
   }
-  if (agreed && process.argv.includes('--open')) {
+  if (agreed && open) {
     checkpoint('before reopening')
-    reopen(copy, process.argv.includes('--tray'))
+    reopen(copy, tray)
   }
   return done ? 0 : 1
 }

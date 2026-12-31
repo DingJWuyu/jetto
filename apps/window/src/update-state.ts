@@ -84,7 +84,7 @@ export function refused(folder: string, tried: string, current: string): Problem
     permission: 'Jetto can’t write in its folder',
     archive: 'the download couldn’t be unpacked',
     incomplete: 'the download doesn’t hold all files of Jetto',
-    start: 'it doesn’t start on this computer',
+    start: "it doesn't start on this computer",
     mac: 'it needs a newer version of macOS',
     quarantine: 'this Mac couldn’t remove the quarantine flag from the new version',
     signature: 'the new app’s code signature is broken',

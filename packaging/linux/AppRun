@@ -14,7 +14,9 @@ esac
 if [ -f "$lib/portable.sh" ]; then
   # shellcheck disable=SC1091 # Only the Electron AppImage includes this file.
   . "$lib/portable.sh"
-  check_libraries "$lib/jetto"
+  check_libraries "$lib/jetto" "${1:-}"
+  # These two modes start no engine in this mount. The caller waits for this program itself.
+  case ${1:-} in --version | --finish-update) exec "$lib/jetto" "$@" ;; esac
 fi
 "$lib/jetto" "$@"
 status=$?
