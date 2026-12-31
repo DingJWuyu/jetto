@@ -32,7 +32,7 @@ export function permissions(ses: Session) {
   })
 }
 
-export function questions(page: WebContents, data: string, send: Send) {
+export function questions(page: WebContents, data: string, send: Send, downloading: (active: boolean) => void) {
   const waiting = new Map<number, { ask: Ask; reply: Reply; choosing?: boolean }>()
   let grants = new Set<string>()
   let login: { key: string; replies: Reply[] } | undefined
@@ -133,6 +133,7 @@ export function questions(page: WebContents, data: string, send: Send) {
       let id: number | undefined
       saving = download(data, item, saved => {
         saving = undefined
+        downloading(false)
         if (id) over(id)
         if (saved !== undefined) send({ is: 'saved', name: saved || name, ok: !!saved })
       })
@@ -149,6 +150,7 @@ export function questions(page: WebContents, data: string, send: Send) {
         pending.choosing = true
         const path = await choose({ name: pending.ask.name! }).catch(() => null)
         if (path && waiting.has(a.id)) {
+          downloading(true)
           await saving?.save(path)
           over(a.id, a)
         }

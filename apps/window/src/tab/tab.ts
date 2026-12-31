@@ -35,16 +35,22 @@ function make(win: BrowserWindow, folders: Folders, offscreen: boolean, task: st
     if (!owner.isDestroyed() && !owner.isCrashed()) tell(owner, 'browser', { task, ...what })
   }
   const files = new ProjectFiles(location, folders.data, task, page)
-  const asks = questions(page, folders.data, send)
+  let hidden = false, saving = false
+  const asks = questions(page, folders.data, send, active => {
+    if (saving === active) return
+    saving = active
+    scheduleRest()
+  })
   const current = state(page, task, files.folder, send, asks)
-  const place = display(win, view, initial, out => {
+  const place = display(win, view, initial, out => { hidden = out; scheduleRest() })
+  function scheduleRest() {
     clearTimeout(timer)
     timer = undefined
-    if (!out || uses.active) return
+    if (closed || !hidden || saving || uses.active) return
     const still = () => !closed && timer === turn && !uses.active
     const turn = timer = setTimeout(() => { if (still()) close() }, rest)
     void remember(folders.data, task, page, current, still).catch(() => {})
-  })
+  }
   const keys = input(place, page, files, send, seen)
   const go = navigation({ place, page, task, uses, seen, ask: current.leave })
   menu(place, page, files, keys, go, seen)

@@ -192,21 +192,42 @@ async function downloads(t) {
   page.close()
 }
 
+async function slow(t, path) {
+  const page = await visit(t, path)
+  await press(page, '#slow')
+  await question(t, 'wants to save bill.txt')
+  page.close()
+  return transfer
+}
+
+async function resting(t) {
+  const now = ({ task, project }) => t.run(args => window.jetto.call('browser', args), { task, project, what: { do: 'now' } })
+  const first = await tab(t)
+  const accepted = await slow(t, '/accepted')
+  await answer(t, 'Save as')
+  await start(t, 'Just looking.')
+  const second = await openTab(t)
+  const unanswered = await slow(t, '/unanswered')
+  await t.click('[data-tab=changes]')
+  await t.wait(async () => (await now(second)) === null && unanswered.destroyed, 'the second page rested and cancelled its question')
+  assert.ok(await now(first), 'the first page stayed awake for the download')
+  assert.ok(!accepted.destroyed)
+  const path = join(t.top, 'accepted.txt')
+  accepted.end(Buffer.alloc(1000000 - bill.length, 9))
+  await t.wait(() => existsSync(path), 'the hidden download arrived')
+  assert.equal(readFileSync(path).at(-1), 9)
+  await t.wait(async () => (await now(first)) === null, 'the first page rested after its download')
+}
+
 async function collision(t) {
   const report = join(t.top, 'report.txt')
-  async function begin(path) {
-    const page = await visit(t, path)
-    await press(page, '#slow')
-    await question(t, 'wants to save bill.txt')
-    await answer(t, 'Save as')
-    page.close()
-    return transfer
-  }
   await tab(t)
-  const first = await begin('/first')
+  const first = await slow(t, '/first')
+  await answer(t, 'Save as')
   await start(t, 'A second chat.')
   await openTab(t)
-  const second = await begin('/second')
+  const second = await slow(t, '/second')
+  await answer(t, 'Save as')
   assert.ok(!existsSync(report))
   first.end(Buffer.alloc(1000000 - bill.length, 1))
   await t.wait(() => existsSync(report), 'the first report arrived')
@@ -328,6 +349,9 @@ export default [
     writeFileSync(join(data, 'browser', 'part', 'old'), 'left by a crash')
     const save = ['chosen.txt', 'whole.txt', 'broken.txt', 'deleted.txt'].map(name => join(top, name))
     return { JETTO_TEST_DIALOGS: str({ save: [null, ...save] }) }
+  } }],
+  ['Only an accepted download keeps a hidden page awake', resting, { web: store, seed({ top }) {
+    return { JETTO_BROWSER_REST: '1000', JETTO_TEST_DIALOGS: str({ save: [join(top, 'accepted.txt')] }) }
   } }],
   ['Two chats choose the same destination before either download ends', collision, { web: store, seed({ top }) {
     const report = join(top, 'report.txt')
