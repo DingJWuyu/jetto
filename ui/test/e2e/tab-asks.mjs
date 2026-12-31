@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { join } from 'node:path'
 import { assert, hosted, str } from './lib.mjs'
 import { go, item, loaded, openTab, press, tab, visit, web } from './tab.mjs'
+import { chord } from './tab-keys.mjs'
 import { reopen } from './tab-rest.mjs'
 import { sees } from './things.mjs'
 import { start } from './windows.mjs'
@@ -12,6 +13,67 @@ const empty = t => t.until('!document.querySelector(".web-q")', 'no question lef
 const answer = async (t, text) => {
   await t.click('.web-q .b', text)
   await empty(t)
+}
+
+async function copyButton(t) {
+  assert.ok(hosted, 'clipboard tests need a disposable desktop')
+  await tab(t)
+  const page = await visit(t)
+  await page.send('Emulation.setFocusEmulationEnabled', { enabled: true })
+  await page.run(() => {
+    window.copy = (text, frame = window) => frame.navigator.clipboard.writeText(text).then(() => 'copied', e => e.name)
+    const box = document.createElement('iframe')
+    box.src = '/inside'
+    document.body.append(box)
+    document.querySelector('button').onclick = e => {
+      e.preventDefault()
+      copy('Four pears').then(v => { window.clicked = v })
+      copy('From the frame', box.contentWindow).then(v => { window.nested = v })
+    }
+    addEventListener('keydown', e => {
+      if (e.key === 'k') copy('Three apples').then(v => { window.typed = v })
+    })
+  })
+  await page.until('frames[0]?.location.pathname === "/inside"', 'a frame from the same site')
+  assert.equal(await page.run("copy('At page load')"), 'NotAllowedError')
+  await press(page, 'button')
+  assert.equal(await page.until('window.clicked', 'Copy from a click'), 'copied')
+  assert.equal(await page.until('window.nested', 'the frame got its answer'), 'NotAllowedError')
+  assert.equal(await t.run('navigator.clipboard.readText()'), 'Four pears')
+  await chord(t, page, 'k')
+  assert.equal(await page.until('window.typed', 'Copy from a key'), 'copied')
+  assert.equal(await t.run('navigator.clipboard.readText()'), 'Three apples')
+  assert.equal(await page.run(async () => {
+    await new Promise(resolve => setTimeout(resolve, 1100))
+    return copy('Later')
+  }), 'NotAllowedError')
+  await empty(t)
+  await page.run(() => { navigator.clipboard.readText().catch(() => {}) })
+  await question(t, 'read what you copied')
+  await answer(t, 'No')
+  page.close()
+}
+
+async function pointer(t) {
+  assert.ok(hosted, 'pointer lock needs a disposable desktop')
+  await tab(t)
+  const page = await visit(t)
+  await page.until('document.hasFocus()', 'the visible page has focus for pointer lock')
+  await page.run(() => {
+    window.lock = () => document.body.requestPointerLock().then(() => 'locked', e => e.name)
+    document.querySelector('button').onclick = e => {
+      e.preventDefault()
+      lock().then(v => { window.result = v })
+    }
+  })
+  assert.equal(await page.run('lock()'), 'SecurityError')
+  await press(page, 'button')
+  assert.equal(await page.until('window.result', 'the click got an answer for pointer lock'), 'locked')
+  assert.ok(await page.run('document.pointerLockElement === document.body'))
+  await empty(t)
+  await chord(t, page, 'Escape')
+  await page.until('!document.pointerLockElement', 'Escape gave the pointer back')
+  page.close()
 }
 
 async function permissions(t) {
@@ -131,6 +193,68 @@ export function store(url, req, res, body) {
     return
   }
   return web(url, req, res, body) + '<a id="bill" href="/bill">Bill</a><a id="slow" href="/slow">Slow</a><a id="broken" href="/broken">Broken</a>'
+}
+
+// A file dropped on the site gives it the same handle as the dialog for opening one.
+async function chosenFiles(t) {
+  await tab(t)
+  const page = await visit(t)
+  const at = name => join(t.top, name), words = name => readFileSync(at(name), 'utf8')
+  for (const name of ['bill.txt', 'list.txt']) writeFileSync(at(name), 'the old ' + name)
+  writeFileSync(at('empty.txt'), '')
+  mkdirSync(at('pears'))
+  writeFileSync(at('pears/green.txt'), 'four')
+  assert.deepEqual(await page.run(() =>
+    ['showOpenFilePicker', 'showSaveFilePicker', 'showDirectoryPicker'].filter(key => key in window).length), 3)
+  await page.run(() => {
+    addEventListener('dragover', e => e.preventDefault())
+    addEventListener('drop', e => {
+      e.preventDefault()
+      Promise.all([...e.dataTransfer.items].map(item => item.getAsFileSystemHandle()))
+        .then(all => { window.handles = Object.fromEntries(all.map(one => [one.name, one])) })
+    })
+    const tell = work => work().then(v => v ?? 'done', e => e.name)
+    window.read = name => tell(async () => (await handles[name].getFile()).text())
+    window.write = (name, text) => tell(async () => {
+      const out = await handles[name].createWritable()
+      await out.write(text)
+      await out.close()
+    })
+    window.names = name => tell(async () => (await Array.fromAsync(handles[name].keys())).join())
+  })
+  const data = { items: [], files: ['bill.txt', 'list.txt', 'empty.txt', 'pears'].map(at), dragOperationsMask: 1 }
+  for (const type of ['dragEnter', 'dragOver', 'drop']) await page.send('Input.dispatchDragEvent', { type, x: 40, y: 40, data })
+  await page.until('window.handles?.pears', 'the site has the files')
+  const wants = text => question(t, t.w.at.slice(7) + ' wants to ' + text)
+
+  assert.equal(await page.run("read('bill.txt')"), 'the old bill.txt')
+  await empty(t)
+  assert.equal(await page.run("write('bill.txt', 'a new bill')"), 'NotAllowedError')
+  await wants('change bill.txt. Allow it, then save there again.')
+  assert.equal(words('bill.txt'), 'the old bill.txt')
+  await answer(t, 'No')
+  assert.equal(await page.run("write('bill.txt', 'a new bill')"), 'NotAllowedError')
+  await empty(t)
+  assert.equal(words('bill.txt'), 'the old bill.txt')
+
+  assert.equal(await page.run("write('list.txt', 'a new list')"), 'NotAllowedError')
+  await wants('change list.txt.')
+  await answer(t, 'Allow once')
+  assert.equal(await page.run("write('list.txt', 'a new list')"), 'done')
+  assert.equal(words('list.txt'), 'a new list')
+
+  // The dialog for saving leaves an empty file, also where a file stood before.
+  for (const text of ['first', 'second']) {
+    assert.equal(await page.run(text => write('empty.txt', text), text), 'done')
+    assert.equal(words('empty.txt'), text)
+  }
+  await empty(t)
+
+  assert.equal(await page.run("names('pears')"), 'NotAllowedError')
+  await wants('read the files in pears')
+  await answer(t, 'Allow once')
+  assert.equal(await page.run("names('pears')"), 'green.txt')
+  page.close()
 }
 
 async function downloads(t) {
@@ -351,7 +475,10 @@ async function together(t) {
 }
 
 export default [
+  ['A website can copy after a click or key, only in the main frame', copyButton, { web }],
+  ['A website can lock the pointer after a click and Escape releases it', pointer, { web, env: { JETTO_POS: undefined } }],
   ['Camera, location and clipboard access last for one document', permissions, { web, env: { JETTO_TEST_MEDIA: '1' } }],
+  ['A website changes a chosen file only after Yes and keeps it whole until then', chosenFiles, { web }],
   ['A download waits for Save as and leaves no partial file', downloads, { web: store, seed({ data, top }) {
     mkdirSync(join(data, 'browser', 'part'), { recursive: true })
     writeFileSync(join(data, 'browser', 'part', 'old'), 'left by a crash')

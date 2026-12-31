@@ -6,7 +6,6 @@ export function wish(permission: string, media?: string) {
     case 'clipboard-read': return 'clipboard'
     case 'notifications': return 'notifications'
     case 'sensors': return 'sensors'
-    case 'fileSystem': return 'files'
     case 'local-fonts': return 'fonts'
     case 'midiSysex': return 'midi'
   }

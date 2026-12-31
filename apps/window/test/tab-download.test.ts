@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { open } from 'node:fs/promises'
+import { constants, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { copyFile, open } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { test } from 'node:test'
 import { setImmediate as turn } from 'node:timers/promises'
 import type { DownloadItem } from 'electron'
@@ -19,13 +19,32 @@ for (const code of ['EISDIR', 'ENO_LINKS_HERE', 'EXDEV']) {
     writeFileSync(file, bytes)
     writeFileSync(to, 'another program')
     const noLinks = async () => { throw Object.assign(new Error('No hard links'), { code }) }
-    const saved = await moveDownload(file, to, false, new AbortController().signal, noLinks)
+    const copies: string[] = []
+    const saved = await moveDownload(file, to, false, new AbortController().signal, noLinks, async (from, path) => {
+      await copyFile(from, path, constants.COPYFILE_EXCL)
+      copies.push(basename(path))
+    })
+    assert.equal(copies.length, code === 'EXDEV' ? 1 : 0, 'only a transfer across disks needs a copy')
+    if (copies.length) assert.match(copies[0], /^\.jetto-.*\.part$/)
     assert.equal(saved, 'report (1).txt')
     assert.deepEqual(readFileSync(join(dir, saved)), bytes)
     assert.equal(readFileSync(to, 'utf8'), 'another program')
-    assert.deepEqual(readdirSync(dir).sort(), ['download', 'report (1).txt', 'report.txt'])
+    const left = ['report (1).txt', 'report.txt']
+    if (code === 'EXDEV') left.unshift('download')
+    assert.deepEqual(readdirSync(dir).sort(), left)
   })
 }
+
+test('a failed rename releases the name that the download reserved', async t => {
+  const dir = mkdtempSync(join(tmpdir(), 'jetto-download-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const to = join(dir, 'report.txt')
+  writeFileSync(to, 'another program')
+  const noLinks = async () => { throw Object.assign(new Error('No hard links'), { code: 'EPERM' }) }
+  await assert.rejects(moveDownload(join(dir, 'missing'), to, false, new AbortController().signal, noLinks), { code: 'ENOENT' })
+  assert.deepEqual(readdirSync(dir), ['report.txt'])
+  assert.equal(readFileSync(to, 'utf8'), 'another program')
+})
 
 test('Quit cancels the transfer and waits for a copy on another disk to close and disappear', async t => {
   const dir = mkdtempSync(join(tmpdir(), 'jetto-download-'))
