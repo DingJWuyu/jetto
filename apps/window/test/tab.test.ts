@@ -173,12 +173,14 @@ test('Windows accepts standalone browser commands and counts a side button just 
       goBack: () => steps.push('back'), goForward: () => steps.push('forward'),
     },
   })
-  historyButtons(win as unknown as BrowserWindow, page as unknown as WebContents, () => visible, 'win32')
+  let told = 0
+  historyButtons(win as unknown as BrowserWindow, page as unknown as WebContents, () => visible, () => told++, 'win32')
   const button = (type: string, button: string) => page.emit('before-mouse-event', { preventDefault() {} }, { type, button })
   const command = (direction: string) => win.emit('app-command', {}, 'browser-' + direction)
   command('backward')
   command('backward')
   assert.deepEqual(steps.splice(0), ['back', 'back'])
+  assert.equal(told, 2)
   for (const [buttonName, direction] of [['back', 'backward'], ['forward', 'forward']]) {
     button('mouseDown', buttonName)
     command(direction)

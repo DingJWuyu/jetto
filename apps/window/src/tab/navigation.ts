@@ -17,11 +17,11 @@ export function navigation({ task, place, page, uses, seen, ask }: Options) {
   let input = -Infinity
   page.on('input-event', (_event, event) => {
     // A release belongs to the same gesture, even if the page opened a site on the press.
-    if (!uses.active && ['mouseDown', 'keyDown', 'rawKeyDown'].includes(event.type)) input = performance.now()
+    if (['mouseDown', 'keyDown', 'rawKeyDown'].includes(event.type)) input = performance.now()
   })
   // One press can open at most one site. A redirect is a choice by the server.
   function clicked() {
-    const yes = !uses.active && input >= uses.since && performance.now() - input < 1000 && place.visible()
+    const yes = input >= uses.since && performance.now() - input < 1000 && place.visible()
     input = -Infinity
     return yes
   }
@@ -76,6 +76,11 @@ export function navigation({ task, place, page, uses, seen, ask }: Options) {
   let told = false
   page.on('did-start-navigation', event => { if (event.isMainFrame) told = false })
   page.on('will-prevent-unload', event => {
+    // Chromium asks before will-navigate. Only a command or a press from the user can discard a form.
+    if (uses.active && !told && !clicked()) {
+      uses.stayed = true
+      return
+    }
     if (!visible() && !told) return
     told = false
     if (seen('Leave this page?') || dialog.showMessageBoxSync(place.win, {

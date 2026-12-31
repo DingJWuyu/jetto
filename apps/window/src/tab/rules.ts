@@ -99,10 +99,14 @@ export function request(folders: Folders, args: unknown): Calls['browser']['args
 export class PageUses {
   private readonly ids = new Set<string>()
   since = 0
+  stayed = false
   get active() { return !!this.ids.size }
   begin(id: string) {
     const first = !this.active
-    if (first) this.since = performance.now()
+    if (first) {
+      this.since = performance.now()
+      this.stayed = false
+    }
     this.ids.add(id)
     return first
   }

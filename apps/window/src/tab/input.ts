@@ -37,9 +37,10 @@ function ours(key: string, ctrl: boolean, alt: boolean, shift: boolean) {
   return alt ? key === 'b' : !shift && /^[bfjklnw]$/.test(key)
 }
 
-export function input(place: Display, page: WebContents, files: ProjectFiles, send: Send, seen: (line: string) => boolean) {
+export function input(place: Display, page: WebContents, files: ProjectFiles, send: Send, seen: (line: string) => boolean, told: () => void) {
   const { visible } = place
-  const { step, home } = historyButtons(place.win, page, visible)
+  const { step, home } = historyButtons(place.win, page, visible, told)
+  const reload = (fresh = false) => files.reload(told, fresh)
   function tools(x?: number, y?: number) {
     if (seen('tools')) return
     if (!page.isDevToolsOpened()) openTools(page)
@@ -70,7 +71,7 @@ export function input(place: Display, page: WebContents, files: ProjectFiles, se
     if (ours(key, ctrl, alt, shift)) {
       owner.focus()
       send({ is: 'key', key, ctrl, alt, shift })
-    } else if (!alt && (key === 'F5' || (ctrl && key === 'r'))) void files.reload(shift).catch(() => {})
+    } else if (!alt && (key === 'F5' || (ctrl && key === 'r'))) void reload(shift).catch(() => {})
     else if (alt && !ctrl && !shift && (key === 'ArrowLeft' || key === 'ArrowRight')) step(key === 'ArrowLeft')
     else if (mac && ctrl && !alt && !shift && (key === '[' || key === ']')) step(key === '[')
     else if (ctrl && !alt && ['+', '=', '-', '0'].includes(key)) zoom(key === '=' ? '+' : key)
@@ -102,5 +103,5 @@ export function input(place: Display, page: WebContents, files: ProjectFiles, se
       } else if (text === undefined) inPage('delete globalThis.beforeFind')
     }
   }
-  return { find, tools, print, step, home, watchWheel }
+  return { find, tools, print, step, reload, home, watchWheel }
 }

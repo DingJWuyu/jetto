@@ -7,7 +7,7 @@ import type { PageDo, PageSaid } from '../../../../ui/src/protocol.ts'
 import { Refusal } from '../contract.ts'
 import { known } from '../site.ts'
 import type { inspect } from './inspect.ts'
-import { files, local } from './rules.ts'
+import { files, local, type PageUses } from './rules.ts'
 import type { Send, state } from './state.ts'
 
 export async function address(top: string, at: string) {
@@ -123,7 +123,7 @@ async function still(page: WebContents, now: Now, signal: AbortSignal) {
   return now()
 }
 
-type View = ReturnType<typeof inspect> & { page: WebContents; now: Now; send: Send }
+type View = ReturnType<typeof inspect> & { page: WebContents; uses: PageUses; now: Now; send: Send }
 
 export async function act(what: PageDo, view: View, signal: AbortSignal): Promise<PageSaid> {
   const { page, now, send, tame, errors, small } = view
@@ -152,6 +152,7 @@ export async function act(what: PageDo, view: View, signal: AbortSignal): Promis
   }
   const at = await still(page, now, signal)
   const { url, file, error } = at
+  if (view.uses.stayed) return no("The page has changes that aren't saved, so it stays open. Only the user can leave it.", '', url)
   if (error) return no(broken(error), '', url)
   const lines = await errors(signal)
   if (what.do === 'errors') {

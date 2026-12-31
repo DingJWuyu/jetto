@@ -61,11 +61,11 @@ function make(win: BrowserWindow, folders: Folders, offscreen: boolean, task: st
     const turn = timer = setTimeout(() => { if (still()) close() }, rest)
     void remember(folders.data, task, page, current, still).catch(() => {})
   }
-  const keys = input(place, page, files, send, seen)
   const go = navigation({ place, page, task, uses, seen, ask: current.leave })
-  menu(place, page, files, keys, go, seen)
+  const keys = input(place, page, files, send, seen, go.told)
+  menu(place, page, keys, go, seen)
   const answers = response(page, send, place.visible)
-  const agent = { page, now: current.now, send, ...inspect(page) }
+  const agent = { page, uses, now: current.now, send, ...inspect(page) }
 
   function close() { end('rests') }
   function end(is: 'rests' | 'crashed') {
@@ -107,8 +107,8 @@ function make(win: BrowserWindow, folders: Folders, offscreen: boolean, task: st
 
   async function open(url: URL, scroll?: [number, number], signal?: AbortSignal) {
     if (!await files.before(url.href) || closed) return
-    signal?.throwIfAborted()
-    go.told()
+    if (signal) signal.throwIfAborted()
+    else go.told()
     current.open(url, scroll)
   }
 
@@ -158,15 +158,15 @@ function make(win: BrowserWindow, folders: Folders, offscreen: boolean, task: st
         break
       case 'place': place.place(what.at); break
       case 'aside': place.aside(); break
-      case 'back': if (keys.step(true)) go.told(); break
-      case 'forward': if (keys.step(false)) go.told(); break
+      case 'back': keys.step(true); break
+      case 'forward': keys.step(false); break
       case 'stop':
         files.stop()
         asks.stopLogin()
         // A visit that hadn't begun yet ends without an event.
         send(current.now())
         break
-      case 'reload': go.told(); await files.reload(what.fresh); break
+      case 'reload': await keys.reload(what.fresh); break
       case 'scheme': await current.colour(what.scheme); break
       case 'zoom': current.zoom(what.to); break
       case 'scroll':

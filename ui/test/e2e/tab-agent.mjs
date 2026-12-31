@@ -5,7 +5,8 @@ import { createServer } from 'node:net'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { ask, assert, fact, sleep, str, windows } from './lib.mjs'
-import { loaded, openTab, press, tab, visit } from './tab.mjs'
+import { go, loaded, openTab, press, tab, visit } from './tab.mjs'
+import { chord } from './tab-keys.mjs'
 import { sees } from './things.mjs'
 import { detach, start } from './windows.mjs'
 import programs from './programs/tab.mjs'
@@ -31,6 +32,11 @@ addEventListener('keydown', e => keys.textContent += e.key + '/' + e.code + '/' 
 let held
 function web(url, req, res) {
   if (url.pathname === '/favicon.ico') { res.writeHead(404).end(); return }
+  if (url.pathname === '/form' || url.pathname === '/next') return `<h1>Booking</h1><input id="note"><a href="/next">Leave</a>
+    <script>
+      onbeforeunload = event => { event.preventDefault(); event.returnValue = '' }
+      onkeydown = () => window.working = true
+    </script>`
   if (url.pathname === '/home') return '<h1>Home</h1>'
   if (url.pathname === '/buttons') return controls
   if (url.pathname === '/long') return `<h1>Long</h1><button onclick="this.textContent='Done'">Change</button>
@@ -251,6 +257,50 @@ async function guard(t) {
   page.close()
 }
 
+async function unsaved(t) {
+  const { task } = await tab(t)
+  const page = await visit(t, '/form')
+  const leaving = () => t.w.outside().split('Leave this page?').length - 1
+  const stayed = async answer => {
+    assert.equal(leaving(), 0, 'the agent cannot ask the user to leave')
+    assert.equal(answer.ok, false)
+    assert.equal(answer.output, "The page has changes that aren't saved, so it stays open. Only the user can leave it.")
+    assert.deepEqual(await page.run('[location.pathname, note.value]'), ['/form', 'Two seats'])
+  }
+  await press(page, '#note')
+  await page.type('Two seats')
+  const other = await start(t, 'Another chat.')
+  await ask(t, 'task.send', { task, text: 'page: ' + str({ do: 'open', at: t.w.at + '/home' }), files: [], when: 'after_step' })
+  await stayed(await t.wait(() => steps(t)[0], 'the answer in the first chat'))
+  assert.equal(await t.task(), other)
+  await t.click('.nav.task[data-key="' + task + '"]')
+  await openTab(t)
+  await loaded(t, page, '/form')
+  await press(page, '#note')
+  const [clicked] = await use(t, { do: 'click', at: 'Leave' })
+  await stayed(clicked)
+  // The user's commands still ask, even while the agent is pressing keys.
+  const during = async (action, path) => {
+    const count = leaving()
+    await press(page, '#note')
+    await page.run('window.working = false')
+    const keys = use(t, { do: 'press', text: Array(12).fill('a').join(' ') })
+    await page.until('window.working', 'the agent started pressing keys')
+    await action()
+    await keys
+    assert.equal(leaving(), count + 1)
+    await loaded(t, page, path)
+  }
+  const before = await page.run('performance.timeOrigin')
+  await during(() => chord(t, page, 'F5'), '/form')
+  assert.ok(await page.run('performance.timeOrigin') > before)
+  await during(() => press(page, 'a'), '/next')
+  await during(() => chord(t, page, 'ArrowLeft', { alt: true }), '/form')
+  await during(() => chord(t, page, 'ArrowRight', { alt: true }), '/next')
+  await during(() => go(t, t.w.at + '/home'), '/home')
+  page.close()
+}
+
 async function trouble(t) {
   await tab(t)
   const open = at => ({ do: 'open', at })
@@ -330,6 +380,7 @@ async function stuck(t) {
 const env = { JETTO_SHELL: windows ? 'cmd' : 'sh' }
 export default [
   programs,
+  ['Only the user can leave an unsaved form while the agent works', unsaved, { web }],
   ['A hidden page rests after the agent finishes reading a long page', rest, { web, env: { JETTO_BROWSER_REST: '2500' } }],
   ['The agent gets an answer even when the renderer stops answering', stuck, { web }],
   ['Only the user can choose files and open outside links after an agent clicks', guard, { web }],

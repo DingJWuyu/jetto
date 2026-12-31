@@ -3,9 +3,9 @@ import { drive } from '../test.ts'
 import type { Display } from './display.ts'
 import type { input } from './input.ts'
 import type { navigation } from './navigation.ts'
-import { type ProjectFiles, savePicture } from './project.ts'
+import { savePicture } from './project.ts'
 
-export function menu(place: Display, page: WebContents, files: ProjectFiles, keys: ReturnType<typeof input>,
+export function menu(place: Display, page: WebContents, keys: ReturnType<typeof input>,
     go: ReturnType<typeof navigation>, seen: (line: string) => boolean) {
   page.on('context-menu', (event, p) => {
     event.preventDefault()
@@ -38,7 +38,7 @@ export function menu(place: Display, page: WebContents, files: ProjectFiles, key
     line()
     add('Back', () => keys.step(true), history.canGoBack())
     add('Forward', () => keys.step(false), history.canGoForward())
-    add('Reload', () => void files.reload().catch(() => {}))
+    add('Reload', () => void keys.reload().catch(() => {}))
     add('Print', keys.print)
     line()
     add('Inspect', () => keys.tools(p.x, p.y))
