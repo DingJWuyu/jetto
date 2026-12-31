@@ -65,7 +65,7 @@ type Paused = {
 }
 
 export class ProjectFiles {
-  private readonly top?: string
+  readonly top?: string
   private readonly task: string
   private readonly page: WebContents
   readonly folder: PageFolder

@@ -6,7 +6,7 @@ import { test, type TestContext } from 'node:test'
 import type { Push, Task, World } from '../../../ui/src/protocol.ts'
 import { unavailable } from '../src/contract.ts'
 import { Folders } from '../src/folders.ts'
-import { known, lineOf, site } from '../src/site.ts'
+import { known, lineOf, placeOf, site } from '../src/site.ts'
 import { address, fileOf, local, mayGo, PageFolder, PageUses, request } from '../src/tab/rules.ts'
 
 test('the first image takes its folder from the committed page even before the navigation notice', () => {
@@ -58,11 +58,14 @@ test('page use markers are private and each task has the profile the engine gave
   folders.learn({ t: 'changes', changes: [{ is: 'task', task: { id: task, project } }, { is: 'task', task: { id: 'T2', project: '' } }] } as Push)
   for (const action of ['use', 'rest', 'tame', 'errors', 'shot', 'toString']) refused(() => call({ do: action, id: 'test' }))
   for (const args of [null, {}, { do: 'open', url: 1 }, { do: 'open', path: 'a', scroll: [1, 'x'] },
-    { do: 'find', text: 1 }, { do: 'find', text: 'rose', back: 'no' },
+    { do: 'where', sel: null, tag: '', words: '' }, { do: 'where', sel: 'input', tag: 3, words: '' },
+    { do: 'where', sel: 'a', tag: '<a>' }, { do: 'find', text: 1 }, { do: 'find', text: 'rose', back: 'no' },
     { do: 'find', focus: 'yes' }, { do: 'find', text: 'rose', focus: 'restore' },
     { do: 'place', at: { x: 1, y: 2, width: Infinity, height: 3 } }, { do: 'zoom', to: NaN }, { do: 'reload', fresh: 0 }]) {
     refused(() => call(args))
   }
+  assert.equal(call({ do: 'marks' }).what.do, 'marks')
+  assert.equal(call({ do: 'where', sel: '#button', tag: '<button>', words: 'Order' }).what.do, 'where')
   const what = { do: 'now' }
   assert.deepEqual(call(what), { task, project, what })
   assert.equal(call(what, 'T2', 'T2').project, 'T2')
@@ -239,4 +242,30 @@ test('what a page says about its files is checked', async t => {
   assert.equal(await lineOf(top, 'index.html', '<p class="x">', ''), 3)
   assert.equal(await lineOf(top, 'index.html', '<p', 'Two words'), 3)
   assert.equal(await lineOf(top, 'index.html', '<p', 'o'), undefined)
+})
+
+test('a note uses a real project file or a unique line in the HTML at this address', async t => {
+  const { top, put } = fixture(t)
+  const look = (said: unknown, path = '/shop') => placeOf(top, said, 'http://localhost' + path, '<unknown>', 'Two words')
+  const file = 'src/Cart.tsx'
+  const full = put(file, 'Two words')
+  assert.deepEqual(await look({ file: full, line: 42 }), { file, line: 42 })
+  for (const line of [null, 0, -1, '12', 1.5, 10_000_000]) {
+    assert.deepEqual(await look({ file: '/src/Cart.tsx?t=5', line }), { file, line: null })
+  }
+  put('.env')
+  put('auth.json')
+  for (const file of ['../secret', '.env', 'auth.json', 'C:/Windows/win.ini', 'missing.tsx', 3]) {
+    assert.equal(await look({ file, line: 1 }), null)
+    assert.deepEqual(await look({ file, line: 1 }, '/'), { file: 'index.html', line: 3 })
+  }
+  put('public/order #2.htm', 'First\nTwo words')
+  assert.deepEqual(await look(null, '/order%20%232.htm?a=b#title'), { file: 'public/order #2.htm', line: 2 })
+  put('a b/index.html', 'Two words')
+  assert.deepEqual(await look(null, '/a%20b/'), { file: 'a b/index.html', line: 1 })
+  assert.deepEqual(await look(null, '/a%20b'), { file: 'a b/index.html', line: 1 })
+  put('a b/index.html', 'Two words\nTwo words')
+  assert.equal(await look(null, '/a%20b'), null)
+  assert.equal(await look(null, '/src/Cart.tsx'), null)
+  assert.equal(await look(null, '/bad%'), null)
 })

@@ -11,6 +11,7 @@ import { input } from './input.ts'
 import { last, picture, remember, sweep } from './last.ts'
 import { menu } from './menu.ts'
 import { navigation } from './navigation.ts'
+import { point } from './point.ts'
 import { profile, ProjectFiles } from './project.ts'
 import { response } from './response.ts'
 import { address, mayGo, PageUses, puttingAway, request } from './rules.ts'
@@ -114,6 +115,8 @@ function make(win: BrowserWindow, folders: Folders, offscreen: boolean, task: st
       case 'find': keys.find(what); break
       case 'tools': keys.tools(); break
       case 'picture': return picture(page)
+      case 'marks': return point(page)
+      case 'where': return point(page, files.top, what)
       case 'clear': await page.session.clearData(); break
       case 'close': close(); break
       default: throw unavailable

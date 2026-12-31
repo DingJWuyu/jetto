@@ -76,7 +76,8 @@ function action(a: unknown): a is Do {
     case 'zoom': return finite(a.to)
     case 'scheme': return typeof a.scheme === 'string'
     case 'scroll': return finite(a.x) && finite(a.y)
-    case 'aside': case 'back': case 'forward': case 'stop': case 'tools':
+    case 'where': return typeof a.sel === 'string' && typeof a.tag === 'string' && typeof a.words === 'string'
+    case 'marks': case 'aside': case 'back': case 'forward': case 'stop': case 'tools':
     case 'picture': case 'last': case 'clear': case 'close': case 'now': return true
     default: return false
   }
