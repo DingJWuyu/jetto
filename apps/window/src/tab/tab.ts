@@ -28,8 +28,6 @@ function make(win: BrowserWindow, folders: Folders, offscreen: boolean, task: st
     session: profile(folders.data, project), sandbox: true, contextIsolation: true, nodeIntegration: false,
     safeDialogs: true, backgroundThrottling: false, disableHtmlFullscreenWindowResize: true, plugins: true,
     devTools: true, spellcheck: true, navigateOnDragDrop: false,
-    // Electron checks a write after Save has emptied the file. The check cannot tell Save from Open.
-    disableBlinkFeatures: 'FileSystemAccessLocal',
   } })
   const page = view.webContents, uses = new PageUses()
   let timer: NodeJS.Timeout | undefined, closed = false

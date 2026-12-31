@@ -195,31 +195,65 @@ export function store(url, req, res, body) {
   return web(url, req, res, body) + '<a id="bill" href="/bill">Bill</a><a id="slow" href="/slow">Slow</a><a id="broken" href="/broken">Broken</a>'
 }
 
-async function filePickers(t) {
+// A file dropped on the site gives it the same handle as the dialog for opening one.
+async function chosenFiles(t) {
   await tab(t)
   const page = await visit(t)
-  const name = join(t.top, 'bill.txt')
-  writeFileSync(name, 'the old bill')
+  const at = name => join(t.top, name), words = name => readFileSync(at(name), 'utf8')
+  for (const name of ['bill.txt', 'list.txt']) writeFileSync(at(name), 'the old ' + name)
+  writeFileSync(at('empty.txt'), '')
+  mkdirSync(at('pears'))
+  writeFileSync(at('pears/green.txt'), 'four')
   assert.deepEqual(await page.run(() =>
-    ['showOpenFilePicker', 'showSaveFilePicker', 'showDirectoryPicker'].filter(key => key in window)), [])
+    ['showOpenFilePicker', 'showSaveFilePicker', 'showDirectoryPicker'].filter(key => key in window).length), 3)
+  await page.run(() => {
+    addEventListener('dragover', e => e.preventDefault())
+    addEventListener('drop', e => {
+      e.preventDefault()
+      Promise.all([...e.dataTransfer.items].map(item => item.getAsFileSystemHandle()))
+        .then(all => { window.handles = Object.fromEntries(all.map(one => [one.name, one])) })
+    })
+    const tell = work => work().then(v => v ?? 'done', e => e.name)
+    window.read = name => tell(async () => (await handles[name].getFile()).text())
+    window.write = (name, text) => tell(async () => {
+      const out = await handles[name].createWritable()
+      await out.write(text)
+      await out.close()
+    })
+    window.names = name => tell(async () => (await Array.fromAsync(handles[name].keys())).join())
+  })
+  const data = { items: [], files: ['bill.txt', 'list.txt', 'empty.txt', 'pears'].map(at), dragOperationsMask: 1 }
+  for (const type of ['dragEnter', 'dragOver', 'drop']) await page.send('Input.dispatchDragEvent', { type, x: 40, y: 40, data })
+  await page.until('window.handles?.pears', 'the site has the files')
+  const wants = text => question(t, t.w.at.slice(7) + ' wants to ' + text)
 
-  // DevTools supplies the selection. The site reads the real file through its ordinary input.
-  const { root } = (await page.send('DOM.getDocument')).result
-  const { nodeId } = (await page.send('DOM.querySelector', { nodeId: root.nodeId, selector: 'input[type=file]' })).result
-  await page.send('DOM.setFileInputFiles', { nodeId, files: [name] })
-  assert.equal(await page.run('document.querySelector("input[type=file]").files[0].text()'), 'the old bill')
-
-  const save = async () => {
-    await press(page, '#bill')
-    await question(t, 'wants to save bill.txt')
-  }
-  await save()
+  assert.equal(await page.run("read('bill.txt')"), 'the old bill.txt')
+  await empty(t)
+  assert.equal(await page.run("write('bill.txt', 'a new bill')"), 'NotAllowedError')
+  await wants('change bill.txt. Allow it, then save there again.')
+  assert.equal(words('bill.txt'), 'the old bill.txt')
   await answer(t, 'No')
-  assert.equal(readFileSync(name, 'utf8'), 'the old bill')
-  await save()
-  await t.click('.web-q .b', 'Save as')
-  await question(t, 'Saved bill.txt')
-  assert.equal(readFileSync(name, 'utf8'), bill)
+  assert.equal(await page.run("write('bill.txt', 'a new bill')"), 'NotAllowedError')
+  await empty(t)
+  assert.equal(words('bill.txt'), 'the old bill.txt')
+
+  assert.equal(await page.run("write('list.txt', 'a new list')"), 'NotAllowedError')
+  await wants('change list.txt.')
+  await answer(t, 'Allow once')
+  assert.equal(await page.run("write('list.txt', 'a new list')"), 'done')
+  assert.equal(words('list.txt'), 'a new list')
+
+  // The dialog for saving leaves an empty file, also where a file stood before.
+  for (const text of ['first', 'second']) {
+    assert.equal(await page.run(text => write('empty.txt', text), text), 'done')
+    assert.equal(words('empty.txt'), text)
+  }
+  await empty(t)
+
+  assert.equal(await page.run("names('pears')"), 'NotAllowedError')
+  await wants('read the files in pears')
+  await answer(t, 'Allow once')
+  assert.equal(await page.run("names('pears')"), 'green.txt')
   page.close()
 }
 
@@ -444,13 +478,7 @@ export default [
   ['A website can copy after a click or key, only in the main frame', copyButton, { web }],
   ['A website can lock the pointer after a click and Escape releases it', pointer, { web, env: { JETTO_POS: undefined } }],
   ['Camera, location and clipboard access last for one document', permissions, { web, env: { JETTO_TEST_MEDIA: '1' } }],
-  ['A website uses a file input and a download to replace a file only on Yes', filePickers, {
-    web(url, req, res, body) {
-      const html = store(url, req, res, body)
-      if (html) return html + '<input type="file">'
-    },
-    seed: ({ top }) => ({ JETTO_TEST_DIALOGS: str({ save: [join(top, 'bill.txt')] }) }),
-  }],
+  ['A website changes a chosen file only after Yes and keeps it whole until then', chosenFiles, { web }],
   ['A download waits for Save as and leaves no partial file', downloads, { web: store, seed({ data, top }) {
     mkdirSync(join(data, 'browser', 'part'), { recursive: true })
     writeFileSync(join(data, 'browser', 'part', 'old'), 'left by a crash')
