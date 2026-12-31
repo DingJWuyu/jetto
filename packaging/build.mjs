@@ -51,7 +51,7 @@ if (!from) {
   buildRust(!electron)
   if (electron) {
     if (process.env.CI || !existsSync(join(root, 'apps/window/node_modules'))) npm('Packages of the window', 'apps/window ci --no-audit --no-fund')
-    npm('Window', 'apps/window run pack')
+    npm('Window', 'apps/window run pack -- --setup')
     from = join(root, 'target/window')
     copyFileSync(join(target, 'release/jetto-dictation.exe'), join(from, 'jetto-dictation.exe'))
   } else from = join(target, 'release')
@@ -103,7 +103,9 @@ if (epoch) {
 }
 
 const setup = join(out, `Jetto-${version}-setup${trying ? '-try' : ''}.exe`)
-const set = { FILES: app, LIST: list, ...(electron && { ELECTRON: 1 }), VERSION: version, NUMBERS: `${numbers}.0`, ICON: join(root, 'apps/desktop/icons/icon.ico'), OUT: setup, ...(signer && { SIGN: signer }), ...(trying && { TRY: 1, TRYDATA: trying }) }
+// Windows starts this server for a notification. The window registers it, and uninstall removes it again.
+const clsid = electron && /activator = '(\{[\dA-F-]{36}\})'/.exec(readFileSync(join(root, 'apps/window/src/notify-win.ts'), 'utf8'))[1]
+const set = { FILES: app, LIST: list, ...(electron && { ELECTRON: 1, CLSID: clsid }), VERSION: version, NUMBERS: `${numbers}.0`, ICON: join(root, 'apps/desktop/icons/icon.ico'), OUT: setup, ...(signer && { SIGN: signer }), ...(trying && { TRY: 1, TRYDATA: trying }) }
 run('Installer', makensis, ['/V2', '/WX', '/NOCONFIG', '/INPUTCHARSET', 'UTF8', ...Object.entries(set).map(([k, v]) => `/D${k}=${v}`), join(import.meta.dirname, 'setup.nsi')])
 
 signed(setup)

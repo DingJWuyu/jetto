@@ -1,8 +1,9 @@
 // Files beside the chat, as the web view of this system shows them. What a frame draws can only be seen in a picture of the window.
-import { readFileSync, writeFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { connect } from 'node:net'
 import { join } from 'node:path'
 import { makePdf } from '../see-files.mjs'
+import { electron } from '../window/kit.mjs'
 import { assert, fact, root, sleep, str, windows } from './lib.mjs'
 import { answered, chat, drawn, listener, makePng, makeWav, makeWord, open, sees, shell, words } from './things.mjs'
 
@@ -10,6 +11,58 @@ const BARS = [[28, 107, 120], [232, 163, 122]] // The two bars on every page of 
 const shown = (t) => t.until(`document.querySelector('.fp .see-f') && document.querySelector('.fp .see-f').style.visibility !== 'hidden' && !!document.querySelector('.fp .fp-z')`, 'the PDF', 30_000)
 const page = (t, n) => t.until(`document.querySelector('.fp .see-n input')?.value === '${n}'`, `page ${n}`)
 const there = (t) => t.until(`!!document.querySelector('.fp .see-f') && !document.querySelector('.fp .see-over')`, 'the page is there', 20_000)
+
+async function beside(t) {
+  // After the window manager has placed the window, make room for the chat beside the page.
+  if (await t.run('innerWidth < 1200')) {
+    await t.main.send('Emulation.setDeviceMetricsOverride', { width: 1360, height: 860, deviceScaleFactor: 0, mobile: false })
+    await t.until('document.documentElement.dataset.w === "wide"', 'the panel stands next to the chat')
+  }
+}
+
+async function busy(t) {
+  await beside(t)
+  await open(t, 'hangs.html')
+  await t.run(() => {
+    addEventListener('message', e => {
+      const frame = document.querySelector('.fp .see-f')
+      if (e.source !== frame?.contentWindow || !frame.src.startsWith('run://')) return
+      if (e.data === 'starting the loop') window.loop = performance.now()
+      if (e.data === 'The next script ran') window.again = true
+    })
+  })
+  await t.click('.see-l .b', 'Run scripts')
+  // Chromium delivers the message after the task returns. The next task never returns.
+  await t.until('performance.now() - window.loop > 1500', 'the script enters its loop')
+  const from = performance.now()
+  const visible = await t.run('!!document.querySelector(".fp .see-f") && document.querySelector(".chat .box textarea").checkVisibility()')
+  const elapsed = performance.now() - from
+  assert.ok(visible)
+  fact(`The interface answered in ${elapsed.toFixed(1)} ms while the script ran without end.`)
+  assert.ok(elapsed <= 50, 'the interface answers within 50 ms')
+  await t.click('.chat .box textarea')
+  await t.main.type('X')
+  await t.until('document.querySelector(".chat .box textarea").value === "X" && !!document.querySelector(".fp .see-f")', 'a letter beside the busy frame')
+  await t.shot('Typing beside a busy page')
+  const preview = () => Number([...t.w.outside().matchAll(/^Scripted preview in (\d+)\.$/gm)].at(-1)?.[1])
+  const stuck = preview()
+  assert.ok(stuck > 1 && !t.w.outside().includes(`Interface loaded in ${stuck}.`), 'the loop has its own renderer')
+  await sees(t, 'stopped answering', '.fp', 40_000)
+  assert.ok(await t.run('!document.querySelector(".fp .see-f")'))
+  fact(`The busy page closed after ${Math.round((performance.now() - from) / 1000)} seconds.`)
+  await open(t, 'again.html')
+  const next = performance.now()
+  await t.click('.see-l .b', 'Run scripts')
+  // The old frame can still be detaching. Ask the new script itself, without attaching a debugger to either one.
+  await t.until('window.again', 'the script in the next page')
+  await there(t)
+  await drawn(t, '.fp .see-f', [BARS[0]], 'the colour set by the next script', 0.5)
+  fact(`The next script ran and painted in ${Math.round(performance.now() - next)} ms.`)
+  assert.ok(preview() > 1 && preview() !== stuck, 'the next script has another renderer')
+  await t.wait(() => {
+    try { process.kill(stuck, 0); return false } catch (e) { return e.code === 'ESRCH' }
+  }, 'the renderer that ran the loop is gone')
+}
 
 /// Everything a page can do to reach out. `at`: where it would go, which is counted there.
 export const reaches = (at, name) => `<!doctype html><html><head><title>${name}</title><link rel=preconnect href="${at}"><link rel="dns-prefetch prefetch preload" as=image href="${at}/c.png"><link rel=stylesheet href="${at}/far.css"><style>@font-face { font-family: f; src: url(${at}/f.woff2) } h1 { font-family: f; background: url(${at}/bg.png) }</style></head>
@@ -22,6 +75,7 @@ go(() => open('${at}/open')); go(() => f.submit()); go(() => { top.location = '$
 export default [
   ['a PDF beside the chat', async (t) => {
     const dir = await chat(t, { 'Tides.pdf': makePdf(12), 'next.pdf': makePdf(15) })
+    if (electron) await beside(t)
     await open(t, 'Tides.pdf')
     try { await shown(t) } catch (e) {
       // The frame has no console that a test can read, so it is asked what it got.
@@ -40,7 +94,10 @@ export default [
     await t.until(`/1 of 1/.test(document.querySelector('.see-q small')?.innerText)`, 'it is found once'); await page(t, 9); await t.key('Escape'); await t.until(`!document.querySelector('.see-q')`, 'the box closes')
     // The agent puts another one in its place while you read: the new one is there, at the page where you were.
     const old = readFileSync(join(dir, 'Tides.pdf')).length
-    await t.say(`serve: ${windows ? 'Copy-Item -Force next.pdf Tides.pdf' : 'cp next.pdf Tides.pdf'} || The new version is there.`); await answered(t, /new version is there/, 2)
+    // On a Mac the PDF could still get Enter after the message box had received the text.
+    await t.say(`serve: ${windows ? 'Copy-Item -Force next.pdf Tides.pdf' : 'cp next.pdf Tides.pdf'} || The new version is there.`, { send: !electron })
+    if (electron) await t.click('.chat button.send.full[aria-label=Send]')
+    await answered(t, /new version is there/, 2)
     assert.notEqual(readFileSync(join(dir, 'Tides.pdf')).length, old, 'the agent changed the file')
     await sees(t, '15 pages', '.fp footer', 30_000); await shown(t); await page(t, 9); await drawn(t, '.fp .see-f', BARS, 'the new version')
     // Its script never ran and nothing of it was opened.
@@ -48,7 +105,8 @@ export default [
   }, { seed: shell, limit: 240 }],
 
   ['a sound and a film', async (t) => {
-    await chat(t, { 'Clip.mp4': readFileSync(join(import.meta.dirname, '../files/clip.mp4')), 'Sea.wav': makeWav(6) })
+    await chat(t, { 'Clip.mp4': readFileSync(join(import.meta.dirname, '../files/clip.mp4')), 'Sea.wav': makeWav(6),
+      ...(electron && { 'Long.wav': makeWav(1200) }) })
     const film = `document.querySelector('.mp video')`, at = () => t.run(`${film}.currentTime`)
     for (const [name, time, end] of [['Sea.wav', '0:06', 6], ['Clip.mp4', '0:08', 8]]) {
       await open(t, name); await t.until(`(${film}?.readyState ?? 0) >= 1 && document.querySelector('.mp-t')?.innerText.includes('${time}')`, `${name} and how long it is`, 30_000)
@@ -56,7 +114,26 @@ export default [
       await t.click('.mp-c [aria-label^=Play]'); const from = await at(); await t.until(`${film}.currentTime > ${from + 0.7}`, `${name} plays`, 20_000)
       // Further on, for which it needs a part from the middle of the file.
       await t.run(`document.querySelector('.mp').focus()`); const was = await at(); await t.key('ArrowRight'); await t.until(`${film}.currentTime >= ${Math.min(end - 0.5, was + 4)}`, `${name} jumps`, 20_000); assert.equal(await t.run(`${film}.error?.message ?? ''`), '')
+      if (electron) {
+        assert.match(await t.run(`${film}.currentSrc`), /^doc:\/\/localhost\/play\//)
+        const part = t.w.outside().match(name === 'Sea.wav' ? /206 audio\/wav bytes \d+-\d+\/\d+/ : /206 video\/mp4 bytes \d+-\d+\/\d+/)
+        assert.ok(part, `${name} came in parts`)
+        fact(part[0])
+      }
       if (name === 'Clip.mp4') assert.ok(await t.run(`(() => { const v = ${film}, c = document.createElement('canvas'); c.width = 64; c.height = 36; const g = c.getContext('2d'); g.drawImage(v, 0, 0, 64, 36); try { return [...g.getImageData(0, 0, 64, 36).data].some((x, i) => i % 4 !== 3 && x > 24) } catch { return v.videoWidth > 0 } })()`), 'there is a picture in the film')
+    }
+    if (electron) {
+      // Halfway through twenty minutes of sound lies beyond the first four megabytes.
+      await open(t, 'Long.wav')
+      await t.until(`${film}?.duration === 1200`, 'the long recording')
+      await t.click('.mp-r[aria-label=Place]')
+      await t.until(`${film}.currentTime > 550 && ${film}.readyState >= 2`, 'the middle of the recording')
+      await t.click('.mp-c [aria-label^=Play]')
+      const from = await at()
+      await t.until(`${film}.currentTime > ${from + 0.7}`, 'play from there')
+      const later = t.w.outside().match(/206 audio\/wav bytes [1-9]\d*-\d+\/9600044/)
+      assert.ok(later, 'the player asked for more than the first piece')
+      fact(later[0])
     }
   }, { limit: 180 }],
 
@@ -67,29 +144,37 @@ export default [
       await new Promise((r) => { const c = connect(http.port, '127.0.0.1', () => c.end()); c.on('error', () => {}).on('close', r) }); await t.wait(() => http.count() === 1, 'the counter counts'); const none = 1
       await chat(t, {
         'plain.html': reaches(`http://127.0.0.1:${http.port}`, 'One'), 'safe.html': reaches(`https://127.0.0.1:${https.port}`, 'Two'), 'leaves.html': `<!doctype html><meta http-equiv=refresh content="0;url=https://127.0.0.1:${https.port}/gone"><p>Bye`,
-        'hangs.html': '<!doctype html><p>Hangs</p><script>setTimeout(() => { for (;;); }, 50)</script>', 'goes.html': `<!doctype html><p>Goes</p><script>setTimeout(() => { location = 'https://127.0.0.1:${https.port}/go' }, 200)</script>`, 'Tides.pdf': makePdf(3),
+        'hangs.html': `<!doctype html><p>Hangs</p><script>parent.postMessage('starting the loop', '*'); setTimeout(() => { for (;;); }, 50)</script>`,
+        'again.html': `<!doctype html><p>Waiting</p><script>document.body.style.background = '#1c6b78'; document.querySelector('p').textContent = 'The next script ran'; parent.postMessage(document.body.innerText.trim(), '*')</script>`,
+        'goes.html': `<!doctype html><p>Goes</p><script>setTimeout(() => { location = 'https://127.0.0.1:${https.port}/go' }, 200)</script>`, 'Tides.pdf': makePdf(3),
       })
+      // Attach DevTools to subframes only after the busy page is gone. A debugger can keep a renderer alive.
+      if (electron) await busy(t)
       for (const name of ['leaves.html', 'plain.html', 'safe.html']) {
         await open(t, name); await there(t); await sleep(4000); assert.equal(all(), none, `${name} connected to somewhere with everything off`)
         if (name !== 'leaves.html') { await sees(t, 'Scripts and the internet are off', '.see-l'); await drawn(t, '.fp .see-f', [BARS[0]], 'the page', 0.05); assert.equal(await t.main.frame('/page/', `document.querySelector('#o').textContent`), 'As it stands in the file', 'no script of it ran') }
       }
       // A link asks first, with the whole address.
       await t.main.frame('/page/', `document.querySelector('#out').click()`); await sees(t, 'example.org', '.dialog'); await t.key('Escape'); await t.until(`!document.querySelector('.dialog')`, 'the question closes'); assert.doesNotMatch(t.w.outside(), /example\.org/)
-      if (windows) {
+      if (windows || electron) {
         // Its scripts run when you say so. No browser stops a script from connecting, and the window says that first. But nothing
         // may be asked or told there.
         await open(t, 'plain.html'); await there(t); await sees(t, 'Once scripts run, the page can let a website know that you opened it.', '.see-l')
         await t.click('.see-l .b', 'Run scripts'); await t.until(`!document.querySelector('.see-l')?.innerText.includes('Scripts')`, 'only the internet is left'); await there(t); await sleep(4000)
         assert.equal(await t.main.frame('/page/', `document.querySelector('#o').textContent`), 'Its script ran'); assert.deepEqual(http.asked(), [], 'with scripts it asked for something')
+        if (electron) assert.equal(all(), none, 'a page with scripts connected without permission')
         fact(`A web page with scripts and without the internet connected ${all() - none} times, and asked for nothing`); await open(t, 'safe.html'); await there(t)
       } else assert.ok(await t.run(`!!${t.find('.see-l .b', 'Open in your browser')} && !${t.find('.see-l .b', 'Run scripts')}`), 'scripts are only for the browser here')
       // Only with the internet on it arrives, so the counter would have seen it before.
       const before = https.count(); await t.click('.see-l .b', 'Allow internet'); await t.wait(() => https.count() > before, 'now it may', 20_000)
-      if (windows) {
+      if (windows || electron) {
         await open(t, 'goes.html'); await t.click('.see-l .b', 'Run scripts'); await sees(t, 'wanted to go to another address', '.fp', 20_000)
         // A script that never ends: the window goes on, the page is closed, and a PDF after it is shown.
-        await open(t, 'hangs.html'); await t.click('.see-l .b', 'Run scripts'); await sleep(1500); const from = Date.now(); await t.run('1'); assert.ok(Date.now() - from < 1500, 'the window still answers')
-        await sees(t, 'stopped answering', '.fp', 40_000); fact(`A page whose script never ends is closed after ${Math.round((Date.now() - from) / 1000 + 1.5)} seconds`); await open(t, 'Tides.pdf'); await shown(t); await drawn(t, '.fp .see-f', BARS, 'a PDF after that')
+        if (!electron) {
+          await open(t, 'hangs.html'); await t.click('.see-l .b', 'Run scripts'); await sleep(1500); const from = Date.now(); await t.run('1'); assert.ok(Date.now() - from < 1500, 'the window still answers')
+          await sees(t, 'stopped answering', '.fp', 40_000); fact(`A page whose script never ends is closed after ${Math.round((Date.now() - from) / 1000 + 1.5)} seconds`)
+        }
+        await open(t, 'Tides.pdf'); await shown(t); await drawn(t, '.fp .see-f', BARS, 'a PDF after that')
       }
     } finally { http.close(); https.close() }
   }, { limit: 300 }],

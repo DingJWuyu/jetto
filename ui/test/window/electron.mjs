@@ -1,7 +1,7 @@
 // The real, unpacked program. The test archive alone writes a DevTools port into its own Chromium profile.
 import { execFileSync, spawn, spawnSync } from 'node:child_process'
 import { once } from 'node:events'
-import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -17,7 +17,7 @@ const alive = pid => { try { process.kill(pid, 0); return true } catch { return 
 export async function withElectron(web, use, env, seed, { programs, lost }) {
   let bin, program, engine
   function select(folder) {
-    bin = resolve(folder, mac ? 'Jetto.app/Contents/MacOS' : '.')
+    bin = resolve(folder, mac ? (existsSync(join(folder, 'Contents/MacOS/jetto')) ? 'Contents/MacOS' : 'Jetto.app/Contents/MacOS') : '.')
     program = join(bin, 'jetto' + exe)
     engine = join(bin, 'jetto-engine' + exe)
     for (const file of [program, engine]) if (!existsSync(file)) throw new Error('Program missing: ' + file)
@@ -57,6 +57,7 @@ export async function withElectron(web, use, env, seed, { programs, lost }) {
     if (file !== program) throw new Error('The sign-in entry names another program.')
     rmSync(portFile, { force: true })
     // On Windows STARTF_USESHOWWINDOW with SW_HIDE also hides the first GUI window.
+    if (all.JETTO_TEST_PROXY_PORT) args = [...args, '--proxy-server=127.0.0.1:' + all.JETTO_TEST_PROXY_PORT]
     child = spawn(file, ['--fake', ...args], { env: all, windowsHide: !hosted || !!all.JETTO_POS, stdio: 'ignore' })
     let error
     child.once('error', e => { error = e })
@@ -149,6 +150,17 @@ export async function withElectron(web, use, env, seed, { programs, lost }) {
           short.kill('SIGKILL')
           spawnSync(engine, ['--stop'], { env: { ...all, JETTO_DATA: folder }, windowsHide: true, timeout: 20_000, stdio: 'ignore' })
         }
+      },
+      // Where each program of this window waits, when its page doesn't answer. Only a machine of GitHub lets us look inside.
+      waits: file => {
+        if (!hosted || process.platform !== 'linux') return
+        const { stdout } = spawnSync('bash', ['-c', `all() { echo $1; for child in $(pgrep -P $1); do all $child; done; }
+          for pid in $(all ${child.pid}); do
+            echo "== $pid $(tr '\\0' ' ' < /proc/$pid/cmdline | cut -c1-300)"
+            ps -L -o tid,stat,pcpu,wchan:24,comm -p $pid
+            sudo -n timeout 20 gdb -p $pid -batch -ex 'thread apply all bt 20' 2>&1 | grep -v '^\\[New' | cut -c1-240
+          done`], { encoding: 'utf8', timeout: 100_000, maxBuffer: 1 << 26 })
+        writeFileSync(file, stdout ?? '')
       },
       // A second start that should finish without opening a window.
       second: () => read(duplicate),

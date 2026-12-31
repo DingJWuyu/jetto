@@ -1,0 +1,167 @@
+import assert from 'node:assert/strict'
+import { EventEmitter } from 'node:events'
+import { test } from 'node:test'
+import { withdraw } from '../src/notify.ts'
+import { macNotifications } from '../src/notify-mac.ts'
+import { windowsNotifications } from '../src/notify-win.ts'
+import { card, stillHere, words } from '../src/words.ts'
+import { asking } from './news-data.ts'
+
+const question = (id: string) => {
+  const { question } = asking('task', 'echo "<b>&"')
+  question.id = id
+  return card(words({ kind: 'asked', task: 'task', title: 'A <b> & B', question, answers: true, first: true })!)
+}
+
+function system() {
+  const actions: string[] = [], shown: Notice[] = [], plain: string[] = []
+  let clears = 0, locked = false
+  let activate: (info: Partial<Electron.ActivationArguments>) => void
+  class Notice extends EventEmitter {
+    options: Electron.NotificationConstructorOptions
+    constructor(options: Electron.NotificationConstructorOptions) { super(); this.options = options }
+    show() { shown.push(this) }
+    close() { this.emit('close', { reason: 'applicationHidden' }) }
+    static removeAll() { clears++ }
+    static handleActivation(callback: typeof activate) { activate = callback }
+  }
+  const native = Notice as unknown as typeof Electron.Notification
+  const act = (what: string) => { actions.push(what) }
+  return {
+    actions, shown, plain, clears: () => clears, lock: (on: boolean) => { locked = on },
+    mac: (bundle = true) => macNotifications(native, act, () => locked, bundle, c => plain.push(c.title)),
+    win: () => windowsNotifications(native, act, Promise.resolve()),
+    activate: (args: string, actionIndex: number) => activate({ type: 'action', arguments: args, actionIndex }),
+  }
+}
+
+test('a notification has a sound only when it was chosen', () => {
+  const s = system(), desktop = s.mac()
+  assert.equal(s.clears(), 1)
+  for (const loud of [true, false]) {
+    desktop.show(card(stillHere(true)), loud)
+    const n = s.shown.at(-1)!
+    assert.deepEqual(n.options, { id: 'closed', title: 'Jetto', body: card(stillHere(true)).body, actions: [], silent: !loud })
+    n.emit('show')
+  }
+  s.shown[0].emit('click')
+  s.shown[1].emit('click')
+  assert.deepEqual(s.actions, ['open|'])
+  desktop.clear()
+  assert.equal(s.clears(), 2)
+})
+
+test('a no on macOS is not the same as no notification centre', () => {
+  const s = system(), desktop = s.mac()
+  desktop.show(question('waiting'), false)
+  assert.deepEqual(s.plain, [])
+  s.shown[0].emit('failed', {}, 'Not allowed')
+  s.shown[0].emit('action', { actionIndex: 0 })
+  desktop.show(question('error'), false)
+  s.shown[1].emit('failed', {}, 'Unknown error')
+  assert.deepEqual(s.actions, [])
+  assert.deepEqual(s.plain, [])
+  s.mac(false).show(question('outside'), false)
+  assert.deepEqual(s.plain, ['A <b> & B'])
+  assert.equal(s.clears(), 1)
+  assert.equal(s.shown.length, 2)
+})
+
+test('a locked Mac keeps the question and a late press cannot answer a replacement', () => {
+  const s = system(), desktop = s.mac()
+  desktop.show(question('one'), true)
+  const allow = { actionIndex: 0 }, decline = { actionIndex: 1 }
+  const first = s.shown[0]
+  assert.equal(first.options.id, 'task|one')
+  assert.deepEqual(first.options.actions, [{ type: 'button', text: 'Allow' }, { type: 'button', text: 'Decline' }])
+  s.lock(true)
+  first.emit('action', allow)
+  assert.equal(s.shown[1].options.id, first.options.id)
+  assert.equal(s.shown[1].options.silent, true)
+  assert.deepEqual(s.actions, [])
+  s.lock(false)
+  first.emit('action', allow)
+  s.shown[1].emit('action', { actionIndex: 2 })
+  s.shown[1].emit('action', allow)
+  s.shown[1].emit('action', decline)
+  desktop.show(question('two'), false)
+  desktop.show(question('three'), false)
+  s.shown[2].emit('action', allow)
+  s.lock(true)
+  s.shown[3].emit('action', decline)
+  desktop.show(question('four'), false)
+  desktop.take('task')
+  s.shown[4].emit('action', decline)
+  assert.deepEqual(s.actions, ['allow|task|one', 'deny|task|three'])
+})
+
+test('Windows takes a button number and returns the exact toast that supplied it', async () => {
+  const s = system(), desktop = s.win()
+  desktop.show(question('one'), false)
+  await Promise.resolve()
+  const first = s.shown[0], xml = first.options.toastXml!
+  assert.equal(first.options.id, 'task')
+  assert.equal(first.options.groupId, 'jetto')
+  assert.ok(xml.includes('<text>A &lt;b&gt; &amp; B</text><text>Run this command?</text><text>echo &quot;&lt;b&gt;&amp;&quot;</text>'))
+  assert.ok(xml.includes('<audio silent="true"/>'))
+  assert.ok(!xml.includes('allow|') && !xml.includes('deny|'))
+  const buttons = (n: typeof first) => [...n.options.toastXml!.matchAll(/arguments="([^"]+)"/g)].map(m => m[1].replaceAll('&amp;', '&'))
+  const [old] = buttons(first)
+  assert.match(old, /^type=action&action=0&tag=task&/)
+  first.emit('show')
+  first.emit('close', { reason: 'timedOut' })
+  desktop.show(question('two'), true)
+  await Promise.resolve()
+  const next = s.shown[1], [allow, deny] = buttons(next)
+  assert.ok(!next.options.toastXml!.includes('<audio'))
+  assert.notEqual(allow, old)
+  next.emit('show')
+  first.emit('click')
+  s.activate(old, 0)
+  s.activate(allow, 1)
+  s.activate(deny, 1)
+  s.activate(allow, 0)
+  assert.deepEqual(s.actions, ['deny|task|two'])
+  desktop.show(question('three'), false)
+  await Promise.resolve()
+  const last = s.shown.at(-1)!
+  last.emit('show')
+  last.emit('close', { reason: 'timedOut' })
+  last.emit('click')
+  assert.deepEqual(s.actions, ['deny|task|two', 'open|task'])
+  await desktop.clear()
+})
+
+test('Windows can finish showing a toast after it was answered or Jetto began to quit', async () => {
+  const s = system(), desktop = s.win()
+  desktop.show(question('gone'), false)
+  desktop.take('task')
+  await Promise.resolve()
+  assert.equal(s.shown.length, 0)
+  desktop.show(question('pending'), false)
+  await Promise.resolve()
+  const notice = s.shown[0]
+  let closed = 0
+  notice.once('close', () => { closed++ })
+  const cleared = desktop.clear()
+  assert.equal(closed, 0)
+  notice.emit('show')
+  await cleared
+  assert.equal(closed, 1)
+  notice.emit('click')
+  assert.deepEqual(s.actions, [])
+})
+
+test('Quit gives the service a second, even if the desktop is already gone', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const desktop = system().mac()
+  await withdraw({ ...desktop, clear() { throw new Error('gone') } })
+  let done = false
+  const end = withdraw({ ...desktop, clear: () => new Promise(() => {}) }).then(() => { done = true })
+  t.mock.timers.tick(999)
+  await new Promise(resolve => setImmediate(resolve))
+  assert.equal(done, false)
+  t.mock.timers.tick(1)
+  await end
+  assert.equal(done, true)
+})
