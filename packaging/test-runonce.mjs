@@ -136,7 +136,7 @@ try {
     ['jetto.exe', 'login', current], ['retire:resources\\retired.pak', 'marked', current],
     ['clean:old', 'start', current], ['clean:record', 'start', current], ['before', 'wait', current],
   ]) {
-    install()
+    await install()
     mkdirSync(update, { recursive: true })
     writeFileSync(join(data, 'keep'), 'mine')
     writeFileSync(join(update, 'state.json'), JSON.stringify({ off: true }))

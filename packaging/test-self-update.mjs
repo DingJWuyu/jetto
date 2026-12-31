@@ -592,7 +592,7 @@ try {
     checkSandbox = sandbox(kind === 'folder' ? join(target, 'app/jetto') : target)
   }
   const test = async (label, body) => {
-    install()
+    await install()
     assert.notDeepEqual(inventory(target), want)
     await trial(label, body)
   }
