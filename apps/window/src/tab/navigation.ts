@@ -14,18 +14,18 @@ type Options = {
 
 export function navigation({ task, place, page, uses, seen, ask }: Options) {
   const { visible } = place
-  let input = -Infinity, told = false
+  let input = -Infinity, permission = -Infinity, told = false
   page.on('input-event', (_event, event) => {
     // The agent's script dispatches DOM events. Only a press in the view counts here.
-    if (['mouseDown', 'keyDown', 'rawKeyDown'].includes(event.type)) input = performance.now()
+    if (['mouseDown', 'keyDown', 'rawKeyDown'].includes(event.type)) input = permission = performance.now()
   })
-  page.on('did-navigate', () => { input = -Infinity })
-  function pressed() {
-    return input >= uses.since && performance.now() - input < 1000 && visible()
-  }
+  page.on('did-navigate', () => { input = permission = -Infinity })
+  function recent(at: number) { return performance.now() - at < 1000 && visible() }
+  function pressed() { return recent(permission) }
+  function beforeInput() { permission = -Infinity }
   // One press can open at most one site. A redirect is a choice by the server.
   function clicked() {
-    const yes = pressed()
+    const yes = input >= uses.since && recent(input)
     input = -Infinity
     return yes
   }
@@ -95,5 +95,5 @@ export function navigation({ task, place, page, uses, seen, ask }: Options) {
       buttons: ['Leave', 'Stay'], defaultId: 0, cancelId: 1,
     }) === 0) event.preventDefault()
   })
-  return { link, pressed, told() { told = true } }
+  return { link, pressed, beforeInput, told() { told = true } }
 }

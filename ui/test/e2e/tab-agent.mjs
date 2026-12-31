@@ -4,7 +4,7 @@ import { once } from 'node:events'
 import { createServer } from 'node:net'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { ask, assert, fact, sleep, str, windows } from './lib.mjs'
+import { ask, assert, fact, hosted, sleep, str, windows } from './lib.mjs'
 import { go, loaded, openTab, press, tab, visit } from './tab.mjs'
 import { signIn, store } from './tab-asks.mjs'
 import { chord } from './tab-keys.mjs'
@@ -408,6 +408,32 @@ async function duringLogin(t) {
   }
 }
 
+async function copyDuringKeys(t) {
+  assert.ok(hosted, 'clipboard tests need a disposable desktop')
+  await tab(t)
+  const page = await visit(t, '/shop')
+  await page.send('Emulation.setFocusEmulationEnabled', { enabled: true })
+  await page.run(() => {
+    const copy = text => navigator.clipboard.writeText(text).then(() => 'copied', e => e.name)
+    addEventListener('keydown', e => {
+      if (e.key === 'k') copy('From the agent').then(result => { window.byKey = result })
+    })
+    order.textContent = 'Copy'
+    order.onclick = () => setTimeout(() => copy('From the user').then(result => { window.byClick = result }), 750)
+  })
+  const typing = use(t, { do: 'press', text: 'a b c k' })
+  await page.until('keys.textContent.includes("a/")', 'the first key')
+  await press(page, '#customer')
+  const key = await page.until('window.byKey', 'the copy attempted by the last key')
+  await press(page, '#order')
+  assert.equal(steps(t).length, 0, 'the user pressed Copy while the agent was working')
+  await typing
+  const click = await page.until('window.byClick', 'the delayed copy from the button')
+  assert.deepEqual([key, click], ['NotAllowedError', 'copied'])
+  assert.equal(await t.run('navigator.clipboard.readText()'), 'From the user')
+  page.close()
+}
+
 async function userLinks(t) {
   await tab(t)
   const page = await visit(t, '/presses'), count = await t.w.pages()
@@ -563,6 +589,7 @@ export default [
     web: store, seed: ({ top }) => ({ JETTO_TEST_DIALOGS: str({ save: [join(top, 'bill.txt')] }) }),
   }],
   ['The agent hears about a sign-in during its action', duringLogin, { web: entrance }],
+  ['Only the user can copy while the agent presses keys', copyDuringKeys, { web }],
   ['The user follows local links while the agent waits for a page', userLinks, { web, env: { JETTO_TEST_TAB_OPEN: '1' } }],
   ['A hidden page rests after the agent finishes reading a long page', rest, { web, env: { JETTO_BROWSER_REST: '2500' } }],
   ['The agent gets an answer even when the renderer stops answering', stuck, { web }],

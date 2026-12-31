@@ -26,7 +26,7 @@ export async function limited<T>(connection: AbortSignal, run: (signal: AbortSig
   }
 }
 
-export function inspect(page: WebContents, afterInput: () => void) {
+export function inspect(page: WebContents, beforeInput: () => void, afterInput: () => void) {
   const debug = page.debugger
   function tame(connection: AbortSignal, what: string, at = '', text = '') {
     return limited(connection, async (signal): Promise<Result> => {
@@ -39,6 +39,7 @@ export function inspect(page: WebContents, afterInput: () => void) {
         const { executionContextId } = await debug.sendCommand('Page.createIsolatedWorld', { frameId: frameTree.frame.id, worldName: 'jetto' })
         signal.throwIfAborted()
         if (!executionContextId) return null
+        if (what === 'click' || what === 'type' || (what === 'press' && text === 'down')) beforeInput()
         const pending = debug.sendCommand('Runtime.evaluate', {
           expression, contextId: executionContextId, returnByValue: true, awaitPromise: true, timeout: 5000,
         })
