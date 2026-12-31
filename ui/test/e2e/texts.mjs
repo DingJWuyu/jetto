@@ -35,11 +35,12 @@ const busy = (t, ms = 1000) => t.run(`new Promise(yes => {
 })`)
 const names = dir => readdirSync(dir).filter(name => name.endsWith('.txt') || name.startsWith('half'))
 /// Half a new name for this file, in a window that is too narrow for the list and the file together.
-async function rename(t) {
-  await t.key('p', { ctrl: true })
-  await t.until(`!!document.querySelector('.tr[data-path="notes.txt"]')`, 'the files')
+async function rename(t, path = 'notes.txt') {
+  const row = `!!document.querySelector('.tr[data-path="${path}"]')`
+  if (!await t.run(row)) await t.key('p', { ctrl: true })
+  await t.until(row, 'the files')
   await t.run(`document.querySelector('.ft-r').focus()`)
-  await t.key('n')
+  await t.key(path[0])
   await t.key('F2')
   await t.until(`document.activeElement.matches('.tr.naming input')`, 'the box for the name')
   await t.main.type('half a na')
@@ -104,6 +105,24 @@ async function returns(t) {
   assert.deepEqual(names(dir), ['half a na.txt'])
   assert.deepEqual(await kept(t), ['half a na.txt: Nuts. Limes. Figs. Plums. Pears. First line\n'])
   assert.equal(readFileSync(join(dir, 'half a na.txt'), 'utf8'), was)
+
+  // A new name straight after the chat came back takes the text along that was written in its window.
+  await t.click(`.nav.task[data-key="${id}"]`)
+  await write(t, 'half a na.txt', '')
+  await t.click('.box textarea')
+  a = await detach(t, id)
+  await write(a, 'half a na.txt', 'Dates. ')
+  await t.wait(async () => (await kept(t))[0].includes('Dates.'), 'the last text from the window')
+  await busy(t, 3000)
+  await close(a)
+  await t.click(`.nav.task[data-key="${id}"]`)
+  await t.key('p', { ctrl: true })
+  await rename(t, 'half a na.txt')
+  await t.main.type('me')
+  await t.key('Enter')
+  await t.wait(() => names(dir)[0] === 'half a name.txt', 'the new name')
+  await t.wait(async () => (await kept(t))[0]?.startsWith('half a name.txt'), 'the text under the new name')
+  assert.deepEqual(await kept(t), ['half a name.txt: Dates. Nuts. Limes. Figs. Plums. Pears. First line\n'])
 }
 
 export default [

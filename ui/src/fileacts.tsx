@@ -1,5 +1,5 @@
 import { type KeyboardEvent as Key, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { draftsIn, dropDraft, holds, moveDrafts } from './drafts'
+import { draftsIn, dropDraft, holds, loadDrafts, moveDrafts } from './drafts'
 import { B, base, count, cx, Dialog, fileIcon, Icon, type MenuItem } from './kit/kit'
 import { fold } from './nav'
 import { shownName } from './shown'
@@ -36,7 +36,7 @@ function renamed(t: Tree, from: string, to: string) {
 const move = (t: Tree, pairs: [string, string][], undone = false) => holds(moving(t, pairs, undone))
 async function moving(t: Tree, pairs: [string, string][], undone: boolean) {
   const did: [string, string][] = []
-  try { for (const [from, to] of pairs) { await ask({ cmd: 'task.rename', args: { task: t.task, from, to } }); renamed(t, from, to); did.push([from, to]) } }
+  try { for (const [from, to] of pairs) { await ask({ cmd: 'task.rename', args: { task: t.task, from, to } }); await loadDrafts(); renamed(t, from, to); did.push([from, to]) } }
   catch (e) { fail(e as Problem) }
   if (!did.length) return false
   t.again(); for (const [, to] of did) t.reveal(to); t.sig.fire()
@@ -49,6 +49,8 @@ async function moving(t: Tree, pairs: [string, string][], undone: boolean) {
 export const moveInto = (t: Tree, paths: string[], folder: string) => { const l = tops(paths).filter((p) => up(p) !== folder && !within(folder, p)); return l.length ? move(t, l.map((p) => [p, join(folder, base(p))])) : Promise.resolve(false) }
 
 export async function removeFiles(t: Tree, paths: string[], sure: { unsaved?: boolean; forever?: boolean } = {}) {
+  // The text of a chat that has just come back can still be on its way.
+  await loadDrafts()
   const l = tops(paths), unsaved = l.flatMap((p) => draftsIn(t.task, p))
   if (unsaved.length && !sure.unsaved && !sure.forever) return asking(t.task, { is: 'unsaved', paths: l, n: unsaved.length })
   try {
