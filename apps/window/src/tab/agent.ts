@@ -108,6 +108,18 @@ const question = 'The page asks the user something. Only the user can answer tha
 type Now = ReturnType<typeof state>['now']
 type View = ReturnType<typeof inspect> & { page: WebContents; uses: PageUses; asks: { untilLogin: AbortSignal }; now: Now; send: Send }
 
+// Both events go to the same document. A sign-in can hold the release until the user answers.
+export async function press(signal: AbortSignal, send: (way: 'down' | 'up') => Promise<Result>) {
+  const release = () => { void send('up').catch(() => {}) }
+  signal.addEventListener('abort', release, { once: true })
+  try {
+    const down = await send('down')
+    if (down?.name === undefined) return down
+    await wait(keyTime, undefined, { signal })
+  } finally { signal.removeEventListener('abort', release) }
+  return send('up')
+}
+
 // Wait for the document and its pictures, but still read a page with a picture that never comes.
 async function still({ page, now }: View, signal: AbortSignal) {
   const start = performance.now()
@@ -152,13 +164,10 @@ async function run(what: PageDo, view: View, signal: AbortSignal, untilLogin: Ab
     const keys = what.keys.trim().split(/\s+/)
     if (keys.length > keysAtOnce) return no("That's more than " + keysAtOnce + ' keys. Press fewer at once.')
     for (const key of keys) {
-      // A disconnect lets the current key go up. A sign-in can hold even that command.
+      // A disconnect lets the current key go up before stopping the sequence.
       signal.throwIfAborted()
-      const down = done(await tame(untilLogin, 'press', key, 'down'))
-      if (typeof down !== 'string') return down
-      await wait(keyTime, undefined, { signal: untilLogin })
-      const up = done(await tame(untilLogin, 'press', key, 'up'))
-      if (typeof up !== 'string') return up
+      const sent = done(await tame(untilLogin, 'press', key))
+      if (typeof sent !== 'string') return sent
       await wait(keyTime, undefined, { signal })
     }
     line = 'Pressed ' + keys.join(' ') + '.'

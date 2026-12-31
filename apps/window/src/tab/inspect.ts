@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
 import { Refusal } from '../contract.ts'
-import { console, type Result } from './agent.ts'
+import { console, press, type Result } from './agent.ts'
 import { bind } from './input.ts'
 import { capture } from './last.ts'
 
@@ -28,10 +28,12 @@ export async function limited<T>(connection: AbortSignal, run: (signal: AbortSig
 
 export function inspect(page: WebContents, beforeInput: () => void, afterInput: () => void) {
   const debug = page.debugger
+  // Chromium can keep the same main frame when a key opens a new document.
+  let current = 0
+  page.on('did-navigate', () => { current++ })
   function tame(connection: AbortSignal, what: string, at = '', text = '') {
     return limited(connection, async (signal): Promise<Result> => {
       script ??= readFileSync(join(app.getAppPath(), 'tab', 'agent.js'), 'utf8')
-      const expression = '(' + script + ')(' + [what, at, text].map(s => JSON.stringify(s)).join(',') + ')'
       try {
         const { frameTree } = await debug.sendCommand('Page.getFrameTree')
         signal.throwIfAborted()
@@ -39,14 +41,22 @@ export function inspect(page: WebContents, beforeInput: () => void, afterInput: 
         const { executionContextId } = await debug.sendCommand('Page.createIsolatedWorld', { frameId: frameTree.frame.id, worldName: 'jetto' })
         signal.throwIfAborted()
         if (!executionContextId) return null
-        if (what === 'click' || what === 'type' || (what === 'press' && text === 'down')) beforeInput()
-        const pending = debug.sendCommand('Runtime.evaluate', {
-          expression, contextId: executionContextId, returnByValue: true, awaitPromise: true, timeout: 5000,
-        })
-        // A handler that loops can keep this command from answering.
-        if (what !== 'read') afterInput()
-        const { result } = await pending
-        return result?.value ?? null
+        const document = current
+        async function send(value: string): Promise<Result> {
+          // The old document can go away before the release or while Chromium handles it.
+          const released = () => what === 'press' && value === 'up' && current !== document
+          if (released()) return { name: at }
+          const expression = '(' + script + ')(' + [what, at, value].map(s => JSON.stringify(s)).join(',') + ')'
+          const pending = debug.sendCommand('Runtime.evaluate', {
+            expression, contextId: executionContextId, returnByValue: true, awaitPromise: true, timeout: 5000,
+          })
+          // A handler that loops can keep this command from answering.
+          if (what !== 'read') afterInput()
+          const answer = await pending.catch(() => null)
+          return released() ? { name: at } : answer?.result?.value ?? null
+        }
+        if (what !== 'read') beforeInput()
+        return await (what === 'press' ? press(signal, send) : send(text))
       } catch { return null }
     })
   }

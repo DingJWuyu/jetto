@@ -383,19 +383,22 @@ function entrance(url, req, res, body) {
   if (url.pathname === '/entry') return `<h1>Club</h1><button onclick="enter()">Enter</button>
     <input aria-label="Name" oninput="enter()"><script>
       function enter() { location.href = '/members' }
-      onkeydown = e => { if (e.key === 'Enter') enter() }
+      window.presses = []
+      onkeydown = e => { presses.push('down ' + e.key); if (e.key === 'Enter') enter() }
+      onkeyup = e => presses.push('up ' + e.key)
     </script>`
   // The first document finishes. The next visit starts while the agent reads the console.
   if (url.pathname === '/automatic') return '<h1>Club</h1><script>setTimeout(() => location.href = "/members", 450)</script>'
+  if (url.pathname === '/welcome') return '<h1>Welcome</h1><script>onkeyup = () => window.released = true</script>'
   return store(url, req, res, body)
 }
 
 async function duringLogin(t) {
   await tab(t)
-  const actions = [{ do: 'open', at: t.w.at + '/automatic' }, { do: 'press', text: 'Enter' },
+  const actions = [{ do: 'open', at: t.w.at + '/automatic' }, { do: 'press', text: 'Enter a' },
     { do: 'click', at: 'Enter' }, { do: 'type', at: 'Name', text: 'Lee' }]
   for (const action of actions) {
-    if (action.do !== 'open') (await visit(t, '/entry')).close()
+    const page = action.do === 'open' ? null : await visit(t, '/entry')
     const reply = use(t, action)
     await sees(t, 'Sign in to', '.web-q')
     const [answer] = await reply
@@ -405,6 +408,16 @@ async function duringLogin(t) {
     assert.equal(existsSync(answer.step.file), false, 'no picture of the old page')
     await t.click('.web-h .b', 'Stop loading')
     await t.until('!document.querySelector(".web-q")', 'the user cancelled sign-in')
+    if (action.do === 'press') {
+      await page.until('presses.includes("up Enter")', 'the original document got the key release', 2000)
+      assert.deepEqual(await page.run('presses'), ['down Enter', 'up Enter'])
+      await page.run('onkeydown = () => location.href = "/welcome"')
+      const [next] = await use(t, { do: 'press', text: 'Enter' })
+      assert.ok(next.ok, next.output)
+      await loaded(t, page, '/welcome')
+      assert.equal(await page.run('!!window.released'), false, 'the next document got no stray key release')
+    }
+    page?.close()
   }
 }
 
