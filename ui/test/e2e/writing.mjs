@@ -89,7 +89,7 @@ export default [
     assert.equal(await t.run('document.querySelectorAll(".menu").length'), 0, 'a late spelling answer cannot reopen a menu')
     // No answer fits this click. The menu comes all the same, without better words.
     await t.run(at => document.querySelector('.start textarea').dispatchEvent(new MouseEvent('contextmenu', { clientX: at[0], clientY: at[1], bubbles: true, cancelable: true })), again)
-    await t.until(`document.querySelector('.menu .mi')?.innerText.startsWith('Paste')`, 'the menu without an answer')
+    await sees(t, 'Paste', '.menu .mi')
     await t.key('Escape')
     assert.equal(t.events().length, 0)
     assert.doesNotMatch(t.w.outside(), /Dictionary (ready|missing):/, 'no matching spelling language')
@@ -103,7 +103,7 @@ export default [
     // A file manager offers the path as text too, and that is all the page itself can read.
     for (const formats of [['text/uri-list'], ['text/uri-list', 'UTF8_STRING', 'text/plain;charset=utf-8']]) {
       await t.run(`${box}.select()`)
-      const owner = spawn('python3', [join(import.meta.dirname, '../window/clip.py'), file, ...formats], { stdio: ['pipe', 'pipe', 'inherit'] })
+      const owner = spawn('/usr/bin/python3', [join(import.meta.dirname, '../window/clip.py'), file, ...formats], { stdio: ['pipe', 'pipe', 'inherit'] })
       try {
         await Promise.race([once(owner.stdout, 'data'), once(owner, 'exit').then(() => assert.fail('nothing holds the clipboard'))])
         await menu(t, 'Paste')
