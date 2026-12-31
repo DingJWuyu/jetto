@@ -99,6 +99,21 @@ test('when even the rollback fails the previous copy stays on disk', unix, t => 
   assert.equal(readFileSync(join(staged.scratch, 'old/mine'), 'utf8'), 'old')
 })
 
+test('a new occupant of the old name cannot make cleanup erase the backup', unix, async t => {
+  const { stage, target, write } = folder(t), staged = stage()
+  assert.throws(() => putInPlace(staged, () => false, (a, b) => {
+    if (a === staged.next) write(join(target, 'other'), 'occupied')
+    renameSync(a, b)
+  }), /ENOTEMPTY|EEXIST/)
+  assert.equal(discard(staged), 'recovery')
+  const saved = join(staged.scratch, 'old/mine')
+  assert.equal(readFileSync(saved, 'utf8'), 'old')
+  write(join(staged.scratch, 'owner'), '2147483647')
+  await tidyOld(target, Date.now() + 610_000)
+  assert.equal(readFileSync(saved, 'utf8'), 'old')
+  assert.equal(readFileSync(join(target, 'other'), 'utf8'), 'occupied')
+})
+
 test('a damaged archive, a missing or linked mark and a wrong or absent answer all leave nothing behind', unix, t => {
   const { home, target, file, stage, src, write, pack } = folder(t)
   const refused = (why: RegExp) => {
@@ -145,8 +160,11 @@ test('cleanup skips another running helper, a neighbour, a link and a recent att
   const { scratch } = stage()
   const neighbour = join(home, '.My Jetto.jetto-new-others')
   write(join(neighbour, 'notes'), 'keep')
+  write(join(home, 'another.pid'), '2147483647')
+  symlinkSync(join(home, 'another.pid'), join(neighbour, 'owner'))
   symlinkSync(neighbour, join(home, '.My Jetto.jetto-new-linked'))
   const past = new Date(Date.now() - 610_000)
+  utimesSync(neighbour, past, past)
   utimesSync(scratch, past, past)
   await tidyOld(target)
   assert.ok(existsSync(scratch))

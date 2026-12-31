@@ -1,7 +1,7 @@
 // The helper prepares a complete sibling. No file in the running copy changes until putInPlace.
 import { createHash } from 'node:crypto'
 import { chmodSync, closeSync, constants, copyFileSync, fstatSync, fsyncSync, lstatSync, mkdtempSync, openSync,
-  readSync, renameSync, rmSync, unlinkSync, writeFileSync } from 'node:fs'
+  readdirSync, readSync, renameSync, rmSync, unlinkSync, writeFileSync } from 'node:fs'
 import { lstat, readdir, readFile, rm } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
 import { run } from './process.ts'
@@ -132,9 +132,14 @@ export function putInPlace(stage: Staged, swap = exchange, move = renameSync) {
   }
 }
 
+// Both names together mean the second rename and the restore failed, or the helper stopped between them.
+function needsRecovery(names: string[]) {
+  return names.includes('old') && (names.includes('Jetto') || names.includes('Jetto.app'))
+}
+
 export function discard({ scratch, target }: Staged) {
   try {
-    // If even the rollback failed, this folder holds the only copy of the old version.
+    if (needsRecovery(readdirSync(scratch))) return 'recovery'
     if (lstatSync(target, { throwIfNoEntry: false })) rmSync(scratch, { force: true, recursive: true })
   } catch { /* A later start can finish removing it. */ }
 }
@@ -149,11 +154,14 @@ export async function tidyOld(target: string, now = Date.now()) {
     try {
       const info = await lstat(scratch)
       if (!info.isDirectory() || info.uid !== process.geteuid!() || now - info.mtimeMs <= 600_000) continue
-      const owner = Number(await readFile(join(scratch, 'owner'), 'utf8'))
+      const file = join(scratch, 'owner'), marker = await lstat(file)
+      if (!marker.isFile() || marker.uid !== info.uid || marker.nlink !== 1 || marker.size > 10) continue
+      const owner = Number(await readFile(file, 'utf8'))
       if (!Number.isSafeInteger(owner) || owner <= 0) continue
       try { process.kill(owner, 0); continue } catch (error) {
         if ((error as NodeJS.ErrnoException).code !== 'ESRCH') continue
       }
+      if (needsRecovery(await readdir(scratch))) continue
       await rm(scratch, { recursive: true, force: true })
     } catch { /* Someone else may already have removed it. */ }
   }

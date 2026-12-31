@@ -53,7 +53,8 @@ function finish(mine: string) {
     const why = error instanceof Refusal ? error.message : 'files'
     replace(join(folder, 'refused.txt'), why, true)
   } finally {
-    if (stage) discard(stage)
+    // Another program may now occupy the original name. Keep the backup and do not start that program.
+    if (stage && discard(stage) === 'recovery') agreed = false
     if (input !== undefined) closeSync(input)
     try { unlinkSync(join(folder, working)) } catch { /* The lock itself goes when closed. */ }
     closeSync(lock)
