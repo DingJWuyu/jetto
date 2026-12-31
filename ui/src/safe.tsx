@@ -13,7 +13,7 @@ type Props = { children: ReactNode; part?: Part; name?: string; /** Something ne
 const wins = () => <div className="wins">{([['Minimise', 'M0 5h10', 'minimise'], ['Maximise', 'M.5 .5h9v9h-9z', 'maximise'], ['Close', 'M.5 .5l9 9M9.5 .5l-9 9', 'close']] as const).map(([l, d, f]) =>
   <button key={l} type="button" className={cx('win', f === 'close' && 'close')} aria-label={l} tabIndex={-1} data-snap={f === 'maximise' || undefined} onClick={() => shell()?.window[f]()}><svg aria-hidden width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor"><path d={d} /></svg></button>)}</div>
 
-const bare = () => <header className="title" data-tauri-drag-region><div className="title-l" data-tauri-drag-region />{wins()}</header>
+const bare = () => <header className="title" data-drag-region><div className="title-l" data-drag-region />{wins()}</header>
 
 /// The last known list is drawn before the engine answers. When that is what can't be drawn, it must not come back, and neither
 /// must the screen that was open when the window breaks again right away.
@@ -34,8 +34,8 @@ export class Safe extends Component<Props, { e: Error | null }> {
     if (!e) return <><Trip name={this.props.name} />{this.props.children}</>
     switch (this.props.part) {
       case 'extra': return null
-      case 'bar': return <header className="title" data-tauri-drag-region><div className="title-l" data-tauri-drag-region><span className="soft">This bar can’t be shown.</span><B k="gho" h={26} onClick={retry}>Try again</B></div>{wins()}</header>
-      case 'side': return <aside className="side" aria-label="Tasks" data-part="side">{settings.sidebar === 'right' && <div className="side-t" data-tauri-drag-region><b data-tauri-drag-region />{wins()}</div>}<div className="empty" role="alert"><p>Your tasks can’t be shown here. They are safe, and agents go on.</p><B onClick={retry}>Try again</B>{raw(e)}</div></aside>
+      case 'bar': return <header className="title" data-drag-region><div className="title-l" data-drag-region><span className="soft">This bar can’t be shown.</span><B k="gho" h={26} onClick={retry}>Try again</B></div>{wins()}</header>
+      case 'side': return <aside className="side" aria-label="Tasks" data-part="side">{settings.sidebar === 'right' && <div className="side-t" data-drag-region><b data-drag-region />{wins()}</div>}<div className="empty" role="alert"><p>Your tasks can’t be shown here. They are safe, and agents go on.</p><B onClick={retry}>Try again</B>{raw(e)}</div></aside>
       case 'page': return <main className="app first-app">{bare()}<div className="empty" role="alert"><p>This page broke. Your chats and settings are safe.</p><B k="pri" onClick={retry}>Open it again</B> <B onClick={leave}>Back</B>{raw(e)}</div></main>
       case 'whole': return <main className="app first-app">{bare()}<div className="empty" role="alert"><p>The window can’t be shown. Your chats and files are safe, and agents go on.</p><B data-first autoFocus k="pri" onClick={again}>Load the window again</B>{raw(e)}</div></main>
       default: return <div className="empty" role="alert"><p>This screen broke. Your chat and files are safe.</p><B k="pri" onClick={retry}>Open it again</B>{raw(e)}</div>

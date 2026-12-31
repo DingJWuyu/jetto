@@ -14,7 +14,7 @@ const read = file => {
 }
 const alive = pid => { try { process.kill(pid, 0); return true } catch { return false } }
 
-export async function withElectron(web, use, env, seed, { programs, lost }) {
+export async function launch(web, use, env, seed, { programs, lost }) {
   let bin, program, engine
   function select(folder) {
     bin = resolve(folder, mac ? (existsSync(join(folder, 'Contents/MacOS/jetto')) ? 'Contents/MacOS' : 'Jetto.app/Contents/MacOS') : '.')

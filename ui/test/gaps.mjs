@@ -16,7 +16,7 @@ function watch() {
   }
   const any = (s, full) => [...document.querySelectorAll(s)].some((e) => seen(e) && (!full || full(e))), sign = (e) => !!e.querySelector('svg, img'), words = (re) => (e) => re.test(e.textContent.trim())
   // Windows and macOS draw their own buttons in Electron. The space they occupy must remain clear every frame.
-  const platform = document.documentElement.dataset.electron
+  const platform = document.documentElement.dataset.platform
   const zoom = Number(localStorage.getItem('zoom')) || 1
   const buttons = () => {
     if (platform !== 'win32' && platform !== 'darwin') return any('header.title button', sign)

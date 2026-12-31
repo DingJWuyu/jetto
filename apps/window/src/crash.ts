@@ -25,7 +25,7 @@ export class Crashes {
 
 // The native buttons remain on Windows and Mac. Linux needs its own Close button.
 export function plainPage(html: string, system: NodeJS.Platform) {
-  html = html.replace('data-tauri-drag-region', 'style="app-region: drag"')
+  html = html.replace('data-drag-region', 'style="app-region: drag"')
   if (system !== 'linux') html = html.replace(/<a class="x".*?<\/a>/, '')
   if (system === 'darwin') return html.replace(/Starting Windows [^<]+/, 'Starting this Mac again often helps.')
   if (system === 'linux') return html.replace('Starting Windows', 'Starting this computer').replace('class="x"', 'class="x" style="app-region: no-drag"')

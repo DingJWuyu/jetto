@@ -51,7 +51,7 @@ export async function ordinary(t) {
     writeFileSync(env.APPIMAGE, '')
   }
   const program = join(bin, 'jetto' + exe)
-  assert.ok(existsSync(program), 'Pack the ordinary window alongside window-test first.')
+  assert.ok(existsSync(program), 'Pack the ordinary window alongside test-app first.')
   const child = spawn(program, ['--fake'], { env, windowsHide: true, stdio: 'ignore' })
   const exit = once(child, 'exit')
   try {

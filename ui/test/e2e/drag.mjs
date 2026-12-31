@@ -99,7 +99,7 @@ export default [
     await t.until('!!document.querySelector(".menu")', 'the task menu')
     const [x, y] = await point(t)
     await t.run(() => {
-      document.addEventListener('pointerdown', e => { window.pressed = e.target.hasAttribute('data-tauri-drag-region') }, { once: true, capture: true })
+      document.addEventListener('pointerdown', e => { window.pressed = e.target.hasAttribute('data-drag-region') }, { once: true, capture: true })
     })
     try {
       await hand(t, ['move', x, y], ['down', x, y])

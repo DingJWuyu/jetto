@@ -82,7 +82,7 @@ await withEdge(async (p) => {
   await part('title', async () => {
     await open('?full&still'); await task('Where do we')
     // Tauri listens the same way, and would maximise the window.
-    await p.run(() => { window.max = 0; document.addEventListener('mousedown', (e) => { if (e.target.closest('[data-tauri-drag-region]') && e.detail === 2) window.max++ }) })
+    await p.run(() => { window.max = 0; document.addEventListener('mousedown', (e) => { if (e.target.closest('[data-drag-region]') && e.detail === 2) window.max++ }) })
     await click('.title h1', 0, { times: 2 }); await there('.rename'); assert.equal(await p.run('window.max'), 0)
     await p.type('Prices'); await p.key('Enter'); await until(p, `document.querySelector('.title h1')?.innerText === 'Prices'`, 'the new name')
     await click([await p.run(() => { const r = document.querySelector('.title-l').getBoundingClientRect(); return r.right - 10 }), 20], 0, { times: 2 }); assert.equal(await p.run('window.max'), 1, 'next to the name it still maximises')

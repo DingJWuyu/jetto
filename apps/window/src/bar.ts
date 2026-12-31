@@ -17,11 +17,11 @@ export function beforeDrawing(bridge: Bridge) {
 
   // A press on the bar takes the focus from nothing: neither from the message box nor from the button a closing menu hands it to.
   addEventListener('mousedown', event => {
-    if (event.target instanceof Element && event.target.matches('[data-tauri-drag-region]')) event.preventDefault()
+    if (event.target instanceof Element && event.target.matches('[data-drag-region]')) event.preventDefault()
   }, true)
   // A double click on the name of a chat edits it, so the system can't have that press. A drag moves the window from here.
   addEventListener('pointerdown', down => {
-    if (down.button || !(down.target instanceof Element) || !down.target.matches('h1[data-tauri-drag-region]')) return
+    if (down.button || !(down.target instanceof Element) || !down.target.matches('h1[data-drag-region]')) return
     // The window notes at the press where it stands. One quick move can be all there is before the release.
     const drag = (first: boolean) => void bridge.call('window', { do: 'drag', first }).catch(() => {})
     let going = false
@@ -48,7 +48,7 @@ export function beforeDrawing(bridge: Bridge) {
     const html = document.documentElement
     if (!html) return
     ready.disconnect()
-    html.dataset.electron = process.platform
+    html.dataset.platform = process.platform
   })
   ready.observe(document, { childList: true })
   addEventListener('DOMContentLoaded', () => follow(bridge), { once: true })

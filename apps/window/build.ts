@@ -11,7 +11,7 @@ import { dirname, join, resolve } from 'node:path'
 const testing = process.argv.includes('--test')
 const mac = process.platform === 'darwin', end = process.platform === 'win32' ? '.exe' : ''
 const root = resolve(import.meta.dirname, '../..'), target = join(root, 'target')
-const dest = join(target, testing ? 'window-test' : 'window')
+const dest = join(target, testing ? 'test-app' : 'window')
 const load = createRequire(import.meta.url)
 const electron: string = load('electron')
 
@@ -78,4 +78,4 @@ await flipFuses(program, {
 // Downloads get their signature only after bundle.mjs has added speech and the licence texts.
 if (mac && !process.argv.includes('--unsigned'))
   execFileSync('/bin/bash', [join(root, 'packaging/mac/sign.sh'), bundle], { stdio: 'inherit' })
-console.log(`Built Jetto ${version} in target/${testing ? 'window-test' : 'window'}`)
+console.log(`Built Jetto ${version} in target/${testing ? 'test-app' : 'window'}`)

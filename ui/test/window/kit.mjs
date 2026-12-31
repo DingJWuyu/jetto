@@ -119,7 +119,7 @@ export async function cdp(port, ok = () => true) {
 /// in its data and gives more of its surroundings. `programs`: another folder to begin with. `lost(files)`: hears where the logs
 /// are when the window never came.
 export async function withWindow(web, use, env = {}, seed, { programs = from, lost } = {}) {
-  if (electron) return (await import('./electron.mjs')).withElectron(web, use, env, seed, { programs, lost })
+  if (electron) return (await import('./launch.mjs')).launch(web, use, env, seed, { programs, lost })
   if (!windows && !hosted) throw new Error('On Mac and Linux this only runs on a machine of GitHub, because the window is seen there')
   const top = mkdtempSync(join(tmpdir(), 'jetto-window-')), data = join(top, 'data'), bin = join(top, 'bin')
   mkdirSync(data, { mode: 0o700 }); mkdirSync(bin)
