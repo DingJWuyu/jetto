@@ -4,7 +4,8 @@ import assert from 'node:assert/strict'
 import { appendFileSync, copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { join } from 'node:path'
-import { electron, exe, hosted, screen, sleep, windows, withWindow } from '../window/kit.mjs'
+import { exe, hosted, sleep, windows } from '../window/kit.mjs'
+import { withWindow } from '../window/launch.mjs'
 
 export { assert, exe, hosted, sleep, windows }
 export const root = join(import.meta.dirname, '../../..')
@@ -56,25 +57,24 @@ export function told(name, good, seconds) {
 }
 
 /// Runs one flow in a fresh window. With `E2E_KEEP=1` a good one leaves its picture and text too, to look at. `env` adds to its surroundings, `seed({ data, top, bin })` runs before it starts, `limit` is
-/// how many seconds it may take, `programs` is another folder to begin with, and `old` says that those are a released version, whose page may have the wrong size.
-export async function flow(name, body, { env = {}, seed, web, limit = 300, programs, old = false } = {}) {
+/// how many seconds it may take, `programs` is another folder to begin with.
+export async function flow(name, body, { env = {}, seed, web, limit = 300, programs } = {}) {
   const started = Date.now(), out = (end) => { mkdirSync(OUT, { recursive: true }); return join(OUT, fileName(name) + end) }
   /// What the window, its engine and its test seams wrote, also when there never was a page.
   const keep = (logs) => { for (const [f, from] of Object.entries(logs)) try { copyFileSync(from, out(`.${f}`)) } catch { /* it wrote nothing */ } }
   try {
     await withWindow(web ?? (() => '<!doctype html><h1>Nothing here</h1>'), async (w) => {
       const t = helpers(w); let clock
-      /// The window as it is now: the page, its text, and on Mac and Linux the whole screen. Gives what couldn't be made.
+      /// The window as it is now: the page and its text. Gives what couldn't be made.
       const look = async () => {
         const missed = [], tries = async (f) => { try { await f() } catch (e) { missed.push(e.message.split('\n')[0]) } }
         await tries(() => w.shot(out('.png')))
         await tries(async () => writeFileSync(out('.txt'), `${await t.main.run('document.body.innerText')}\n\nErrors in the page:\n${(await t.main.wrong()).join('\n') || 'none'}\n\nThe last presses:\n${await t.main.run('(window.presses ?? []).slice(-6).join("\\n")') || 'none'}`))
-        if (w.screen && !electron) await tries(() => w.screen(out('.screen.png')))
         return missed
       }
       try {
         await Promise.race([
-          (async () => { if (old) await t.fix(); else await t.sized(); await body(t); assert.deepEqual(await t.main.wrong(), [], 'errors in the page') })(),
+          (async () => { await t.sized(); await body(t); assert.deepEqual(await t.main.wrong(), [], 'errors in the page') })(),
           new Promise((_, no) => { clock = setTimeout(() => no(new Error(`It took longer than its ${limit} seconds`)), limit * 1000) }),
         ])
       } catch (e) {
@@ -85,7 +85,7 @@ export async function flow(name, body, { env = {}, seed, web, limit = 300, progr
         throw e
       } finally { clearTimeout(clock) }
       // A moment later, so the picture shows the page at rest and not a screen on its way out. What still shows an old one then is stuck.
-      if (electron && process.env.E2E_KEEP === '1') {
+      if (process.env.E2E_KEEP === '1') {
         const missed = await look()
         assert.deepEqual(missed, [], 'every requested file was saved')
         for (const [suffix, from] of Object.entries(w.logs)) copyFileSync(from, out('.' + suffix))
@@ -93,7 +93,7 @@ export async function flow(name, body, { env = {}, seed, web, limit = 300, progr
       }
       if (process.env.E2E_KEEP === '1') await sleep(1500)
       if (process.env.E2E_KEEP === '1') for (const m of await look()) console.log(`     Not kept: ${m}`)
-    }, { JETTO_FAKE_SPEED: '20', ...env }, seed, { programs, lost: (logs) => { keep(logs); if (!windows && !electron) try { mkdirSync(OUT, { recursive: true }); screen(out('.screen.png')) } catch { /* then only the words */ } } })
+    }, { JETTO_FAKE_SPEED: '20', ...env }, seed, { programs, lost: keep })
     const took = ((Date.now() - started) / 1000).toFixed(1)
     console.log(`ok   ${name} (${took} s)`); told(name, true, took)
     return true
@@ -144,7 +144,7 @@ export function helpers(w) {
       await w.main.type(text); if (send) await t.key('Enter')
     },
     /// A command straight to the engine, over the same bridge that the page uses (for what only a native dialog does).
-    engine: (cmd, args) => w.main.run((m) => window.jetto ? window.jetto.send(m) : window.__TAURI_INTERNALS__.invoke('send', { m }),
+    engine: (cmd, args) => w.main.run((m) => window.jetto.send(m),
       str({ id: 900_000 + Math.floor(Math.random() * 90_000), cmd, args })),
     /// Adds the folder as a project (the folder picker is a native dialog) and chooses it on the start screen.
     folder: async (dir, name) => {
@@ -167,14 +167,7 @@ export function helpers(w) {
     /// The open task, from the sidebar.
     task: () => w.main.run(`document.querySelector('.nav.task.on')?.dataset.key`),
     text: () => w.main.run('document.body.innerText'),
-    /// 0.1.1 draws its page 9 times too large in WebKit. Puts that right from outside, for a test of something else, and says so.
-    fix: async () => {
-      try { await t.sized() } catch (e) {
-        fact(`The old version can't be used as it is: ${e.message}. This test corrects that page from outside`)
-        await w.main.run(() => { const s = document.createElement('style'); s.textContent = ':root { font-size: 1px !important }'; document.head.append(s) }); await sleep(500); await t.sized()
-      }
-    },
-    /// The page has the size it is drawn for. In WebKit it was once 9 times too large, with every word of it still there.
+    /// Text alone cannot show that the page fits in the window.
     sized: async () => {
       const [rem, side, wide] = await w.main.run(`(() => { const e = document.createElement('i'); e.style.cssText = 'position:absolute;width:100rem'; document.body.append(e); const r = e.getBoundingClientRect().width; e.remove(); return [r / 100, document.querySelector('.side')?.getBoundingClientRect().width ?? 0, innerWidth] })()`)
       assert.ok(rem > 0.8 && rem < 1.6 && side < wide * 0.7, `the page has the wrong size: 1rem is ${rem} px, and the sidebar ${side} of ${wide} px`)

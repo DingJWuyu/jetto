@@ -1,48 +1,104 @@
-// Speaking a message, without a real microphone: the web view makes one up. What writes it down is the program of Jetto with a
-// pretend recogniser (crates/dictation/examples/pretend-dictation.rs), so the words are only how long the sound was.
-// Only on a machine of GitHub: in test mode Jetto never opens a microphone, so here it starts as for a user.
-import { spawn } from 'node:child_process'
-import { chmodSync, copyFileSync, existsSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
-import { assert, exe, hosted, sleep, windows } from './lib.mjs'
-import { makeWav } from './things.mjs'
-import { electron } from '../window/kit.mjs'
+// Chromium supplies its own test microphone. No real input, speakers or model take part.
+import { existsSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+import { assert, exe, str } from './lib.mjs'
+import { crash } from './crash.mjs'
+import { box, close, closed, detach, start } from './windows.mjs'
 
-const BUTTON = '.box-r .b[aria-label^="Speak your message"]'
-/// The window as a user has it, with a microphone that is made up. JETTO_FAKE_MICROPHONE: the name of the sound that the
-/// machine gives as its microphone, on Linux.
-const env = { ...(hosted && { JETTO_POS: undefined }), JETTO_DRIVE_MICROPHONE: '1', WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: '--remote-debugging-port=0 --use-fake-device-for-media-stream --use-fake-ui-for-media-stream' }
-/// Windows itself counts the microphones, and this machine has none. The answer of the app gets the one of the web view.
-const pretend = (t) => t.run((windows) => {
-  if (windows) { const json = Response.prototype.json; Response.prototype.json = async function () { const v = await json.call(this); return v && typeof v === 'object' && 'mic' in v && 'can' in v && 'models' in v ? { ...v, mic: true } : v } }
-  navigator.mediaDevices?.dispatchEvent(new Event('devicechange'))
-}, windows)
+const button = '.box-r .b[aria-label^="Speak your message"]'
+const state = t => t.run(() => window.jetto.call('dictation', { what: { do: 'state' } }))
+const alive = pid => { try { process.kill(pid, 0); return true } catch { return false } }
+const gone = (t, pid) => t.wait(() => !alive(pid), 'the speech program ended')
+const microphone = { JETTO_TEST_MICROPHONE: '1' }
+const program = resolve(process.argv[2], 'examples/pretend-dictation' + exe)
+const env = { ...microphone, JETTO_POS: undefined, JETTO_TEST_DICTATION: program }
+const refusal = (t, video = false) => t.run(async video => {
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video })
+    stream.getTracks().forEach(track => track.stop())
+    return 'allowed'
+  } catch (error) { return error.name }
+}, video)
 
-export default electron ? (await import('./speak-window.mjs')).default : [
-  ['no button to speak without its program', async (t) => {
-    assert.ok(!existsSync(join(t.w.bin, 'jetto-dictation' + exe))); await t.until(`!!${t.find('.start textarea')}`, 'the start screen')
-    // The rest is there, so that only the program is missing.
-    await pretend(t); await sleep(3000); assert.equal(await t.run(`!!document.querySelector(${JSON.stringify(BUTTON)})`), false)
-    if (hosted) assert.ok(await t.run(`navigator.mediaDevices.enumerateDevices().then((d) => d.some((x) => x.kind === 'audioinput'))`), 'the web view has its made-up microphone')
-  }, { env, limit: 90 }],
+async function speak(t) {
+  const before = t.w.outside().length
+  await t.click(button, '', 30_000)
+  await t.until('!!document.querySelector(".dct-c, .dct")', 'the card or the microphone')
+  if (await t.run('!!document.querySelector(".dct-c")')) await t.click('.dct-c .b', 'Start speaking')
+  await t.until('!!document.querySelector(".dct-w")', 'it listens', 30_000)
+  await t.until(`[...document.querySelectorAll('.dct-w i')].some(i => +i.style.scale.split(' ').at(-1) > 0.15)`, 'the bars follow the voice')
+  const pid = await t.wait(() => Number(/Started dictation (\d+)\./.exec(t.w.outside().slice(before))?.[1]), 'the speech program')
+  assert.ok(alive(pid))
+  return pid
+}
+const words = (t, n) => t.until(`(${box}?.match(/Pretend words of \\d+ seconds\\./g) ?? []).length === ${n} && !document.querySelector('.dct')`, 'the words in the box')
 
-  ['speak a message', async (t) => {
-    let sound = null
+export default [
+  ['No button to speak without its program', async t => {
+    assert.ok(!existsSync(join(t.w.bin, 'jetto-dictation' + exe)))
+    const d = await state(t)
+    assert.equal(d.can, false)
+    assert.equal(d.mic, null)
+    assert.ok(await t.run(`navigator.mediaDevices.enumerateDevices().then(d => d.some(x => x.kind === 'audioinput'))`))
+    assert.ok(!await t.run(`!!document.querySelector(${str(button)})`))
+    await t.run(() => window.jetto.call('dictation', { what: { do: 'mic' }, run: 1 }))
+    assert.equal(await refusal(t), 'NotAllowedError', 'JETTO_POS refuses the microphone even after a press')
+  }, { env: microphone }],
+
+  ['Speak a message, hide the window, crash and reload while listening', async t => {
+    assert.ok(existsSync(program))
+    assert.equal((await state(t)).can, true)
+    assert.equal(await refusal(t), 'NotAllowedError', 'no press')
+    await t.run(() => window.jetto.call('dictation', { what: { do: 'mic' }, run: 1 }))
+    assert.equal(await refusal(t, true), 'NotAllowedError', 'no camera')
+    const first = await speak(t)
+    await t.until(`document.querySelector('.dct-t')?.textContent >= '0:05'`, 'five seconds of speech')
+    await t.click('.dct .b', 'Stop')
+    await words(t, 1)
+    await gone(t, first)
+    assert.ok(Number(/of (\d+) seconds/.exec(await t.run(box))[1]) >= 4)
+    assert.equal(await refusal(t), 'NotAllowedError', 'no permission kept')
+    const second = await speak(t)
+    await t.until(`document.querySelector('.dct-t')?.textContent >= '0:01'`, 'the second message')
+    await t.main.send('Emulation.setFocusEmulationEnabled', { enabled: false })
+    t.w.control('hide')
+    await t.until('document.hidden', 'the hidden page')
+    await gone(t, second)
+    t.w.control('show')
+    await t.until('!document.hidden', 'the window came back')
+    await words(t, 2)
+    assert.equal(t.events().length, 0, 'nothing was sent')
+    const third = await speak(t)
+    await crash(t, 1)
+    await gone(t, third)
+    await t.until(`!!${t.find(button)}`, 'the microphone after the crash')
+    assert.equal(await refusal(t), 'NotAllowedError', 'the new page has no permission')
+    const fourth = await speak(t)
+    await t.main.send('Page.reload')
+    await gone(t, fourth)
+    await t.until(`!!${t.find(button)}`, 'the new page can speak again')
+    assert.equal(t.events().length, 0)
+    assert.ok(!existsSync(join(t.data, 'webview/window.log')))
+  }, { env }],
+
+  ...process.platform !== 'linux' ? [] : [['The microphone goes to the other window without late words', async t => {
+    const id = await start(t, 'One apple.'), chat = await detach(t, id)
     try {
-      if (process.platform === 'linux') { const wav = join(t.top, 'tone.wav'); writeFileSync(wav, makeWav(60)); sound = spawn('paplay', [`--device=${process.env.JETTO_FAKE_MICROPHONE}`, wav], { stdio: 'inherit' }); sound.on('error', () => {}) }
-      await t.until(`!!${t.find('.start textarea')}`, 'the start screen'); await pretend(t); await t.click(BUTTON, '', 20_000)
-      await t.click('.dct-c .b', 'Start speaking'); await t.until(`!!document.querySelector('.dct-w')`, 'it listens', 20_000)
-      // The bars follow the sound. A full one is written as `1`, not as `1 1`.
-      await t.until(`[...document.querySelectorAll('.dct-w i')].some((i) => +i.style.scale.split(' ').at(-1) > 0.15)`, 'it hears something', 20_000); await sleep(6000)
-      await t.click('.dct .b', 'Stop'); await t.until(`/Pretend words of \\d+ seconds\\./.test(${t.find('.start textarea')}.value)`, 'the words in the box', 30_000)
-      const n = +/of (\d+) seconds/.exec(await t.run(`${t.find('.start textarea')}.value`))[1]; assert.ok(n >= 4 && n <= 40, `${n} seconds came through`)
-      assert.equal(t.events().length, 0, 'nothing is sent by itself'); await t.until(`!!document.querySelector(${JSON.stringify(BUTTON)}) && !document.querySelector('.dct')`, 'the microphone is closed')
-    } finally { sound?.kill() }
-  }, {
-    env, limit: 150,
-    seed: ({ bin }) => {
-      const from = [join(process.argv[2], 'pretend-dictation' + exe), join(process.argv[2], 'examples/pretend-dictation' + exe)].find(existsSync); assert.ok(from, 'pretend-dictation is next to jetto (cargo build --release -p dictation --example pretend-dictation)')
-      const to = join(bin, 'jetto-dictation' + exe); copyFileSync(from, to); chmodSync(to, 0o755)
-    },
-  }],
+      const first = await speak(t)
+      const other = await speak(chat)
+      await gone(t, first)
+      await t.until(`document.querySelector('.dct-bad')?.innerText.includes('another window')`, 'why the microphone closed')
+      assert.equal(await chat.run(box), '')
+      assert.equal(await t.run(() => window.jetto.call('dictation_sound', { run: 1, part: new Uint8Array(2) }).then(() => true, () => false)), false)
+      assert.ok(alive(other))
+      await chat.click('.dct .b', 'Stop')
+      await words(chat, 1)
+      await gone(t, other)
+      assert.equal(await t.run(box), '')
+      const last = await speak(chat)
+      await close(chat)
+      await closed(t, chat, id)
+      await gone(t, last)
+    } finally { chat.main.close() }
+  }, { env }]],
 ]

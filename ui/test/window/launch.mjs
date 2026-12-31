@@ -5,7 +5,7 @@ import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realp
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { cdp, exe, gone, hosted, screen, sleep, windows } from './kit.mjs'
+import { cdp, exe, gone, hosted, sleep, windows } from './kit.mjs'
 
 const mac = process.platform === 'darwin'
 const read = file => {
@@ -14,7 +14,8 @@ const read = file => {
 }
 const alive = pid => { try { process.kill(pid, 0); return true } catch { return false } }
 
-export async function launch(web, use, env, seed, { programs, lost }) {
+// A flow can supply other programs, seed the data folder and collect logs if the window cannot open.
+export async function withWindow(web, use, env = {}, seed, { programs = process.argv[2], lost } = {}) {
   let bin, program, engine
   function select(folder) {
     bin = resolve(folder, mac ? (existsSync(join(folder, 'Contents/MacOS/jetto')) ? 'Contents/MacOS' : 'Jetto.app/Contents/MacOS') : '.')
@@ -116,10 +117,6 @@ export async function launch(web, use, env, seed, { programs, lost }) {
       get pid() { return child.pid },
       get exitCode() { return child.exitCode },
       shot: file => w.main.shot(file), page: ok => cdp(port, ok), pages: async () => (await pages()).length,
-      screen: file => {
-        if (!hosted || windows) throw new Error('A desktop picture needs a disposable Mac or Linux runner.')
-        screen(file)
-      },
       pause: (pid, how = 'suspend') => {
         if ((pid !== child.pid || child.exitCode !== null || child.signalCode) && !engines().includes(pid)) throw new Error('Unknown process')
         if (!['suspend', 'resume'].includes(how)) throw new Error('Unknown process action')

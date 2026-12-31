@@ -135,7 +135,7 @@ jobs:
             sudo chmod 4755 target/{window,test-app}/chrome-sandbox
             bash ui/test/window/linux.sh target/test-app "$FLOWS"
           else
-            node ui/test/e2e/run.mjs target/test-app --electron --only "$FLOWS"
+            node ui/test/e2e/run.mjs target/test-app --only "$FLOWS"
           fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()

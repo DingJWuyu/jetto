@@ -1,16 +1,6 @@
-// The real window of Jetto, off screen and with the test agent. `node test/window/browser.mjs [folder with jetto.exe]`.
-// It works on a copy of the two programs, so that a build can go on meanwhile, and ends only what it started.
-// On Windows it talks to WebView2 over its debugging port. Mac and Linux (webkit.mjs) only on a hosted runner: there the window
-// is on the screen of that machine, because WebKit draws nothing in a window that nobody can see.
-import { execFileSync, spawn } from 'node:child_process'
-import { chmodSync, closeSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { createServer } from 'node:http'
-import { randomUUID } from 'node:crypto'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import { endWebkit, hold, idsOf, screen, startWebkit } from './webkit.mjs'
+// Chromium's debugging port belongs to the disposable profile of this test.
+import { rmSync, writeFileSync } from 'node:fs'
 
-export { screen }
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 /// The processes of Chromium write to their folder for a moment after the window was ended, and a folder that got a new file meanwhile
 /// isn't empty. `maxRetries` of Node asks for the same empty folder again, so this begins anew each time.
@@ -18,16 +8,13 @@ export const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 export async function gone(folder) {
   for (const s = Date.now(); ; await sleep(100)) try { return rmSync(folder, { recursive: true, force: true }) } catch (e) { if (Date.now() - s > 20_000) throw e }
 }
-export const electron = process.argv.includes('--electron')
 export const windows = process.platform === 'win32', exe = windows ? '.exe' : ''
 /// A machine of GitHub that is thrown away afterwards, where a window may be seen.
 export const hosted = process.env.GITHUB_ACTIONS === 'true' && process.env.RUNNER_ENVIRONMENT === 'github-hosted'
-const here = import.meta.dirname, from = process.argv[2] ?? join(here, '../../../target/debug')
 /// The number of a key as Windows has it.
 const KEYS = { F5: 116, F7: 118, F11: 122, F12: 123, Enter: 13, Escape: 27, Tab: 9, Backspace: 8, PageUp: 33, PageDown: 34, End: 35, Home: 36, ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40 }
-const py = (...a) => execFileSync('python', ['-I', join(here, 'look.py'), ...a.map(String)], { encoding: 'utf8', windowsHide: true, maxBuffer: 1 << 26 }).trim()
 
-/// One page of WebView2 or Electron, over the debugging port of this test.
+/// One page of the app, a browser tab or a detached chat.
 export async function cdp(port, ok = () => true) {
   let t
   for (const from = Date.now(); !t; await sleep(30)) {
@@ -36,9 +23,9 @@ export async function cdp(port, ok = () => true) {
   }
   const ws = new WebSocket(t.webSocketDebuggerUrl)
   await new Promise((resolve, reject) => {
-    const timer = setTimeout(() => { reject(new Error('WebView did not connect')); ws.close() }, 30_000)
+    const timer = setTimeout(() => { reject(new Error('Chromium did not connect')); ws.close() }, 30_000)
     ws.onopen = () => { clearTimeout(timer); resolve() }
-    ws.onerror = ws.onclose = () => { clearTimeout(timer); reject(new Error('WebView connection closed')) }
+    ws.onerror = ws.onclose = () => { clearTimeout(timer); reject(new Error('Chromium connection closed')) }
   })
   let n = 0, apart = false, held
   // `apart`: the frames that have a program of their own answer in a session of their own. `worlds`: where the scripts of each frame run.
@@ -52,7 +39,7 @@ export async function cdp(port, ok = () => true) {
     if (d.id) { wait.get(d.id)?.(d); wait.delete(d.id) }
     else if (d.method === 'Debugger.paused') held?.()
     else if (d.method === 'Runtime.exceptionThrown') { if (!at) errors.push(p.exceptionDetails.exception?.description ?? p.exceptionDetails.text) }
-    else if (electron && !at && d.method === 'Runtime.consoleAPICalled' && p.type === 'error') errors.push(p.args.map(a => a.description ?? a.value).join(' '))
+    else if (!at && d.method === 'Runtime.consoleAPICalled' && p.type === 'error') errors.push(p.args.map(a => a.description ?? a.value).join(' '))
     else if (d.method === 'Runtime.executionContextCreated') { const { id, auxData } = p.context; if (auxData?.isDefault) worlds.set(`${at} ${id}`, { at, id, frame: auxData.frameId }) }
     else if (d.method === 'Runtime.executionContextDestroyed') worlds.delete(`${at} ${p.executionContextId}`)
     else if (d.method === 'Runtime.executionContextsCleared') { for (const [k, w] of worlds) if (w.at === at) worlds.delete(k) }
@@ -113,88 +100,4 @@ export async function cdp(port, ok = () => true) {
     }
   }
   return { send, hold, release, run, frame, until, errors, wrong: async () => errors, mouse, right: (x, y) => mouse(x, y, 'click', 'right'), key, type: (text) => send('Input.insertText', { text }), shot, close: () => ws.close() }
-}
-
-/// `web`: answers of our own small server, by path. `seed({ data, top, bin })` runs before the window starts, can put files
-/// in its data and gives more of its surroundings. `programs`: another folder to begin with. `lost(files)`: hears where the logs
-/// are when the window never came.
-export async function withWindow(web, use, env = {}, seed, { programs = from, lost } = {}) {
-  if (electron) return (await import('./launch.mjs')).launch(web, use, env, seed, { programs, lost })
-  if (!windows && !hosted) throw new Error('On Mac and Linux this only runs on a machine of GitHub, because the window is seen there')
-  const top = mkdtempSync(join(tmpdir(), 'jetto-window-')), data = join(top, 'data'), bin = join(top, 'bin')
-  mkdirSync(data, { mode: 0o700 }); mkdirSync(bin)
-  if (seed) env = { ...env, ...(await seed({ data, top, bin })) }
-  // Never inherit a caller's WebView2 data. The launcher regression uses only our temporary main profile.
-  const childEnv = { ...process.env }
-  for (const key of Object.keys(childEnv)) if (key.toUpperCase() === 'WEBVIEW2_USER_DATA_FOLDER') delete childEnv[key]
-  if (process.env.JETTO_TEST_SHARED_PROFILE === '1') env = { ...env, WEBVIEW2_USER_DATA_FOLDER: join(data, 'webview') }
-  // `JETTO_POS: undefined` is an ordinary start, with everything that shows on a screen.
-  if ('JETTO_POS' in env && !env.JETTO_POS && !hosted) throw new Error('A window that is seen is only for a machine of GitHub')
-  const names = ['jetto' + exe, 'jetto-engine' + exe], put = (folder) => { for (const f of names) { rmSync(join(bin, f), { force: true }); copyFileSync(join(folder, f), join(bin, f)); chmodSync(join(bin, f), 0o755) } }
-  put(programs)
-  const heard = [], server = createServer((q, a) => {
-    const url = new URL(q.url, 'http://x'); heard.push(q.method + ' ' + q.url)
-    let body = ''; q.on('data', (d) => (body += d)); q.on('end', () => { const r = web(url, q, a, body); if (r !== undefined) a.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }).end(r) })
-  })
-  await new Promise((r) => server.listen(0, '127.0.0.1', r))
-  const said = join(top, 'window.txt'), all = { ...childEnv, JETTO_DATA: data, JETTO_POS: windows ? '-6000,60' : process.platform === 'darwin' ? '0,40' : '20,20', JETTO_FAKE_SPEED: '20', WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: '--remote-debugging-port=0', GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: join(top, 'none'), ...(process.platform === 'darwin' && { JETTO_DRIVE_STORE: randomUUID() }), ...env }
-  const logs = { 'window.txt': said, 'engine.log': join(data, 'engine.log'), 'outside.txt': join(data, 'outside.txt') }
-  let p = null, own = null // `own`: the window itself. On Linux `p` is the program that drives it.
-  const start = () => { const fd = openSync(said, 'a'); try { return spawn(join(bin, names[0]), ['--fake'], { stdio: ['ignore', 'ignore', fd], windowsHide: true, env: all }) } finally { closeSync(fd) } }
-  const end = () => { if (!windows) return endWebkit(bin, p); try { p?.kill() } catch { /* gone */ } try { py('end', data) } catch { /* nothing left */ } }
-  process.once('exit', end)
-  // Why a browser of the window gave no port: whether the window still runs, what its folder holds and what it wrote.
-  const why = (folder) => {
-    const list = (d, depth = 2) => { try { return readdirSync(d, { withFileTypes: true }).map((e) => e.isDirectory() && depth > 1 ? `${e.name}/[${list(join(d, e.name), depth - 1)}]` : e.name).join(' ') } catch { return '-' } }
-    let text = ''; try { text = readFileSync(said, 'utf8').trim().slice(-1500) } catch { /* nothing */ }
-    return `the window ${p.exitCode === null ? 'still runs' : `ended with ${p.exitCode}`}; ${folder}: ${list(join(data, folder))}; crash reports: ${list(join(data, folder, 'EBWebView/Crashpad/reports'), 1)}; it said: ${text || 'nothing'}`
-  }
-  // WebView2 can still hold the file while it writes it: then it is not there yet.
-  const read = (f) => { try { return readFileSync(f, 'utf8') } catch (e) { if (['ENOENT', 'EBUSY', 'EPERM'].includes(e.code)) return ''; throw e } }
-  const port = async (folder) => { const f = join(data, folder, 'EBWebView/DevToolsActivePort'); let text; for (const t = Date.now(); !(text = read(f)); await sleep(30)) if (Date.now() - t > 40_000) throw new Error(`no port in ${folder}: ${why(folder)}`); return +text.split('\n')[0] }
-  /// Starts the window and gives its page.
-  const begin = async (ok) => {
-    if (!windows) { const got = await startWebkit({ bin, top, said, env: all }); p = got.child; own = got.pid; return got.page }
-    p = start(); own = p.pid; const main = await cdp(await port('webview'), ok); await main.send('Emulation.setFocusEmulationEnabled', { enabled: true }); return main
-  }
-  const ready = (main) => main.until(`document.querySelector('textarea')`, 'the start screen', 40_000).catch(async (e) => { throw new Error(e.message + ': ' + (await main.run('location.href + " " + document.body.innerText.slice(0, 900)')) + (await main.wrong()).join()) })
-  const forget = async () => { const f = join(data, 'webview/EBWebView/DevToolsActivePort'); for (const t = Date.now(); Date.now() - t < 10_000 && existsSync(f); await sleep(100)) try { rmSync(f) } catch { /* still in use */ } }
-  try {
-    const main = await (async () => { try { const m = await begin(); await ready(m); return m } catch (e) { try { await lost?.(logs) } catch { /* then only the words */ } throw e } })()
-    const w = {
-      bin, logs,
-      /// Another version of the programs with the same data: what an update leaves behind, without its installer. The browser
-      /// writes down late what the page keeps, so it gets the time for that.
-      swap: async (folder) => {
-        await sleep(8000); w.main.close()
-        // The window starts its engine again, so this goes on until nothing holds the files.
-        for (const t = Date.now(); ; await sleep(200)) { end(); try { put(folder); break } catch (e) { if (Date.now() - t > 40_000) throw e } }
-        await forget(); await sleep(1500); w.main = await begin(); w.pid = own; await ready(w.main); return w.main
-      },
-      /// Ends the window as when the power goes, and starts it again with what it kept. The engine goes on.
-      again: async () => {
-        w.main.close(); p.kill(); await forget()
-        await sleep(1500); w.main = await begin((t) => !t.url.includes('?chat=')); w.pid = own; return w.main
-      },
-      main, data, top, heard, pid: own, at: `http://127.0.0.1:${server.address().port}`, // The port is another one each time that the browser begins again.
-      page: (ok) => cdp(() => port('browser/pages'), ok),
-      pages: async () => (await (await fetch(`http://127.0.0.1:${await port('browser/pages')}/json`)).json()).filter((t) => t.type === 'page').length,
-      /// What Windows draws of the whole window, with the page in it.
-      shot: (file) => (windows ? py('shot', p.pid, file) : w.main.shot(file)),
-      /// The whole screen of the runner on Mac and Linux, with what stands outside the page. Not on Windows: there the window is never on a screen.
-      screen: (file) => { if (!windows) screen(file) },
-      /// Ids of the engines that this test started (from its own copy of the program).
-      engines: () => (windows ? JSON.parse(py('engines', data)) : idsOf(bin, names[1])),
-      /// Pauses (`suspend`) or goes on with (`resume`) a process of this test, by its id.
-      pause: (pid, how = 'suspend') => (windows ? py(how, data, pid) : hold(bin, pid, how)),
-      /// Bytes of the processes of one of the two browsers.
-      memory: (folder) => JSON.parse(py('memory', join(data, folder))),
-      outside: () => { try { return readFileSync(join(data, 'outside.txt'), 'utf8') } catch { return '' } },
-    }
-    await use(w)
-    w.main.close()
-  } finally {
-    server.close(); server.closeAllConnections(); end(); process.off('exit', end)
-    for (let i = 0; i < 40; i++) try { rmSync(top, { recursive: true, force: true }); break } catch { await sleep(150) }
-  }
 }

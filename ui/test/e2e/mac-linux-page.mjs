@@ -1,11 +1,9 @@
 // Boxes that grow, selection, words, keys and menus on Mac and Linux.
-import { spawnSync } from 'node:child_process'
-import { electron } from '../window/kit.mjs'
 import { assert, fact, sleep, str, windows } from './lib.mjs'
 import { still } from './things.mjs'
 
 const mac = process.platform === 'darwin', BOX = '.box textarea'
-const page = electron ? 'the page in Chromium' : 'the page in WebKit'
+const page = 'the page in Chromium'
 const middle = (t, s) => t.run((s) => { const r = [...document.querySelectorAll(s)].find((e) => e.checkVisibility()).getBoundingClientRect(); return [r.x + Math.min(40, r.width / 2), r.y + Math.min(12, r.height / 2)] }, s)
 /// Every visible word, title and label that names a key or a program of another system.
 const strange = (t) => t.run((mac) => {
@@ -34,7 +32,7 @@ export default windows ? [] : [
     await t.run((s) => { document.querySelector(s).select(); document.execCommand('delete') }, BOX); await sleep(300); assert.equal(await steady(), small, 'small again')
 
     // Dragging over the page selects the answer, not the buttons.
-    const select = (s) => t.run((s) => { const c = getComputedStyle([...document.querySelectorAll(s)].find((e) => e.checkVisibility())); return c.userSelect || c.webkitUserSelect }, s)
+    const select = (s) => t.run((s) => { const c = getComputedStyle([...document.querySelectorAll(s)].find((e) => e.checkVisibility())); return c.userSelect }, s)
     assert.equal(await select('.side .nav'), 'none', 'a button in the sidebar'); assert.equal(await select('.md'), 'text', 'an answer')
 
     // Our own menu, once.
@@ -44,7 +42,6 @@ export default windows ? [] : [
     assert.equal(await t.run(`document.querySelectorAll('.menu').length`), 1)
     const keys = await t.run(`[...document.querySelectorAll('.menu .mi-r')].map((e) => e.textContent)`); assert.ok(keys.includes(mac ? 'Cmd C' : 'Ctrl C'), str(keys))
     assert.deepEqual(await strange(t), [], 'words of another system'); await t.shot(page + ', a right click')
-    if (!electron) try { t.w.screen(`${process.env.E2E_OUT ?? '.'}/the page in WebKit, a right click.screen.png`) } catch (e) { fact(e.message) }
     await t.key('Escape'); await t.until(`!document.querySelector('.menu')`, 'the menu is gone')
 
     // The settings, page by page.
@@ -67,19 +64,10 @@ export default windows ? [] : [
   ['the menu of a text box', async (t) => {
     await answered(t)
     await t.run((s) => document.querySelector(s).focus(), BOX); await t.main.type('Some words'); const [x, y] = await middle(t, BOX)
-    const free = await t.main.right(x, y)
-    if (electron) {
-      await t.until('document.querySelectorAll(".menu").length === 1', 'one text menu')
-      await t.click('.menu .mi', 'Select all')
-      await t.until(`!document.querySelector('.menu') && document.activeElement.matches('${BOX}') &&
-        document.activeElement.selectionStart === 0 && document.activeElement.selectionEnd === 10`, 'the whole draft selected')
-      return
-    }
-    await sleep(1200)
-    // The picture is taken before anything else is asked, because on Linux the menu can hold the mouse and the keys.
-    try { t.w.screen(`${process.env.E2E_OUT ?? '.'}/the menu of a text box, open.screen.png`) } catch (e) { fact(e.message) }
-    if (!mac) spawnSync('xdotool', ['key', 'Escape'], { timeout: 5000 })
-    if (mac) assert.equal(free, true, 'the page leaves this right click to WebKit')
-    assert.equal(await t.run(`document.querySelectorAll('.menu').length`), 0, 'no menu of the page')
+    await t.main.right(x, y)
+    await t.until('document.querySelectorAll(".menu").length === 1', 'one text menu')
+    await t.click('.menu .mi', 'Select all')
+    await t.until(`!document.querySelector('.menu') && document.activeElement.matches('${BOX}') &&
+      document.activeElement.selectionStart === 0 && document.activeElement.selectionEnd === 10`, 'the whole draft selected')
   }],
 ]
