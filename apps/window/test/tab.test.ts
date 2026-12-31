@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict'
+import { EventEmitter } from 'node:events'
+import type { BrowserWindow, WebContents } from 'electron'
 import { linkSync, mkdirSync, mkdtempSync, realpathSync, rmSync, truncateSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -7,6 +9,7 @@ import type { Push, Task, World } from '../../../ui/src/protocol.ts'
 import { unavailable } from '../src/contract.ts'
 import { Folders } from '../src/folders.ts'
 import { known, lineOf, site } from '../src/site.ts'
+import { historyButtons } from '../src/tab/history.ts'
 import { address, fileOf, local, mayGo, PageFolder, PageUses, request } from '../src/tab/rules.ts'
 
 test('the first image takes its folder from the committed page even before the navigation notice', () => {
@@ -112,6 +115,43 @@ test('the first folder a chat reveals belongs to the same page until it changes'
     learn(next)
     assert.equal(closed, 1)
   }
+})
+
+test('Windows accepts standalone browser commands and counts a side button just once', async () => {
+  const steps: string[] = []
+  let visible = true, focused = true
+  const win = Object.assign(new EventEmitter(), { isDestroyed: () => false })
+  const page = Object.assign(new EventEmitter(), {
+    isFocused: () => focused,
+    navigationHistory: {
+      canGoBack: () => true, canGoForward: () => true,
+      goBack: () => steps.push('back'), goForward: () => steps.push('forward'),
+    },
+  })
+  historyButtons(win as unknown as BrowserWindow, page as unknown as WebContents, () => visible, 'win32')
+  const button = (type: string, button: string) => page.emit('before-mouse-event', { preventDefault() {} }, { type, button })
+  const command = (direction: string) => win.emit('app-command', {}, 'browser-' + direction)
+  command('backward')
+  command('backward')
+  assert.deepEqual(steps.splice(0), ['back', 'back'])
+  for (const [buttonName, direction] of [['back', 'backward'], ['forward', 'forward']]) {
+    button('mouseDown', buttonName)
+    command(direction)
+    button('mouseUp', buttonName)
+    command(direction)
+    assert.deepEqual(steps.splice(0), [buttonName])
+    await new Promise(resolve => setImmediate(resolve))
+    command(direction)
+    assert.deepEqual(steps.splice(0), [buttonName])
+  }
+  focused = false
+  command('backward')
+  focused = true
+  visible = false
+  command('forward')
+  page.emit('destroyed')
+  assert.equal(win.listenerCount('app-command'), 0)
+  assert.deepEqual(steps, [])
 })
 
 test('only this computer is local', () => {

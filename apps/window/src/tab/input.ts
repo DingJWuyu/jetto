@@ -2,6 +2,7 @@
 import type { BrowserWindow, WebContents } from 'electron'
 import type { Do } from '../../../../ui/src/webpage.ts'
 import { drive, driveKeys } from '../test.ts'
+import { historyButtons } from './history.ts'
 import { openTools } from './project.ts'
 import type { Send } from './state.ts'
 
@@ -37,13 +38,7 @@ function ours(key: string, ctrl: boolean, alt: boolean, shift: boolean) {
 
 export function input(win: BrowserWindow, page: WebContents, send: Send, seen: (line: string) => boolean, visible: () => boolean) {
   const owner = win.webContents
-  const history = page.navigationHistory
-  const step = (back: boolean) => {
-    if (back ? history.canGoBack() : history.canGoForward()) {
-      if (back) history.goBack()
-      else history.goForward()
-    }
-  }
+  const step = historyButtons(win, page, visible)
   function tools(x?: number, y?: number) {
     if (seen('tools')) return
     if (!page.isDevToolsOpened()) openTools(page)
@@ -83,14 +78,6 @@ export function input(win: BrowserWindow, page: WebContents, send: Send, seen: (
     else if (ctrl && !alt && !shift && key === 'p') print()
     else return
     event.preventDefault()
-  })
-  page.on('before-mouse-event', (event, e) => {
-    // Chromium reports side buttons even though Electron's type omits them. On Linux
-    // handling the window's app-command as well would take a second step at the press.
-    const button: string | undefined = e.button
-    if ((button !== 'back' && button !== 'forward') || !visible()) return
-    event.preventDefault()
-    if (e.type === 'mouseUp') step(button === 'back')
   })
 
   let request = 0
