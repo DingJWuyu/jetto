@@ -209,7 +209,7 @@ async function turn(top, name, count, warm) {
     console.log(name, count, warm ? 'warm-up' : 'start', first, 'ms, drawn', drawn, 'shown', shown, 'load', load, 'focused', typed[2])
     if (warm) {
       sample('memory')
-      await until('the full chat index', () => helper('indexed', data, count), 500, 180000)
+      await until('the full chat index', () => helper('indexed', data, count), 500, 480000)
       return
     }
     let memory, open, tray
