@@ -82,6 +82,37 @@ async function startAndRepair(environment = env) {
   await checkWindow()
 }
 
+// A click can hand off to /MEND just before RunOnce takes the lock or finishes the repair.
+function requestWindow() {
+  const result = spawnSync(mend, ['/S', '/UPDATE', '/MEND', '/R', '/D=' + target], {
+    ...options(mend), env, stdio: 'ignore',
+  })
+  assert.equal(result.status, 0, 'a second repair must pass the start on')
+  assert.ok(!existsSync(join(update, 'refused.txt')))
+}
+
+async function duringSignIn() {
+  const first = spawn(mend, ['/S', '/UPDATE', '/MEND', '/D=' + target], {
+    ...options(mend), env: { ...env, JETTO_TEST_PAUSE_AFTER: 'clean:old' }, stdio: 'ignore',
+  })
+  const end = once(first, 'exit')
+  try {
+    await wait(() => {
+      assert.equal(first.exitCode, null)
+      return existsSync(pause)
+    }, 'RunOnce to hold the setup lock')
+    requestWindow()
+    assert.ok(existsSync(join(update, 'open')))
+    assert.equal(trace(), '')
+    unlinkSync(pause)
+    assert.equal((await end)[0], 0)
+    await checkWindow()
+    assert.ok(!existsSync(join(update, 'open')))
+  } finally {
+    if (first.exitCode === null && !first.signalCode) first.kill()
+  }
+}
+
 async function interrupted(point, how, want) {
   // Both the saved program and a running setup's lock belong to the installation, even with another profile.
   const profile = how === 'profile' || how === 'wait' ? join(top, 'other profile') : data
@@ -133,7 +164,10 @@ async function interrupted(point, how, want) {
       await end
       unlinkSync(pause)
       assert.equal(runOnce(), line)
-      if (how === 'login' || how === 'missing') {
+      if (how === 'race') {
+        assert.equal(line, command)
+        await duringSignIn()
+      } else if (how === 'login' || how === 'missing') {
         assert.equal(line, command)
         if (how === 'missing') {
           // The installed file and its backup can be hard links. Remove only the installed name.
@@ -144,6 +178,10 @@ async function interrupted(point, how, want) {
         assert.deepEqual(inventory(target), want)
         // A repeated command after completion must neither install again nor open the app.
         signIn(line)
+        if (point === 'jetto.exe') {
+          requestWindow()
+          await checkWindow()
+        }
       } else {
         assert.equal(line, how === 'marked' ? command : undefined)
         await startAndRepair(environment)
@@ -184,7 +222,7 @@ try {
 
   for (const [point, how, want] of [
     ['jetto.exe', 'held', current],
-    ['writing', 'profile', old], ['record', 'start', old], ['unpacked', 'start', old],
+    ['writing', 'profile', old], ['before', 'race', old], ['record', 'start', old], ['unpacked', 'start', old],
     ['backup:jetto.exe', 'start', old], ['before', 'marked', old], ['jetto-engine.exe', 'missing', old],
     ['uninstall.exe', 'login', old], ['resources\\app.asar', 'marked', old], ['jetto-files.txt', 'login', old],
     ['jetto.exe', 'login', current], ['retire:resources\\retired.pak', 'marked', current],

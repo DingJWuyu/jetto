@@ -502,9 +502,21 @@ Function .onInit
     ${AndIf} $Update = 1
     ${AndIf} ${Silent}
       StrCpy $Mending 1
+      !ifdef RECOVERY
+        ; RunOnce and a click can arrive together. Take the lock before reading files the other may remove.
+        ${If} $Restart = 1
+        ${OrIf} ${FileExists} "${NEW}\installing"
+          Call TakeSetupLock
+        ${EndIf}
+      !endif
       ; RunOnce can outlive a completed setup. Don't even ask a running engine to stop.
       ${IfNot} ${FileExists} "${NEW}\installing"
         Call ForgetRunOnce
+        ${If} $Restart = 1
+          Call CheckDestination
+        ${EndIf}
+        StrCpy $Mending "done"
+        Call Again
         SetErrorLevel 0
         Quit
       ${EndIf}
@@ -1122,6 +1134,7 @@ FunctionEnd
   !ifdef RECOVERY
     ; This handle, unlike window.lock and engine.lock, stays open while we wait for the old programs to leave.
     Function TakeSetupLock
+      StrCmp $Mending 1 +2
       StrCmp $9 1 0 done
       StrCmp $SetupLock "" 0 done
       !insertmacro CheckDirectory "${DATA}"
@@ -1130,9 +1143,26 @@ FunctionEnd
       CreateDirectory "${DATA}\update"
       IfErrors conflict
       ; OPEN_ALWAYS, no sharing, FILE_FLAG_DELETE_ON_CLOSE. A killed setup cannot leave the lock held.
-      System::Call 'kernel32::CreateFileW(w "${WORKING}", i 0xC0000000, i 0, p 0, i 4, i 0x04000080, p 0) p .s'
+      retry:
+      System::Call 'kernel32::CreateFileW(w "${WORKING}", i 0xC0000000, i 0, p 0, i 4, i 0x04000080, p 0) p .s ?e'
+      Pop $0
       Pop $SetupLock
-      StrCmp $SetupLock -1 conflict
+      StrCmp $SetupLock -1 0 done
+      StrCmp $Mending 1 0 conflict
+      StrCmp $0 32 0 conflict
+      ${If} $Restart = 1
+        ClearErrors
+        FileOpen $0 "${OPEN}" a
+        IfErrors conflict
+        FileClose $0
+        ; As in askToOpen, whoever removes the request after the lock disappears owns the start.
+        ${IfNot} ${FileExists} "${WORKING}"
+          System::Call 'kernel32::DeleteFileW(w "${OPEN}") i .r0'
+          StrCmp $0 0 0 retry
+        ${EndIf}
+      ${EndIf}
+      SetErrorLevel 0
+      Quit
       done:
         Return
       conflict:
