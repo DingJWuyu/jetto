@@ -40,6 +40,18 @@ function web(url, req, res) {
     </script>`
   if (url.pathname === '/home') return '<h1>Home</h1>'
   if (url.pathname === '/buttons') return controls
+  if (url.pathname === '/presses') return `<h1>Presses</h1>
+    <button onclick="attempt(event)">Try</button><input aria-label="Name" oninput="attempt(event)" onkeydown="attempt(event)">
+    <script>
+      window.attempts = []
+      function attempt(event) {
+        attempts.push([event.type, event.isTrusted])
+        window.open('/unasked')
+      }
+    </script>`
+  if (url.pathname === '/visiting') return `<h1>Links</h1>
+    <a target="_blank" href="${external}" id="outside">Outside</a>
+    <a target="_blank" href="/home" id="here">Home</a><img src="/never">`
   if (url.pathname === '/long') return `<h1>Long</h1><button onclick="this.textContent='Done'">Change</button>
     <p>${'a'.repeat(21_000)}</p><p>End of the catalogue</p>`
   if (url.pathname === '/hold') { held = res; return }
@@ -340,6 +352,32 @@ async function firstLogin(t) {
   page.close()
 }
 
+async function userLinks(t) {
+  await tab(t)
+  const page = await visit(t, '/presses'), count = await t.w.pages()
+  const actions = await use(t, { do: 'click', at: 'Try' }, { do: 'type', at: 'Name', text: 'Lee' }, { do: 'press', text: 'a' })
+  for (const action of actions) assert.ok(action.ok, action.output)
+  assert.deepEqual(await page.run('attempts'), [['click', false], ['input', false], ['keydown', false]])
+  assert.ok(!t.w.heard.includes('GET /unasked'), 'none of the three actions counts as a user press')
+  for (const button of ['left', 'right']) {
+    // The missing picture keeps the visit active until the user follows the local link.
+    const before = steps(t).length
+    const pending = use(t, { do: 'open', at: t.w.at + '/visiting' })
+    await page.until('document.querySelector("#here") && document.readyState === "interactive"', 'the links during the visit')
+    await press(page, '#outside', button)
+    await sees(t, external, '.web-q')
+    await t.click('.web-q .b', 'Close')
+    assert.equal(steps(t).length, before, 'the agent was still waiting for the page')
+    await press(page, '#here', button)
+    await pending
+    await loaded(t, page, '/home')
+    assert.equal(await t.w.pages(), count)
+    assert.doesNotMatch(t.w.outside(), /^url /m)
+  }
+  assert.equal(t.w.outside().match(/^Browser menu .*"Open link"/gm)?.length, 2)
+  page.close()
+}
+
 async function trouble(t) {
   await tab(t)
   const open = at => ({ do: 'open', at })
@@ -421,6 +459,7 @@ export default [
   programs,
   ['Only the user can leave an unsaved form while the agent works', unsaved, { web }],
   ['The first visit by the agent shows the sign-in in a new browser tab', firstLogin, { web: members }],
+  ['The user follows local links while the agent waits for a page', userLinks, { web, env: { JETTO_TEST_TAB_OPEN: '1' } }],
   ['A hidden page rests after the agent finishes reading a long page', rest, { web, env: { JETTO_BROWSER_REST: '2500' } }],
   ['The agent gets an answer even when the renderer stops answering', stuck, { web }],
   ['Only the user can choose files and open outside links after an agent clicks', guard, { web }],

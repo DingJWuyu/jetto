@@ -45,9 +45,11 @@ export function menu(place: Display, page: WebContents, keys: ReturnType<typeof 
     const menu = Menu.buildFromTemplate(items)
     const labels = menu.items.flatMap(item => item.type === 'separator' ? [] : [item.label])
     if (!seen('Browser menu ' + JSON.stringify(labels))) menu.popup({ window: win })
-    else if (drive && process.env.JETTO_TEST_TAB_SAVE === '1') {
-      const save = menu.items.find(item => item.label === 'Save picture as…')
-      if (save?.enabled) save.click({}, win, page)
+    else if (drive) {
+      const label = process.env.JETTO_TEST_TAB_OPEN === '1' ? 'Open link' :
+        process.env.JETTO_TEST_TAB_SAVE === '1' ? 'Save picture as…' : undefined
+      const chosen = label && menu.items.find(item => item.label === label)
+      if (chosen?.enabled) chosen.click({}, win, page)
     }
   })
 }
