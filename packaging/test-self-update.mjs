@@ -360,6 +360,22 @@ async function onQuit({ t, env, paused, open, check, windows, quit }) {
   await quit()
 }
 
+async function closedPipe({ t, env, paused, open, check, restart, pid }) {
+  env.JETTO_TEST_HALT = 'before reply'
+  await open()
+  const original = inventory(target), update = join(t.data, 'update')
+  await check()
+  await restart()
+  const helper = await until(paused, 'the helper before its first reply')
+  process.kill(pid(), 'SIGKILL')
+  await until(() => !live(pid()), 'the window to close its pipe')
+  process.kill(helper, 'SIGCONT')
+  await until(() => !live(helper), 'the helper to leave')
+  assert.ok(!existsSync(join(update, 'refused.txt')))
+  assert.equal(digest(join(update, file)).sha256, digest(next).sha256)
+  assert.deepEqual(inventory(target), original)
+}
+
 async function failedQuit({ t, open, check, windows, quit }) {
   const old = await open(), before = inventory(target)
   await check()
@@ -554,6 +570,7 @@ try {
     install()
     assert.deepEqual(readdirSync(target).sort(), archiveTop, 'the updater knows every name shipped at the top of the archive')
     await trial('kept a file that shared the folder with Jetto.', refused('foreign', /other files in Jetto’s folder/))
+    await test('kept the download without a refusal when the window closed before the helper replied.', closedPipe)
     install()
     await trial('protected a data folder inside the installation.', nested, true)
   }
