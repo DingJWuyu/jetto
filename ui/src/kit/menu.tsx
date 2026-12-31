@@ -5,12 +5,12 @@ import { shortcutLabel } from '../command'
 
 /// A menu that opens next to what you pressed. Arrows move, Enter takes, Esc closes, and a letter goes to the next item that starts with it.
 /// An item with `into` opens its own few in the same place: Enter or the right arrow goes in, Esc, the left arrow or the line on top back.
-export function Menu({ items, close, label, className, style, head, foot }: { items: MenuItem[]; close: () => void; label: string; className?: string; style?: CSSProperties; head?: ReactNode; foot?: ReactNode }) {
+export function Menu({ items, close, label, className, style, head, foot, owner }: { owner?: HTMLElement; items: MenuItem[]; close: () => void; label: string; className?: string; style?: CSSProperties; head?: ReactNode; foot?: ReactNode }) {
   const [at, setAt] = useState<{ name: string; w: number; place: string } | null>(null), from = useRef<string | null>(null), since = useRef(-1000)
   const inner = at && (items.find((m) => m?.into && m.t === at.name)?.into ?? null)
   // The second press of a double click comes when the other list is there already. It takes nothing in it, and next to it it closes nothing.
   const just = () => performance.now() - since.current < 400
-  const box = usePop(() => { if (!inner || !just()) close() })
+  const box = usePop(() => { if (!inner || !just()) close() }, owner)
   const back = () => { since.current = performance.now(); from.current = at!.name; setAt(null) }
   useLayer(back, !!inner)
   // It keeps its width and its top, so what you point at doesn't jump. Not when that would put it over the edge.
@@ -41,7 +41,13 @@ export function Menu({ items, close, label, className, style, head, foot }: { it
       {inner ? <button type="button" role="menuitem" aria-label={`Back from ${at!.name}`} tabIndex={-1} className="menu-h back" onClick={back}><Icon n="arrow-left" z={14} />{at!.name}</button> : head}
       {shown.map((m, i) => m === null ? <hr key={i} role="separator" /> : (
         <button key={i} type="button" role={m.radio ? 'menuitemradio' : 'menuitem'} aria-checked={m.radio ? !!m.on : undefined} aria-disabled={m.off || undefined} aria-keyshortcuts={typeof m.r === 'string' && /^(Ctrl|Alt|Shift|F\d|Del|Enter)/.test(m.r) ? shortcutLabel(m.r).replace('Del', 'Delete').replace('Cmd', 'Meta').replace('Option', 'Alt').replace(/ /g, '+') : undefined} tabIndex={-1} aria-haspopup={m.into ? 'menu' : undefined} data-into={m.into ? String(m.t) : undefined}
-          className={cx('mi', !!m.sub && 'two', m.on && 'on', m.red && 'red')} onClick={(e) => { if (e.detail > 1 && just()) return; if (m.into) return open(m); if (m.off && !m.do) return; close(); m.do?.() }}>
+          className={cx('mi', !!m.sub && 'two', m.on && 'on', m.red && 'red')} onClick={(e) => {
+            if (e.detail > 1 && just()) return
+            if (m.into) return open(m)
+            if (m.off && !m.do) return
+            if (owner?.isConnected && box.current?.contains(document.activeElement)) owner.focus({ preventScroll: true })
+            close(); m.do?.()
+          }}>
           {m.lead ?? (m.icon && <Icon n={m.icon} z={m.sub ? 18 : 16} />)}
           <span className="mi-t"><b title={typeof m.t === 'string' ? m.t : undefined}>{m.t}</b>{m.sub && <small title={typeof m.sub === 'string' ? m.sub : undefined}>{m.sub}</small>}</span>
           {m.r && <span className="mi-r">{typeof m.r === 'string' ? shortcutLabel(m.r) : m.r}</span>}{m.into && <Icon n="chevron-right" z={14} className="mi-in" />}{m.radio && <span className="mi-c">{m.on && <Icon n="check" z={15} />}</span>}

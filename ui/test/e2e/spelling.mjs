@@ -17,11 +17,20 @@ async function fix(t, wrong, right) {
   await t.click(box)
   await t.run(`document.querySelector('${box}').select()`)
   await t.main.type(wrong + ' ')
+  const better = await correct(t, box, wrong, right)
+  const has = word => t.until(`document.querySelector('${box}').value === ${str(word + ' ')}`, 'the word ' + word)
+  await has(better)
+  chord(t, 'z')
+  await has(wrong)
+  await t.run(`document.querySelector('${box}').select(); document.execCommand('delete')`)
+}
+
+export async function correct(t, box, wrong, right) {
   const [x, y, width, height] = await t.run((box, word) => {
     const input = document.querySelector(box), r = input.getBoundingClientRect(), style = getComputedStyle(input)
     const pen = document.createElement('canvas').getContext('2d')
     pen.font = style.font
-    return [r.x + parseFloat(style.paddingLeft), r.y + parseFloat(style.paddingTop), pen.measureText(word).width, parseFloat(style.lineHeight)]
+    return [r.x + parseFloat(style.paddingLeft), r.y + parseFloat(style.paddingTop), pen.measureText(word).width, parseFloat(style.lineHeight) || r.height]
   }, box, wrong)
   const clip = { x, y, width, height: height + 3, scale: 1 }
   await t.wait(async () => {
@@ -42,11 +51,7 @@ async function fix(t, wrong, right) {
   assert.ok(better >= 0 && better < usual && usual <= 5, str(items))
   await t.shot('Better words for ' + wrong)
   await t.click('.menu .mi', items[better])
-  const has = word => t.until(`document.querySelector('${box}').value === ${str(word + ' ')}`, 'the word ' + word)
-  await has(items[better])
-  chord(t, 'z')
-  await has(wrong)
-  await t.run(`document.querySelector('${box}').select(); document.execCommand('delete')`)
+  return items[better]
 }
 
 export default [

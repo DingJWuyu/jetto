@@ -1,5 +1,6 @@
 // The disposable desktop has a clipboard of its own. Use the same paste path as the keyboard.
 import { chord, mac } from '../window/desktop.mjs'
+import { correct } from './spelling.mjs'
 import { assert, str } from './lib.mjs'
 import { drawn, makePng, still } from './things.mjs'
 
@@ -14,11 +15,11 @@ async function ready(t) {
   await still(t)
 }
 
-async function menu(t, what) {
-  const at = await t.run(() => {
-    const el = document.querySelector('.start textarea'), r = el.getBoundingClientRect()
+async function menu(t, what, selector = '.start textarea') {
+  const at = await t.run(selector => {
+    const el = document.querySelector(selector), r = el.getBoundingClientRect()
     return [r.left + parseFloat(getComputedStyle(el).paddingLeft) + 8, r.top + r.height / 2]
-  })
+  }, selector)
   await t.main.right(...at)
   await t.until('document.querySelectorAll(".menu").length === 1', 'one menu')
   if (what) {
@@ -85,6 +86,67 @@ export default [
     assert.equal(t.events().length, 0)
     assert.doesNotMatch(t.w.outside(), /Dictionary (ready|missing):/, 'no matching spelling language')
   }, { env: { ...visible.env, JETTO_TEST_LANGUAGES: 'zz-ZZ' } }],
+
+  ['Editing the title leaves the selected draft alone', async t => {
+    await ready(t)
+    await t.say('say: Blue lake.')
+    await t.wait(() => t.events().some(e => e.type === 'turn.done'), 'the answer')
+    await t.until('!!document.querySelector(".title h1")', 'the chat')
+    const draft = 'Keep this draft', title = '.title input.rename'
+    await t.say(draft, { send: false })
+    await still(t)
+    const [x, y, name] = await t.run(() => {
+      document.querySelector('.box textarea').select()
+      const h = document.querySelector('.title h1'), r = h.getBoundingClientRect()
+      return [r.x + r.width / 2, r.y + r.height / 2, h.innerText]
+    })
+    for (const clickCount of [1, 2]) for (const type of ['mousePressed', 'mouseReleased']) {
+      await t.main.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount })
+    }
+    await t.until(`document.activeElement.matches('${title}')`, 'the title selected')
+    const kept = async () => assert.equal(await t.run('document.querySelector(".box textarea").value'), draft)
+    await menu(t, 'Cut', title)
+    await t.wait(async () => await t.run('navigator.clipboard.readText()') === name, 'the title on the clipboard')
+    await kept()
+    await t.until(`document.activeElement.matches('${title}') && !document.activeElement.value`, 'the title cut')
+    await t.run("navigator.clipboard.writeText('helllo ')")
+    await menu(t, 'Paste', title)
+    await t.until(`document.activeElement.matches('${title}') && document.activeElement.value === 'helllo '`, 'pasted into the title')
+    await kept()
+    const better = await correct(t, title, 'helllo', 'hello')
+    await kept()
+    await t.key('Enter')
+    await t.until(`document.querySelector('.title h1')?.innerText === ${str(better)}`, 'the corrected title saved')
+    await kept()
+
+    // The same editor opens from the sidebar. Leave it while the clipboard is answering.
+    await menu(t, 'Rename', '.nav.task.on')
+    await t.until(`document.activeElement.matches('${title}')`, 'the name from the sidebar')
+    await t.run(() => {
+      navigator.clipboard.read = () => new Promise(resolve => {
+        window.answer = () => resolve([{ types: ['text/plain'], getType: () => ({ text: () => 'Late text' }) }])
+      })
+    })
+    const waiting = async field => {
+      await t.run('window.answer = null')
+      await menu(t, 'Paste', field)
+      await t.until('!!window.answer', 'waiting for the clipboard')
+    }
+    await waiting(title)
+    await t.run('document.querySelector(".box textarea").select()')
+    await t.until(`!document.querySelector('${title}')`, 'leaving the title saved it')
+    await t.run('window.answer()')
+    await kept()
+
+    // A hidden window can still list the same box as its active element.
+    await waiting('.box textarea')
+    t.w.control('hide')
+    await t.until('document.hidden && !document.hasFocus()', 'the window lost focus')
+    await t.run('window.answer()')
+    t.w.control('show')
+    await t.until('!document.hidden', 'the window came back')
+    await kept()
+  }, { env: { ...visible.env, JETTO_TEST_LANGUAGES: 'en-US' } }],
 
   ['Enter while composing Chinese, Japanese or Korean keeps the word in the draft once', async t => {
     await ready(t)

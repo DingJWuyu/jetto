@@ -52,7 +52,7 @@ function Rename({ t, done }: { t: Task; done: () => void }) {
   useLayer(done)
   useLayoutEffect(() => { el.current!.select() }, [])
   const save = () => { if (over.current) return; over.current = true; const v = el.current!.value.trim(); if (v && v !== t.title) void tell({ cmd: 'task.set', args: { task: t.id, title: v, setting: null, model: null, effort: null } }); done(); act.focus?.() }
-  return <input ref={el} className="rename" dir="auto" aria-label="Name of the task" defaultValue={t.title} autoFocus onBlur={save} onKeyDown={(e) => { if (e.key === 'Enter') save() }} />
+  return <input ref={el} className="rename" dir="auto" aria-label="Name of the task" defaultValue={t.title} autoFocus onBlur={save} onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); save() } }} />
 }
 
 /// Next to the place: the branch. For your own folder what is open there now, as the engine says; for a copy the branch it comes
