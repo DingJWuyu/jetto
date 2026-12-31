@@ -15,7 +15,7 @@ xvfb-run -a -s '-screen 0 1600x1000x24' dbus-run-session -- bash -ec '
 ' bash "$1" "$2"
 
 wayland=()
-for flow in place chat-desktop; do
+for flow in place chat-desktop tab-place; do
   if [[ ,$2, == *,"$flow",* ]]; then wayland+=("$flow"); fi
 done
 if ((${#wayland[@]})); then
