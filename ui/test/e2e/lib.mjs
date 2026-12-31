@@ -11,6 +11,20 @@ export const root = join(import.meta.dirname, '../../..')
 export const str = JSON.stringify
 const OUT = process.env.E2E_OUT ?? join(import.meta.dirname, 'out')
 
+/// A request on this window’s connection, with the answer that belongs to it.
+export function ask(t, cmd, args = {}) {
+  return t.run(request => new Promise((resolve, reject) => {
+    const off = window.jetto.on('engine', raw => {
+      const msg = JSON.parse(raw)
+      if (msg.t !== 'reply' || msg.id !== request.id) return
+      off()
+      if (msg.result.err) reject(new Error(msg.result.err.text))
+      else resolve(msg.result.ok)
+    })
+    window.jetto.send(JSON.stringify(request))
+  }), { id: 900_001, cmd, args })
+}
+
 /// A folder with a git repository of the small shop that the pretend agent knows, with one commit.
 export function shop(where, { git = true } = {}) {
   cpSync(join(root, 'fixtures/shop'), where, { recursive: true })
