@@ -1,9 +1,8 @@
 # Parity: what the Tauri window could do
 
-The least that the Electron window has to show, taken from commit `c2d56bd0`: every command and event of `ui/src/link.ts`, every source file of `apps/desktop/src`, the user guide and the flows. **This list is a floor, not the finish.** How it is used stands in design.md.
+This was the checklist for moving the window from Tauri to Electron. It covered the commands and events of `ui/src/link.ts`, the sources in `apps/desktop/src`, the user guide and the flows at `c2d56bd0`. File names and evidence below refer to the work as it was checked. See [the design](../design.md).
 
-Systems: W Windows, M Mac, L Linux. Evidence says the kind that is needed; the run or picture is filled in during the build.
-
+Systems: W Windows, M Mac, L Linux. The last two columns record the evidence requested and what the tests showed.
 
 ## Start, place and end
 

@@ -1,3 +1,5 @@
+> For the implementation, see [Decisions](task.md#decisions) 6, 8, 14, 16, 17, 19, 21 to 24, 26, 27 and 29 to 32, including Windows updates by file list, the Linux folder layout, the bridge and website permissions.
+
 # Design: the Electron window
 
 What is decided before the build, for [intent.md](intent.md). It says what has to be true, not which files to change or in what order.

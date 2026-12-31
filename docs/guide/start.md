@@ -1,12 +1,10 @@
 # Your first task in Jetto
 
-Use a spare project without passwords, customer data or private keys. Open Jetto as a regular Windows user. Running it as administrator can give agents extra access.
+Use a spare project without passwords, customer data or private keys. Open Jetto as a regular user. Running it as administrator can give agents extra access.
 
 ## 1. Get ready
 
-You need Windows 10 version 1809 or newer (x64) and Microsoft Edge WebView2. On Mac or Linux, follow the [build steps](../../README.md#build) instead.
-
-There is no download yet. [Build Jetto](../../README.md#build) and open it from there.
+[Build Jetto](../../README.md#build) for Windows, macOS or Linux and open it from the build folder. There is no public download yet.
 
 To try a build with separate chats, set `JETTO_DATA`, as [the README](../../README.md#build) shows.
 

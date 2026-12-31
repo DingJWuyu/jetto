@@ -8,9 +8,9 @@ There is no public download of Jetto. An installer that you didn’t build yours
 
 ### Which systems work?
 
-- **Windows (beta):** Windows 10 version 1809 or newer (x64) and Microsoft Edge WebView2. If setup reports missing WebView2, use the Microsoft page it offers to get the runtime.
+- **Windows** needs Windows 10 version 1809 or newer (x64). The package includes its own browser.
 - **Mac (preview):** macOS 13.3 or newer, Apple Silicon or Intel. The app isn’t signed by a registered Apple developer.
-- **Linux (preview):** x64 with glibc 2.35 or newer and WebKitGTK 4.1, such as Ubuntu 22.04, Debian 12 or a current Fedora, or newer versions of them.
+- **Linux** needs x64 with glibc 2.35 or newer and a working Chromium sandbox. See [the Linux instructions](../../packaging/linux/README.md) for the desktop libraries and the permission prompt on Ubuntu.
 
 Steps: [Build](../../README.md#build).
 

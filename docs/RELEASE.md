@@ -162,70 +162,34 @@ gh release edit v0.2.0 --repo $R --latest
 
 ## Manual desktop checks
 
-Use **Actions → Mac desktop verification** or **Linux desktop verification** on the default branch. Each is a separate manual run on a hosted machine with read-only repository access. Neither publishes a download. The Mac launch checks require the optional hidden test setting. The Linux workflow checks the package without launching it. Follow the [Linux desktop checklist](../packaging/linux/NATIVE.md) for X11 and Wayland.
+Run **Window** and **Window packages** from Actions on the release commit. Use the [Linux desktop checklist](../packaging/linux/NATIVE.md) for X11 and Wayland and the [Mac checklist](../packaging/mac/TESTING.md) for downloads on a real desktop. The hosted machines use private profiles and test services.
 
 ## Build and test
 
-Start with the [Windows prerequisites](../README.md#build-on-windows), NSIS 3.13, the .NET Framework 4 C# compiler for installer tests and Python with psutil for the update tests. Set `MAKENSIS` to the full path of makensis.exe if needed.
+For Windows, start with the [build requirements](../README.md#build), CMake, NSIS 3.13 and the .NET Framework 4 C# compiler for installer tests. Set `MAKENSIS` to the full path of makensis.exe if needed. Check the workspace version in `Cargo.toml` and `Cargo.lock`. Each release has a higher version of three numbers.
 
-1. Check that the workspace version in `Cargo.toml` and the workspace packages in `Cargo.lock` agree. Each release has a higher version of three numbers.
-2. Check that the release commit passed the GitHub checks. From a clean checkout run `node packaging/build.mjs`. For a publisher-signed release, supply the approved timestamped Windows signing command with `--sign` at build time. The builder signs the programs, uninstaller and installer in order.
-3. Confirm Windows shows the right version for the installer. In an isolated Windows test environment run the following checks, stopping on failure.
+In a clean checkout, run these commands on Windows.
 
 ```powershell
-node packaging/test-window-isolation.mjs
+node packaging/build.mjs
 node packaging/test-release-path.mjs
 node packaging/test.mjs
-node packaging/test-update.mjs target/packaging/app
 ```
 
-The update test repackages this build as two simulated versions. It uses a temporary key, a local server and a pretend agent. It cannot verify migration from the actual first beta.
+The builder installs the tools, builds the interface, window, engine and speech program and writes `target/packaging/Jetto-<version>-setup.exe`. To supply a build, pass `--with <folder>` with the complete unpacked window including `jetto-dictation.exe`. The setup limit is 160,000,000 bytes. The installed `jetto-files.txt` starts with `Jetto files 1` and lists every file, including itself. For a publisher-signed build, supply the approved timestamped Windows signing command with `--sign`. It signs the programs, uninstaller and installer in order.
 
-### Try the Electron setup on Windows
+The installer tests use stand-ins. They interrupt a first install and an upgrade from a six-file installation, repeat with a translation left out and compare the result with a fresh install. **Window packages** also uses a disposable Windows account for `test.mjs --real`, which removes the installation and data. It checks speech, the ordinary window and an installed test build. The update and recovery tests use two test installers made with `pack-for-test.sh`. Only the build job needs the temporary key. The recovery job can write RunOnce and runs on a separate disposable account.
 
-The release command above still builds Tauri with a 40 MB limit. For the Electron trial, run `node packaging/build.mjs --electron` from a clean checkout. It installs the window's build tools from `apps/window/package-lock.json`. Both builds write the same setup name. With `--electron --with <folder>`, supply the entire unpacked window including the engine and `jetto-dictation.exe`. The limit is 160,000,000 bytes. The installed `jetto-files.txt` starts with `Jetto files 1` and lists every file, including itself.
-
-Run `node packaging/test.mjs --electron` for the tests with stand-ins. They interrupt a first install and an upgrade from Tauri twice, both with the same setup and with one translation left out. They compare the result with a fresh install, file for file.
-
-**Window packages** (`.github/workflows/window-packages.yml`) runs those tests for both layouts on Windows. It also installs and removes the real Electron package on a disposable account, checks speech and the normal window, then runs the open flows in an installed test build. The normal unsigned setup is kept for seven days. Its byte count is in the job summary. Use the release workflow below for publishing.
-
-In the same workflow, `pack-for-test.sh` makes two test installers with a temporary key and different versions. `test-update.mjs windows <first downloads> <next downloads> --electron` drives the installed window. The recovery job uses only the two installers and keeps them for one day. They carry the test driver, use a temporary data folder and can write the RunOnce entry. Use these only on a disposable Windows runner. The signing key stays with the build job.
-
-### Try the Electron downloads on Mac
-
-**Window packages** also builds [the Electron app](../packaging/mac/README.md) on Apple silicon and Intel. Each Mac signs the app ad hoc and tests the installed copies from its image and archive. The jobs record both sizes in bytes, with a limit of 160,000,000 each. A successful job keeps the normal downloads and checksums for seven days. The release workflow still builds the Tauri app.
+See the [Linux build](../packaging/linux/README.md) and [Mac build](../packaging/mac/README.md) for the other downloads.
 
 ## Build the release on GitHub
 
-The release installer can be built by **Actions → Windows release build** (`.github/workflows/release.yml`) instead of on a personal computer. It runs only when started by hand. A pushed `v1.2.3` tag starts it too, but only after the owner sets the repository variable `JETTO_BUILD_ON_TAG` to `true`; until then tag runs are skipped. The workflow:
+Start **Release** (`.github/workflows/release.yml`) by hand on the reviewed commit. A pushed tag such as `v1.2.3` also starts the build when the owner sets `JETTO_BUILD_ON_TAG` to `true`. The tag must match the workspace version. The workflow builds and tests downloads, leaving publication and update signing to the owner.
 
-- uses Rust from `rust-toolchain.toml`, Node.js from `.node-version`, `npm ci` from `ui/package-lock.json`, `cargo --locked`, NSIS 3.13 from a hash-checked zip and actions pinned by commit ID;
-- uses no cache, no secrets and read-only repository access. Only the provenance job can write an attestation;
-- runs `node packaging/build.mjs`, the same command as on a personal computer, then the installer tests from the Checks workflow;
-- keeps the installer, the three programs, `SHA256SUMS.txt` and `build-info.txt` (the tool versions) as a workflow artifact for 30 days. It makes no GitHub release and uploads no release files;
-- attests the tested installer and the three programs with GitHub build provenance, but only for a run from `main` or a tag. A run started by hand on another branch builds the same artifact without an attestation, so its installer fails the check below;
-- has a switched-off placeholder job for publisher signing. See [Publisher signing later](#publisher-signing-later).
-
-Tick **Build a second time in another folder** to build twice and fail when any file differs. See [Compare two builds](#compare-two-builds).
-
-What the workflow does, next to the steps on a personal computer:
-
-| On a personal computer | In release.yml |
-| --- | --- |
-| Clean checkout of the release commit | `actions/checkout` of the commit that started the run, without saved credentials |
-| The version in `Cargo.toml` | Read the same way. A tag run stops when the tag is not `v` plus that version |
-| Node.js 24, Rust 1.97 | Exactly `.node-version` and `rust-toolchain.toml`. Rustup on a personal computer also follows `rust-toolchain.toml` |
-| NSIS from `MAKENSIS` or Tauri's copy | NSIS 3.13, the zip with a fixed SHA-256, set in `MAKENSIS` |
-| `node packaging/build.mjs` | The same. On GitHub `CI` is set, so it always runs `npm ci` |
-| – `npm --prefix ui ci`, then `run build` | same |
-| – `cargo build --release --locked -j 4 -p engine -p jetto` with static C runtime, path remapping and `/Brepro` | same |
-| – the same for the program for speech, `-p dictation --features dictation/speech`, with CMake | same. CMake of the runner; its version is in `build-info.txt` |
-| – the program for speech has to start and answer, without a model or microphone | same |
-| – checks: no Visual C++ files needed, no local path inside, licence texts, `makensis`, at most 40 MB | same |
-| SHA-256 printed by `build.mjs` | `SHA256SUMS.txt` and the job summary, written before the tests |
-| `test.mjs` in an isolated Windows environment | `test.mjs --real` and `test.mjs` on the runner, then a check that the files didn't change |
-| – | `build-info.txt` with the tool versions, and build provenance |
-| `release.mjs sign` with the offline key | Not on GitHub. See below |
+- Windows uses pinned actions, Rust from `rust-toolchain.toml`, Node from `.node-version`, both npm lock files, locked Cargo dependencies and a hash-checked NSIS 3.13 zip. It runs `node packaging/build.mjs`, hashes the files, tests the installer and checks the hashes again.
+- The Windows artifact holds the installer, three programs, `app.asar`, `SHA256SUMS.txt` and `build-info.txt` for 30 days. On `main` or a tag on a commit of `main`, a separate job checks the installer hash and records GitHub build provenance for the installer, programs and archive.
+- The same run calls **Window packages** for Linux and both Mac processors. It keeps the downloads, unsigned update information and checksums for seven days. Use the combined Mac artifact in [Release day](#build-and-sign).
+- To compare Windows builds in different folders, choose the second build when starting the run by hand. The comparison fails if the hashes differ. See [Compare two builds](#compare-two-builds).
 
 ### Check the artifact and sign the update list
 
@@ -263,46 +227,26 @@ $env:SOURCE_DATE_EPOCH = git log -1 --format=%ct
 $env:MAKENSIS = '<folder>\makensis.exe'          # NSIS 3.13 from the same zip as the workflow
 node packaging/build-info.mjs > build-info.local.txt
 node packaging/build.mjs
-Get-FileHash target\packaging\Jetto-<version>-setup.exe, target\packaging\app\jetto.exe, target\packaging\app\jetto-engine.exe, target\packaging\app\jetto-dictation.exe
+Get-FileHash target\packaging\Jetto-<version>-setup.exe, target\packaging\app\jetto.exe, target\packaging\app\jetto-engine.exe, target\packaging\app\jetto-dictation.exe, target\packaging\app\resources\app.asar
 ```
 
 Compare the hashes with `SHA256SUMS.txt` and the tool list with `build-info.txt` from the artifact. What can still differ:
 
 - **Visual C++ tools and Windows SDK.** The runner image has its own versions, and they change over time. Parts written in C and the static C runtime then differ, so the programs and the installer differ. `jetto-dictation.exe` is nearly all C++, so it differs first. `build-info.txt` shows both versions. On 20 December 2026 a developer computer had tools 14.44.35207 and SDK 10.0.26100.0.
-- **NSIS.** Tauri's copy on a personal computer can be older (3.11 on 20 December 2026). Use 3.13 for a comparison.
+- **NSIS.** Use the same 3.13 zip and checksum as the release workflow.
 - **Folders.** The folder names are in the compiler flags. Cargo may let those flags change internal names, which changes bytes even after remapping. The second build of the workflow uses another folder and shows whether that happens.
 - **Packages.** Without `CI` or a fresh `npm ci`, an older `ui/node_modules` can be used.
 - **Publisher signing.** A signature includes a time, so signed files differ between builds. Compare the unsigned files.
 
 If the programs match and only the installer differs, look at NSIS and file times. If a program differs, compare the tool lists first. A GitHub run with the second build has not happened yet, so it is unknown whether two GitHub builds match today.
 
-### Publisher signing later
+### Publisher signing
 
-The `sign` job in `release.yml` is a switched-off placeholder for [SignPath Foundation](https://signpath.org). Before switching it on: an environment `release` with the owner as required reviewer, only for `v*` tags, holding the SignPath token; `setup.nsi` and `build.mjs` split into two rounds (programs and uninstaller first, then the installer around the signed files); the SignPath action pinned by commit ID; and provenance for the signed files. SignPath also asks for a public code signing policy, which Jetto doesn’t have. The update key stays off GitHub.
+GitHub provenance records how the installer was built. Windows publisher signing uses a certificate and changes the installer’s hash. If the owner chooses it, sign at build time, test those exact bytes and sign the update list for that file. Keep the update key offline.
 
-## Build a verifiable installer on GitHub
+## Check an upgrade from a published version
 
-The Checks workflow can also keep a tested installer for three days. For an installer with [GitHub build provenance](https://docs.github.com/en/actions/how-tos/secure-your-work/use-artifact-attestations/use-artifact-attestations), use **Actions → Checks → Run workflow** on the reviewed main commit in OWNER/jetto. This makes a downloadable test artifact visible on GitHub. It does not create a release. The artifact expires after three days. Ordinary push and pull request runs skip this step.
-
-Check that the run used the intended full commit ID and that all jobs passed. The Windows job records the installer hash before testing. A separate job verifies the download against that hash and attests it without running the installer. An attestation records where and how a file was built. It does not guarantee safe code or provide Windows publisher signing.
-
-Download the windows-x64 artifact from that run and extract it in a clean folder. From that folder, use a current GitHub CLI. Replace COMMIT with the reviewed 40-character ID.
-
-```powershell
-gh attestation verify .\Jetto-<version>-setup.exe --repo OWNER/jetto --signer-workflow OWNER/jetto/.github/workflows/checks.yml --source-ref refs/heads/main --source-digest COMMIT --deny-self-hosted-runners
-if ($LASTEXITCODE) { throw "Installer verification failed" }
-Get-FileHash .\Jetto-<version>-setup.exe -Algorithm SHA256
-```
-
-Compare the result with the verification job summary. Use this same file for the upgrade checks and local update signature below, substituting its location in the command. Do not replace it with a local rebuild. Changing the installer, including adding a publisher signature later, changes the hash and requires a separate build and verification process. Keep the private update key offline.
-
-## Check the upgrade from 0.1.0
-
-The candidate uses **data format 2** for scheduled messages and pending cancellations. The first beta uses format 1 and refuses to open a folder marked format 2. The window and engine also need matching protocol versions. Keep them together.
-
-1. In a disposable Windows environment, use the actual v0.1.0 installer and sample data. Create a chat, a draft and a task with changes. Quit Jetto completely and back up the entire test data folder. Keep the backup private and separate from the installation.
-2. Upgrade with the exact candidate installer. Check that `Jetto-backup-<date>` appears next to the data folder and that `engine.log` says what was backed up. Verify the chat, draft, changes and update preference. Check the draft’s destination. Use the pretend agent for automated tests. Separately, a human tester can schedule a text-only task with a real account, restart and confirm the message waits for review. See [what changed](guide/what-changed.md) for limitations.
-3. Separately test a clean installation, first start, project setup, a task, restart and removal. Record any unverified steps before deciding whether to proceed.
+Before the first release, use the two test versions in **Window packages**. Once there is a published version, also install that version on a disposable account. Create a chat, a draft and a task with changes. Quit Jetto and back up the test data privately. Install the exact candidate and check the chat, draft, changes, update preference and restart. Where the data format changes, check the backup beside the data folder and the entries in `engine.log`. Test a clean installation and removal separately. Keep the window and engine of each version together.
 
 ## Sign the update locally
 
@@ -379,7 +323,7 @@ Leave **Set as a pre-release** unchecked and choose **Set as the latest release*
 
 For a GitHub-attested build, tag the exact verified commit, include the commit ID and SHA-256 in the release notes and repeat the attestation check on the downloaded release asset.
 
-After publishing, check [both Latest downloads](https://docs.github.com/en/repositories/releasing-projects-on-github/linking-to-releases) while signed out. Compare their hashes with the signed files. In an isolated installation of v0.1.0, use **Settings → General → Check now**. Verify the offered update, restart and confirm saved work survives. Check that <version> reports no further update. Only then switch the README and guide downloads to the verified release.
+After publishing, check [both Latest downloads](https://docs.github.com/en/repositories/releasing-projects-on-github/linking-to-releases) while signed out. Compare their hashes with the signed files. When an earlier release exists, in an isolated installation of it, use **Settings → General → Check now**. Verify the offered update, restart and confirm saved work survives. Check that <version> reports no further update. Only then switch the README and guide downloads to the verified release.
 
 ### Check the built-in address and key
 
@@ -421,6 +365,6 @@ Copies up to 0.2.0 know only the first key and read `<platform>.txt`. From the v
 
 `node packaging/owner.mjs ready <folder>` puts a `SIGN.cmd` in a release folder that holds `builds/`, `sign-in/` and `news.txt`, after [the check](#the-check-of-a-release). The key holder double-clicks it, and for each key chooses its file and types its password; the result is in `signed/`, or nothing is. `node packaging/test-owner.mjs` checks both double-click files with keys made in the test.
 
-To see an old copy go to the new version and that one to the next, build twice: keep `target/packaging/app` of this checkout as one folder, run `trust` with a made-up key, build again, keep that as a second folder, and put `source.ts` back. Then run `node packaging/test-update.mjs <first folder> <second folder>`.
+The [update tests](../packaging/test-self-update.mjs) use a temporary key and two local versions. For a key change, also test the last published copy with the old key against the transition release and the following release before publishing.
 
 If the private key is compromised, suspend distribution, warn users, replace the key and arrange a trusted manual installation. Existing installations may still trust the compromised key.
