@@ -396,8 +396,12 @@ function entrance(url, req, res, body) {
       onkeydown = e => { presses.push('down ' + e.key); if (e.key === 'Enter') enter() }
       onkeyup = e => presses.push('up ' + e.key)
     </script>`
-  // The first document finishes. The next visit starts while the agent reads the console.
-  if (url.pathname === '/automatic') return '<h1>Club</h1><script>setTimeout(() => location.href = "/members", 450)</script>'
+  // Keep the first document loading until its script starts the visit that asks for sign-in.
+  if (url.pathname === '/automatic') {
+    res.writeHead(200, { 'content-type': 'text/html' })
+    res.write('<h1>Club</h1><script>location.href = "/members"</script>')
+    return
+  }
   if (url.pathname === '/welcome') return '<h1>Welcome</h1><script>onkeyup = () => window.released = true</script>'
   return store(url, req, res, body)
 }
