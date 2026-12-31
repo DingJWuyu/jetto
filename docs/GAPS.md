@@ -770,4 +770,4 @@ The [release comparison](PARTS.md#light-and-fast) uses the editor and chat butto
 
 On [Windows Server 2025](https://github.com/DingJWuyu/jetto/actions/runs/53039677716) with 5,000 tasks, the slower EPYC 7763 took 61.35 ms to switch chats in Tauri and 62.05 ms in Electron. Both exceeded 50 ms. The 0.70 ms difference was within the variation of repeated runs. On the EPYC 9V45 both took less than 50 ms.
 
-The two Mac runs stopped when the counter could not identify Tauri's WebKit processes during warm-up. The [new macOS 26 comparison](https://github.com/DingJWuyu/jetto/actions/runs/53042969670) still needs to confirm the process count and give the start, switch, idle processor use and physical footprint for both histories.
+The Mac was measured on a virtual machine of GitHub alone, where opening takes about 1.6 seconds. Whether a real Mac opens Jetto within a second hasn't been measured.

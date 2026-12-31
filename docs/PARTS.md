@@ -280,7 +280,18 @@ All 100 returns in each window used the chat cache. The engine sent only replies
 
 [Timing the click itself](https://github.com/DingJWuyu/jetto/actions/runs/53038140007) showed that saving the sidebar position before each switch cost Electron 11.80 ms with five tasks and 12.80 ms with 5,000. Reading `scrollTop` after the button took focus forced a layout of the outgoing chat. React saves the position of each list when it removes it and restores it after measuring the rows, unless a different task opened while the sidebar was away. With 5,000 tasks, hiding and showing the sidebar restored the same 540-pixel scroll position. Seven views of a chat, including returns after resizing and scrolling, matched the earlier pictures pixel for pixel.
 
-**31 December 2026, macOS.** The [full comparison](https://github.com/DingJWuyu/jetto/actions/runs/53025560268) and the [timing run](https://github.com/DingJWuyu/jetto/actions/runs/53037784647) on virtual Apple M1 machines with macOS 26.7.3 stopped after Tauri's first warm-up. The process counter could not identify its WebKit helpers. The timing test now runs independently of the memory counter. For Tauri the counter checks the full executable name, launch time and [responsible process](https://www.qt.io/blog/the-curious-case-of-the-responsible-process), which it can share with its launcher. A missing WebContent process still fails the sample. The [new comparison](https://github.com/DingJWuyu/jetto/actions/runs/53042969670) measures both histories and saves the times before the idle tests.
+**31 December 2026, macOS.** The [comparison](https://github.com/DingJWuyu/jetto/actions/runs/53042969670) ran on one of GitHub's virtual Apple M1 machines with macOS 26. Each number is the median of five alternating pairs.
+
+| Tasks | Window | Start (ms) | Switch (ms) | Memory (MiB) | Open (%) | Tray (%) |
+| ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| 5 | Tauri | 3521 | 49.00 | 126.54 | 0.222 | 0.295 |
+| 5 | Electron | 1589 | 33.60 | 171.69 | 0.304 | 0.126 |
+| 5,000 | Tauri | 2699 | 66.00 | 306.23 | 0.337 | 0.505 |
+| 5,000 | Electron | 1567 | 41.50 | 301.89 | 0.416 | 0.241 |
+
+Electron used 1.36 times Tauri's physical footprint with five tasks and 0.99 times with 5,000. Neither window opened within one second there. One Electron sample of five went over 0.5% of a core with each history while it was open (0.580 and 0.633%), and one in the tray (0.516%). The same run first took the times alone, while the machine was still busy at loads between 72 and 20: with five tasks Tauri started in 3,106 ms and switched in 69.00 ms, Electron in 1,479 and 48.50 ms. With 5,000 it was 3,559 and 97.50 ms against 2,703 and 83.25 ms.
+
+Two earlier runs stopped because the counter could not find Tauri's WebKit processes. For Tauri it now checks the full executable name, launch time and [responsible process](https://www.qt.io/blog/the-curious-case-of-the-responsible-process), which it can share with its launcher. A missing WebContent process fails the sample.
 
 ## Desktop platform checks
 
