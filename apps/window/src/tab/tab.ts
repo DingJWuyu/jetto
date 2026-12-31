@@ -38,7 +38,7 @@ function make(win: BrowserWindow, folders: Folders, offscreen: boolean, task: st
   }
   const files = new ProjectFiles(location, folders.data, task, page)
   let hidden = false, saving = false
-  const asks = questions(page, folders.data, send, () => go.pressed(), active => {
+  const asks = questions(page, folders.data, send, () => go.pressed(), () => place.visible(), active => {
     if (saving === active) return
     saving = active
     scheduleRest()
@@ -92,7 +92,7 @@ function make(win: BrowserWindow, folders: Folders, offscreen: boolean, task: st
   win.once('closed', close)
   page.once('destroyed', close)
   page.once('render-process-gone', () => end('crashed'))
-  const ready = files.start().then(() => keys.watch(answers.printing)).catch(() => {
+  const ready = files.start().then(() => keys.watch(answers.printing, asks.use)).catch(() => {
     close()
     throw new Refusal("The browser can't start.")
   })

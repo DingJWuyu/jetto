@@ -10,12 +10,13 @@ import type { Send } from './state.ts'
 const mac = process.platform === 'darwin'
 
 // The site cannot call this binding. Only trusted events in an isolated world reach the window.
-async function watchPage(page: WebContents, turn: (key: string) => void, printing: (open: boolean) => void) {
+async function watchPage(page: WebContents, turn: (key: string) => void, printing: (open: boolean) => void, dropped: () => void) {
   const worldName = 'JettoInput', name = 'jettoInput'
   page.debugger.on('message', (_event, method, params, worker) => {
     if (worker || method !== 'Runtime.bindingCalled' || params.name !== name || page.isDestroyed()) return
     const event = params.payload
     if (event === 'beforeprint' || event === 'afterprint') printing(event === 'beforeprint')
+    else if (event === 'drop') dropped()
     else if (mac && (event === '+' || event === '-')) turn(event)
   })
   await Promise.all([page.debugger.sendCommand('Runtime.enable'), page.debugger.sendCommand('Page.enable')])
@@ -25,7 +26,7 @@ async function watchPage(page: WebContents, turn: (key: string) => void, printin
   await page.debugger.sendCommand('Page.addScriptToEvaluateOnNewDocument', {
     worldName,
     // A frame that prints is the only one to hear of it, and its dialog holds the whole page.
-    source: `for (const type of ['beforeprint', 'afterprint']) {
+    source: `for (const type of ['beforeprint', 'afterprint', 'drop']) {
       addEventListener(type, event => { if (event.isTrusted) jettoInput(type) }, true)
     }` + (mac ? `addEventListener('wheel', event => {
       if (!event.isTrusted || !(event.ctrlKey || event.metaKey) || !event.deltaY) return
@@ -59,11 +60,11 @@ export function input(place: Display, page: WebContents, files: ProjectFiles, se
     setImmediate(() => { wheel = false })
     zoom(key)
   }
-  function watch(printing: (open: boolean) => void) {
+  function watch(printing: (open: boolean) => void, dropped: () => void) {
     if (page.isDestroyed()) return
     // Chromium omits wheel zoom on macOS.
     if (!mac) page.on('zoom-changed', (_event, direction) => turn(direction === 'in' ? '+' : '-'))
-    return watchPage(page, turn, printing)
+    return watchPage(page, turn, printing, dropped)
   }
   if (drive) driveKeys(page)
   page.on('before-input-event', (event, e) => {
