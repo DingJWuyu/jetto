@@ -1,6 +1,6 @@
 // Empty executable files stand in for the program. No test launches one.
 import assert from 'node:assert/strict'
-import { chmodSync, copyFileSync, existsSync, linkSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
+import { chmodSync, copyFileSync, existsSync, linkSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { describe, test, type TestContext } from 'node:test'
@@ -225,7 +225,7 @@ describe('Linux sign-in', { skip: process.platform !== 'linux' }, () => {
     symlinkSync(target, folder)
     assert.throws(() => login.set(true))
     assert.deepEqual(readdirSync(target), [])
-    rmSync(folder)
+    unlinkSync(folder)
     mkdirSync(folder, { mode: 0o700 })
     const another = join(target, 'other')
     writeFileSync(another, 'keep me')
