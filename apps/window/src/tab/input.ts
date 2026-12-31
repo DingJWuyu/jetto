@@ -2,6 +2,7 @@
 import type { BrowserWindow, WebContents } from 'electron'
 import type { Do } from '../../../../ui/src/webpage.ts'
 import { drive, driveKeys } from '../test.ts'
+import { openTools } from './project.ts'
 import type { Send } from './state.ts'
 
 const mac = process.platform === 'darwin'
@@ -45,7 +46,7 @@ export function input(win: BrowserWindow, page: WebContents, send: Send, seen: (
   }
   function tools(x?: number, y?: number) {
     if (seen('tools')) return
-    if (!page.isDevToolsOpened()) page.openDevTools({ mode: 'detach' })
+    if (!page.isDevToolsOpened()) openTools(page)
     if (x !== undefined && y !== undefined) page.inspectElement(x, y)
   }
   function print() { if (visible() && !seen('print')) page.print() }

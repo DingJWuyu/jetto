@@ -1,5 +1,5 @@
 // Only this view answers for its task's files. Chromium handles every other request, including redirects and streams.
-import { session, type Session, type WebContents } from 'electron'
+import { app, session, type Session, type WebContents } from 'electron'
 import { join } from 'node:path'
 import type { Folders } from '../folders.ts'
 import { sameName } from '../save-file.ts'
@@ -16,6 +16,19 @@ export function savePicture(page: WebContents, url: string, visible: () => boole
 
 const ready = new WeakSet<Session>()
 const addresses = new WeakMap<WebContents, string>()
+const inspectors = new WeakMap<WebContents, WebContents>()
+
+// Electron sets page.devToolsWebContents only after the frontend loads. Its first
+// request belongs to the remote contents created synchronously by openDevTools.
+export function openTools(page: WebContents) {
+  function created(_event: Electron.Event, tools: WebContents) {
+    if (tools.getType() === 'remote' && tools.session === page.session) inspectors.set(tools, page)
+  }
+  app.once('web-contents-created', created)
+  try { page.openDevTools({ mode: 'detach' }) }
+  finally { app.off('web-contents-created', created) }
+}
+
 export function profile(data: string, project: string) {
   const ses = session.fromPath(join(data, 'browser', 'chromium', project))
   if (ready.has(ses)) return ses
@@ -46,6 +59,10 @@ export function profile(data: string, project: string) {
   })
   ses.webRequest.onBeforeRequest((request, done) => {
     const url = URL.parse(request.url)
+    if (url?.protocol === 'devtools:') {
+      const page = request.webContents && inspectors.get(request.webContents)
+      return done({ cancel: url.host !== 'devtools' || !page || !addresses.has(page) })
+    }
     const own = request.webContents ? addresses.get(request.webContents) : request.initiatorOrigin
     const deny = !url || (files(url) && url.origin !== own) || ['file:', 'jetto:', 'pic:', 'run:', 'doc:'].includes(url.protocol) ||
       (request.resourceType === 'mainFrame' && url.href !== 'about:blank' && !local(url))
@@ -74,6 +91,10 @@ export class ProjectFiles {
     this.page = page
     this.folder = new PageFolder(task)
     addresses.set(page, ownSite(task))
+    if (drive) page.on('devtools-opened', () => {
+      const tools = !page.isDestroyed() && page.devToolsWebContents
+      if (tools && inspectors.get(tools) === page) trace('Developer tools opened.')
+    })
     page.on('did-start-navigation', event => {
       if (event.isMainFrame && !event.isSameDocument) pictures.delete(page)
     })

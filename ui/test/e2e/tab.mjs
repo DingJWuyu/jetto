@@ -4,7 +4,7 @@ import { once } from 'node:events'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { join } from 'node:path'
-import { assert, fact, str } from './lib.mjs'
+import { assert, fact, hosted, str } from './lib.mjs'
 import { chat } from './things.mjs'
 
 export async function tab(t) {
@@ -92,7 +92,22 @@ async function socket(page) {
   }
 }
 
+async function tools(t) {
+  const { top } = await tab(t)
+  const page = await visit(t)
+  await item(t, 'Developer tools')
+  await t.wait(() => t.w.outside().includes('Developer tools opened.'), 'Electron opened developer tools')
+  writeFileSync(join(top, 'inspect.html'), '<h1>Inspect</h1>')
+  writeFileSync(join(top, 'count.json'), '37')
+  await go(t, 'inspect.html')
+  await page.until('document.querySelector("h1")?.textContent === "Inspect"', 'the file with developer tools attached')
+  assert.equal(await page.run('fetch("count.json").then(r => r.json())'), 37)
+  assert.equal(await page.run('fetch("devtools://devtools/bundled/devtools_app.html").then(() => true, () => false)'), false)
+  page.close()
+}
+
 export default [
+  ...(hosted ? [['Developer tools open and the project still serves its files', tools, { web, env: { JETTO_POS: undefined } }]] : []),
   ['A website and a file in the browser tab', async t => {
     const { top, task } = await tab(t)
     const page = await visit(t)
