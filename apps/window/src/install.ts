@@ -2,7 +2,7 @@
 import { closeSync, existsSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { type Copy, detect } from './copy.ts'
-import { WindowInUse, windowLock } from './locks.ts'
+import { WindowInUse, windowLock, working } from './locks.ts'
 import { start } from './process.ts'
 import type { Release } from './release.ts'
 import { program } from './swap.ts'
@@ -17,7 +17,6 @@ export type Helper = {
   commit?: () => void
 }
 
-export const working = 'working.lock'
 const pretend = () => process.argv.includes('--fake') ? ['--fake'] : []
 
 function launcher(copy: Copy) {

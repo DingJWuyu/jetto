@@ -71,6 +71,7 @@ let serving = web, fault
 const server = createServer((req, res) => {
   asked.push(req.url)
   if (req.url !== '/' + list && req.url !== '/' + file) return res.writeHead(404).end()
+  if (fault === 'silent') return
   const path = join(serving, req.url.slice(1))
   if (fault === 'key' && req.url === '/' + list) {
     const other = signer().list(JSON.parse(read(path).split('\n').slice(1).join('\n')))
@@ -335,10 +336,21 @@ async function quiet({ t, open, check, returned, command, trace, quit }) {
   await quit()
 }
 
-async function onQuit({ t, open, check, windows, quit }) {
+async function onQuit({ t, env, paused, open, check, windows, quit }) {
+  env.JETTO_TEST_HALT = 'before swap'
   await open()
+  delete env.JETTO_TEST_HALT
   await check()
+  // Quit calls off a look that still waits for its answer. What that clears away must leave the helper's lock.
+  const before = asked.length
+  fault = 'silent'
+  await t.run('void window.jetto.call("updates", { do: "look" })')
+  await until(() => asked.length > before, 'the look to ask')
   await quit()
+  fault = undefined
+  const helper = await until(paused, 'the helper before the swap', 120_000)
+  assert.ok(existsSync(join(t.data, 'update/working.lock')), 'a second start can see the helper')
+  process.kill(helper, 'SIGCONT')
   await until(() => !existsSync(join(t.data, 'update/working.lock')), 'the helper to finish')
   assert.deepEqual(inventory(target), want)
   assert.equal(windows(), 1)

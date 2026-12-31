@@ -99,8 +99,9 @@ test('the sum of pieces and the sum on disk are SHA-256 of the same bytes', asyn
   writeFileSync(file, 'ab')
   assert.ok(!await whole(ready))
   writeFileSync(join(folder, 'state.json'), '{}')
+  writeFileSync(join(folder, 'working.lock'), '')
   tidy(folder)
-  assert.deepEqual(readdirSync(folder), ['state.json'])
+  assert.deepEqual(readdirSync(folder).sort(), ['state.json', 'working.lock'], 'a helper may still hold its lock')
 })
 
 for (const name of [release.file, 'ready.txt']) {

@@ -8,6 +8,9 @@ const exclusive = process.platform === 'darwin' ? 0x20 | constants.O_NONBLOCK : 
 
 export class WindowInUse extends StartupError {}
 
+// The helper of an update holds this one in its own folder.
+export const working = 'working.lock'
+
 // Chromium keeps two Electron windows out of one profile. Setup and the Tauri window use window.lock.
 export function windowLock(data: string, name = 'window.lock') {
   let fd: number
