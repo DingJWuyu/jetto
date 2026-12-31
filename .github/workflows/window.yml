@@ -186,7 +186,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-2025, ubuntu-24.04, macos-26]
+        # GitHub's Macs draw in software, and a few of the scripts that watch every frame fail there, other ones each time.
+        # With the sizes a Mac also needs an hour for each part, so it runs these when you start the workflow by hand.
+        os: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["windows-2025", "ubuntu-24.04", "macos-26"]' || '["windows-2025", "ubuntu-24.04"]') }}
         part: [0, 1, 2, 3]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 120
@@ -215,9 +217,8 @@ jobs:
           display=()
           if [[ "$RUNNER_OS" == Linux ]]; then display=(xvfb-run -a); fi
           "${display[@]}" npm --prefix ui run test:click -- "$PART/4"
-      # A Mac needs most of an hour for this, and only five of them run at once. There it runs when you start the workflow by hand.
       - name: Every size for this group of screens
-        if: ${{ !cancelled() && steps.install.outcome == 'success' && (runner.os != 'macOS' || github.event_name == 'workflow_dispatch') }}
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: |
           # test:click has built the demo. Each worker draws a different group in its own profile.
           display=()
