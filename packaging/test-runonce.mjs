@@ -19,6 +19,8 @@ const installer = folder => resolve(folder, readdirSync(folder).find(name => nam
 const first = installer(process.argv[2]), next = installer(process.argv[3])
 const env = {
   ...process.env, USERPROFILE: top, HOME: top, APPDATA: top, LOCALAPPDATA: top, GIT_CONFIG_NOSYSTEM: '1',
+  // Enable the updater's startup cleanup. Checks are off in state.json.
+  JETTO_UPDATES: 'http://127.0.0.1:1/ unused',
   GIT_CONFIG_GLOBAL: join(top, 'none'), JETTO_POS: '20,40', JETTO_DATA: data, JETTO_TEST_LOG: log,
 }
 const registry = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\RunOnce'
@@ -74,10 +76,7 @@ async function checkWindow(start) {
 
 async function startAndRepair() {
   writeFileSync(log, '')
-  // Enable the updater's startup cleanup. Checks are off in state.json.
-  const child = spawn(program, ['--fake'], {
-    env: { ...env, JETTO_UPDATES: 'http://127.0.0.1:1/ unused' }, stdio: 'ignore', windowsHide: true,
-  })
+  const child = spawn(program, ['--fake'], { env, stdio: 'ignore', windowsHide: true })
   assert.equal((await once(child, 'exit'))[0], 0, trace())
   assert.match(trace(), /Started setup /)
   await checkWindow()
@@ -171,6 +170,7 @@ try {
   assert.deepEqual(inventory(target), old)
   report('A failed RunOnce flush refused the update and kept every old file.')
   await gone(top)
+
   for (const [point, how, want] of [
     ['jetto.exe', 'held', current],
     ['writing', 'start', old], ['record', 'start', old], ['unpacked', 'start', old],
@@ -186,15 +186,22 @@ try {
     await interrupted(point, how, want)
     await gone(top)
   }
+
+  await install()
   mkdirSync(update, { recursive: true })
-  mkdirSync(stage)
+  const cut = spawnSync(next, ['/S', '/UPDATE', '/D=' + target], {
+    ...options(next), env: { ...env, JETTO_TEST_CUT_AFTER: 'writing' },
+  })
+  assert.equal(cut.status, 88)
+  assert.ok(existsSync(mend) && !existsSync(join(target, '.jetto-old')))
   const marker = join(stage, 'installing')
-  writeFileSync(marker, 'Jetto setup')
   writeFileSync(join(update, 'state.json'), JSON.stringify({ off: true }))
+  writeFileSync(join(update, 'obsolete'), 'old download')
   const held = openSync(marker, constants.O_RDWR | 0x10000000)
   const start = spawn(program, ['--fake'], { env, stdio: 'ignore', windowsHide: true })
   const ended = once(start, 'exit')
   try {
+    assert.throws(() => readFileSync(marker), { code: 'EBUSY' })
     await checkWindow(start)
     assert.equal((await ended)[0], 0)
     assert.doesNotMatch(trace(), /Started setup /)
@@ -203,9 +210,16 @@ try {
     if (start.exitCode === null && !start.signalCode) start.kill()
   }
   assert.equal(readFileSync(marker, 'utf8'), 'Jetto setup')
-  report('With a locked marker and no backup, the complete installation opened and left the marker alone.')
+  assert.ok(!existsSync(join(update, 'obsolete')))
+  assert.ok(existsSync(mend), 'startup cleanup must keep the helper while the marker is locked')
+  await startAndRepair()
+  assert.deepEqual(inventory(target), old)
+  report('With the marker locked and no backup, the first start kept the helper and the next finished recovery.')
   await gone(top)
+
   mkdirSync(update, { recursive: true })
+  mkdirSync(stage)
+  writeFileSync(marker, 'Jetto setup')
   const result = spawnSync(program, ['--fake'], { env, stdio: 'ignore', windowsHide: true, timeout: 20_000 })
   assert.equal(result.status, 1)
   assert.equal(trace().trim(), "Jetto couldn't finish restoring the previous version. Close any programs using its files and open Jetto again.")

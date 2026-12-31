@@ -3,7 +3,7 @@ import { closeSync, lstatSync, openSync, readFileSync, unlinkSync } from 'node:f
 import { dirname, join, resolve } from 'node:path'
 import { detect } from './copy.ts'
 import { StartupError } from './data.ts'
-import { cleanupPending, whole, type Ready } from './download.ts'
+import { whole, type Ready } from './download.ts'
 import type { Helper, How } from './install.ts'
 import { working } from './locks.ts'
 import { start } from './process.ts'
@@ -111,7 +111,7 @@ export function finishSetup(data: string, target = dirname(process.execPath)) {
   try {
     const folder = join(data, 'update')
     if (entry(folder)?.isDirectory() && installing(folder) && askToOpen(folder)) return true
-    if (!needsRepair(target) || cleanupPending) return false
+    if (!needsRepair(target) || process.argv.includes('--cleanup-pending')) return false
     const file = join(folder, 'mend.exe')
     if (entry(folder)?.isDirectory()) {
       const copy = entry(file)
