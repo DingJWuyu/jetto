@@ -76,13 +76,16 @@ export function response(page: WebContents, send: Send, visible: () => boolean) 
     dialog(showing)
   }
   dialogs(page, visible, dialog)
-  page.on('input-event', () => {
+  page.on('input-event', (_event, event) => {
     if (closed || open) return
+    // Close hides the warning until the next press. Moving the pointer can follow Close itself.
+    if (['mouseDown', 'keyDown', 'rawKeyDown'].includes(event.type)) repeat()
     check()
     // Chromium can answer before it delivers the click. Check once more after the gesture settles.
     clearTimeout(lastInput)
     lastInput = setTimeout(check, 100)
   })
+  page.on('did-start-navigation', event => { if (event.isMainFrame) repeat() })
   // The outgoing frame can disappear without answering. A late answer belongs to that frame alone.
   page.on('did-navigate', () => {
     reset()

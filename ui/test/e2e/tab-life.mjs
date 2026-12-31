@@ -15,6 +15,31 @@ const live = pid => { try { process.kill(pid, 0); return true } catch { return f
 const pageAt = t => t.w.page(x => x.url === t.w.at + '/cart')
 const noErrors = t => assert.ok(!existsSync(join(t.data, 'webview/window.log')), 'no error in the window')
 
+async function dismissWarning(t) {
+  await t.click('.web-q .b', 'Close')
+  await t.until('!document.querySelector(".web-q")', 'the warning closed')
+}
+
+async function stillStuck(t) {
+  const warning = () => sees(t, 'The page doesn’t react.', '.web-q')
+  await dismissWarning(t)
+  // The renderer cannot answer a question about its address before the key.
+  t.w.control('key ' + str({ url: t.w.at + '/cart', keyCode: 'X', modifiers: [] }))
+  await warning()
+  await dismissWarning(t)
+  const start = t.w.outside().length
+  await t.click('[data-tab=changes]')
+  await t.wait(() => t.w.outside().slice(start).includes('Browser out of sight.'), 'the stuck page went out of sight')
+  await openTab(t)
+  await warning()
+  await dismissWarning(t)
+  await t.click('.web-h .b', 'Load again')
+  await warning()
+  await dismissWarning(t)
+  await go(t, t.w.at + '/next')
+  await warning()
+}
+
 async function trouble(t, loop) {
   await tab(t)
   const page = await visit(t)
@@ -47,6 +72,7 @@ async function trouble(t, loop) {
   assert.ok(elapsed <= 6000, 'the tab explains the problem within six seconds')
   assert.equal(await t.run('document.querySelector(".box textarea").value'), 'This draft stays here')
   await t.shot(loop ? 'A page that does not answer' : 'A page that crashed')
+  if (loop) await stillStuck(t)
   await t.click(loop ? '.web-q .b' : '.web-n .b', loop ? 'Start it again' : 'Try again')
   await t.wait(() => !live(pid), 'the old renderer stopped')
   await t.wait(() => ids(t).length === 2, 'the page started again')

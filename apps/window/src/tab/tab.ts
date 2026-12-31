@@ -46,7 +46,11 @@ function make(win: BrowserWindow, folders: Folders, offscreen: boolean, task: st
     scheduleRest()
   })
   const current = state(page, task, files.folder, send, asks)
-  const place = display(win, view, initial, out => { hidden = out; scheduleRest() })
+  const place = display(win, view, initial, out => {
+    hidden = out
+    scheduleRest()
+    if (!out) answers.repeat()
+  })
   function scheduleRest() {
     clearTimeout(timer)
     timer = undefined

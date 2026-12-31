@@ -106,6 +106,29 @@ test('a new document gets its own check even if the old frame never answers', as
   answers.close()
 })
 
+test('another press on a stuck page repeats the warning at once without another check', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const { answers, input, replies, lines } = renderer()
+  input('mouseDown')
+  await turn()
+  t.mock.timers.tick(5000)
+  input('mouseMove')
+  input('mouseUp')
+  answers.check()
+  assert.deepEqual(lines, ['stuck'])
+  for (const type of ['mouseDown', 'keyDown', 'rawKeyDown']) {
+    lines.length = 0
+    input(type)
+    assert.deepEqual(lines, ['stuck'])
+  }
+  assert.equal(replies.length, 1)
+  replies.shift()!()
+  await turn()
+  input('mouseDown')
+  assert.deepEqual(lines, ['stuck', 'over'])
+  answers.close()
+})
+
 for (const replaced of [false, true]) {
   test('the print dialog pauses checks until ' + (replaced ? 'a new document arrives' : 'the user cancels'), async t => {
     t.mock.timers.enable({ apis: ['setTimeout'] })
