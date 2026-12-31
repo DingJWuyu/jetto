@@ -124,7 +124,7 @@ function make(win: BrowserWindow, folders: Folders, offscreen: boolean, task: st
       case 'picture': return picture(page)
       case 'marks': return point(page)
       case 'where': return point(page, files.top, what)
-      case 'clear': await page.session.clearData(); break
+      case 'clear': await Promise.all([page.session.clearAuthCache(), page.session.clearData()]); break
       case 'close': close(); break
       default: throw unavailable
     }

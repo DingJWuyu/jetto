@@ -2,7 +2,8 @@
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { assert, hosted, str } from './lib.mjs'
-import { go, loaded, openTab, press, tab, visit, web } from './tab.mjs'
+import { go, item, loaded, openTab, press, tab, visit, web } from './tab.mjs'
+import { reopen } from './tab-rest.mjs'
 import { sees } from './things.mjs'
 import { start } from './windows.mjs'
 
@@ -106,9 +107,18 @@ const bill = 'apples 4\npears 6\n'
 let transfer, broken
 function store(url, req, res, body) {
   const path = url.pathname
-  if (path === '/members') {
-    if (req.headers.authorization === 'Basic ' + Buffer.from('buyer:pears').toString('base64')) return '<h1>Members only</h1>'
-    res.writeHead(401, { 'www-authenticate': 'Basic realm="Shop"', 'cache-control': 'no-store' }).end('Sign in first')
+  if (path.startsWith('/members')) {
+    const realm = path === '/members/other' ? 'Other' : 'Shop'
+    if (req.headers.authorization !== 'Basic ' + Buffer.from('buyer:pears').toString('base64')) {
+      res.writeHead(401, { 'www-authenticate': 'Basic realm="' + realm + '"', 'cache-control': 'no-store' }).end('Sign in first')
+    } else if (path === '/members') {
+      return '<link rel="stylesheet" href="/members/site.css"><h1>Members only</h1><script>window.ran=[]</script>' +
+        [1, 2, 3].map(i => '<script src="/members/' + i + '"></script>').join('')
+    } else if (path.endsWith('.css')) {
+      res.writeHead(200, { 'content-type': 'text/css', 'cache-control': 'no-store' }).end('h1 { --loaded: yes }')
+    } else {
+      res.writeHead(200, { 'content-type': 'text/javascript', 'cache-control': 'no-store' }).end('ran.push(' + Number(path.at(-1)) + ')')
+    }
     return
   }
   // Chromium may try a second request after losing the connection.
@@ -239,27 +249,76 @@ async function quitting(t) {
   } })
 }
 
+async function signIn(t, password) {
+  await t.click('.web-q input[aria-label="Name"]')
+  await t.main.type('buyer')
+  await t.click('.web-q input[type=password]')
+  await t.main.type(password)
+  await t.key('Enter')
+}
+
 async function login(t) {
   await tab(t)
   const page = await visit(t)
   await go(t, t.w.at + '/members')
   await question(t, t.w.at.slice(7))
+  assert.doesNotMatch(await t.run('document.querySelector(".web-q").innerText'), /Shop/)
   await t.shot('A name and password for a website')
-  await t.click('.web-q input[aria-label="Name"]')
-  await t.main.type('buyer')
-  await t.click('.web-q input[type=password]')
-  await t.main.type('pears')
-  await t.key('Enter')
-  await loaded(t, page, '/members')
-  assert.equal(await page.run('document.body.innerText.trim()'), 'Members only')
-  await empty(t)
+  await signIn(t, 'wrong')
+  await t.until('document.querySelector(".web-login input")?.value === ""', 'a fresh sign-in after a wrong password')
+  await signIn(t, 'pears')
+  const members = async () => {
+    await loaded(t, page, '/members')
+    assert.equal(await page.run('document.body.innerText.trim()'), 'Members only')
+    assert.equal(await page.run('getComputedStyle(document.querySelector("h1")).getPropertyValue("--loaded").trim()'), 'yes')
+    assert.deepEqual(await page.run('window.ran'), [1, 2, 3])
+    await empty(t)
+  }
+  await members()
+  const before = await page.run('performance.timeOrigin')
   await t.click('.web-h .b', 'Load again')
+  await page.until(`performance.timeOrigin > ${before} && document.readyState === 'complete'`, 'sign-in lasted through a reload')
+  await members()
+  await item(t, 'Clear cookies')
   await question(t, t.w.at.slice(7))
   assert.deepEqual(await t.run('[...document.querySelectorAll(".web-q input")].map(i => i.value)'), ['', ''])
   await answer(t, 'No')
   await page.until("document.body.innerText.includes('Sign in first')", 'the site got no credentials')
   assert.doesNotMatch(t.w.outside(), /buyer|pears/)
   page.close()
+}
+
+async function together(t) {
+  const { task } = await tab(t)
+  const page = await visit(t)
+  for (const yes of [false, true]) {
+    const before = t.w.heard.length
+    await page.run(() => {
+      window.codes = []
+      for (const i of [1, 2, 3]) fetch('/members/' + i).then(r => codes.push(r.status))
+    })
+    await question(t, 'Sign in to')
+    await t.wait(() => t.w.heard.slice(before).filter(s => s.startsWith('GET /members/')).length >= 3, 'three requests for one sign-in')
+    assert.equal(await page.run("fetch('/members/other').then(r => r.status)"), 401, 'a different realm has no answer')
+    assert.deepEqual(await page.run('codes'), [])
+    if (yes) {
+      await signIn(t, 'wrong')
+      await t.wait(() => t.w.heard.slice(before).filter(s => /^GET \/members\/[123]$/.test(s)).length >= 6, 'all three tried the first answer')
+      await t.until('document.querySelector(".web-login input")?.value === ""', 'one more try')
+      await signIn(t, 'pears')
+    } else await answer(t, 'No')
+    await page.until('codes.length === 3', 'all three got an answer')
+    assert.deepEqual(await page.run('codes'), Array(3).fill(yes ? 200 : 401))
+    await empty(t)
+  }
+  page.close()
+  await t.w.again({ close: true })
+  await reopen(t, task)
+  await go(t, t.w.at + '/members')
+  await question(t, 'Sign in to')
+  const next = await visit(t, '/next')
+  await empty(t)
+  next.close()
 }
 
 export default [
@@ -284,4 +343,5 @@ export default [
   ] : []),
   ['A download left unanswered goes away at Quit', quitting, { web: store }],
   ['A website asks for a name and password', login, { web: store }],
+  ['Concurrent requests for one sign-in share both Yes and No', together, { web: store }],
 ]

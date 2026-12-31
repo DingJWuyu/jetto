@@ -1,4 +1,4 @@
-// A session belongs to a project. An answer belongs to just one document of one tab.
+// A session belongs to a project. A permission belongs to one document of one tab.
 import { systemPreferences, type DownloadItem, type Session, type WebContents } from 'electron'
 import type { Do, Line } from '../../../../ui/src/webpage.ts'
 import { fakeMedia } from '../test.ts'
@@ -17,10 +17,6 @@ let next = 0
 export const requests = new WeakMap<WebContents, ReturnType<typeof questions>>()
 
 export function permissions(ses: Session) {
-  // Authentication for a request made by a script need not be followed by a navigation.
-  ses.webRequest.onResponseStarted(({ webContents, url }) => {
-    if (webContents) requests.get(webContents)?.answered(url)
-  })
   ses.setDevicePermissionHandler(() => false)
   ses.setDisplayMediaRequestHandler((_request, done) => done(null))
   ses.setPermissionCheckHandler((page, permission, origin, details) => {
@@ -38,8 +34,8 @@ export function permissions(ses: Session) {
 
 export function questions(page: WebContents, data: string, send: Send) {
   const waiting = new Map<number, { ask: Ask; reply: Reply; choosing?: boolean }>()
-  const session = page.session
-  let grants = new Set<string>(), signedIn: string | undefined
+  let grants = new Set<string>()
+  let login: { key: string; replies: Reply[] } | undefined
   let saving: ReturnType<typeof download> | undefined
 
   function over(id: number, answer?: Answer) {
@@ -94,22 +90,28 @@ export function questions(page: WebContents, data: string, send: Send) {
     event.preventDefault()
     const url = URL.parse(details.url)
     if (!url || !local(url) || auth.isProxy) return done()
-    ask({ what: 'login', from: url.origin }, a => {
-      if (!a?.yes || a.name === undefined || a.password === undefined) return done()
-      signedIn = details.url
-      done(a.name, a.password)
+    // One page can ask for its style sheet and several scripts before the user has answered.
+    const key = JSON.stringify([url.origin, auth.scheme, auth.realm])
+    const reply: Reply = a => {
+      if (a?.yes && a.name !== undefined && a.password !== undefined) done(a.name, a.password)
+      else done()
+    }
+    if (login) {
+      if (login.key === key) login.replies.push(reply)
+      else done()
+      return
+    }
+    const replies = [reply]
+    login = { key, replies }
+    ask({ what: 'login', from: url.origin }, answer => {
+      login = undefined
+      for (const reply of replies) reply(answer)
     })
   })
-  function forget() {
-    if (!signedIn) return
-    signedIn = undefined
-    void session.clearAuthCache().catch(() => {})
-  }
   function reset() {
     grants = new Set()
     for (const id of [...waiting.keys()]) over(id)
     saving?.cancel()
-    forget()
   }
   // An address can turn into a download. Only a committed document replaces the old one.
   page.on('did-navigate', reset)
@@ -121,7 +123,6 @@ export function questions(page: WebContents, data: string, send: Send) {
 
   const tab = {
     permission, allowed,
-    answered(url: string) { if (url === signedIn) forget() },
     get pending() { return !!waiting.size },
     repeat() { for (const [id, { ask }] of waiting) send({ is: 'asks', id, ...ask }) },
     download(item: DownloadItem) {
