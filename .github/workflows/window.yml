@@ -114,7 +114,7 @@ jobs:
             sudo chown root:root target/window-test/chrome-sandbox
             sudo chmod 4755 target/window-test/chrome-sandbox
             sudo apt-get update
-            sudo apt-get install -y --no-install-recommends openbox weston xdotool gdb libglib2.0-bin gsettings-desktop-schemas python3-gi stalonetray x11-utils desktop-file-utils
+            sudo apt-get install -y --no-install-recommends openbox weston xdotool xclip gdb libglib2.0-bin gsettings-desktop-schemas python3-gi stalonetray x11-utils desktop-file-utils
             bash ui/test/window/linux.sh target/window-test "$FLOWS"
           else
             node ui/test/e2e/run.mjs target/window-test --electron --only "$FLOWS"

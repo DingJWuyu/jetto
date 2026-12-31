@@ -40,8 +40,11 @@ async function paste(el: Box) {
       else if (pic) d.items.add(new File([await it.getType(pic)], `picture.${pic.slice(6)}`, { type: pic }))
     }
     if (!active(el) || el.value !== was) return
-    if (el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true }))) type(el, 'insertText', d.getData('text/plain'))
-  } catch { say(`Press ${shortcutLabel('Ctrl V')} to paste here`) }
+    // The clipboard API can hide a file that the browser will deliver on Ctrl V.
+    const text = d.getData('text/plain')
+    if (!text && !d.files.length) return say(`Press ${shortcutLabel('Ctrl V')} to paste files`)
+    if (el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true })) && text) type(el, 'insertText', text)
+  } catch { if (active(el)) say(`Press ${shortcutLabel('Ctrl V')} to paste here`) }
 }
 /// The wrong word around the pointer: the browser selects it, or else puts the cursor in it.
 function wordAt(el: Box): [number, number] {

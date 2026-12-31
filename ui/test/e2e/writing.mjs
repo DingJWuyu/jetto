@@ -1,8 +1,13 @@
-// The disposable desktop has a clipboard of its own. Use the same paste path as the keyboard.
+// The disposable desktop has a clipboard of its own.
+import { spawn, spawnSync } from 'node:child_process'
+import { once } from 'node:events'
+import { readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { chord, mac } from '../window/desktop.mjs'
 import { correct } from './spelling.mjs'
 import { assert, str } from './lib.mjs'
-import { drawn, makePng, still } from './things.mjs'
+import { drawn, makePng, sees, still } from './things.mjs'
 
 const visible = { env: { JETTO_POS: undefined } }
 const box = 'document.querySelector(".start textarea")'
@@ -86,6 +91,38 @@ export default [
     assert.equal(t.events().length, 0)
     assert.doesNotMatch(t.w.outside(), /Dictionary (ready|missing):/, 'no matching spelling language')
   }, { env: { ...visible.env, JETTO_TEST_LANGUAGES: 'zz-ZZ' } }],
+
+  ...process.platform !== 'linux' || process.env.WAYLAND_DISPLAY ? [] : [['On X11 a file on the clipboard needs Ctrl V and the menu keeps the draft', async t => {
+    await ready(t)
+    const file = join(t.top, 'Blue lake.txt'), contents = 'Here is the lake.', draft = 'Keep these words'
+    writeFileSync(file, contents)
+    await t.main.type(draft)
+    await t.run(`${box}.select()`)
+    const type = ['-selection', 'clipboard', '-target', 'text/uri-list'], uri = pathToFileURL(file).href
+    // Stay in the foreground so that this test alone owns the selection and can release it.
+    const owner = spawn('xclip', [...type, '-quiet', '-i'], { stdio: ['pipe', 'ignore', 'ignore'], windowsHide: true })
+    await once(owner, 'spawn')
+    try {
+      owner.stdin.end(uri + '\r\n')
+      await t.wait(() => spawnSync('xclip', [...type, '-o'], { encoding: 'utf8', windowsHide: true }).stdout?.trim() === uri, 'the file on the clipboard')
+      await menu(t, 'Paste')
+      await t.until(`!!document.querySelector('.toast') || ${box}.value !== ${str(draft)}`, 'the result of Paste')
+      assert.equal(await t.run(`${box}.value`), draft)
+      assert.deepEqual(await t.run(`[${box}.selectionStart, ${box}.selectionEnd]`), [0, draft.length])
+      assert.equal(await t.run('document.querySelectorAll(".box .chip").length'), 0)
+      await sees(t, 'Press Ctrl V to paste files', '.toast')
+      await t.shot('The menu keeps the selection and gives the key for files')
+      chord(t, 'v')
+      await sees(t, 'Blue lake.txt', '.box .chip')
+      await has(t, draft)
+      await t.key('Enter')
+      await t.wait(() => t.events().some(e => e.type === 'message.user'), 'the message with the file')
+      const { text, files } = t.events().find(e => e.type === 'message.user').data
+      assert.equal(text, draft)
+      assert.equal(files.length, 1)
+      assert.equal(readFileSync(files[0], 'utf8'), contents)
+    } finally { owner.kill() }
+  }, visible]],
 
   ['Editing the title leaves the selected draft alone', async t => {
     await ready(t)

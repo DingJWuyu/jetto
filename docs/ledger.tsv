@@ -417,7 +417,7 @@ ui/test/e2e/frames.mjs	M6	ui/test/e2e/frames.mjs, isolated	Window on WML, the vi
 ui/test/e2e/lib.mjs	M1	ui/test/e2e/lib.mjs, evidence in every successful flow	Window on WML, open.mjs	-
 ui/test/e2e/mac-linux-desktop.mjs	M1	ui/test/e2e/open.mjs, bars.mjs, controls.mjs, drag.mjs crash.mjs, lifetime.mjs and tray.mjs	Window on ML for a denied folder and a crashed page, on Mac for the three buttons and double click, the application menu and Dock Quit	-
 ui/test/e2e/mac-linux-engine.mjs	M3	ui/test/e2e/mac-linux-engine.mjs uses the shared driver and the unchanged engine	Electron on local Linux and Real window systems on ML for the shell and sleep inhibitor	-
-ui/test/e2e/mac-linux-page.mjs	M3	ui/test/e2e/mac-linux-page.mjs, first flow shared by both windows, with writing.mjs for the Electron text menu	Electron on local Linux, field sizing, selection, copy menu and Settings wording. Window on WML, keys.mjs and writing.mjs. Linux also checks editing a title with a selected draft and a late clipboard reply	-
+ui/test/e2e/mac-linux-page.mjs	M3	ui/test/e2e/mac-linux-page.mjs, first flow shared by both windows, with writing.mjs for the Electron text menu	Electron on local Linux, field sizing, selection, copy menu and Settings wording. Window on WML, keys.mjs and writing.mjs. Linux also checks editing a title with a selected draft and a late clipboard reply, and a file on the X11 clipboard by menu and key	-
 ui/test/e2e/paid.mjs	M16	-	-	-
 ui/test/e2e/recovery.mjs	M3	ui/test/e2e/recovery.mjs runs against both windows, backup.mjs checks the error and progress	Window on WML, recovery.mjs and backup.mjs	-
 ui/test/e2e/review.mjs	M16	-	-	-

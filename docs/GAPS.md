@@ -695,6 +695,8 @@ The chat tests simulate a missing display with an unreachable saved corner. They
 
 On every system, speaking still needs a real microphone, both real models, the download from their host and a check of the words with the packaged recogniser. The test microphone bypasses the Mac's system question. Check its wording, refusal, a later change in System Settings and what a signed update asks. The local server tests use small files and simulate a disk without enough room.
 
+The file clipboard test uses a real `text/uri-list` on X11. Ctrl V attaches the file and the menu points to that key. Ordinary files on the clipboard still need a check on Windows, Mac and native Wayland, both by key and from the menu.
+
 The input method tests use Chromium's composition commands for Chinese, Japanese and Korean. On Linux, fcitx5 Pinyin also worked on a private X11 display and under nested niri on Wayland. The list opened just below the caret and choosing 你好 put it in the draft once. Native Japanese and Korean input, other Linux input methods and native input on Windows and Mac remain untested. The Mac spelling test exercises system suggestions. The proxy counts connections only on Windows and Linux.
 
 Notifications, the browser, packages and updates have later milestones. The [ledger](ledger.tsv) lists them. The Linux trial used X11 and software rendering with a new folder. In a 30-second sample with a focused message box, the window, engine and helpers used 0.83% of a core with Electron and 0.93% with Tauri. Both exceed the 0.5% goal there. M16 still needs the same tests with 5 and 5,000 tasks, on all three systems.
