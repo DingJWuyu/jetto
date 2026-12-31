@@ -194,6 +194,17 @@ A mouse press in Chromium gave the chat button focus before the click. Calling `
 
 Memory includes the window, renderer, engine and helpers 30 seconds after launch. The counters are proportional set size on Linux, private working set on Windows and physical footprint on macOS. Processor use is the percentage of one core over 60 seconds after 30 seconds at rest, first without focus, then hidden in the tray. The test uses the window's ordinary hide action with its offscreen stand-in for the tray icon.
 
+**31 December 2026, Linux.** The machine ran CachyOS with Linux 7.4.0-6-cachyos on an Intel Core Ultra 7 255HX with 20 logical processors and 14 GiB of memory. Xvfb drew in software at 1600 by 1000. The Wayland desktop used niri at 2560 by 1600, 165 Hz and 150% scale. Separate runs of `--times` began at one-minute loads of 1.77 and 1.46 respectively. Each time below is the median of five alternating starts or five sets of 20 clicks. On Wayland memory and processor use come from one pair per history.
+
+| Display | Tasks | Window | Start (ms) | Switch (ms) | Memory (MiB) | Open (%) | Tray (%) |
+| --- | ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| Wayland | 5 | Tauri | 453 | 32.50 | 307.99 | 0.083 | 0.100 |
+| Wayland | 5 | Electron | 414 | 36.50 | 375.21 | 0.183 | 0.100 |
+| Wayland | 5,000 | Tauri | 498 | 38.50 | 479.25 | 0.133 | 0.083 |
+| Wayland | 5,000 | Electron | 471 | 42.10 | 500.13 | 0.250 | 0.200 |
+
+On Wayland, Electron used 1.22 times Tauri's memory with five tasks and 1.04 times with 5,000. Switching took 4.0 and 3.6 ms longer respectively. In a separate Xvfb sample with five tasks and the cursor blinking in the focused editor, Tauri used 1.446% of one core and Electron 0.532%. The 0.5% limit applies with focus elsewhere and in the tray.
+
 The main process reads the engine's list for folders, notifications and the tray, and sends the same JSON to the interface. With 5,000 chats on Linux, `performance.now()` around those steps gave a median of 10.16 ms in five starts. Parsing took 6.21 ms. A task absent from the previous list now supplies just its starting state to `News`. Only a task seen before needs the comparison that can produce a notification. The five starts then gave 9.60 ms for the whole list, including 6.20 ms for parsing.
 
 On X11, hiding the main window during a long script can leave Chromium waiting for a frame that the compositor has stopped drawing. The window asks the page to evaluate `void 0` on Hide. With no answer in half a second, it lets the compositor draw in the background for 100 ms. The window stays hidden. There is no check while the window sits idle.
