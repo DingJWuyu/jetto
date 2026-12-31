@@ -184,20 +184,9 @@ async function trial(label, body, inside = false) {
     launch()
     return connect(number)
   }
-  const calm = () => t.run(() => new Promise(resolve => {
-    const id = 800001
-    const off = window.jetto.on('engine', text => {
-      const push = JSON.parse(text)
-      if (push.t !== 'reply' || push.id !== id) return
-      off()
-      resolve(push.result.ok.calm)
-    })
-    window.jetto.send(JSON.stringify({ id, cmd: 'engine.calm', args: {} }))
-  }))
   async function quit() {
     assert.deepEqual(await w.main.wrong(), [])
-    // The answer is saved a moment before the engine stops counting its chat as working, and until then Quit asks.
-    await until(async () => !(await calm()).works.length, 'the engine at rest')
+    await t.calm()
     command('quit')
     await until(() => !live(pid) && !engineLives(data), 'Quit')
     w.main.close()
