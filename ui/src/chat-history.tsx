@@ -132,14 +132,23 @@ export function List({ chat, task }: { chat: Chat; task: Task }) {
   }
   const measure = () => {
     // Back at your place it counts from the row it was kept with, until the real heights are known: with guesses another row can seem to be there.
-    const was = s.back === null ? -1 : s.keys.indexOf(s.back), anchor = was >= 0 ? was : find(s.top), off = s.top - s.pre[anchor]
-    let low = -1
+    const was = s.back === null ? -1 : s.keys.indexOf(s.back)
+    let anchor = was >= 0 ? was : find(s.top), low = -1
     for (const el of win.current!.children as HTMLCollectionOf<HTMLElement>) {
       const i = +el.dataset.i!, r = all[i], whole = el.offsetHeight, part = el.getBoundingClientRect().height, x = Math.abs(part - whole) < 1 ? part : whole
       // With the part of a pixel: rounded, many rows together end too low.
-      if (r && Math.abs((h.get(r.key) ?? -1) - x) > .01) { h.set(r.key, x); if (low < 0 || i < low) low = i }
+      if (r && Math.abs((h.get(r.key) ?? -1) - x) > .01) {
+        // A late font can wrap your message differently. While still at the start of the new part,
+        // keep the bottom of your message in place, even when its top moves out of view.
+        if (news?.[1] === Infinity && r.key === news[0] && !s.busy && Math.abs(s.pre[i + 1] - s.top - KNOWN * scale()) <= 1) anchor = i + 1
+        h.set(r.key, x); if (low < 0 || i < low) low = i
+      }
     }
-    if (low >= 0) { sums(low); if (!s.stick) s.top = s.pre[anchor] + off } else s.back = null
+    if (low >= 0) {
+      const off = s.top - s.pre[anchor]
+      sums(low)
+      if (!s.stick) s.top = Math.max(0, s.pre[anchor] + off)
+    } else s.back = null
     const moved = low < 0 && land()
     place()
     return range() || moved

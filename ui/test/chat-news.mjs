@@ -66,9 +66,21 @@ await withEdge(async (p) => {
   await wait(2500)
   await p.run((t) => { const e = JSON.parse(localStorage.ends); addEventListener('pagehide', () => { e[t][0] = 'gone'; e[t][3] = 0; localStorage.ends = JSON.stringify(e) }) }, task)
   await p.open('?full&still&keep', true); await until(p, `document.querySelector('[data-chat] .row')`, 'the chat after a restart'); await wait(500)
-  const me = await p.run(() => { const b = document.querySelector('[data-chat]').getBoundingClientRect().top, l = [...document.querySelectorAll('[data-chat] .r-me')].filter((x) => !x.querySelector('.waits, .q')).at(-1); return l ? Math.round(l.getBoundingClientRect().bottom - b) : null })
+  const mine = () => p.run(() => {
+    const box = document.querySelector('[data-chat]'), row = [...box.querySelectorAll('.r-me')].filter(x => !x.querySelector('.waits, .q')).at(-1)
+    return { bottom: Math.round(row.getBoundingClientRect().bottom - box.getBoundingClientRect().top), height: row.offsetHeight }
+  })
+  const me = await mine()
   if (process.env.SHOTS) writeFileSync(`${process.env.SHOTS}/news-restart.png`, await p.shot())
-  assert.ok(await low() > 100 && me !== null && Math.abs(me - 60) < 20, `right below your message: ${me}`)
+  assert.ok(await low() > 100 && Math.abs(me.bottom - 60) < 20, `right below your message: ${me.bottom}`)
+  // A different width makes the message wrap, as can a font that arrives after the first frame.
+  const resize = async width => { await p.size(width, 420); await wait(300); return mine() }
+  const narrow = await resize(560)
+  assert.ok(narrow.height > me.height, 'the message wraps')
+  assert.ok(Math.abs(narrow.bottom - me.bottom) <= 2, 'the new part stays in place when the message grows')
+  assert.ok(Math.abs((await resize(1440)).bottom - me.bottom) <= 2, 'it stays there when the message shrinks')
+  await p.run(() => { document.querySelector('[data-chat]').scrollTop += 120 }); await wait(300)
+  assert.ok((await resize(560)).bottom < 0, 'scrolling away lets go of the message')
   console.log('ok  after a restart, without the row you left at: below your message')
   assert.deepEqual(p.errors, [])
 })
