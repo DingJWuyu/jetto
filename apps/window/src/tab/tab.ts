@@ -40,7 +40,7 @@ function make(win: BrowserWindow, folders: Folders, offscreen: boolean, task: st
   }
   const files = new ProjectFiles(location, folders.data, task, page)
   let hidden = false, saving = false
-  const asks = questions(page, folders.data, send, active => {
+  const asks = questions(page, folders.data, send, () => go.pressed(), active => {
     if (saving === active) return
     saving = active
     scheduleRest()

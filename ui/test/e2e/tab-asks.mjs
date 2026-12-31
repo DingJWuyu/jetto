@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { join } from 'node:path'
 import { assert, hosted, str } from './lib.mjs'
 import { go, item, loaded, openTab, press, tab, visit, web } from './tab.mjs'
+import { chord } from './tab-keys.mjs'
 import { reopen } from './tab-rest.mjs'
 import { sees } from './things.mjs'
 import { start } from './windows.mjs'
@@ -12,6 +13,67 @@ const empty = t => t.until('!document.querySelector(".web-q")', 'no question lef
 const answer = async (t, text) => {
   await t.click('.web-q .b', text)
   await empty(t)
+}
+
+async function copyButton(t) {
+  assert.ok(hosted, 'clipboard tests need a disposable desktop')
+  await tab(t)
+  const page = await visit(t)
+  await page.send('Emulation.setFocusEmulationEnabled', { enabled: true })
+  await page.run(() => {
+    window.copy = (text, frame = window) => frame.navigator.clipboard.writeText(text).then(() => 'copied', e => e.name)
+    const box = document.createElement('iframe')
+    box.src = '/inside'
+    document.body.append(box)
+    document.querySelector('button').onclick = e => {
+      e.preventDefault()
+      copy('Four pears').then(v => { window.clicked = v })
+      copy('From the frame', box.contentWindow).then(v => { window.nested = v })
+    }
+    addEventListener('keydown', e => {
+      if (e.key === 'k') copy('Three apples').then(v => { window.typed = v })
+    })
+  })
+  await page.until('frames[0]?.location.pathname === "/inside"', 'a frame from the same site')
+  assert.equal(await page.run("copy('At page load')"), 'NotAllowedError')
+  await press(page, 'button')
+  assert.equal(await page.until('window.clicked', 'Copy from a click'), 'copied')
+  assert.equal(await page.until('window.nested', 'the frame got its answer'), 'NotAllowedError')
+  assert.equal(await t.run('navigator.clipboard.readText()'), 'Four pears')
+  await chord(t, page, 'k')
+  assert.equal(await page.until('window.typed', 'Copy from a key'), 'copied')
+  assert.equal(await t.run('navigator.clipboard.readText()'), 'Three apples')
+  assert.equal(await page.run(async () => {
+    await new Promise(resolve => setTimeout(resolve, 1100))
+    return copy('Later')
+  }), 'NotAllowedError')
+  await empty(t)
+  await page.run(() => { navigator.clipboard.readText().catch(() => {}) })
+  await question(t, 'read what you copied')
+  await answer(t, 'No')
+  page.close()
+}
+
+async function pointer(t) {
+  assert.ok(hosted, 'pointer lock needs a disposable desktop')
+  await tab(t)
+  const page = await visit(t)
+  await page.until('document.hasFocus()', 'the visible page has focus for pointer lock')
+  await page.run(() => {
+    window.lock = () => document.body.requestPointerLock().then(() => 'locked', e => e.name)
+    document.querySelector('button').onclick = e => {
+      e.preventDefault()
+      lock().then(v => { window.result = v })
+    }
+  })
+  assert.equal(await page.run('lock()'), 'SecurityError')
+  await press(page, 'button')
+  assert.equal(await page.until('window.result', 'the click got an answer for pointer lock'), 'locked')
+  assert.ok(await page.run('document.pointerLockElement === document.body'))
+  await empty(t)
+  await chord(t, page, 'Escape')
+  await page.until('!document.pointerLockElement', 'Escape gave the pointer back')
+  page.close()
 }
 
 async function permissions(t) {
@@ -379,6 +441,8 @@ async function together(t) {
 }
 
 export default [
+  ['A website can copy after a click or key, only in the main frame', copyButton, { web }],
+  ['A website can lock the pointer after a click and Escape releases it', pointer, { web, env: { JETTO_POS: undefined } }],
   ['Camera, location and clipboard access last for one document', permissions, { web, env: { JETTO_TEST_MEDIA: '1' } }],
   ['A website uses a file input and a download to replace a file only on Yes', filePickers, {
     web(url, req, res, body) {
