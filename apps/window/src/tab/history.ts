@@ -3,10 +3,10 @@ import type { BrowserWindow, WebContents } from 'electron'
 export function historyButtons(win: BrowserWindow, page: WebContents, visible: () => boolean, platform = process.platform) {
   const history = page.navigationHistory
   const step = (back: boolean) => {
-    if (back ? history.canGoBack() : history.canGoForward()) {
-      if (back) history.goBack()
-      else history.goForward()
-    }
+    if (!(back ? history.canGoBack() : history.canGoForward())) return false
+    if (back) history.goBack()
+    else history.goForward()
+    return true
   }
   let fromMouse: boolean | undefined
   page.on('before-mouse-event', (event, e) => {

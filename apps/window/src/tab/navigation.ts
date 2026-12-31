@@ -82,12 +82,16 @@ export function navigation({ task, win, page, uses, seen, ask, visible }: Option
   })
   page.on('will-attach-webview', event => event.preventDefault())
   page.on('content-bounds-updated', event => event.preventDefault())
+  // The menu of Jetto covers the page with its picture, and its commands still come from the user.
+  let told = false
+  page.on('did-start-navigation', event => { if (event.isMainFrame) told = false })
   page.on('will-prevent-unload', event => {
-    if (!visible()) return
+    if (!visible() && !told) return
+    told = false
     if (seen('Leave this page?') || dialog.showMessageBoxSync(win, {
       type: 'question', message: 'Leave this page?', detail: 'Changes you made may not be saved.',
       buttons: ['Leave', 'Stay'], defaultId: 0, cancelId: 1,
     }) === 0) event.preventDefault()
   })
-  return { link }
+  return { link, told() { told = true } }
 }

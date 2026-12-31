@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, symlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { assert, fact, shop, str, windows } from './lib.mjs'
-import { go, loaded, openTab, press, tab, visit, web } from './tab.mjs'
+import { go, item, loaded, openTab, press, tab, visit, web } from './tab.mjs'
 import { answered, sees, still } from './things.mjs'
 
 const outside = t => t.w.outside().split('\n').filter(line => /^url |^own |^save /.test(line))
@@ -78,7 +78,14 @@ async function links(t) {
   await press(page, 'input')
   await go(t, t.w.at + '/saved')
   await loaded(t, page, '/saved')
-  assert.match(t.w.outside(), /Leave this page\?/)
+  const leaving = () => t.w.outside().split('Leave this page?').length - 1
+  assert.equal(leaving(), 1)
+  // The menu covers the page, and its command asks the same question.
+  await page.run(() => { window.onbeforeunload = e => { e.preventDefault(); e.returnValue = '' } })
+  await press(page, 'input')
+  await item(t, 'Load everything again')
+  await page.until('!window.onbeforeunload && !!document.querySelector("h1")', 'the page loaded again')
+  assert.equal(leaving(), 2)
   page.close()
 }
 

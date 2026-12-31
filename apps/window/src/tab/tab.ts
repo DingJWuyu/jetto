@@ -72,15 +72,16 @@ function make(win: BrowserWindow, folders: Folders, offscreen: boolean, task: st
       case 'open':
         // A restored page stays behind its picture until the interface uncovers it.
         if (what.at && !what.scroll) place.place(what.at)
+        go.told()
         current.open(url!, what.scroll)
         break
       case 'now': return current.now()
       case 'place': place.place(what.at); break
       case 'aside': place.aside(); break
-      case 'back': keys.step(true); break
-      case 'forward': keys.step(false); break
+      case 'back': if (keys.step(true)) go.told(); break
+      case 'forward': if (keys.step(false)) go.told(); break
       case 'stop': page.stop(); break
-      case 'reload': if (what.fresh) page.reloadIgnoringCache(); else page.reload(); break
+      case 'reload': go.told(); if (what.fresh) page.reloadIgnoringCache(); else page.reload(); break
       case 'scheme': await current.colour(what.scheme); break
       case 'zoom': current.zoom(what.to); break
       case 'scroll':
