@@ -1,7 +1,7 @@
 // Lists every package that Jetto uses, with its licence. Fails on a licence that doesn't fit Apache-2.0.
 // node packaging/licences.mjs                  writes the list in THIRD_PARTY.md, below the line. What is above it is written by hand.
 // node packaging/licences.mjs --check          fails when the list isn't up to date
-// node packaging/licences.mjs --texts <file>   writes the full licence texts of what is in the Windows app. Add --electron for the new window.
+// node packaging/licences.mjs --texts <file>   writes the full licence texts of what is in the Windows app. Add --linux for the Linux app.
 import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -9,7 +9,6 @@ import { credits, nested } from './mac/licences.mjs'
 
 const root = join(import.meta.dirname, '..')
 const texts = process.argv.indexOf('--texts')
-const electron = texts > 0 && process.argv.includes('--electron')
 // MPL-2.0 §3.2 requires directions to the source even for unchanged code. See allTexts below.
 const fine = new Set('0BSD Apache-2.0 BSD-1-Clause BSD-2-Clause BSD-3-Clause BSL-1.0 CC0-1.0 CDLA-Permissive-2.0 ISC MIT MIT-0 MPL-2.0 Unicode-3.0 Unicode-DFS-2016 Unlicense Zlib'.split(' '))
 const buildTools = new Set([...fine, 'BlueOak-1.0.0'])
@@ -65,10 +64,8 @@ function rust() {
   const walk = (target, place) => {
     const m = read('--filter-platform', target), nodes = new Map(m.resolve.nodes.map((n) => [n.id, n])), on = holds(target)
     const seen = new Set()
-    const next = electron
-      ? m.packages.filter(p => m.workspace_members.includes(p.id) && ['engine', 'dictation'].includes(p.name)).map(p => p.id)
-      : m.workspace_members.slice()
-    if (electron && next.length !== 2) throw Error('The engine and speech program must both be in the workspace.')
+    const next = m.packages.filter(p => m.workspace_members.includes(p.id) && ['engine', 'dictation'].includes(p.name)).map(p => p.id)
+    if (next.length !== 2) throw Error('The engine and speech program must both be in the workspace.')
     while (next.length) {
       const id = next.pop()
       if (seen.has(id)) continue
@@ -78,7 +75,7 @@ function rust() {
     for (const id of seen) used.set(id, Math.min(place, used.get(id) ?? 2))
     return m
   }
-  const target = electron && process.argv.includes('--linux') ? 'x86_64-unknown-linux-gnu' : 'x86_64-pc-windows-msvc'
+  const target = texts > 0 && process.argv.includes('--linux') ? 'x86_64-unknown-linux-gnu' : 'x86_64-pc-windows-msvc'
   let all = walk(target, 0)
   if (texts < 0) {
     walk('aarch64-apple-darwin', 1)
@@ -86,7 +83,6 @@ function rust() {
     all = read()
   }
   if (![...used].some(([id, place]) => place === 0 && id.includes('transcribe-cpp-sys'))) throw new Error('The recogniser of the program for speech is not in the list.')
-  if (!all.packages.some((p) => p.name === 'tauri')) console.warn('Note: the window (apps/desktop) is not in the workspace, so its packages are missing.')
   return all.packages.filter((p) => p.source).map((p) => ({ name: p.name, version: p.version, licence: p.license, place: used.get(p.id) ?? 2, link: p.repository ?? `https://crates.io/crates/${p.name}`, dir: dirname(p.manifest_path) }))
 }
 
@@ -112,21 +108,13 @@ if (wrong.length) {
 // Some crates omit the workspace licence. Match the exact release and licence so an upgrade gets reviewed.
 const attribution = new Map([
   // Upstream LICENSE files, at the commit in each crate's .cargo_vcs_info.json.
-  // dropbox/rust-alloc-no-stdlib 0a81fd6928ea3b33c8cd484aa4575d50ffb98012
-  ['alloc-stdlib 0.3.0 BSD-3-Clause', 'alloc-stdlib'],
   // Aleph-Alpha/ts-rs 7182ad8289596097235406b715fa04506443b4ad
   ['ts-rs 12.0.1 MIT', 'ts-rs'],
   ['ts-rs-macros 12.0.1 MIT', 'ts-rs'],
-  // wravery/webview2-rs edc2caf886175ccaebe86078c9cfe1ae2a187328, macros dffa41a8a46d3f5565eefbff2de57d38d399f158
-  ['webview2-com 0.39.1 MIT', 'webview2-rs'],
-  ['webview2-com-sys 0.39.1 MIT', 'webview2-rs'],
-  ['webview2-com-macros 0.8.1 MIT', 'webview2-rs'],
   // The three manifests name Jeff Muizelaar and MIT. Their repositories omit the text, so use standard MIT.
   ['adobe-cmap-parser 0.4.1 MIT', 'pdf-parsers'],
   ['pdf-extract 0.12.1 MIT', 'pdf-parsers'],
   ['type1-encoding-parser 0.1.1 MIT', 'pdf-parsers'],
-  // selectors has MPL headers. The full standard text comes from cssparser 0.38.0.
-  ['selectors 0.41.0 MPL-2.0', 'MPL-2.0'],
 ])
 
 if (texts > 0) writeFileSync(process.argv[texts + 1], allTexts())
@@ -154,7 +142,7 @@ function allTexts() {
   for (const [kind, list] of packages) for (const p of list) {
     if (p.place !== 0) continue
     // Electron has its own complete notices next to jetto.exe.
-    if (kind === 'Electron window' && (!electron || p.name === 'electron')) continue
+    if (kind === 'Electron window' && p.name === 'electron') continue
     const files = look(p.dir)
     if (p.name === 'pdfjs-dist') for (const part of ['cmaps', 'iccs', 'standard_fonts', 'wasm']) files.push(...look(join(p.dir, part), part + '/').filter(([name]) => !/QUICKJS|LIBERATION/.test(name)))
     for (const inside of nested.get(p.name) ?? []) {
@@ -185,12 +173,10 @@ function allTexts() {
       found.get(key).names.add(`${p.name} ${p.version}`)
     }
   }
-  if (without.length) throw new Error(`Missing licence texts for the Windows app:\n${without.join('\n')}`)
+  if (without.length) throw new Error(`Missing licence texts for the app:\n${without.join('\n')}`)
   const line = '='.repeat(80)
   let notices = readFileSync(join(import.meta.dirname, 'notices.txt'), 'utf8').replace(/\r\n/g, '\n')
-  if (electron) {
-    notices = notices.split(line + '\nWebView2 loader,')[0]
-    notices += 'Electron and Chromium have their own notices in LICENSE and LICENSES.chromium.html.\n'
+  if (texts > 0) {
     const dictionaries = join(dirname(process.argv[texts + 1]), 'resources/dictionaries')
     if (existsSync(dictionaries)) {
       const files = readdirSync(dictionaries).filter(name => /^(COPYING|LICENSE)(\.|$)/.test(name)).sort()
