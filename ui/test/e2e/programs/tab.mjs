@@ -62,6 +62,8 @@ async function programs(t) {
     assert.equal(steps.length, 1)
     assert.equal(log().at(-1).info, true, agent + ' heard ' + steps[0].data.output)
     assert.ok(steps[0].data.ok, agent + ' completed the step')
+    // On a small desktop the first chat's panel covers the task list.
+    if (await t.run('!!document.querySelector(".panel.over")')) await t.click('.panel-h .b', 'Close')
     await t.click('.nav.task[data-key="' + task.id + '"]')
     await sees(t, title, '[data-chat] .md')
     await openTab(t)
