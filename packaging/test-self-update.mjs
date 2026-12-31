@@ -1,427 +1,568 @@
-// A whole update of a released Jetto on Mac or Linux, as a user has it. Only on a machine of GitHub, see self-update.yml:
-//   node packaging/test-self-update.mjs <app|folder|appimage|deb> <the released file> <the same file of this version>
-// It installs the release, makes a chat and a draft with the pretend agent, and gives it a list of versions from a small server on
-// this computer, signed with a key that is made here. Then it clicks “Restart now” in the page, and looks whether this version
-// stands in its place, came back by itself and still has everything.
-// The released program takes another address and key only as its own tests do (JETTO_UPDATES in update/source.rs): with its own
-// data, out of sight, and from 127.0.0.1. For a .deb that isn't enough, because the part that runs as root knows only the key inside
-// the installed program. So first root must refuse it. Then root itself puts the key of this test in that one file, in the place of
-// the real one, which nobody but root can do.
-//   node packaging/test-self-update.mjs <app|folder|appimage|deb> <the released file> <the new file> by-hand
-// The user puts the new version in the place of the old one, while the engine of the old one still works: a task waits for an answer
-// and an automation is planned. The new window uses that engine as long as it works, then its own takes over, and the automation
-// starts at its time.
-//   node packaging/test-self-update.mjs app <the released file> <the new file> older-mac
-// The new version finds a macOS that is too old for it (JETTO_MACOS in older_mac.rs). It asks before it touches anything, and the
-// released version still opens the data after Quit.
-//   node packaging/test-self-update.mjs trust <folder>    makes a key in that folder, and lets this checkout trust only that one, with
-//       the same tool as a release. Works before and after the real `release.mjs trust`. With that folder in JETTO_TEST_KEYS, both files
-//       are builds of this checkout after it: the first updates itself to the second, and root needs no other key. See self-update-next.yml.
-//   node packaging/test-self-update.mjs number <the released versions>    gives this checkout a higher version than all of them when it hasn't one
+// Two test builds of this checkout. Only the installed program may replace itself.
+//   trust <temporary folder>    Make a key outside the checkout and put its public half in the build.
+//   number                      Give the second build a higher number.
+//   <folder|appimage|deb|app> <first downloads> <next downloads> --electron
 import assert from 'node:assert/strict'
-import { execFileSync, spawnSync } from 'node:child_process'
-import { createHash } from 'node:crypto'
-import { appendFileSync, chmodSync, copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { execFileSync, spawn } from 'node:child_process'
+import { once } from 'node:events'
+import { appendFileSync, chmodSync, closeSync, copyFileSync, createReadStream, existsSync, lstatSync, mkdirSync, mkdtempSync, openSync, readFileSync,
+  readdirSync, readlinkSync, realpathSync, rmSync, writeFileSync, writeSync } from 'node:fs'
 import { createServer } from 'node:http'
-import { tmpdir } from 'node:os'
-import { basename, dirname, join, resolve } from 'node:path'
+import { basename, join, resolve } from 'node:path'
+import { workspaceVersion } from './mac/manifest.mjs'
+import { digest } from './release-file.mjs'
+import { debIntact, installDeb, permission, rootRefusals, sandbox } from './linux/update-test.mjs'
+import { engineLives } from '../apps/window/src/locks.ts'
+import { KEYS, LIST } from '../apps/window/src/source.ts'
+import { signer } from '../apps/window/test/signer.ts'
+import { helpers, hosted, shop, sleep, str } from '../ui/test/e2e/lib.mjs'
+import { cdp, gone } from '../ui/test/window/kit.mjs'
 
 const root = resolve(import.meta.dirname, '..'), mac = process.platform === 'darwin'
-const run = (program, ...a) => execFileSync(program, a, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] }), numbers = (v) => v.split('.').map(Number)
-const newer = (a, b) => { const [x, y] = [numbers(a), numbers(b)], i = x.findIndex((n, i) => n !== y[i]); return i >= 0 && x[i] > y[i] }
-const tool = (...a) => execFileSync(process.execPath, [join(root, 'packaging/release.mjs'), ...a], { encoding: 'utf8', env: { ...process.env, JETTO_KEY_PASSWORD: 'only for this test' } })
-/// The key that this checkout trusts and how the names of its lists end. Copies up to 0.2.0 know the first key and read `.txt`.
-const SOURCE = join(root, 'apps/desktop/src/update/source.rs'), trusts = () => /"([0-9a-f]{128})"/.exec(readFileSync(SOURCE, 'utf8'))?.[1], listHere = () => /const LIST: &str = "([.\w]+)";/.exec(readFileSync(SOURCE, 'utf8'))[1]
-const FIRST_KEY = /const OLD = '([0-9a-f]{128})?'/.exec(readFileSync(join(root, 'packaging/release.mjs'), 'utf8'))[1]
-const versionHere = () => /^\[workspace\.package\]\n[^[]*?^version\s*=\s*"(\d+\.\d+\.\d+)"/m.exec(readFileSync(join(root, 'Cargo.toml'), 'utf8').replaceAll('\r', ''))[1]
+const [kind, from, to] = process.argv.slice(2)
+const run = (program, ...args) => execFileSync(program, args, { encoding: 'utf8', timeout: 120_000 }).trim()
+const tool = (...args) => execFileSync(process.execPath, [join(root, 'packaging/release.mjs'), ...args], {
+  env: { ...process.env, JETTO_KEY_PASSWORD: 'only for this test' }, stdio: 'pipe',
+})
+const read = file => existsSync(file) ? readFileSync(file, 'utf8') : ''
+const toml = join(root, 'Cargo.toml'), version = workspaceVersion(read(toml))
 
-if (process.argv[2] === 'number') {
-  const before = process.argv.slice(3).map((v) => v.replace(/^v/, '')).reduce((a, b) => (newer(b, a) ? b : a)), mine = versionHere()
-  if (newer(mine, before)) console.log(`This checkout has version ${mine}, which is newer than ${before}`)
-  else {
-    const [a, b, c] = numbers(before), next = `${a}.${b}.${c + 1}`, toml = join(root, 'Cargo.toml'), lock = join(root, 'Cargo.lock')
-    writeFileSync(toml, readFileSync(toml, 'utf8').replace(`version = "${mine}"`, `version = "${next}"`))
-    // Only the packages of this workspace: those have no source.
-    writeFileSync(lock, readFileSync(lock, 'utf8').replaceAll('\r', '').split('\n\n').map((p) => (/^source = /m.test(p) ? p : p.replace(`version = "${mine}"`, `version = "${next}"`))).join('\n\n'))
-    assert.equal(versionHere(), next); console.log(`Only for this test: version ${next} in the place of ${mine}`)
-  }
+if (kind === 'trust') {
+  mkdirSync(from, { recursive: true, mode: 0o700 })
+  tool('key', join(from, 'new.pem'))
+  tool('trust', read(join(from, 'new-public.txt')).trim())
+  process.exit(0)
+}
+if (kind === 'number') {
+  const next = version.replace(/\d+$/, n => String(+n + 1)), lock = join(root, 'Cargo.lock')
+  const change = text => text.replace(`version = "${version}"`, `version = "${next}"`)
+  writeFileSync(toml, change(read(toml)))
+  // Only members of the workspace have no source.
+  writeFileSync(lock, read(lock).replaceAll('\r', '').split('\n\n').map(p => /^source = /m.test(p) ? p : change(p)).join('\n\n'))
+  assert.equal(workspaceVersion(read(toml)), next)
+  console.log(`Testing an update from ${version} to ${next}.`)
   process.exit(0)
 }
 
-if (process.argv[2] === 'trust') {
-  const keys = resolve(process.argv[3]); mkdirSync(keys, { recursive: true }); tool('key', join(keys, 'new.pem'))
-  // Back to the first key, or to none, so that the real step works here also after it was done.
-  writeFileSync(SOURCE, readFileSync(SOURCE, 'utf8').replace(/(const KEYS: &\[&str\] = )&\[[^\]]*\];/, (_, a) => `${a}&[${FIRST_KEY ? `\n    "${FIRST_KEY}",\n` : ''}];`).replace(`LIST: &str = "${listHere()}"`, 'LIST: &str = ".txt"'))
-  const half = readFileSync(join(keys, 'new-public.txt'), 'utf8').trim(); console.log(tool('trust', half).trim())
-  assert.equal(trusts(), half); assert.equal(listHere(), FIRST_KEY ? '.2.txt' : '.txt'); process.exit(0)
+assert.ok(process.argv.includes('--electron') && ['folder', 'appimage', 'deb', 'app'].includes(kind))
+assert.equal(kind === 'app', mac)
+if (kind === 'deb') assert.ok(hosted, 'The Debian test needs a disposable Ubuntu machine.')
+assert.ok(hosted || (!mac && process.env.DISPLAY && !process.env.WAYLAND_DISPLAY), 'Use a private display.')
+const keys = process.env.JETTO_TEST_KEYS
+assert.ok(keys && KEYS.length === 1 && read(join(keys, 'new-public.txt')).trim() === KEYS[0], 'Use the key of these two builds.')
+const platform = { app: 'macos-' + process.arch, folder: 'linux-x64', appimage: 'linux-x64-appimage', deb: 'linux-x64-deb' }[kind]
+const file = { app: 'Jetto-' + platform + '.tar.gz', folder: 'Jetto-linux-x64.tar.xz', appimage: 'Jetto-linux-x64.AppImage', deb: 'Jetto-linux-x64.deb' }[kind]
+const first = resolve(from, file), next = resolve(to, file)
+// Keep large packages on disk. A data folder in the installation needs a short path for engine.sock.
+const work = mkdtempSync(join(root, 'target/self-update-'))
+const apps = mkdtempSync(join(realpathSync.native('/tmp'), 'Jetto apps-'))
+const target = { folder: join(apps, 'Jetto'), app: join(apps, 'Jetto.app'), appimage: join(apps, file), deb: '/opt/jetto' }[kind]
+const program = { folder: join(target, 'jetto'), app: join(target, 'Contents/MacOS/jetto'), appimage: target, deb: '/opt/jetto/jetto' }[kind]
+const news = ['A test of the update.', 'Your chats are still there.']
+const out = resolve(process.env.E2E_OUT ?? join(root, 'target/update-results'), kind)
+const list = platform + LIST, web = join(work, 'signed'), asked = []
+mkdirSync(out, { recursive: true })
+writeFileSync(join(work, 'news.txt'), news.join('\n'))
+function sign(input, folder) {
+  tool('sign-all', input, join(keys, 'new.pem'), join(work, 'news.txt'), '--out', folder)
+  assert.ok(existsSync(join(folder, list)))
 }
-
-const [kind, released, fresh, how] = process.argv.slice(2), KINDS = ['app', 'folder', 'appimage', 'deb']
-assert.ok(KINDS.includes(kind) && existsSync(released) && existsSync(fresh), `use: test-self-update.mjs <${KINDS.join('|')}> <released file> <new file>`)
-const { hosted, screen } = await import('../ui/test/window/kit.mjs'), { helpers, shop, sleep, str } = await import('../ui/test/e2e/lib.mjs'), { openWebkit } = await import('../ui/test/window/webkit.mjs'), { readPng } = await import('../ui/test/e2e/things.mjs')
-assert.ok(hosted, 'This installs programs and opens windows, so it only runs on a machine of GitHub'); assert.equal(kind === 'app', mac, `${kind} isn't for this system`); assert.ok(how !== 'older-mac' || mac)
-
-const VERSION = versionHere(), OUT = process.env.E2E_OUT ?? join(root, 'out'); mkdirSync(OUT, { recursive: true })
-const top = mkdtempSync(join(tmpdir(), 'jetto-self-')), data = join(top, 'data'), web = join(top, 'web'), apps = join(top, 'My apps'), said = join(top, 'window.txt')
-for (const d of [data, web, apps]) mkdirSync(d, { mode: 0o700 })
-const NEWS = ['A test of the update.', 'Your chats are still there.'], PLATFORM = { app: `macos-${process.arch}`, folder: 'linux-x64', appimage: 'linux-x64-appimage', deb: 'linux-x64-deb' }[kind]
-const FILE = { app: `Jetto-macos-${process.arch}.tar.gz`, folder: 'Jetto-linux-x64.tar.gz', appimage: 'Jetto-linux-x64.AppImage', deb: 'Jetto-linux-x64.deb' }[kind]
-/// What the user starts, and what is replaced as a whole.
-const program = { app: join(apps, 'Jetto.app/Contents/MacOS/jetto'), folder: join(apps, 'Jetto/jetto'), appimage: join(apps, FILE), deb: '/opt/jetto/jetto' }[kind], target = { app: join(apps, 'Jetto.app'), folder: join(apps, 'Jetto'), appimage: program, deb: '/opt/jetto' }[kind]
-const sum = (f) => createHash('sha256').update(readFileSync(f)).digest('hex')
-const until = async (f, what, ms = 60_000) => { for (const t = Date.now(); ; await sleep(200)) { const v = await f(); if (v) return v; if (Date.now() - t > ms) throw new Error('Waited too long for: ' + what) } }
-const say = (line) => { console.log(line); if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `- ${kind}, ${process.arch}: ${line}\n`) }
-const step = async (name, f) => { const t = Date.now(); await f(); say(`ok ${name} (${((Date.now() - t) / 1000).toFixed(1)} s)`) }
-
-// ---------- the programs of this test, and nothing else
-
-/// The ids of the windows or engines that use the data of this test. A helper of an update isn't one.
-function ids(name) {
-  if (mac) {
-    const path = join(dirname(program), name).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), found = spawnSync('pgrep', ['-f', `^${path}( |$)`], { encoding: 'utf8' }); if (found.error) throw found.error
-    return found.stdout.split('\n').filter(Boolean).map(Number).filter((pid) => !/ --finish-update/.test(spawnSync('ps', ['-o', 'command=', '-p', String(pid)], { encoding: 'utf8' }).stdout))
+let serving = web, fault
+const server = createServer((req, res) => {
+  asked.push(req.url)
+  if (req.url !== '/' + list && req.url !== '/' + file) return res.writeHead(404).end()
+  const path = join(serving, req.url.slice(1))
+  if (fault === 'key' && req.url === '/' + list) {
+    const other = signer().list(JSON.parse(read(path).split('\n').slice(1).join('\n')))
+    return res.writeHead(200, { 'content-length': other.length }).end(other)
   }
-  return readdirSync('/proc').filter((p) => /^\d+$/.test(p)).map(Number).filter((pid) => {
-    try { return basename(readlinkSync(`/proc/${pid}/exe`)).replace(/ \(deleted\)$/, '') === name && readFileSync(`/proc/${pid}/environ`, 'utf8').split('\0').includes(`JETTO_DATA=${data}`) && !/\0--(finish-update|install-deb)/.test(readFileSync(`/proc/${pid}/cmdline`, 'utf8')) } catch { return false }
+  res.writeHead(200, { 'content-length': lstatSync(path).size })
+  const changed = fault === 'bytes' && req.url === '/' + file
+  if (changed) res.write(Buffer.from([0]))
+  const body = createReadStream(path, { start: changed ? 1 : 0 })
+  res.on('close', () => body.destroy())
+  body.pipe(res)
+})
+
+function inventory(path) {
+  if (kind === 'appimage') return digest(path).sha256
+  return readdirSync(path, { recursive: true }).sort().map(name => {
+    const file = join(path, name), info = lstatSync(file)
+    return [name, info.mode, info.isFile() ? digest(file).sha256 : info.isSymbolicLink() ? readlinkSync(file) : null]
   })
 }
-let page = null, child = null, first = true
-const kill = (pid) => { try { process.kill(pid, 'SIGKILL') } catch { /* gone */ } }
-/// The window first, because it starts its engine again.
-async function end() {
-  page?.close(); page = null; child?.kill('SIGKILL'); child = null
-  await until(() => { for (const name of ['jetto', 'jetto-engine']) ids(name).forEach(kill); return !ids('jetto').length && !ids('jetto-engine').length }, 'all of it is gone'); await sleep(1000)
-}
-let key, server; const more = {}
-const env = () => ({ ...process.env, ...more, JETTO_DATA: data, JETTO_POS: mac ? '0,40' : '20,20', JETTO_FAKE_SPEED: '20', JETTO_UPDATES: `http://127.0.0.1:${server.address().port}/ ${key} 300`, GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: join(top, 'none') })
-async function open() {
-  const got = await openWebkit({ program, top, said, env: env(), pids: () => ids('jetto') }); page = got.page; child = got.child
-  await page.until(`document.querySelector('textarea')`, 'the start screen', 40_000); await page.until(() => !!window.__TAURI_INTERNALS__?.invoke, 'the way to the window')
-  assert.equal(await page.run(() => window.__TAURI_INTERNALS__.invoke('data_folder')), data, 'other data than of this test')
-  const t = helpers({ main: page, data, top, outside: () => '' }), { version } = await page.run(() => window.__TAURI_INTERNALS__.invoke('updates', { what: { do: 'state' } }))
-  if (first) { first = false; await look(`0 ${version} as it starts`) }
-  // Only the page of the old version is put right, or nothing of the update could be tried.
-  if (newer(version, '0.1.2')) await t.sized(); else await t.fix()
-  return t
-}
-const look = (name) => { const file = (end) => join(OUT, `${kind} ${process.arch} ${name}${end}`); return (async () => { try { await page?.shot(file('.png')); writeFileSync(file('.txt'), String(await page?.run('document.body.innerText'))) } catch { /* no page */ } try { screen(file('.screen.png')) } catch (e) { console.log(`     ${e.message}`) } })() }
 
-// ---------- the server, with a list and a file for each way that it can go
-
-// The tool names a list as this checkout does. A release has both, so a copy finds it under the name that it reads.
-let mode = 'nothing'; const asked = [], LIST = listHere(), LISTS = new RegExp(`^${PLATFORM}(\\.2)?\\.txt$`)
-server = createServer((q, a) => { asked.push(`${mode} ${q.url}`); const file = join(web, mode, basename(q.url).replace(LISTS, PLATFORM + LIST)); if (!existsSync(file)) return void a.writeHead(404).end('not found'); const bytes = readFileSync(file); a.writeHead(200, { 'content-length': bytes.length }).end(bytes) })
-await new Promise((r) => server.listen(0, '127.0.0.1', r))
-const makeKey = (name) => tool('key', join(top, name)).trim().split('\n').at(-1).trim()
-/// Signs this file as the one of this version, with the same tool as a release.
-function offer(name, file, pem, half) {
-  const from = join(top, `from-${name}`); mkdirSync(from); copyFileSync(file, join(from, FILE)); writeFileSync(join(top, 'news.txt'), NEWS.join('\n'))
-  tool('sign-all', from, join(top, pem), join(top, 'news.txt'), '--public', half, '--out', join(web, name)); assert.ok(existsSync(join(web, name, PLATFORM + LIST)))
+function unpack(archive, into) {
+  if (kind === 'deb') run('dpkg-deb', '-x', archive, into)
+  else if (kind === 'appimage') {
+    copyFileSync(archive, join(into, file))
+    chmodSync(join(into, file), 0o750)
+  } else run('tar', mac ? '-xzf' : '-xJf', archive, '-C', into)
 }
 
-const updates = (what) => page.run((what) => window.__TAURI_INTERNALS__.invoke('updates', { what }), what), state = () => updates({ do: 'state' })
-const check = async () => { await until(async () => !(await state()).doing, 'it is free'); await updates({ do: 'look' }); await until(async () => !(await state()).doing, 'it looked', 120_000); return state() }
-/// What the screen shows in the place of the window: nothing (the desktop is black there), a window, or a window with something in it.
-function onScreen({ w, h, at }) {
-  let all = 0, light = 0; const colours = new Set()
-  for (let y = 90; y < Math.min(h, 600); y += 3) for (let x = 40; x < Math.min(w, 960); x += 3) { const p = at(x, y); all++; if (p[0] + p[1] + p[2] > 120) light++; colours.add(p.map((v) => v >> 2).join()) }
-  return light < all / 2 ? 'nothing' : colours.size > 24 ? 'a page' : 'an empty window'
+function install() {
+  if (kind === 'deb') return installDeb(first)
+  // A helper killed after the exchange can leave the entire old tree beside this disposable installation.
+  for (const entry of readdirSync(apps)) rmSync(join(apps, entry), { recursive: true, force: true })
+  unpack(first, apps)
 }
-/// Looks at the screen again and again until the window has gone and another one has drawn its page. Gives how long there was nothing,
-/// and how long until the page. Each is right up to the time between two looks, which is said with it.
-function gap() {
-  const file = join(top, 'gap.png'), saw = []; let on = true
-  const done = (async () => {
-    for (const from = Date.now(); on && Date.now() - from < 240_000; await sleep(30)) {
-      const before = Date.now(); try { screen(file); saw.push({ from: before, to: Date.now(), is: onScreen(readPng(readFileSync(file))) }) } catch (e) { saw.push({ from: before, to: Date.now(), is: e.message }) }
-      const gone = saw.findIndex((x) => x.is === 'nothing'); if (gone >= 0 && saw.slice(gone).some((x) => x.is === 'a page')) break
+
+const again = '[role=switch][aria-label="Go on with work after a restart"]'
+const draft = 'An idea that I didn’t send yet.'
+const fresh = 'A draft for a new chat.'
+const state = t => t.run('window.jetto.call("updates", { do: "state" })')
+const until = async (test, what, timeout = 60_000) => {
+  for (const end = Date.now() + timeout; ; await sleep(60)) {
+    const answer = await test()
+    if (answer) return answer
+    if (Date.now() > end) throw Error('Waited too long for ' + what)
+  }
+}
+const live = pid => {
+  try { process.kill(pid, 0); return true } catch { return false }
+}
+function report(text) {
+  const line = `${kind} on ${process.arch} ${text}`
+  console.log('ok ' + line)
+  if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, '- ' + line + '\n')
+}
+
+// Follow the new window through its own DevTools port. A launcher PID can be the AppImage runtime, not the window.
+async function trial(label, body, inside = false) {
+  const top = mkdtempSync(join(realpathSync.native('/tmp'), 'jetto-self-')), log = join(top, 'test.log')
+  const data = join(inside ? target : top, 'data')
+  const update = join(data, 'update'), kept = () => JSON.parse(read(join(update, 'state.json')) || '{}')
+  mkdirSync(update, { recursive: true, mode: 0o700 })
+  writeFileSync(join(update, 'state.json'), JSON.stringify({ looked: Date.now() }))
+  const env = {
+    ...process.env, HOME: top, XDG_CONFIG_HOME: join(top, 'config'), XDG_CACHE_HOME: join(top, 'cache'),
+    GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: join(top, 'none'), JETTO_DATA: data, JETTO_TEST_LOG: log,
+    JETTO_POS: '20,40', JETTO_FAKE_SPEED: '20', JETTO_UPDATES: `http://127.0.0.1:${server.address().port}/ ${KEYS[0]} 250`,
+  }
+  const trace = () => read(log), engines = () => [...trace().matchAll(/^Started engine (\d+)\./gm)].map(m => +m[1])
+  const paused = () => Number(/^Helper (\d+) at /m.exec(trace())?.[1])
+  const windows = () => [...trace().matchAll(/^(Window shown|Quiet start)\./gm)].length
+  const command = word => appendFileSync(log + '.commands', word + '\n')
+  const w = { top, data, shot: path => w.main.shot(path) }, t = helpers(w)
+  let pid, child
+  function launch() {
+    child = spawn(program, ['--fake'], { env, stdio: ['ignore', 'ignore', 'pipe'] })
+    child.stderr.on('data', bytes => appendFileSync(join(top, 'stderr'), bytes))
+    child.on('error', error => { throw error })
+  }
+  async function connect(number, quiet = false) {
+    await until(() => windows() >= number, 'window ' + number)
+    assert.equal(windows(), number)
+    const engine = engines().at(-1)
+    assert.ok(engine && engineLives(data))
+    pid = +run('ps', '-o', 'ppid=', '-p', String(engine))
+    assert.ok(pid > 1)
+    const port = +read(join(data, 'webview/chromium/DevToolsActivePort')).split('\n')[0]
+    w.main?.close()
+    w.main = await cdp(port, page => page.url === 'jetto://app/')
+    if (!quiet) await w.main.send('Emulation.setFocusEmulationEnabled', { enabled: true })
+    await t.until('!!document.querySelector("#root > .app")', 'the interface')
+    assert.equal(await t.run('window.jetto.call("data_folder")'), data)
+    assert.equal(await t.run('window.jetto.can.scripts'), true, 'the renderer has its sandbox')
+    checkSandbox?.(pid)
+    await t.sized()
+    // Restoring a failed attempt verifies the whole download on disk before offering it again.
+    const s = await until(async () => {
+      const s = await state(t)
+      return (!kept().tried || s.problem || s.ready) && s
+    }, 'the saved offer or its refusal')
+    assert.equal(s.can, true)
+    assert.equal(s.admin, kind === 'deb')
+    assert.equal(s.version, JSON.parse(read(join(data, 'format.json'))).by, 'the engine has the same version')
+    return s
+  }
+  async function open() {
+    const number = windows() + 1
+    launch()
+    return connect(number)
+  }
+  async function quit() {
+    assert.deepEqual(await w.main.wrong(), [])
+    command('quit')
+    await until(() => !live(pid) && !engineLives(data), 'Quit')
+    w.main.close()
+  }
+  async function look() {
+    await t.run('window.jetto.call("updates", { do: "look" })')
+    return until(async () => { const s = await state(t); return !s.doing && s }, 'the download', 120_000)
+  }
+  async function check(bad = false) {
+    if (bad) for (const part of ['key', 'bytes']) {
+      fault = part
+      const s = await look()
+      assert.equal(s.kind, 'unsigned')
+      assert.equal(s.ready, null)
+      assert.deepEqual(readdirSync(update), ['state.json'])
     }
-    const gone = saw.findIndex((x) => x.is === 'nothing'), rest = gone < 0 ? [] : saw.slice(gone), first = rest.find((x) => /window|page/.test(x.is)), page = rest.find((x) => x.is === 'a page'), s = (ms) => (ms / 1000).toFixed(1)
-    const each = Math.max(0, ...saw.slice(1).map((x, i) => x.to - saw[i].to))
-    if (gone < 0 || !page) return `The time without a window isn't known. Seen: ${[...new Set(saw.map((x) => x.is))].join(', ')}`
-    return `No window for about ${s(first.from - rest[0].from)} s, and a page after about ${s(page.from - rest[0].from)} s. At most ${s(each)} s between two looks`
-  })()
-  return { done, stop: () => { on = false } }
-}
-/// As a user: the line in the sidebar, and the button in what is new.
-async function restart(t) {
-  // What just opened takes no press for 0.6 seconds (`late` in ui/src/nav.tsx, from 0.2.0 on).
-  if (!(await page.run(`!!document.querySelector('.upd-d')`))) { await t.click('.nav.upd'); await sleep(1000) }
-  await t.click('.upd-d .acts .b.pri')
-}
-
-async function install(isNew) {
-  // What an update from another version left. apt doesn't go back to an older one by itself.
-  if (kind === 'deb' && spawnSync('dpkg', ['-s', 'jetto'], { stdio: 'ignore' }).status === 0) run('sudo', 'apt-get', 'purge', '--yes', 'jetto')
-  if (kind === 'deb') run('sudo', 'apt-get', 'install', '--yes', '--no-install-recommends', resolve(released))
-  else if (kind === 'appimage') { copyFileSync(released, program); chmodSync(program, 0o755) }
-  else if (kind === 'folder') run('tar', '-xzf', released, '-C', apps)
-  // The script for it, from files that are here already.
-  else console.log(execFileSync('sh', [join(root, 'packaging/mac/install.sh')], { encoding: 'utf8', env: { ...process.env, JETTO_FROM: dirname(resolve(released)), JETTO_DIR: apps } }))
-  assert.ok(!isNew(), 'the release is another version')
-}
-/// Which engine works on this data: its number, and the version that it wrote next to the data when it began.
-const engine = () => { const all = ids('jetto-engine'); assert.equal(all.length, 1, 'one engine works'); return { pid: all[0], by: JSON.parse(readFileSync(join(data, 'format.json'), 'utf8')).by } }
-
-async function byHand() {
-  const isNew = () => false, file = join(top, 'clock.txt'), clock = (at) => { writeFileSync(file + '.new', `${at} 60\n`); renameSync(file + '.new', file) }
-  // A Monday in the future: how soon an automation starts is held against the real clock.
-  clock('2031-12-15T04:00:00Z'); more.JETTO_FAKE_CLOCK = file; key = makeKey('key.pem')
-  await step('the released version is installed', () => install(isNew))
-  let t = await open(); const { version: OLD } = await state(), events = (type) => t.events().filter((e) => e.type === type), dir = shop(join(top, 'shop'))
-  await step(`the engine of ${OLD} has a task that waits for an answer, and an automation for later`, async () => {
-    await t.engine('project.add', { folder: dir }); const project = await t.wait(() => [...t.list().values()].find((x) => x.folder?.endsWith('/shop') && !x.agent)?.id, 'the project')
-    const all = { agent: 'fake', model: null, effort: null }
-    await t.engine('auto.set', { id: null, on: true, plan: { ...all, name: 'Every morning', project, text: 'fix the total', setting: 'on_its_own', starts: { on: 'time', every: { is: 'weekdays', at: 480 } }, first: null, catch_up: false, limit: { minutes: null, percent: null }, pause_after: null } })
-    await t.wait(() => existsSync(join(data, 'auto/list.json')) && readFileSync(join(data, 'auto/list.json'), 'utf8').includes('Every morning'), 'the automation')
-    await t.engine('task.start', { ...all, project, text: 'fix the total', files: [], setting: 'ask_me' }); await t.wait(() => events('question.asked').length, 'the question', 60_000)
-    assert.equal(events('message.user').length, 1, 'the automation waits for its time')
-  })
-  const old = engine(), task = events('question.asked')[0].task; assert.equal(old.by, OLD); await look('hand 1 before')
-  await step('the window is gone and the new version stands in the place of the old one', async () => {
-    page?.close(); page = null; child.kill('SIGKILL'); child = null; await until(() => { ids('jetto').forEach(kill); return !ids('jetto').length }, 'the window is gone')
-    if (kind === 'deb') run('sudo', 'apt-get', 'install', '--yes', '--no-install-recommends', resolve(fresh)); else { rmSync(target, { recursive: true }); if (kind === 'appimage') { copyFileSync(fresh, target); chmodSync(target, 0o755) } else run('tar', '-xzf', fresh, '-C', apps) }
-    assert.deepEqual(engine(), old, 'the old engine works on')
-  })
-  t = await open(); const VERSIONS = [OLD, VERSION]
-  await step(`the window of ${VERSION} works with the engine of ${OLD}, as long as that works`, async () => {
-    assert.equal((await state()).version, VERSION); await t.click(`.nav.task[data-key=${str(task)}]`, '', 30_000); await page.until(`!!document.querySelector('section.card .acts button')`, 'the question', 30_000)
-    // The pages that ask for what the old engine doesn't know, or doesn't say.
-    for (const name of ['Plugins', 'Automations', 'Overview']) { await t.click('.nav', name); await sleep(1500); await look(`hand 2 ${name}`) }
-    await t.click('.nav', 'Settings'); for (const [name, where] of [['Agents', '.side-l .nav'], ['Other computers', '[data-into]'], ['Privacy', '.side-l .nav']]) { await t.click(where, name); await sleep(1500); await look(`hand 2 ${name}`) }
-    // Back is Overview, and there the sidebar folds the tasks of a project away.
-    await t.key('Escape'); await t.click('.nav', 'New task'); assert.deepEqual(await page.wrong(), [], 'errors in the page')
-    // It is asked again every minute, and says no.
-    await sleep(70_000); assert.deepEqual(engine(), old, 'it is left alone while a task waits for an answer')
-  })
-  await step('once that is done, the engine of the new version takes over', async () => {
-    await t.click(`.nav.task[data-key=${str(task)}]`, '', 30_000)
-    for (const from = Date.now(); !events('turn.done').length; await sleep(300)) { if (Date.now() - from > 90_000) throw new Error('the task never ends'); if (await page.run(`!!document.querySelector('section.card .acts button')`)) { await sleep(800); await t.click('section.card .acts button', 'Decline', 5000).catch(() => {}) } }
-    await until(() => { const all = ids('jetto-engine'); return all.length === 1 && all[0] !== old.pid && engine().by === VERSION }, 'another engine', 100_000); say(`The engine of ${VERSIONS.join(' made room for the one of ')}`)
-    await page.until(`document.querySelector('.chat')?.innerText.includes('fix the total')`, 'the chat', 30_000); await look('hand 3 the new engine')
-  })
-  await step('the chat goes on, and the automation starts at its time', async () => {
-    const n = events('turn.done').length; await t.say('fix the total'); await t.wait(async () => { if (await page.run(`!!document.querySelector('section.card .acts button')`)) { await sleep(800); await t.click('section.card .acts button', 'Decline', 5000).catch(() => {}) } return events('turn.done').length > n }, 'an answer', 90_000)
-    const sent = events('message.user').length; clock('2031-12-15T07:00:01Z'); await t.wait(() => events('message.user').length > sent, 'the automation started a task', 60_000)
-    const its = events('message.user').find((e) => e.task !== task); assert.equal(its?.data.text, 'fix the total'); await t.wait(() => events('turn.done').some((e) => e.task === its.task), 'its task is done', 60_000)
-    await sleep(2000); assert.equal(events('message.user').filter((e) => e.task !== task).length, 1, 'once'); assert.deepEqual(await page.wrong(), [], 'errors in the page'); await look('hand 4 the automation')
-  })
-  await end(); say(`Installing ${VERSION} by hand over ${OLD}, whose engine still worked, went well`)
-}
-
-async function byItself() {
-  const other = makeKey('other.pem'), keys = process.env.JETTO_TEST_KEYS
-  if (keys) { copyFileSync(join(keys, 'new.pem'), join(top, 'key.pem')); key = readFileSync(join(keys, 'new-public.txt'), 'utf8').trim(); assert.equal(trusts(), key, 'this checkout trusts another key') } else key = makeKey('key.pem')
-  // The programs of this version, unpacked: what must stand in the place of the old ones.
-  const unpacked = join(top, 'unpacked'); mkdirSync(unpacked)
-  if (kind === 'deb') run('dpkg-deb', '-x', fresh, unpacked); else if (kind !== 'appimage') run('tar', '-xzf', fresh, '-C', unpacked)
-  const inside = { app: 'Jetto.app/Contents/MacOS', folder: 'Jetto', deb: 'opt/jetto' }[kind], want = kind === 'appimage' ? sum(fresh) : sum(join(unpacked, inside, 'jetto'))
-  const isNew = () => { try { return sum(program) === want && (kind === 'appimage' || ['jetto-engine', 'jetto-dictation'].every((f) => sum(join(dirname(program), f)) === sum(join(unpacked, inside, f)))) } catch { return false } }
-  offer('good', fresh, 'key.pem', key); offer('stranger', fresh, 'other.pem', other)
-  // Signed well, and changed on the server after that.
-  offer('changed', fresh, 'key.pem', key); { const f = join(web, 'changed', FILE), b = readFileSync(f); b[b.length - 9] ^= 1; writeFileSync(f, b) }
-  // Signed well, but not whole: an app with a broken signature, or a folder without all of its files.
-  if (kind === 'app' || kind === 'folder') {
-    const bad = join(top, 'bad'); mkdirSync(bad); run('tar', '-xzf', fresh, '-C', bad)
-    if (kind === 'app') appendFileSync(join(bad, 'Jetto.app/Contents/Resources/LICENSE.txt'), 'x'); else rmSync(join(bad, 'Jetto/third-party.txt'))
-    run('tar', '-czf', join(top, 'bad.tar.gz'), '-C', bad, basename(target)); offer('bad', join(top, 'bad.tar.gz'), 'key.pem', key)
+    fault = undefined
+    const start = asked.length
+    const s = await look()
+    assert.equal(s.problem, null)
+    assert.deepEqual(s.ready, { version, news })
+    assert.deepEqual(asked.slice(start), ['/' + list, '/' + file])
+    await t.until('!!document.querySelector(".nav.upd")', 'the offer')
   }
-
-  await step('the released version is installed', () => install(isNew))
-  const before = sum(program)
-
-  let t = await open(), one
-  const OLD = (await state()).version; assert.ok(newer(VERSION, OLD), `${VERSION} is newer than ${OLD}`); if (keys) assert.ok(newer(OLD, '0.1.2'), 'only a build of this checkout has that key')
-  await step(`${OLD} makes a chat that changes a file, and a draft`, async () => {
-    const s = await state(); assert.equal(s.can, true, str(s)); assert.equal(s.admin, kind === 'deb', str(s))
-    await t.folder(shop(join(top, 'shop')), 'shop'); await t.say('fix the total'); await t.wait(() => t.events().some((e) => e.type === 'turn.done'), 'the answer', 60_000)
-    one = await t.task(); assert.ok(one); await t.say('An idea that I didn’t send yet', { send: false }); await sleep(1500); await look('1 before')
-  })
-  const chats = () => new Map(readdirSync(join(data, 'chats')).map((c) => [c, readFileSync(join(data, 'chats', c, 'events.jsonl'), 'utf8')])), had = chats(), left = () => readdirSync(join(data, 'update')).sort()
-
-  await step('a list of someone else, and a changed file, are thrown away', async () => {
-    for (const m of ['stranger', 'changed']) { mode = m; const s = await check(); assert.match(s.problem ?? '', /wasn’t signed/, m); assert.equal(s.ready, null); assert.deepEqual(left(), ['state.json'], m) }
-    assert.equal(sum(program), before)
-    const read = PLATFORM + (newer(OLD, '0.1.2') ? LIST : '.txt'); assert.deepEqual([...new Set(asked.map((x) => basename(x)).filter((x) => LISTS.test(x)))], [read], 'the list that it reads'); say(`${OLD} reads ${read}`)
-  })
-  if (existsSync(join(web, 'bad'))) await step('a new version that isn’t whole changes nothing, and Jetto goes on', async () => {
-    mode = 'bad'; const s = await check(); assert.equal(s.ready?.version, VERSION, str(s)); await restart(t)
-    const no = await until(async () => { const x = await state(); return !x.doing && x.problem && x }, 'it says that it didn’t go', 120_000); assert.equal(no.kind, 'start', str(no)); assert.equal(sum(program), before); assert.deepEqual(readdirSync(apps), [basename(target)], 'nothing of it is left')
-    await look('2 not whole'); await end(); rmSync(join(data, 'update'), { recursive: true }); mode = 'nothing'; t = await open()
-  })
-
-  /// Clicks, and waits until another window runs in the place of this one.
-  const goes = async (measure = false, from = 'good') => {
-    mode = from; const s = await check(); assert.equal(s.ready?.version, VERSION, str(s)); assert.deepEqual(s.ready.news, NEWS)
-    const was = ids('jetto'), engines = ids('jetto-engine'); let looks = null; assert.equal(was.length, 1, 'one window')
-    // What `open` starts on a Mac can get its surroundings from there too.
-    const set = mac ? Object.entries(env()).filter(([k]) => /^(JETTO|GIT)_/.test(k)) : []; for (const [k, v] of set) run('launchctl', 'setenv', k, v)
-    try {
-      await t.click('.nav.upd'); await sleep(500); await look('3 what is new'); if (measure) looks = gap(); await t.click('.upd-d .acts .b.pri')
-      await until(() => !ids('jetto').includes(was[0]), 'the old window goes', 60_000)
-      const [now] = await until(() => { const n = ids('jetto'); return n.length && n }, 'Jetto opens again by itself', 180_000); assert.notEqual(now, was[0])
-      // Not a part of the test: a screen that can't be read doesn't make an update wrong.
-      if (looks) { setTimeout(looks.stop, 60_000).unref(); say(await looks.done) }
-      const kept = () => { try { return JSON.parse(readFileSync(join(data, 'update/state.json'), 'utf8')) } catch { return {} } }
-      return { now, engines, kept, wait: (f, what) => until(() => f(kept()), what, 60_000) }
-    } finally { looks?.stop(); for (const [k] of set) run('launchctl', 'unsetenv', k) }
+  async function restart() {
+    await t.click('.nav.upd')
+    await t.until('!!document.querySelector(".upd-d .acts")', 'the restart dialog')
+    // The dialog ignores the first 600 ms to prevent a click meant for the button that was there before.
+    await sleep(650)
+    await t.click('.upd-d .acts button', 'Restart now')
   }
-
-  if (kind === 'deb') {
-    await step('root refuses a list that isn’t signed with the key inside the installed program', async () => {
-      // A build of this checkout has the key of this test inside. So there the window gets another one, and only root refuses.
-      const own = key; if (keys) { await end(); mode = 'nothing'; key = other; t = await open() }
-      const { kept } = await goes(false, keys ? 'stranger' : 'good'); assert.equal(sum(program), before, 'nothing was installed'); await sleep(8000); assert.equal(kept().tried?.new.version, VERSION, 'it did try'); await end(); mode = 'nothing'; t = await open()
-      const s = await state(); assert.equal(s.version, OLD); assert.match(s.problem ?? '', /couldn’t be installed/); assert.deepEqual(readdirSync('/var/cache').filter((f) => f.startsWith('jetto-')), []); await look('2 refused')
-      await end(); key = own
-    })
-    const bytes = readFileSync(program), real = [trusts(), FIRST_KEY].find((k) => k && bytes.includes(k)); let n = 0; assert.ok(real, 'the key isn’t in the installed program')
-    if (real === key) say(`root trusts the key that was built into ${OLD}. Nothing of it is changed`)
-    else {
-      for (let at = bytes.indexOf(real); at >= 0; at = bytes.indexOf(real, at + 1)) { bytes.write(key, at, 'latin1'); n++ }
-      const file = join(top, 'with-the-test-key'); writeFileSync(file, bytes); run('sudo', 'install', '-o', 'root', '-g', 'root', '-m', '755', file, program)
-      say(`root put the key of this test in the installed ${OLD}, in ${n} place${n > 1 ? 's' : ''}. Nothing else of it is changed`)
-    }
-    assert.equal(!!keys, real === key, 'only with JETTO_TEST_KEYS the key is inside'); mode = 'nothing'; t = await open()
+  async function returned(quiet = false) {
+    const number = 2, before = pid
+    await until(() => {
+      if (!live(before)) return true
+      if (kept().tried?.told) throw Error('The helper refused the new version.')
+      return false
+    }, 'the first window to leave', 120_000)
+    const current = await connect(number, quiet)
+    assert.notEqual(pid, before)
+    assert.equal(engines().length, number)
+    assert.equal(engines().filter(live).length, 1)
+    return current
   }
-
-  await step(`${OLD} becomes ${VERSION} after a click, and opens again by itself`, async () => {
-    const { now, engines, wait } = await goes(true); assert.ok(isNew(), 'all programs are the new ones')
-    await wait((k) => k.done?.version === VERSION && !k.tried, 'the new one says that it came'); await sleep(8000); assert.deepEqual(ids('jetto'), [now], 'it stays open')
-    // One of the old version could work on: the one from before, or one that the old window started while it closed. That window had `--fake`, and the new one
-    // opens without it, so an engine with `--fake` isn't its own. An engine also writes its version next to the data.
-    const work = ids('jetto-engine').map((pid) => ({ old: engines.includes(pid) || / --fake/.test(run('ps', '-o', 'args=', '-p', String(pid))), was: engines.includes(pid) })), by = JSON.parse(readFileSync(join(data, 'format.json'), 'utf8')).by
-    say(`The engine after the update: ${work.map((x) => (x.was ? 'the OLD one from before' : x.old ? 'an OLD one, started by the old window' : 'the new one')).join(' and ') || 'none'}. The data was last opened by ${by}`)
-    assert.deepEqual([work.map((x) => x.old), by], [[false], VERSION], 'one engine works, and it is the one of the new version'); await look('4 opened by itself')
-  })
-  await step('nothing is left over, and the new one is whole', async () => {
-    if (kind !== 'deb') assert.deepEqual(readdirSync(apps), [basename(target)])
-    if (kind === 'app') { run('codesign', '--verify', '--deep', '--strict', target); assert.equal(run('/usr/libexec/PlistBuddy', '-c', 'Print :CFBundleShortVersionString', join(target, 'Contents/Info.plist')).trim(), VERSION) }
-    if (kind === 'appimage') assert.equal(statSync(program).mode & 0o777, 0o755)
-    if (kind === 'deb') { assert.equal(run('dpkg-query', '-W', '-f=${Version} ${Status}', 'jetto'), `${VERSION} install ok installed`); assert.deepEqual(readdirSync('/var/cache').filter((f) => f.startsWith('jetto-')), []); assert.equal(run('dpkg', '--verify', 'jetto').trim(), '', 'the files are those of the package') }
-  })
-  await end(); mode = 'nothing'; t = await open()
-  await step('started once more, the chat, its file and the draft are there', async () => {
-    const s = await state(); assert.equal(s.version, VERSION); assert.equal(s.done?.version, VERSION, str(s)); assert.deepEqual(s.done.news, NEWS); assert.equal(s.problem, null)
-    for (const [c, text] of had) assert.ok(readFileSync(join(data, 'chats', c, 'events.jsonl'), 'utf8').startsWith(text), `chat ${c} has everything it had`)
-    await t.click(`.nav.task[data-key=${str(one)}]`, '', 30_000); await page.until(`[...document.querySelectorAll('.chat')].some((e) => e.innerText.includes('fix the total'))`, 'the old chat', 30_000)
-    await page.until(`${t.find('textarea')}?.value === 'An idea that I didn’t send yet'`, 'the draft', 20_000); assert.match(readFileSync(join(top, 'shop/src/cart.js'), 'utf8'), /item\.price \* item\.quantity/); await look('5 after')
-  })
-  await step('and the old chat goes on', async () => {
-    const n = t.events().filter((e) => e.type === 'turn.done').length
-    // The click on the chat left the keys with its row in the sidebar.
-    await page.run(`${t.find('textarea')}.focus()`); await t.key('Enter'); await t.wait(() => t.events().filter((e) => e.type === 'turn.done').length > n, 'an answer', 60_000); assert.deepEqual(await page.wrong(), [], 'errors in the page'); await look('6 goes on')
-  })
-  await end(); say(`The whole update from ${OLD} to ${VERSION} went well`)
-}
-
-/// The reader of the screen drops a space now and then, and takes l, I and 1, or O and 0, for each other. So those count as the same.
-const plain = (text) => text.toLowerCase().replace(/\s+/g, '').replace(/[il|!]/g, '1').replace(/o/g, '0').replace(/,/g, '.')
-/// The message of the system, read from the screen as a person does: another program than Jetto shows it, and nothing else tells
-/// about it. Gives its words and where its buttons are, as parts of the screen. Null: there is none.
-function message() {
-  const file = join(top, 'message.png'); screen(file)
-  const r = spawnSync('osascript', ['-l', 'JavaScript', '-', file], { encoding: 'utf8', input: `ObjC.import('Vision'); ObjC.import('AppKit')
-function run(argv) {
-  const image = $.VNImageRequestHandler.alloc.initWithURLOptions($.NSURL.fileURLWithPath(argv[0]), $({})), ask = $.VNRecognizeTextRequest.alloc.init, all = []
-  ask.usesLanguageCorrection = false; image.performRequestsError($([ask]), null)
-  for (let i = 0; i < ask.results.count; i++) { const o = ask.results.objectAtIndex(i), b = o.boundingBox; all.push([ObjC.unwrap(o.topCandidates(1).objectAtIndex(0).string), b.origin.x + b.size.width / 2, 1 - b.origin.y - b.size.height / 2]) }
-  return JSON.stringify(all)
-}` })
-  if (r.status !== 0) throw new Error(`The screen can’t be read: ${r.stderr.trim()}`)
-  const all = JSON.parse(r.stdout), of = (text) => all.find((w) => plain(w[0]) === plain(text))?.slice(1), words = all.map((w) => w[0]).join(' ')
-  return plain(words).includes(plain('needs macOS')) && of('Quit') && of('Open anyway') ? { words, 'Quit': of('Quit'), 'Open anyway': of('Open anyway') } : null
-}
-/// With the mouse of this computer.
-const press = (at) => run('osascript', '-l', 'JavaScript', '-e', `ObjC.import('CoreGraphics'); const s = $.CGDisplayBounds($.CGMainDisplayID()).size; for (const what of [5, 1, 2]) { const e = $.CGEventCreateMouseEvent($(), what, { x: ${at[0]} * s.width, y: ${at[1]} * s.height }, 0); $.CGEventSetIntegerValueField(e, 1, 1); $.CGEventPost(0, e); delay(0.2) }`)
-/// Every file and folder of the data, with when it was last changed.
-function kept() {
-  const all = {}
-  for (const name of readdirSync(data, { recursive: true }).sort()) { const s = lstatSync(join(data, name)); all[name] = [s.mode, s.size, s.mtimeMs, s.isFile() ? sum(join(data, name)) : ''].join() }
-  return all
-}
-/// What is always read from the picture. A short second line can be missed, and the test in older_mac.rs has the whole text.
-const MESSAGE = ['Jetto needs macOS 13.3', 'This Mac has 12.7', 'It may not']
-
-/// From a released version to this one, on a Mac that says that it has macOS 12.7. Quit leaves everything as it was, also for the
-/// released version when somebody puts that back. Open anyway opens Jetto, and isn't asked again for this version.
-async function olderMac() {
-  key = makeKey('key.pem'); offer('good', fresh, 'key.pem', key); more.JETTO_MACOS = '12.7'
-  const isNew = () => run('/usr/libexec/PlistBuddy', '-c', 'Print :CFBundleShortVersionString', join(target, 'Contents/Info.plist')).trim() === VERSION, set = Object.entries(env()).filter(([k]) => /^(JETTO|GIT)_/.test(k))
-  const saved = () => JSON.parse(readFileSync(join(data, 'update/state.json'), 'utf8'))
-  /// Clicks on the new version, and gives the window that then asks.
-  const update = async (t) => {
-    mode = 'good'; const s = await check(), was = ids('jetto'); assert.equal(s.ready?.version, VERSION, str(s))
-    await restart(t); await until(() => !ids('jetto').includes(was[0]), 'the old window goes', 60_000); page?.close(); page = null; child = null
-    return asking()
-  }
-  /// Jetto runs, the message is there with both buttons, and nothing else happened: no engine, and the data doesn't change.
-  const asking = async () => {
-    const said = await until(() => message(), 'the message', 90_000), [pid, ...others] = ids('jetto'); assert.ok(pid && !others.length, 'one Jetto asks')
-    // The released window can start its engine once more while it closes. It has `--fake` then, which the new one never has. It goes on
-    // with its own data until it has had nothing to do for a while. Here it ends now, so that every change after this is of the new one.
-    const engines = ids('jetto-engine'); for (const id of engines) assert.match(run('ps', '-o', 'args=', '-p', String(id)), / --fake/, 'an engine of the new version')
-    if (engines.length) { assert.equal(JSON.parse(readFileSync(join(data, 'format.json'), 'utf8')).by, OLD); say(`An engine of ${OLD} still works, started by its window while that closed`); engines.forEach(kill); await until(() => !ids('jetto-engine').length, 'that engine is gone', 10_000) }
-    const had = kept()
-    for (const text of MESSAGE) assert.ok(plain(said.words).includes(plain(text)), `“${text}” isn’t in: ${said.words}`)
-    await sleep(6000); assert.deepEqual(ids('jetto-engine'), [], 'no engine starts'); assert.deepEqual(kept(), had, 'nothing in the data changed'); assert.ok(!existsSync(join(data, 'older-mac.txt')))
-    return { pid, had, said }
-  }
-  const quit = async ({ pid, said }) => { press(said.Quit); await until(() => !ids('jetto').includes(pid), 'Jetto is gone', 20_000) }
-  const same = async (t, what) => {
-    await t.click(`.nav.task[data-key=${str(one)}]`, '', 30_000); await page.until(`[...document.querySelectorAll('.chat')].some((e) => e.innerText.includes('fix the total'))`, 'the chat', 30_000)
-    await page.until(`${t.find('textarea')}?.value === 'An idea that I didn’t send yet'`, 'the draft', 20_000); await look(what)
-  }
-  for (const [k, v] of set) run('launchctl', 'setenv', k, v)
-  let one, t, OLD
   try {
-    await step('the released version is installed', () => install(isNew))
-    t = await open(); OLD = (await state()).version
-    await step(`${OLD} makes a chat and a draft`, async () => {
-      await t.folder(shop(join(top, 'shop')), 'shop'); await t.say('fix the total'); await t.wait(() => t.events().some((e) => e.type === 'turn.done'), 'the answer', 60_000)
-      one = await t.task(); await t.say('An idea that I didn’t send yet', { send: false }); await sleep(1500)
-    })
-    let before
-    await step(`after the update from ${OLD}, ${VERSION} says what it needs before it touches anything`, async () => { before = await update(t); assert.ok(isNew()); await look('1 the message') })
-    await step('Quit leaves everything as it was, and nothing comes back by itself', async () => {
-      await quit(before); await sleep(10_000); assert.deepEqual([ids('jetto'), ids('jetto-engine')], [[], []]); assert.deepEqual(kept(), before.had)
-    })
-    await step('started again it asks again, and again nothing changes', async () => { run('open', target); const again = await asking(); await quit(again); await sleep(2000); assert.deepEqual(kept(), before.had) })
-    const oldBack = async () => { rmSync(target, { recursive: true }); run('tar', '-xzf', resolve(released), '-C', apps); assert.ok(!isNew()); t = await open() }
-    await step(`${OLD}, put back by hand, opens the same data, with the chat and the draft`, async () => {
-      mode = 'nothing'; await oldBack(); await until(async () => (await state()).problem, 'what it says about the update', 20_000); const s = await state(); assert.equal(s.version, OLD); say(`${OLD} then says: ${s.problem} It has ${s.ready ? `${s.ready.version} ready` : 'nothing ready'}`)
-      assert.match(s.problem, /couldn’t be installed/); await same(t, '2 the old version again')
-    })
-    await step(`with “Look for new versions” off, ${OLD} stays, also a day later`, async () => {
-      await updates({ do: 'on', on: false }); await end(); const s = saved(); assert.equal(s.off, true); if (s.tried) { s.tried.at -= 2 * 86_400_000; writeFileSync(join(data, 'update/state.json'), JSON.stringify(s)) }
-      t = await open(); await sleep(3000); const [pid] = ids('jetto'), r = spawnSync('osascript', ['-e', `tell application "System Events" to tell (first process whose unix id is ${pid}) to click menu item "Quit Jetto" of menu 1 of menu bar item 2 of menu bar 1`], { encoding: 'utf8' })
-      if (r.status !== 0) say(`Quit in the menu can’t be clicked, so this is only the window that was closed: ${r.stderr.trim()}`); else await until(() => !ids('jetto').length, 'it quits', 30_000)
-      await end(); await sleep(5000); assert.ok(!isNew(), 'the old version stays'); assert.deepEqual(ids('jetto'), [])
-    })
-    await step('Open anyway opens Jetto with everything in it', async () => {
-      t = await open(); await updates({ do: 'on', on: true }); const { pid, said } = await update(t); assert.ok(isNew()); press(said['Open anyway'])
-      await until(() => ids('jetto-engine').length === 1 && JSON.parse(readFileSync(join(data, 'format.json'), 'utf8')).by === VERSION, 'its engine', 60_000); await until(() => { const s = saved(); return s.done?.version === VERSION && !s.tried }, 'it knows that it came', 60_000)
-      await sleep(5000); assert.deepEqual(ids('jetto'), [pid], 'it stays open'); assert.equal(readFileSync(join(data, 'older-mac.txt'), 'utf8'), VERSION); await look('3 opened anyway')
-    })
-    await step('the next start doesn’t ask, has everything, leaves the program for speech alone and finds nothing newer', async () => {
-      await end(); t = await open(); assert.equal(message(), null); assert.equal((await state()).version, VERSION); await same(t, '4 the next start')
-      assert.equal((await page.run(() => window.__TAURI_INTERNALS__.invoke('dictation', { what: { do: 'state' } }))).can, false)
-      mode = 'good'; const s = await check(); assert.equal(s.ready, null); assert.equal(s.problem, null); assert.deepEqual(await page.wrong(), [], 'errors in the page')
-    })
-    await end(); say(`From ${OLD} to ${VERSION} on a Mac that says it has macOS 12.7 went well`)
-  } finally { for (const [k] of set) run('launchctl', 'unsetenv', k) }
+    await body({ t, env, trace, kept, windows, open, quit, check, restart, returned, command, launch, paused, pid: () => pid })
+    report(label)
+  } catch (error) {
+    console.log(trace(), kept(), read(join(top, 'stderr')).slice(-1500))
+    try { if (pid && live(pid)) await w.main.shot(join(out, 'failed.png')) } catch { /* The window may already have gone. */ }
+    throw error
+  } finally {
+    w.main?.close()
+    if (paused() && live(paused())) process.kill(paused(), 'SIGKILL')
+    if (pid && live(pid)) process.kill(pid, 'SIGKILL')
+    for (const id of engines().filter(live)) process.kill(id, 'SIGKILL')
+    if (child && child.exitCode === null && !child.signalCode) child.kill()
+    await gone(top)
+  }
 }
 
-try {
-  await (how === 'by-hand' ? byHand() : how === 'older-mac' ? olderMac() : byItself())
-} catch (e) {
-  await look('failed'); say(`**failed**: ${e.message.split('\n')[0]}`); console.log(e.stack)
-  const tell = (what, f) => { try { console.log(`---- ${what}\n${f()}`) } catch (x) { console.log(`---- ${what}: ${x.message}`) } }
-  tell('asked of the server', () => asked.slice(-20).join('\n')); tell('state.json', () => readFileSync(join(data, 'update/state.json'), 'utf8')); tell('the window said', () => readFileSync(said, 'utf8').slice(-4000)); tell('engine.log', () => readFileSync(join(data, 'engine.log'), 'utf8').slice(-3000)); tell('outside.txt', () => readFileSync(join(data, 'outside.txt'), 'utf8').slice(-2000))
-  tell('the folder', () => run('ls', '-laR', kind === 'deb' ? target : apps).slice(0, 4000)); tell('what runs', () => run('ps', 'axo', 'pid,ppid,stat,command').split('\n').filter((l) => /jetto|Jetto|pkexec|apt-get/.test(l)).join('\n'))
-  process.exitCode = 1
-} finally {
-  try { await end() } catch (e) { console.log(e.message) }
-  server.close(); server.closeAllConnections()
+async function click({ t, open, check, restart, returned, quit }) {
+  const old = await open()
+  assert.notEqual(old.version, version)
+  await t.folder(shop(join(t.top, 'shop')), 'shop')
+  await t.say('fix the total')
+  await t.wait(() => t.events().some(e => e.type === 'turn.done'), 'the answer', 60_000)
+  const id = await t.task(), last = t.events().filter(e => e.type === 'message.agent').at(-1).data.text.split('\n')[0].slice(0, 40)
+  assert.ok(id && last)
+  await t.until(`document.querySelector('.chat')?.innerText.includes(${str(last)})`, 'the answer on screen')
+  await t.say(draft, { send: false })
+  await t.key('n', { ctrl: true })
+  await t.until(`!!${t.find('.start textarea')}`, 'a new chat')
+  await t.say('say: The lessons start on Monday.')
+  await t.wait(() => t.events().filter(e => e.type === 'turn.done').length === 2, 'the second chat', 60_000)
+  const other = await t.wait(async () => { const here = await t.task(); return here !== id && here }, 'the second chat on screen')
+  await t.key(',', { ctrl: true })
+  await t.click('.skin', 'Dark')
+  await t.until('document.documentElement.dataset.theme === "dark"', 'dark colours')
+  await t.click('button.nav', 'General')
+  await t.click(again)
+  await t.wait(() => JSON.parse(read(join(t.data, 'again.json')) || '{}').on, 'the engine setting')
+  await t.key('Escape')
+  await t.until('!document.querySelector(".set-page")', 'Settings to close')
+  await t.key('n', { ctrl: true })
+  await t.until(`!!${t.find('.start textarea')}`, 'another new chat')
+  await t.say(fresh, { send: false })
+  const events = join(t.data, 'chats'), history = readdirSync(events).map(name => join(events, name, 'events.jsonl')).map(file => [file, read(file)])
+  assert.equal(history.length, 2)
+  await check(true)
+  await t.main.shot(join(out, 'before.png'))
+  await restart()
+  const now = await returned()
+  assert.equal(now.version, version)
+  assert.deepEqual(now.done, { version, news })
+  assert.equal(now.problem, null)
+  assert.deepEqual(inventory(target), want)
+  if (kind === 'appimage') assert.equal(lstatSync(target).mode & 0o777, 0o750)
+  if (kind === 'deb') debIntact(version)
+  else assert.deepEqual(readdirSync(apps), [basename(target)])
+  if (mac) {
+    run('codesign', '--verify', '--deep', '--strict', target)
+    assert.equal(run('find', target, '-xattrname', 'com.apple.quarantine'), '')
+  }
+  await t.click('.nav.upd', 'Jetto is now ' + version)
+  for (const line of news) await t.until(`document.querySelector('.upd-d')?.innerText.includes(${str(line)})`, 'the release notes')
+  await t.until('document.querySelector(".upd-d").getAnimations({ subtree: true }).every(a => a.playState !== "running")', 'the dialog to open')
+  await t.main.shot(join(out, 'updated.png'))
+  await t.key('Escape')
+  if (!await t.run(`!!${t.find('.start textarea')}`)) await t.key('n', { ctrl: true })
+  await t.until(`${t.find('textarea')}?.value === ${str(fresh)}`, 'the draft for the new chat')
+  await t.click(`.nav.task[data-key=${str(other)}]`)
+  await t.until('document.querySelector(".chat")?.innerText.includes("The lessons start on Monday.")', 'the other chat')
+  await t.click(`.nav.task[data-key=${str(id)}]`)
+  await t.until(`document.querySelector('.chat')?.innerText.includes(${str(last)})`, 'the previous answer')
+  await t.until(`${t.find('textarea')}?.value === ${str(draft)}`, 'the unsent draft')
+  assert.match(read(join(t.top, 'shop/src/cart.js')), /item\.price \* item\.quantity/)
+  for (const [file, text] of history) assert.ok(text && read(file).startsWith(text))
+  assert.equal(await t.run('document.documentElement.dataset.theme'), 'dark')
+  await t.main.shot(join(out, 'draft.png'))
+  await t.key(',', { ctrl: true })
+  await t.until(`document.querySelector('.skin[aria-checked=true]')?.textContent.trim() === 'Dark'`, 'the explicit theme choice')
+  await t.click('button.nav', 'General')
+  await t.until(`document.querySelector(${str(again)})?.ariaChecked === 'true'`, 'the engine setting survived')
+  await t.key('Escape')
+  await t.click(`.nav.task[data-key=${str(id)}]`)
+  await t.run(`${t.find('textarea')}.focus()`)
+  await t.key('Enter')
+  await t.wait(() => t.events().filter(e => e.type === 'turn.done').length === 3, 'another answer', 60_000)
+  const [firstChat] = history.find(([, text]) => text.includes('fix the total'))
+  const messages = read(firstChat).trim().split('\n').map(row => JSON.parse(row)).filter(e => e.type === 'message.user')
+  assert.deepEqual(messages.map(e => e.data.text), ['fix the total', draft])
+  await quit()
 }
-process.exit()
+
+async function quiet({ t, open, check, returned, command, trace, quit }) {
+  await open()
+  await check()
+  await t.main.send('Emulation.setFocusEmulationEnabled', { enabled: false })
+  command('hide')
+  const now = await returned(true)
+  assert.equal(now.version, version)
+  assert.ok(trace().includes('Quiet start.'))
+  assert.equal(trace().match(/Window shown\./g)?.length, 1)
+  assert.deepEqual(inventory(target), want)
+  // A WebContents that has yet to show can report document.hidden as false. Check the native show event.
+  command('show')
+  await until(() => trace().match(/Window shown\./g)?.length === 2, 'the first show of the new window')
+  assert.equal((await state(t)).version, version)
+  await quit()
+}
+
+async function onQuit({ t, open, check, windows, quit }) {
+  await open()
+  await check()
+  await quit()
+  await until(() => !existsSync(join(t.data, 'update/working.lock')), 'the helper to finish')
+  assert.deepEqual(inventory(target), want)
+  assert.equal(windows(), 1)
+  assert.equal(engineLives(t.data), false)
+  assert.equal((await open()).version, version)
+  await quit()
+}
+
+async function failedQuit({ t, open, check, windows, quit }) {
+  const old = await open(), before = inventory(target)
+  await check()
+  await quit()
+  await until(() => !existsSync(join(t.data, 'update/working.lock')), 'the failed installation to finish')
+  assert.equal(windows(), 1)
+  const now = await open()
+  assert.equal(now.version, old.version)
+  assert.equal(now.kind, 'install')
+  assert.match(now.problem, /start on this computer/)
+  await quit()
+  assert.equal((await open()).problem, null)
+  await quit()
+  assert.deepEqual(inventory(target), before)
+}
+
+async function cancelled({ t, env, paused, open, check, restart, kept, pid, quit }) {
+  env.JETTO_TEST_HALT = 'unpacked'
+  const old = await open(), before = inventory(target), id = pid()
+  await check()
+  await restart()
+  const helper = await until(paused, 'the unpacked folder')
+  assert.ok(kept().tried)
+  await t.run('void window.jetto.call("updates", { do: "cancel" })')
+  await until(() => kept().tried === null, 'the cancellation')
+  process.kill(helper, 'SIGCONT')
+  await until(async () => !live(helper) && !(await state(t)).doing, 'the helper to leave')
+  assert.ok(live(id) && engineLives(t.data))
+  assert.equal((await state(t)).version, old.version)
+  assert.deepEqual(inventory(target), before)
+  assert.deepEqual(readdirSync(apps), [basename(target)])
+  await t.run('window.jetto.call("updates", { do: "on", on: false })')
+  await quit()
+}
+
+async function nested({ t, env, paused, open, check, restart, kept, quit }) {
+  // Stop a faulty helper before it could remove even the disposable chat.
+  env.JETTO_TEST_HALT = 'before swap'
+  await open()
+  await t.say('say: Keep this chat.')
+  await t.wait(() => t.events().some(e => e.type === 'turn.done'), 'the answer', 60_000)
+  await check()
+  await restart()
+  await until(() => paused() || kept().tried?.told, 'the decision about the nested profile')
+  assert.ok(!paused(), 'the helper was about to replace a folder that contains its own data')
+  assert.match((await state(t)).problem, /data folder/)
+  assert.ok(t.events().some(e => e.type === 'message.user' && e.data.text === 'say: Keep this chat.'))
+  await quit()
+}
+
+async function denied({ open, check, restart, returned, quit }) {
+  const old = await open(), before = inventory(target)
+  await check()
+  await restart()
+  const now = await returned()
+  assert.equal(now.version, old.version)
+  assert.equal(now.kind, 'install')
+  assert.match(now.problem, /permission to install it/)
+  assert.deepEqual(inventory(target), before)
+  debIntact(old.version)
+  await quit()
+  assert.equal((await open()).problem, null)
+  await quit()
+}
+
+function damaged(expected, what) {
+  const files = join(work, what), bad = join(files, 'downloads'), tree = join(files, basename(target))
+  mkdirSync(bad, { recursive: true })
+  if (mac) {
+    run('ditto', join(expected, 'Jetto.app'), tree)
+    appendFileSync(join(tree, 'Contents/Resources/LICENSE.txt'), 'changed')
+    run('tar', '-czf', join(bad, file), '-C', files, 'Jetto.app')
+  } else {
+    mkdirSync(join(tree, 'app/resources'), { recursive: true })
+    writeFileSync(join(tree, 'jetto'), '#!/bin/sh\nexit 0\n', { mode: 0o755 })
+    for (const mark of ['app/jetto', 'app/jetto-engine', 'app/resources/app.asar', 'LICENSE.txt', 'third-party.txt']) {
+      if (what !== 'incomplete' || mark !== 'third-party.txt') writeFileSync(join(tree, mark), 'test')
+    }
+    run('tar', '-cJf', join(bad, file), '-C', files, 'Jetto')
+  }
+  const output = join(files, 'signed')
+  sign(bad, output)
+  return output
+}
+
+function refused(why, words) {
+  return async ({ t, open, check, restart, quit, kept }) => {
+    const old = await open(), before = inventory(target)
+    await check()
+    if (why === 'changed') {
+      const fd = openSync(join(t.data, 'update', file), 'r+')
+      try { writeSync(fd, Buffer.from([0])) } finally { closeSync(fd) }
+    }
+    const mode = lstatSync(apps).mode & 0o777
+    if (why === 'permission') chmodSync(apps, 0o555)
+    try {
+      await restart()
+      const no = await until(async () => {
+        const s = await state(t)
+        return !s.doing && s.problem && s
+      }, 'the reason for refusing ' + why)
+      assert.equal(no.kind, why === 'changed' ? 'changed' : 'install')
+      assert.match(no.problem, words)
+      assert.equal(no.version, old.version)
+      assert.equal(!!no.ready, why !== 'changed')
+      await t.until(`new RegExp(${str(words.source)}, 'i').test(document.querySelector('.upd-d')?.innerText)`, 'the reason on screen')
+      await t.main.shot(join(out, why + '.png'))
+    } finally { if (why === 'permission') chmodSync(apps, mode) }
+    const tried = kept().tried
+    if (why !== 'changed') assert.equal(tried.told, true)
+    await quit()
+    assert.deepEqual(inventory(target), before)
+    assert.deepEqual(readdirSync(apps), [basename(target)])
+    const again = await open()
+    assert.equal(again.version, old.version)
+    assert.equal(again.problem, null)
+    await quit()
+    assert.deepEqual(kept().tried, tried, 'neither Quit retried the failed update')
+  }
+}
+
+// Stop the helper itself, not a mock of a rename. The install path and all its contents must agree with one build.
+function interrupted(step, second = false) {
+  return async ({ t, env, paused, pid, trace, windows, open, check, restart, quit, launch, returned }) => {
+    const original = inventory(target)
+    env.JETTO_TEST_HALT = step
+    const old = await open()
+    delete env.JETTO_TEST_HALT
+    await check()
+    await restart()
+    const helper = await until(paused, 'the helper at ' + step, 120_000)
+    assert.ok(trace().includes(`Helper ${helper} at ${step}.`))
+    const before = pid()
+    if (step !== 'unpacked') await until(() => !live(before), 'the old window to end')
+    if (second) {
+      launch()
+      await until(() => trace().includes('Waiting for the update.'), 'the second start to wait')
+      assert.equal(windows(), 1)
+      assert.equal(engineLives(t.data), false)
+      process.kill(helper, 'SIGCONT')
+      const now = await returned()
+      assert.equal(now.version, version)
+      assert.deepEqual(inventory(target), want)
+      assert.equal(windows(), 2)
+      assert.equal(trace().match(/Started engine /g)?.length, 2)
+      await quit()
+      return
+    }
+    process.kill(helper, 'SIGKILL')
+    await until(() => !live(helper), 'the stopped helper to die')
+    if (step === 'unpacked') {
+      await until(async () => (await state(t)).kind === 'install', 'the refusal before the stop')
+      await quit()
+    }
+    const changed = step === 'after swap' || step === 'before reopening'
+    assert.deepEqual(inventory(target), changed ? want : original)
+    const now = await open()
+    assert.equal(now.version, changed ? version : old.version)
+    if (changed) assert.deepEqual(now.done, { version, news })
+    else assert.equal(now.kind, step === 'unpacked' ? null : 'install')
+    await quit()
+  }
+}
+
+let want, checkSandbox
+try {
+  sign(to, web)
+  server.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  const expected = join(work, 'expected')
+  mkdirSync(expected)
+  unpack(next, expected)
+  want = inventory(join(expected, kind === 'deb' ? 'opt/jetto' : basename(target)))
+  if (hosted && (kind === 'appimage' || kind === 'folder')) {
+    checkSandbox = sandbox(kind === 'folder' ? join(target, 'app/jetto') : target)
+  }
+  const test = async (label, body) => {
+    install()
+    assert.notDeepEqual(inventory(target), want)
+    await trial(label, body)
+  }
+  if (kind === 'deb') {
+    install()
+    rootRefusals(keys, run(program, '--version'), version)
+    report('refused a foreign key, repeat, downgrade, changed package, long list and writable installation as root.')
+    permission(false)
+    await trial('opened the previous version and explained the denied permission once.', denied)
+    permission(true)
+  }
+  if (kind === 'folder') {
+    install()
+    await trial('protected a data folder inside the installation.', nested, true)
+  }
+  await test('updated to ' + version + ' after a click and kept both chats, drafts and settings.', click)
+  if (kind === 'appimage' || mac) await test('came back in the tray with no visible window.', quiet)
+  if (kind !== 'deb') await test('installed after Quit without reopening.', onQuit)
+  if (kind !== 'deb') {
+    for (const step of ['waiting', 'unpacked', 'before swap', 'after swap', 'before reopening']) {
+      await test('opened a whole installation after SIGKILL at ' + step + '.', interrupted(step))
+    }
+    await test('waited on a second start and opened just one new window.', interrupted('before swap', true))
+    await test('refused a file changed after the download.', refused('changed', /changed/))
+  }
+  if (kind === 'folder' || mac) {
+    if (kind === 'folder') await test('cancelled after unpacking with the same window and engine still running.', cancelled)
+    await test('explained a read-only folder once and left it alone.', refused('permission', /write in its folder/))
+    const cases = mac ? [['signature', /signature is broken/]] :
+      [['incomplete', /hold all files/], ['start', /start on this computer/]]
+    for (const [why, words] of cases) {
+      serving = damaged(expected, why)
+      await test('explained the failure once and left the previous version in place (' + why + ').', refused(why, words))
+      if (why === 'start') await test('saved a refusal after Quit for the next start only.', failedQuit)
+    }
+  }
+} finally {
+  server.close()
+  server.closeAllConnections()
+  await Promise.all([gone(apps), gone(work)])
+}
