@@ -76,4 +76,18 @@ for (const line of rows) {
   }
 }
 if (left.size) throw new Error('Missing from the ledger: ' + [...left].join(', '))
+if (through === 16) {
+  const shown = new Set<string>()
+  for (const line of readFileSync(resolve(root, 'docs/parity.md'), 'utf8').split(/\r?\n/)) {
+    if (!line.trimStart().startsWith('|')) continue
+    const cells = line.trim().split(/(?<!\\)\|/).slice(1, -1).map(s => s.trim())
+    const [id, , , , , evidence] = cells
+    if ((!id && evidence === 'Shown by') || id === '---') continue
+    if (cells.length !== 6 || !/^[A-Z]\d+$/.test(id) || shown.has(id)) throw new Error('Bad or repeated parity row: ' + id)
+    if (!evidence || evidence === '-') throw new Error('Missing Shown by: ' + id)
+    shown.add(id)
+  }
+  if (!shown.has('I1') || !shown.has('I2')) throw new Error('The interface rows are missing from the parity table.')
+  console.log(`${shown.size} parity rows with evidence.`)
+}
 console.log(`${files.length} files, ${count} tests and ${sources.length - count - files.length} other paths. Complete through M${through}. ${open} open.`)
