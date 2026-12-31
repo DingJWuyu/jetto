@@ -36,9 +36,13 @@ function trial(t: TestContext) {
 function folder(t: TestContext) {
   const { home, target, file, write, signed } = trial(t)
   const copy = { kind: 'folder', target } as const, src = join(home, 'Jetto')
+  write(join(target, 'jetto'), 'old')
   write(join(target, 'jetto.png'), 'old')
   write(join(src, 'jetto'), '#!/bin/sh\n[ "$1" = --version ] && echo 1.2.3\n')
-  for (const mark of ['app/jetto', 'app/jetto-engine', 'app/resources/app.asar', 'LICENSE.txt', 'third-party.txt']) write(join(src, mark), 'new')
+  for (const mark of ['app/jetto', 'app/jetto-engine', 'app/resources/app.asar', 'LICENSE.txt', 'third-party.txt']) {
+    write(join(target, mark), 'old')
+    write(join(src, mark), 'new')
+  }
   const pack = () => execFileSync('tar', ['-cJf', file, '-C', home, 'Jetto'])
   pack()
   return { home, src, target, file, pack, write, signed, stage: () => prepare(copy, file, signed()) }
@@ -117,6 +121,22 @@ test('a data folder inside a bundle or archive stays where it is', unix, t => {
     assert.throws(() => prepare({ kind, target }, saved, signed()), /data/)
   }
   assert.equal(readFileSync(saved, 'utf8'), 'keep')
+})
+
+test('a partial archive does not take the user’s licence with it', unix, t => {
+  const { home, target, stage, write } = folder(t)
+  const licence = join(target, 'LICENSE.txt'), notice = join(target, 'third-party.txt')
+  write(licence, 'mine')
+  rmSync(notice)
+  assert.throws(stage, /foreign/)
+  assert.ok(!readdirSync(home).some(name => name.includes('.jetto-new-')))
+  write(notice, 'old')
+  const staged = stage()
+  rmSync(notice)
+  symlinkSync(licence, notice)
+  assert.throws(() => putInPlace(staged), /foreign/)
+  discard(staged)
+  assert.equal(readFileSync(licence, 'utf8'), 'mine')
 })
 
 test('a shared installation folder stays in place, even if a file arrives after preparation', unix, t => {

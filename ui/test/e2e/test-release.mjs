@@ -35,7 +35,12 @@ export function installed(top, mark = true) {
     if (mark) put('Jetto.app/Contents/Info.plist')
     return put('Jetto.app/Contents/MacOS/jetto')
   }
-  if (mark) put('Jetto/jetto')
+  if (mark) {
+    put('Jetto/jetto')
+    put('Jetto/LICENSE.txt')
+    put('Jetto/third-party.txt')
+    put('Jetto/app/resources/app.asar')
+  }
   put('Jetto/app/jetto-engine')
   return put('Jetto/app/jetto')
 }
