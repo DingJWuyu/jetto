@@ -13,7 +13,8 @@ const idle = (page, expression) => page.send('Runtime.evaluate', { expression, u
 const webLinks = (url, ...rest) => {
   if (url.pathname === '/away') { rest[1].writeHead(302, { location: link + 'redirect' }).end(); return }
   return web(url, ...rest) + `<a id="out" href="${link}clicked">Go out</a>
-    <a id="blank" target="_blank" href="${link}window">Another window</a><a id="away" href="/away">Redirect</a>`
+    <a id="blank" target="_blank" href="${link}window">Another window</a><a id="away" href="/away">Redirect</a>
+    <button id="twice" onmousedown="window.open('${link}press')" onmouseup="window.open('${link}release')">Open twice</button>`
 }
 
 async function links(t) {
@@ -38,6 +39,19 @@ async function links(t) {
   await t.wait(() => outside(t).length > 1, 'the link for another window')
   const expected = ['url ' + link + 'clicked', 'url ' + link + 'window']
   assert.deepEqual(outside(t), expected)
+  await press(page, '#twice')
+  expected.push('url ' + link + 'press')
+  await t.wait(async () => outside(t).length > expected.length || await t.run('!!document.querySelector(".web-q")'), 'the release')
+  assert.deepEqual(outside(t), expected, 'only the press opens an external site')
+  await asks('release')
+  await page.run('document.querySelector("#out").focus()')
+  await page.key('Enter')
+  expected.push('url ' + link + 'clicked')
+  await t.wait(() => outside(t).length === expected.length, 'Enter opens a link')
+  await press(page, '#blank', 'middle')
+  expected.push('url ' + link + 'window')
+  await t.wait(() => outside(t).length === expected.length, 'a middle click opens a link')
+  assert.deepEqual(outside(t), expected)
   const count = await t.w.pages()
   for (const url of ['mailto:somebody@example.invalid', 'file:///dummy.html', 'jetto://app/', 'data:text/html,hi',
     'http://other.files.localhost/index.html', 'https://other.files.localhost/index.html']) {
@@ -54,7 +68,7 @@ async function links(t) {
   await sees(t, link + 'file', '.web-q')
   assert.deepEqual(outside(t), expected)
   await t.click('.web-q .b', 'Open in your browser')
-  await t.wait(() => outside(t).length === 3, 'the address after agreement')
+  await t.wait(() => outside(t).length === expected.length + 1, 'the address after agreement')
   assert.deepEqual(outside(t), [...expected, 'url ' + link + 'file'])
   await go(t, t.w.at + '/next')
   await loaded(t, page, '/next')

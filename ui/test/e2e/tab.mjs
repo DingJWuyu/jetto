@@ -45,12 +45,12 @@ export async function item(t, label, menu = 'More') {
   await t.click('.web-m .mi', label)
 }
 
-export async function press(page, selector) {
+export async function press(page, selector, button = 'left') {
   const xy = await page.run(s => {
     const r = document.querySelector(s).getBoundingClientRect()
     return [r.x + r.width / 2, r.y + r.height / 2]
   }, selector)
-  await page.mouse(...xy)
+  await page.mouse(...xy, 'click', button)
 }
 
 export const shop = `<!doctype html><title>Shop</title><style>body{margin:0;background:#1c6b78;color:white;height:3600px}a{color:white}</style>
