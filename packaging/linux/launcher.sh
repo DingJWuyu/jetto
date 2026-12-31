@@ -1,6 +1,9 @@
 #!/bin/sh
 # Keep the same menu and sign-in command as the old archive.
 set -eu
+# The exchange can remove the folder this shell stands in. After that a relative name finds nothing.
+here=$(readlink -f "$0")
+here=${here%/*}
 # Loading Electron during the exchange can leave it looking for libraries in the old folder.
 case ${1:-} in
   --version | --finish-update) ;;
@@ -12,8 +15,8 @@ case ${1:-} in
     fi
     ;;
 esac
-here=$(readlink -f "$0")
-here=${here%/*}
+# Electron stops with a window of its own when the current folder is gone.
+readlink -f . >/dev/null || cd /
 # shellcheck disable=SC1091 # bundle.sh places the shared check beside the program.
 . "$here/app/portable.sh"
 check_program "$here/app/jetto" "${1:-}"
