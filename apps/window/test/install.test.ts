@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { closeSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test, type TestContext } from 'node:test'
 import { setImmediate as turn } from 'node:timers/promises'
 import type { Calm, Outcome } from '../../../ui/src/protocol.ts'
 import type { Saved } from '../src/drafts.ts'
-import { begin, type How } from '../src/install.ts'
+import { begin, type How, waitForUpdate } from '../src/install.ts'
+import { windowLock, working } from '../src/locks.ts'
 import { Pending } from '../src/quitting.ts'
 import { day, load } from '../src/update-state.ts'
 import { Updater } from '../src/updates.ts'
@@ -25,6 +26,28 @@ const saved = { any: false, now: false, saving: false }
 const click = { do: 'install', anyway: false }, cancel = { do: 'cancel' }, state = { do: 'state' }
 
 const unix = { skip: process.platform === 'win32' }
+
+test('a second start waits up to two minutes for the lock even after sleep or without a saved try', unix, t => {
+  const data = mkdtempSync(join(tmpdir(), 'jetto-second-')), folder = join(data, 'update')
+  t.after(() => rmSync(data, { recursive: true, force: true }))
+  mkdirSync(folder)
+  let elapsed = 0
+  t.mock.method(performance, 'now', () => elapsed)
+  t.mock.method(Atomics, 'wait', () => { elapsed += 60_000; return 'timed-out' })
+  const lock = windowLock(folder, working)
+  try {
+    const path = join(folder, 'state.json')
+    writeFileSync(path, JSON.stringify({ tried: { at: Date.now() - 10 * 60_000, new: release } }))
+    assert.equal(waitForUpdate(data), true)
+    assert.equal(elapsed, 120_000)
+    rmSync(path)
+    assert.equal(waitForUpdate(data), true)
+    assert.equal(elapsed, 240_000)
+  } finally { closeSync(lock) }
+  assert.ok(existsSync(join(folder, working)))
+  assert.equal(waitForUpdate(data), false)
+  assert.equal(elapsed, 240_000)
+})
 
 // The process gives us its group but stays silent on the reply pipe. Hold back even its exit notification.
 async function stuck(t: TestContext, how: How, reply = false) {

@@ -7,7 +7,6 @@ import { start } from './process.ts'
 import type { Release } from './release.ts'
 import { program } from './swap.ts'
 import { drive, testHelper, trace } from './test.ts'
-import { load } from './update-state.ts'
 
 export type How = 'open' | 'tray' | 'quit'
 export type Helper = {
@@ -38,8 +37,6 @@ export function reopen(copy: Copy, tray: boolean) {
 export function waitForUpdate(data: string) {
   const folder = join(data, 'update')
   if (!existsSync(join(folder, working))) return false
-  const tried = load(folder).tried
-  if (!tried || Date.now() - tried.at >= 180_000) return false
   const copy = detect(), pause = new Int32Array(new SharedArrayBuffer(4))
   let waited = false
   for (const end = performance.now() + 120_000; performance.now() < end;) {

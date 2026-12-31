@@ -515,7 +515,7 @@ function refused(why, words) {
 
 // Stop the helper itself, not a mock of a rename. The install path and all its contents must agree with one build.
 function interrupted(step, second = false) {
-  return async ({ t, env, paused, pid, trace, windows, open, check, restart, quit, launch, returned }) => {
+  return async ({ t, env, paused, pid, trace, kept, windows, open, check, restart, quit, launch, returned }) => {
     const original = inventory(target)
     env.JETTO_TEST_HALT = step
     const old = await open()
@@ -527,8 +527,13 @@ function interrupted(step, second = false) {
     const before = pid()
     if (step !== 'unpacked') await until(() => !live(before), 'the old window to end')
     if (second) {
+      // The computer slept while the helper held the lock.
+      const saved = kept()
+      saved.tried.at -= 10 * 60_000
+      writeFileSync(join(t.data, 'update/state.json'), JSON.stringify(saved))
       launch()
-      await until(() => trace().includes('Waiting for the update.'), 'the second start to wait')
+      await until(() => trace().includes('Waiting for the update.') || windows() > 1, 'the second start')
+      assert.ok(trace().includes('Waiting for the update.'))
       assert.equal(windows(), 1)
       assert.equal(engineLives(t.data), false)
       process.kill(helper, 'SIGCONT')
