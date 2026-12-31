@@ -25,9 +25,9 @@ const release = {
 const list = owner.list(release), signal = new AbortController().signal
 const nothing = () => {}
 const atRest = {
-  quitting: new Pending(), drafts: async () => ({ any: false, now: false, saving: false }),
+  quitting: new Pending(), thaw: assert.fail, drafts: async () => ({ any: false, now: false, saving: false }),
   calm: async () => ({ works: [], runs: [], waits: [], soon: false }),
-  stop: async () => assert.fail('no helper started'), end: assert.fail,
+  stop: async () => assert.fail('no helper started'), downloading: () => false, end: assert.fail,
 }
 
 function data(t: TestContext) {

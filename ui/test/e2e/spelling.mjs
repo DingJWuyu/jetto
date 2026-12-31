@@ -69,20 +69,28 @@ export default [
     const one = await underlined(t, box, first), two = await underlined(t, box, second, before)
     // Deliver the second click just before the page hears the reply to the first.
     await t.run((box, [x, y], from) => {
+      let start
+      addEventListener('contextmenu', () => { start = performance.now() }, { capture: true, once: true })
       const stop = window.jetto.on('jetto-spelling', answer => {
         stop()
+        const after = Math.round(performance.now() - start)
         const el = document.querySelector(box)
         // Chromium reports just the misspelt word, even when the selection includes punctuation.
         el.setSelectionRange(from, el.value.length)
         el.dispatchEvent(new MouseEvent('contextmenu', { clientX: x, clientY: y, bubbles: true, cancelable: true }))
-        window.firstReply = answer
+        // Read the screen here, well before the second click gives up waiting for words.
+        setTimeout(() => { window.firstReply = { word: answer.word, menu: document.querySelector('.menu')?.innerText ?? '', after } }, 200)
       })
     }, box, two, first.length + 1)
     await t.main.right(...one)
     await t.until('!!window.firstReply', 'the first spelling reply')
-    await t.run(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true)))))
-    assert.equal(await t.run('document.querySelector(".menu")?.innerText ?? ""'), '', 'no menu for the first word')
-    assert.equal(await t.run('window.firstReply.word'), first)
+    const { after: ms, ...reply } = await t.run('window.firstReply')
+    fact(`The words for the first right click came after ${ms} ms.`)
+    assert.deepEqual(reply, { word: first, menu: '' })
+    // The window hears nothing of the second click, because the test made it. Its menu then opens without words.
+    await t.until('document.querySelectorAll(".menu").length === 1', 'the menu of the second click')
+    await t.main.key('Escape')
+    await t.until('!document.querySelector(".menu")', 'no menu')
     const better = await correct(t, box, second, 'hello', two)
     await t.until(`document.querySelector('${box}').value === ${str(before + better + after)}`, 'only the second word changed')
   }, { env: { JETTO_POS: undefined, JETTO_TEST_LANGUAGES: 'en-US' } }],

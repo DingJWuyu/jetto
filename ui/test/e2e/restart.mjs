@@ -7,7 +7,7 @@ import { engineLives } from '../../../apps/window/src/locks.ts'
 import { win32 } from '../window/desktop.mjs'
 import { assert, shop, str, windows } from './lib.mjs'
 import { current, next, releases } from './test-release.mjs'
-import { busy, kept, write } from './texts.mjs'
+import { busy, kept, rename, write } from './texts.mjs'
 import { chat, sees } from './things.mjs'
 import { box, close, closed, detach, own, row, start } from './windows.mjs'
 
@@ -26,6 +26,8 @@ const asked = t => {
 const waitFor = (t, yes, why) => t.wait(async () => { const s = await call(t); return yes(s) && s }, why)
 const offered = t => t.until(`document.querySelector('.nav.upd')?.innerText.includes(${str('Jetto ' + next + ' is ready')})`, 'the offer')
 const atRest = t => t.until('!!document.querySelector(".start textarea")', 'the first composer')
+// On a Mac the composer and the daily check can both precede the first picture. Quit then leaves without asking the engine.
+const visible = (t, n) => t.wait(() => t.w.outside().split('Window shown.').length === n + 1, 'window ' + n + ' on screen')
 const shown = t => t.run(async () => {
   await Promise.allSettled(document.querySelector('.upd-d').getAnimations().map(a => a.finished))
 })
@@ -33,6 +35,7 @@ const shown = t => t.run(async () => {
 function offer(name, body, { site = false, helper = true } = {}) {
   const flow = releases(name, async (t, release) => {
     await atRest(t)
+    await visible(t, 1)
     await call(t, { do: 'look' })
     await offered(t)
     assert.equal((await call(t)).ready.version, next)
@@ -152,6 +155,57 @@ async function holdHelper(t) {
   return () => rmSync(hold)
 }
 
+const watchChecks = t => t.run(() => {
+  window.checks = []
+  for (const name of ['updates-typed', 'updates-last']) window.jetto.on(name, () => window.checks.push(document.documentElement.inert))
+})
+
+// After the first check, put a file write behind a busy transaction. The main window answers first.
+async function slowFile(t, release, quit) {
+  await chat(t, { 'notes.txt': 'First line\n' })
+  const other = await detach(t, await t.task())
+  await write(other, 'notes.txt', 'Pears. ')
+  await t.wait(async () => (await kept(t)).length === 1, 'the first edit in the store')
+  await t.say(draft, { send: false })
+  await watchChecks(t)
+  await busy(t, Infinity)
+  const [engine] = t.w.engines()
+  if (quit) t.w.pause(engine)
+  const resume = quit ? () => t.w.pause(engine, 'resume') : await holdHelper(t)
+  try {
+    if (quit) {
+      t.w.control('quit')
+      await t.wait(() => t.w.outside().includes('Quit asks the engine to stop.'), 'both pages answered the first check')
+    }
+    await other.main.type('Plums. ')
+    await sees(other, 'Plums.', '.ed .cm-line')
+  } finally { resume() }
+  await t.until('checks.length === 2', 'the check while the chat is still saving')
+  await blockSave(t)
+  await t.main.type(' Lost.')
+  const text = await t.run('document.querySelector(".start textarea").value')
+  await t.run('freeStore()')
+  await ended(t, release, quit ? [] : ['--open'])
+  await t.until(`${t.find('textarea')}?.value === ${str(draft)}`, 'the draft after leaving')
+  assert.equal(text, draft, 'the main window took no more letters while the other one was saving')
+  assert.deepEqual(await kept(t), ['notes.txt: Pears. Plums. First line\n'])
+}
+
+async function failedWrite(t) {
+  const dir = await chat(t, { 'notes.txt': 'First line\n' })
+  await t.run(() => {
+    const transaction = IDBDatabase.prototype.transaction
+    window.restoreWrites = () => { IDBDatabase.prototype.transaction = transaction }
+    IDBDatabase.prototype.transaction = function (name, mode, ...rest) {
+      if (name === 'drafts' && mode === 'readwrite') throw new DOMException('Full', 'QuotaExceededError')
+      return transaction.call(this, name, mode, ...rest)
+    }
+  })
+  await write(t, 'notes.txt', 'Pears. ')
+  await sees(t, 'There’s no room', '.ed-w')
+  return join(dir, 'notes.txt')
+}
+
 async function signOut(t) {
   t.w.control('sign-out')
   await t.wait(() => t.w.outside().includes('Signing out.'), 'the Mac sign-out request')
@@ -197,6 +251,103 @@ async function website(t) {
 }
 
 export default [
+  ...['Restart', 'Quit'].map(way => offer(way + ' keeps the first window safe during the last check of a slow file', (t, release) => slowFile(t, release, way === 'Quit'))),
+
+  offer('A failed last check gives back the cursor in a half typed file name', async t => {
+    const dir = await chat(t, { 'notes.txt': 'First line\n' })
+    const other = await detach(t, await t.task())
+    await rename(other)
+    await other.run('document.activeElement.setSelectionRange(4, 4)')
+    await watchChecks(other)
+    const resume = await holdHelper(t)
+    await blockSave(t)
+    await t.say(draft, { send: false })
+    resume()
+    await waitFor(t, s => s.kind === 'drafts', 'the late failure')
+    await other.until('!document.documentElement.inert && document.activeElement.matches(".tr.naming input")', 'the name box has focus again')
+    assert.deepEqual(await other.run('checks'), [false, true])
+    assert.equal(await other.run('document.activeElement.selectionStart'), 4)
+    await other.main.type('way')
+    assert.equal(await other.run('document.activeElement.value'), 'halfway a na.txt')
+    assert.equal(readFileSync(join(dir, 'notes.txt'), 'utf8'), 'First line\n')
+    await t.run('restoreSaving()')
+    await running(t)
+    // A real blur after cancellation still accepts the name.
+    await other.run('document.activeElement.blur()')
+    await t.wait(() => existsSync(join(dir, 'halfway a na.txt')), 'the name was accepted on leaving the box')
+  }),
+
+  offer('Quit lets the first window type again when the last check times out', async t => {
+    const other = await detach(t, await start(t, 'One apple.'))
+    await t.say(draft, { send: false })
+    await watchChecks(t)
+    await watchChecks(other)
+    await other.main.send('Debugger.enable')
+    // Stop the page inside the freeze, before it has a chance to reply.
+    await other.run(() => { addEventListener('pagehide', () => { debugger }, { once: true }) })
+    t.w.control('quit')
+    try {
+      await t.wait(() => t.w.exitCode === 0 || t.w.outside().includes('quit blocked by draft'), 'the missing answer')
+      assert.equal(t.w.exitCode, null)
+      await t.until('!document.documentElement.inert', 'the main window accepts input')
+      assert.deepEqual(await t.run('checks'), [false, true])
+      t.w.control('no')
+      await t.wait(() => t.w.outside().includes('Quit cancelled.'), 'the choice to stay')
+      await t.main.type(' More.')
+      assert.equal(await t.run('document.activeElement.value'), draft + ' More.')
+    } finally { if (t.w.exitCode === null) await other.main.send('Debugger.resume') }
+    await t.wait(() => t.w.started().length === 2, 'the engine came back')
+    await other.until('checks.length === 2 && !document.documentElement.inert', 'the late page accepts input too')
+    await other.say('More.', { send: false })
+    assert.equal(await other.run(box), 'More.')
+    await running(other)
+  }),
+
+  ...['Restart', 'Quit'].map(way => offer(way + ' accepts a saved file after a failed draft write', async (t, release) => {
+    const file = await failedWrite(t)
+    await t.key('s', { ctrl: true })
+    await sees(t, 'Saved', '.fp header')
+    assert.equal(readFileSync(file, 'utf8'), 'Pears. First line\n')
+    if (way === 'Quit') {
+      t.w.control('quit')
+      await t.wait(() => t.w.exitCode === 0 || t.w.outside().includes('quit blocked by draft'), 'the decision to quit')
+      assert.equal(t.w.exitCode, 0)
+    } else assert.notEqual((await click(t))?.kind, 'drafts')
+    await ended(t, release, way === 'Quit' ? [] : ['--open'])
+  })),
+
+  offer('Restart retries a failed draft write without another letter', async (t, release) => {
+    await failedWrite(t)
+    await t.run('restoreWrites()')
+    assert.notEqual((await click(t))?.kind, 'drafts')
+    await ended(t, release)
+    assert.deepEqual(await kept(t), ['notes.txt: Pears. First line\n'])
+  }),
+
+  offer('A draft write that fails after Save leaves the saved file alone', async (t, release) => {
+    await chat(t, { 'notes.txt': 'First line\n' })
+    await t.run(() => {
+      const put = IDBObjectStore.prototype.put, drop = IDBObjectStore.prototype.delete
+      IDBObjectStore.prototype.put = function (...args) {
+        if (this.name !== 'drafts') return put.apply(this, args)
+        const pending = () => { this.count().onsuccess = pending }
+        pending()
+        window.failWrite = () => this.transaction.abort()
+      }
+      IDBObjectStore.prototype.delete = function (...args) {
+        if (this.name === 'drafts') throw new DOMException('Full', 'QuotaExceededError')
+        return drop.apply(this, args)
+      }
+    })
+    await write(t, 'notes.txt', 'Pears. ')
+    await t.until('!!window.failWrite', 'the write started')
+    await t.key('s', { ctrl: true })
+    await sees(t, 'Saved', '.fp header')
+    await t.run('failWrite()')
+    assert.notEqual((await click(t))?.kind, 'drafts')
+    await ended(t, release)
+  }),
+
   offer('A restart waits for an agent and keeps the draft when the agent finishes', async (t, release) => {
     const id = await work(t)
     await t.say(draft, { send: false })
@@ -372,20 +523,16 @@ export default [
     assert.deepEqual(await kept(t), ['notes.txt: Pears. Plums. First line\n'])
   }),
 
-  offer('A failed write of a file draft holds a tray restart', async t => {
-    await chat(t, { 'notes.txt': 'First line\n' })
-    await t.run(() => {
-      const put = IDBObjectStore.prototype.put
-      IDBObjectStore.prototype.put = function (...args) {
-        if (this.name === 'drafts') throw new DOMException('Full', 'QuotaExceededError')
-        return put.apply(this, args)
-      }
-    })
-    await write(t, 'notes.txt', 'Pears. ')
-    await sees(t, 'There’s no room', '.ed-w')
+  offer('A failed write of a file draft holds a tray restart until the edit is undone', async (t, release) => {
+    await failedWrite(t)
     await quietChecks(t)
     assert.deepEqual(await kept(t), [])
     await sees(t, 'Pears. First line', '.ed .cm-line')
+    await t.click('.ed .cm-line')
+    await t.key('z', { ctrl: true })
+    await t.until('document.querySelector(".ed .cm-line").innerText === "First line"', 'the original text')
+    assert.notEqual((await click(t))?.kind, 'drafts')
+    await ended(t, release)
   }),
 
   offer('A saved draft holds a tray restart until it is cleared, then Jetto asks to reopen in the tray', async (t, release) => {
@@ -405,6 +552,7 @@ export default [
     await ended(t, release, [])
     assert.match(t.w.outside(), /Engine confirmed stop\./)
     await t.until(`${t.find('textarea')}?.value === ${str(draft)}`, 'the complete draft after Quit')
+    await visible(t, 2)
     await t.w.again({ close: true })
     await atRest(t)
     assert.equal(asked(t).length, 2)
@@ -415,12 +563,14 @@ export default [
     await t.w.again({ end: true, before() {
       writeFileSync(join(t.data, 'update/state.json'), JSON.stringify({ ...state(t), looked: null }))
     } })
+    await visible(t, 2)
     await t.wait(() => t.w.heard.filter(path => path === 'GET /' + release.list).length === 2, 'the daily request')
     const looking = await call(t)
     assert.equal(looking.doing, 'looking')
     assert.equal(looking.ready.version, next)
     t.w.control('quit')
     await t.wait(() => t.w.exitCode === 0, 'Jetto ended normally')
+    assert.match(t.w.outside(), /Engine confirmed stop\./)
     assert.equal(state(t).tried?.new.version, next)
     await t.wait(() => asked(t).includes('closed'), 'permission to install')
     assert.deepEqual(asked(t)[0].args, [release.path])

@@ -54,7 +54,12 @@ function info(root, minimum, electron = false) {
       NSNetworkVolumesUsageDescription: 'So agents can work on a project that you keep on this network disk.',
     })),
   }
-  if (electron) values.NSPrincipalClass = 'AtomApplication'
+  if (electron) {
+    values.NSPrincipalClass = 'AtomApplication'
+    // A website in the browser tab can ask for both. Without these texts macOS ends Jetto as soon as one does.
+    values.NSMicrophoneUsageDescription += ' A website in the browser tab can use the microphone when you allow it.'
+    values.NSCameraUsageDescription = 'A website in the browser tab can use the camera when you allow it.'
+  }
   return plist(values, ['  <key>NSHighResolutionCapable</key><true/>', ...(electron ? settings : [])])
 }
 

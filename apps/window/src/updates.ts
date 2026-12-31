@@ -23,8 +23,10 @@ type Window = {
   calm: () => Promise<Calm | undefined>
   tell: (state: Updates) => void
   quitting: Pending
-  drafts: () => Promise<Saved | undefined>
+  drafts: (last?: boolean) => Promise<Saved | undefined>
+  thaw: () => void
   stop: (cmd: Stop) => Promise<Outcome | undefined>
+  downloading: () => boolean
   end: () => void
   begin?: typeof begin
   space?: typeof free
@@ -267,7 +269,7 @@ export class Updater {
     const cancelled = () => this.ended || this.round !== round || (request.how === 'quiet' && (!this.state.on || this.quietAt !== quietAt))
     const calm = await this.window.calm().catch(() => undefined)
     if (cancelled() || (request.how === 'delayed' && (!calm || calm.works.length))) return
-    if (request.how === 'quiet' && (!calm || !idle(calm))) return
+    if (request.how === 'quiet' && (!calm || !idle(calm) || this.window.downloading())) return
     const release = this.window.quitting.claim()
     if (!release) {
       const why = quitting(request)
@@ -302,7 +304,8 @@ export class Updater {
       const gaveUp = !blocked && await helper.refused()
       if (this.ended) return
       if (gaveUp && this.helper === helper) return this.refused()
-      const last = !blocked && !cancelled() ? await this.window.drafts().catch(() => undefined) : undefined
+      const checking = !blocked && !cancelled()
+      const last = checking ? await this.window.drafts(true).catch(() => undefined) : undefined
       if (this.ended) return
       if (canExit(request, last) && !cancelled()) {
         helper.commit?.()
@@ -311,6 +314,7 @@ export class Updater {
         this.window.end()
         return
       }
+      if (checking) this.window.thaw()
       await this.callOff()
       this.say(cancelled() ? { doing: null, calm: null } : blocked ?? lastDraft(request))
     } finally {

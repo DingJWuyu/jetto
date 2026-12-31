@@ -10,6 +10,11 @@ const ready = t => t.until('!!document.querySelector(".start textarea") && !!doc
 const selected = t => t.until(`document.querySelector('button[data-folder]')?.ariaLabel === 'Folder: Orchard'`, 'the chosen folder')
 const pictures = (t, where, widths) => t.until(`JSON.stringify([...document.querySelectorAll('${where} .chip img')].filter(i => i.checkVisibility()).map(i => i.naturalWidth)) === ${str(str(widths))}`, 'the pictures in ' + where)
 
+export function pretend({ data }) {
+  const program = resolve(process.argv[2], 'examples/pretend-acp' + exe)
+  writeFileSync(join(data, 'agents.json'), str({ own: [{ id: 'pretend', name: 'Pretend', command: `"${program}"`, on: true }] }))
+}
+
 export async function drop(t, files, where = '.start') {
   const at = await t.run(selector => {
     const r = document.querySelector(selector + ' textarea').getBoundingClientRect()
@@ -83,10 +88,7 @@ export default [
     assert.equal(await t.run('drops.length'), 2)
     await drawn(t, '[data-chat] .chip img', [rose], 'the first picture in the message', 0.5)
     await drawn(t, '[data-chat] .chip:nth-child(2) img', [sea], 'the second picture in the message', 0.5)
-  }, { seed({ data }) {
-    const program = resolve(process.argv[2], 'examples/pretend-acp' + exe)
-    writeFileSync(join(data, 'agents.json'), str({ own: [{ id: 'pretend', name: 'Pretend', command: `"${program}"`, on: true }] }))
-  } }],
+  }, { seed: pretend }],
 
   ['A drop goes to the chat under the pointer', async t => {
     await ready(t)

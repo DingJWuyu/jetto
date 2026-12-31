@@ -676,7 +676,7 @@ The list covers the Rust workspace with speech enabled and the npm lockfiles of 
 | --- | --- |
 | [electron](https://www.npmjs.com/package/electron) 45.8.2 | MIT |
 
-**Only for building and testing: 72**
+**Only for building and testing: 70**
 
 | Package | Licence |
 | --- | --- |
@@ -737,13 +737,11 @@ The list covers the Rust workspace with speech enabled and the npm lockfiles of 
 | [debug](https://www.npmjs.com/package/debug) 4.4.3 | MIT |
 | [env-paths](https://www.npmjs.com/package/env-paths) 3.0.0 | MIT |
 | [esbuild](https://www.npmjs.com/package/esbuild) 0.28.2 | MIT |
-| [glob](https://www.npmjs.com/package/glob) 14.0.9 | BlueOak-1.0.0 |
+| [glob](https://www.npmjs.com/package/glob) 15.0.20 | BlueOak-1.0.0 |
 | [graceful-fs](https://www.npmjs.com/package/graceful-fs) 4.2.12 | BlueOak-1.0.0 |
-| [lru-cache](https://www.npmjs.com/package/lru-cache) 11.6.8 | BlueOak-1.0.0 |
 | [minimatch](https://www.npmjs.com/package/minimatch) 11.0.31 | BlueOak-1.0.0 |
-| [minipass](https://www.npmjs.com/package/minipass) 7.1.3 | BlueOak-1.0.0 |
 | [ms](https://www.npmjs.com/package/ms) 2.1.3 | MIT |
-| [path-scurry](https://www.npmjs.com/package/path-scurry) 3.0.3 | BlueOak-1.0.0 |
+| [path-scurry](https://www.npmjs.com/package/path-scurry) 4.1.8 | BlueOak-1.0.0 |
 | [pe-library](https://www.npmjs.com/package/pe-library) 2.0.3 | MIT |
 | [progress](https://www.npmjs.com/package/progress) 2.0.3 | MIT |
 | [resedit](https://www.npmjs.com/package/resedit) 3.1.1 | MIT |

@@ -119,6 +119,7 @@ hr { border: 0; height: 1px; background: var(--l2) }
 .app { display: flex; height: 100%; min-width: 0 } .app > main, main.app { flex: 1; min-width: 0; display: flex; flex-direction: column; background: var(--p); position: relative } main.app { background: var(--bg) }
 .body { flex: 1; min-height: 0; display: flex; position: relative }
 .title { display: flex; align-items: center; gap: var(--sp-1); min-height: 40rem; flex: none; padding-left: var(--sp-6); position: relative; z-index: 5 } .title.lead { padding-left: var(--sp-3) }
+.title:has(.menu) { z-index: 20 }
 .title-l { display: flex; align-items: center; gap: 9px; flex: 1 1 0; min-width: 0 } .title.lead .title-l { margin-left: var(--sp-2) } .title-l h1 { flex-shrink: 3; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis } .title-l > small { min-width: 0; flex: 0 26 auto; margin-left: 3px; font-size: var(--fs-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
 .title-r { display: flex; align-items: center; gap: var(--sp-1); flex: none; margin-right: 10px } .show-side { font-size: var(--fs-1); font-weight: var(--fw-2); gap: 7px; color: var(--t) !important; padding: 0 7px !important; width: auto !important } .show-side .i { width: 16rem; height: 16rem }
 .title:has(.rename) .next { display: none } .rename { flex: 1 1 200rem; min-width: 90rem; max-width: 420rem; height: 26rem; padding: 0 var(--sp-2); margin-left: -8px; border-radius: var(--rd-1); background: var(--f); font-weight: var(--fw-2); user-select: text }

@@ -5,29 +5,29 @@ apps/desktop/capabilities/chats.json	M7	apps/window/src/contract.ts and src/brid
 apps/desktop/capabilities/main.json	M1	apps/window/src/bridge.ts and src/preload.ts	Window on WML, open.mjs, own page only	-
 apps/desktop/icons/icon.ico	M2	apps/window/build.ts and src/window.ts, shared default before a first choice	Window on Windows, pack and icon.mjs	-
 apps/desktop/icons/icon.png	M2	apps/window/build.ts and src/window.ts, shared default before a first choice	Window on Mac and Linux, pack and icon.mjs	-
-apps/desktop/manifest.xml	M12	-	-	-
-apps/desktop/src/browser.rs	M10	-	-	-
-apps/desktop/src/browser.rs::only_the_last_page_use_can_start_cleanup	M10	-	-	-
-apps/desktop/src/browser.rs::page_use_markers_are_private	M10	-	-	-
+apps/desktop/manifest.xml	M12	-	-	Electron's own program names the common controls 6 and Windows 10 and 11 in its manifest. windows.ts changes only the version, the names and the icons. test-installed.mjs reads those.
+apps/desktop/src/browser.rs	M10	apps/window/src/tab/tab.ts and rules.ts	Window on WML, tab.mjs, tab-guard.mjs, tab-rest.mjs, tab-place.mjs and tab-keys.mjs in the real window. X11 also checks native side buttons and focus after Find	-
+apps/desktop/src/browser.rs::only_the_last_page_use_can_start_cleanup	M10	apps/window/test/tab.test.ts	Window on WML, overlapping uses and late releases	-
+apps/desktop/src/browser.rs::page_use_markers_are_private	M10	apps/window/test/tab.test.ts	Window on WML, private actions, task and profile checks, folder changes and reconnects	-
 apps/desktop/src/browser/agent.js	M11	-	-	-
 apps/desktop/src/browser/agent.rs	M11	-	-	-
 apps/desktop/src/browser/agent.rs::file_url_keeps_encoded_hashes_in_the_project_path	M11	-	-	-
 apps/desktop/src/browser/agent.rs::only_this_computer_and_this_project_open	M11	-	-	-
 apps/desktop/src/browser/agent.rs::the_console_becomes_lines	M11	-	-	-
 apps/desktop/src/browser/agent.rs::a_name_from_the_page_stays_a_name	M11	-	-	-
-apps/desktop/src/browser/ask.rs	M10	-	-	-
-apps/desktop/src/browser/marks.js	M10	-	-	-
-apps/desktop/src/browser/site.rs	M10	-	-	-
-apps/desktop/src/browser/site.rs::only_this_computer_is_local	M10	-	-	-
-apps/desktop/src/browser/site.rs::a_very_large_file_only_comes_in_parts	M10	-	-	-
-apps/desktop/src/browser/site.rs::serves_the_project_and_not_its_secrets	M10	-	-	-
-apps/desktop/src/browser/site.rs::preview_keeps_sign_in_json_private	M10	-	-	-
-apps/desktop/src/browser/site.rs::a_page_in_a_folder_only_gets_that_folder	M10	-	-	-
-apps/desktop/src/browser/site.rs::a_film_comes_in_pieces	M10	-	-	-
-apps/desktop/src/browser/site.rs::the_address_of_a_file	M10	-	-	-
-apps/desktop/src/browser/site.rs::what_a_page_says_about_its_files_is_checked	M10	-	-	-
-apps/desktop/src/browser/view.rs	M10	-	-	-
-apps/desktop/src/browser/where.js	M10	-	-	-
+apps/desktop/src/browser/ask.rs	M10	apps/window/src/tab/asks.ts, wish.ts, download.ts and state.ts	Window on WML, tab-asks.test.ts, tab-asks.mjs and tab-guard.mjs. Linux also checks a second disk	-
+apps/desktop/src/browser/marks.js	M10	apps/window/src/tab/page/marks.js and tab/point.ts	Window on WML, tab-point.mjs points at both buttons and checks the pictures and notes	-
+apps/desktop/src/browser/site.rs	M10	apps/window/src/site.ts, tab/rules.ts and tab/project.ts	Window on WML, tab.test.ts, tab.mjs, tab-guard.mjs and tab-workers.mjs	-
+apps/desktop/src/browser/site.rs::only_this_computer_is_local	M10	apps/window/test/tab.test.ts	Window on WML, loopback addresses and lookalikes	-
+apps/desktop/src/browser/site.rs::a_very_large_file_only_comes_in_parts	M10	apps/window/test/tab.test.ts	Window on WML, the 64 MiB boundary and a partial read	-
+apps/desktop/src/browser/site.rs::serves_the_project_and_not_its_secrets	M10	apps/window/test/tab.test.ts	Window on WML, public files, encodings and private names	-
+apps/desktop/src/browser/site.rs::preview_keeps_sign_in_json_private	M10	apps/window/test/tab.test.ts	Window on WML, JSON names, including a range	-
+apps/desktop/src/browser/site.rs::a_page_in_a_folder_only_gets_that_folder	M10	apps/window/test/tab.test.ts	Window on WML, the opened folder and its parent	-
+apps/desktop/src/browser/site.rs::a_film_comes_in_pieces	M10	apps/window/test/tab.test.ts	Window on WML, a bounded open range and the bytes requested	-
+apps/desktop/src/browser/site.rs::the_address_of_a_file	M10	apps/window/test/tab.test.ts	Window on WML, task identity, punctuation and non-ASCII names	-
+apps/desktop/src/browser/site.rs::what_a_page_says_about_its_files_is_checked	M10	apps/window/test/tab.test.ts	Window on WML, real project names and unambiguous lines	-
+apps/desktop/src/browser/view.rs	M10	apps/window/src/tab and apps/window/src/windows.ts	Window on WML, tab, tab-guard, tab-rest, tab-keys, tab-place, tab-asks, tab-life and tab-point in the real window	-
+apps/desktop/src/browser/where.js	M10	apps/window/src/tab/page/where.js, tab/point.ts and site.ts	Window on WML, tab-point.mjs and tab.test.ts check HTML and a React development source map	-
 apps/desktop/src/chats.rs	M7	apps/window/src/chats.ts, src/windows.ts and src/screen.ts	Window on WML, chats.test.ts, screen.test.ts, windows.mjs and chat-desktop.mjs	-
 apps/desktop/src/chats.rs::windows_come_back_as_they_were	M7	apps/window/src/chats.ts and src/screen.ts	Window on WML, chats.test.ts and chat-desktop.mjs, two places, size, pin and former width	-
 apps/desktop/src/chats.rs::a_chat_has_one_window_and_a_broken_file_none	M7	apps/window/src/chats.ts	Window on WML, chats.test.ts, repeated task, invalid names and partial file	-
@@ -312,7 +312,7 @@ apps/desktop/tauri.conf.json	M1	apps/window/build.ts, src/main.ts, src/session.t
 .github/workflows/mac-free.yml	M12	-	-	Testing each native build requires its own processor. A free Mac of another kind cannot replace it.
 .github/workflows/mac-runner.yml	M12	-	-	Window packages requests macos-26 and macos-15-intel directly to run both native builds.
 .github/workflows/mac-trial.yml	M12	.github/workflows/window.yml and window-packages.yml	Window runs the desktop flows on Mac. Window packages opens the installed app on both processors.	-
-.github/workflows/packages.yml	M12	-	-	-
+.github/workflows/packages.yml	M12	.github/workflows/packages.yml with the lock file of apps/window	Packages looks for weaknesses and licences in both lock files, by hand or on test/next	-
 .github/workflows/real-window-system.yml	M1	.github/workflows/window.yml (more flows with their milestones)	Window on WML, open.mjs and its artifacts	-
 .github/workflows/real-window.yml	M1	.github/workflows/window.yml (more flows with their milestones)	Window on WML, open.mjs and its artifacts	-
 .github/workflows/release.yml	M16	-	-	-
@@ -320,7 +320,7 @@ apps/desktop/tauri.conf.json	M1	apps/window/build.ts, src/main.ts, src/session.t
 .github/workflows/self-update-next-mac.yml	M15	.github/workflows/window-packages.yml, mac	Window packages on both Macs, pack-for-test.sh builds this commit twice, then test-self-update.mjs starts the installed copy	-
 .github/workflows/self-update-next.yml	M15	.github/workflows/window-packages.yml, mac and update-linux	Window packages on Mac and Linux, pack-for-test.sh builds this commit twice, then test-self-update.mjs starts the installed copy	-
 .github/workflows/self-update.yml	M15	.github/workflows/window-packages.yml, mac and update-linux	Window packages on Mac and Linux, pack-for-test.sh builds this commit twice, then test-self-update.mjs starts the installed copy	-
-packaging/build-info.mjs	M12	-	-	-
+packaging/build-info.mjs	M12	packaging/build-info.mjs, also for Electron and its lock file	The release workflow keeps the list, and test-check-release.mjs refuses one of another commit	-
 packaging/build-privacy.mjs	M12	packaging/build-privacy.mjs, also for DLLs and the application archive	Window packages on Windows, test-build-privacy.mjs and test.mjs with a local path in app.asar	-
 packaging/build.mjs	M12	packaging/build.mjs --electron, windows-rust.mjs and windows-files.mjs	Window packages on Windows builds the normal and test setups and checks the size	-
 packaging/check-release.mjs	M14	packaging/check-release.mjs and release-file.mjs	Window packages on Linux, test-check-release.mjs checks app.asar, archive headers, versions, hashes and both keys	-
@@ -328,10 +328,10 @@ packaging/licences.mjs	M12	packaging/licences.mjs --texts with --electron, and -
 packaging/made-up-release.mjs	M14	packaging/made-up-release.mjs with the Electron package layouts	Window packages on Linux, test-check-release.mjs and test-release-day.mjs, plus news-of-jetto.mjs in Window on WML	-
 packaging/owner.mjs	M14	packaging/owner.mjs calls check-release.mjs and release.mjs	Window packages on Linux, test-owner.mjs on Linux and Windows, including SIGN.cmd on Windows	-
 packaging/pack-for-test.sh	M12	packaging/pack-for-test.sh with Electron	Window packages on Mac and Linux, the engine and window agree on each of the two versions	-
-packaging/pick.ps1	M12	-	-	-
+packaging/pick.ps1	M12	packaging/pick.ps1, unchanged	test-owner.mjs makes both dialogs on Windows. They belong to the signing tool and touch no window of Jetto	-
 packaging/release.mjs	M14	packaging/release.mjs and release-file.mjs use source.ts and hash in blocks	Window packages on Linux, test-release-all.mjs signs all six types, test-check-release.mjs signs and checks 160 MB	-
 packaging/setup.nsi	M12	packaging/setup.nsi with the list from windows-files.mjs for each window	Window packages on Windows, test.mjs with both layouts, --real and --open	-
-packaging/speech.mjs	M12	-	-	-
+packaging/speech.mjs	M12	packaging/speech.mjs, unchanged	Window packages builds the speech program with it on three systems and asks the packed one for its answer	-
 packaging/stand-in.cs	M12	packaging/stand-in.cs for both layouts	Window packages on Windows, test.mjs holds the locks and a nested file, then checks recovery	-
 packaging/test-agent-updates.mjs	M15	-	-	-
 packaging/test-build-privacy.mjs	M12	packaging/test-build-privacy.mjs and the app.asar case in test.mjs	Window packages on Windows, byte fragments and refusal of an archive with a build path	-
@@ -343,9 +343,9 @@ packaging/test-release-all.mjs	M14	packaging/test-release-all.mjs	Window package
 packaging/test-release-day.mjs	M14	packaging/test-release-day.mjs and docs/RELEASE.md	Window packages on Linux, both release days using the commands in the guide and a local server	-
 packaging/test-release-path.mjs	M14	packaging/test-release-path.mjs	Window packages on Linux, unsafe names and in-project key paths are refused before signing	-
 packaging/test-self-update.mjs	M15	packaging/test-self-update.mjs and linux/update-test.mjs	Window packages on Mac and Linux, the app, folder, AppImage and .deb update from a signed list. The by-hand check of older data belongs to M3, and macOS checks the minimum instead of older-mac	-
-packaging/test-speech.mjs	M12	-	-	-
+packaging/test-speech.mjs	M12	packaging/test-speech.mjs with the list from windows-files.mjs	Window packages on Windows runs it before it builds the setup	-
 packaging/test-update.mjs	M15	-	-	-
-packaging/test-window-isolation.mjs	M12	-	-	-
+packaging/test-window-isolation.mjs	M12	-	-	It reads the Rust source for the order of the last draft check, the stop of the engine and an update. lifetime.mjs, windows.mjs and restart.mjs (M14b) try these ends in the real window. news.mjs reads the notices of a window off screen in outside.txt, and no desktop gets them.
 packaging/test-window-migration.mjs	M15	-	-	-
 packaging/test.mjs	M12	packaging/test.mjs, test-recovery.mjs, test-mend.rs and test-installed.mjs	Window packages on Windows, both stand-ins, installed normal Electron and open.mjs in the installed test build	-
 packaging/linux/AppRun	M13	packaging/linux/AppRun waits for its own mounted engine	Window packages on Linux, test-appimage.mjs quits during a turn and checks the mount before and after the engine stops	-
@@ -389,7 +389,7 @@ ui/test/first-size.mjs	M1	Same check on the shared interface with both bridges	W
 ui/test/frame.mjs	M6	ui/test/frame.mjs stays with the shared interface, ui/test/e2e/drag.mjs checks the native title bar	Local Linux, frame.mjs in the demo, including files and links. Window on WML, drag.mjs	-
 ui/test/frame-scripts.mjs	M6	ui/test/frame-scripts.mjs with apps/window/src/preload.ts	Window on WML, the platform sandbox flag and the preload on the main page, the error page and subframes	-
 ui/test/idle.mjs	M16	-	-	-
-ui/test/mac-browser.mjs	M5	ui/test/mac-browser.mjs and apps/window/test/bridge.test.ts	Window on WML, the picture handler, folder choice, editor id, link errors, script permission and preview addresses. The browser follows in M10	-
+ui/test/mac-browser.mjs	M5	ui/test/mac-browser.mjs and apps/window/test/bridge.test.ts	Window on WML, the picture handler, folder choice, editor id, link errors, script permission preview addresses and sandboxed tab routing	-
 ui/test/mac-profile.mjs	M1	ui/test/e2e/open.mjs, profile before navigation (Dock in tray.mjs, detached in windows.mjs)	Window on macOS, two folders and a restart, Dock reopen	-
 ui/test/mac-quit.mjs	M4	ui/test/e2e/tray.mjs, lifetime.mjs and apps/window/test/quitting.test.ts	Window on Mac, actual keys, Dock Quit, cancellation and a shutdown event with a deadline	-
 ui/test/see-files.mjs	M6	ui/test/see-files.mjs uses apps/window/src/html.ts, page.ts and see/	Local Linux, see.mjs in the demo. Window on WML, the same documents and pages in files.mjs	-
@@ -407,7 +407,7 @@ ui/test/window/kit.mjs	M1	ui/test/window/electron.mjs and kit.mjs, CDP and priva
 ui/test/window/look.py	M1	ui/test/window/electron.mjs and kit.mjs, CDP and private profiles	Window on WML, open.mjs, real input and frames	-
 ui/test/window/mac-drive.m	M1	ui/test/window/electron.mjs and kit.mjs, CDP and private profiles	Window on WML, open.mjs, real input and frames	-
 ui/test/window/webkit.mjs	M1	ui/test/window/electron.mjs and kit.mjs, CDP and private profiles	Window on WML, open.mjs, real input and frames	-
-ui/test/window/windows.mjs	M7	ui/test/e2e/windows.mjs and chat-desktop.mjs (browser tab in M10)	Window on WML, two windows, one answer, draft, deletion, pin, restart and tray. Weston on Linux	-
+ui/test/window/windows.mjs	M7	ui/test/e2e/windows.mjs, chat-desktop.mjs and tab-life.mjs	Window on WML, two windows, one answer, draft, deletion, pin, restart, tray and the live browser tab. Weston on Linux	-
 ui/test/e2e/asks.mjs	M8	ui/test/e2e/asks.mjs and news.mjs	Window on WML, accept and decline, refusal by an ACP agent and one answer per notification button	-
 ui/test/e2e/autos.mjs	M8	ui/test/e2e/autos.mjs	Window on WML, automation fires once on the pretend clock and keeps its run	-
 ui/test/e2e/basics.mjs	M1	ui/test/e2e/open.mjs, first start and the visible answer	Window on WML, open.mjs	-
@@ -424,7 +424,7 @@ ui/test/e2e/review.mjs	M16	-	-	-
 ui/test/e2e/run.mjs	M1	ui/test/e2e/run.mjs, strict file and flow selection	Window on WML, open.mjs	-
 ui/test/e2e/speak.mjs	M9	ui/test/e2e/speak.mjs with speak-window.mjs	Window on WML, made-up microphone and pretend-dictation. Linux also checks two windows	-
 ui/test/e2e/stays.mjs	M4	ui/test/e2e/stays.mjs, shared with the old window	Window on WML, first answer with and without a project	-
-ui/test/e2e/things.mjs	M10	-	-	-
-ui/test/e2e/things.test.mjs	M10	-	-	-
+ui/test/e2e/things.mjs	M10	ui/test/e2e/things.mjs shared by both drivers	Window on WML, files.mjs, frames.mjs and tab.mjs	-
+ui/test/e2e/things.test.mjs	M10	ui/test/e2e/things.test.mjs	Window on WML, the interface suite checks pictures, files and the test listener	-
 ui/test/e2e/update.mjs	M15	packaging/test-self-update.mjs, click	Window packages on Mac and Linux, two chats, the edited file, the theme, an engine setting, both drafts and another answer after the update. The Windows installer belongs to M15b	-
 ui/test/e2e/visuals.mjs	M6	ui/test/e2e/visuals.mjs in the real Electron window	Window on WML, chart bars and line, pixels of two frames and explanations for broken ones	-

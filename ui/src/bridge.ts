@@ -68,6 +68,10 @@ export interface Calls {
   dictation_sound: Call<{ run: number; part: Uint8Array }>
 
   // The browser tab, and Jetto's own updates
+  /// PageDo includes the search text and direction. The tab answers with the current match and total.
+  /// Matching HTTP challenges share one answer. Clear cookies also clears the project’s HTTP sign-ins.
+  /// The window asks where to save a download. Only the Tauri window accepts a path in an answer.
+  /// Closing Find can return focus to the visible page. Hiding the tab only clears the matches.
   browser: Call<{ task: string; project: string; what: PageDo }, unknown>
   /// Every window answers `typed`. Only the main window gets the state back and can make the other calls.
   updates: Call<UpdateDo, Updates | undefined>
@@ -88,8 +92,9 @@ export interface Events {
   'jetto-go': { task?: string; auto?: string; new?: boolean; search?: boolean; view?: View }
   updates: Updates
   'updates-typed': number
-  /// The same question for the last time, because Jetto ends now.
+  /// Stop taking input before answering. Start again if Jetto stays open.
   'updates-last': number
+  'updates-thaw': null
   'backing-up': BackingUp
   dictation: Dictation
   'dictation-heard': { run: number; heard: Dictated }

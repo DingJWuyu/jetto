@@ -163,18 +163,26 @@ export function conversation(write: (data: Buffer) => void, uid: number, receive
   }
 }
 
-export async function session(signal: (p: Packet) => void, path = address(process.env)) {
+// The other side may still carry out a call after its time is over.
+export class Late extends Error {}
+
+export async function session(signal: (p: Packet) => void, late?: (p: Packet) => void) {
+  const path = address(process.env)
   if (!path) throw new Error('No session bus.')
   const socket = connect({ path })
   socket.unref()
-  let serial = 1, pending: ((p?: Packet) => void) | undefined
+  const expired = new Set<number>()
+  let serial = 1, pending: ((p?: Packet, late?: boolean) => void) | undefined
   function expect(to: string, result: string) {
     check(!pending && !socket.destroyed)
     return new Promise<Packet>((resolve, reject) => {
-      const timer = setTimeout(() => socket.destroy(), 5000)
-      pending = p => {
+      // Only this call expires. The connection still carries clicks for earlier notifications.
+      const id = serial
+      const timer = setTimeout(() => { expired.add(id); pending?.(undefined, true) }, 5000)
+      pending = (p, late) => {
         clearTimeout(timer)
         pending = undefined
+        if (late) return reject(new Late('Session bus call timed out.'))
         if (!p || p.kind === 3) return reject(new Error('Session bus call failed.'))
         if (p.signature !== result || ((to === dbus || to.startsWith(':')) && p.sender !== to)) {
           socket.destroy()
@@ -189,6 +197,7 @@ export async function session(signal: (p: Packet) => void, path = address(proces
   const read = conversation(bytes => socket.write(bytes), process.getuid!(), p => {
     // A signal in the same read as a reply must follow the caller that is waiting for that reply.
     if (p.kind === 4) return queueMicrotask(() => signal(p))
+    if (expired.delete(p.reply)) return late?.(p)
     check(pending && p.reply === serial)
     pending(p)
   })

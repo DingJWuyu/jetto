@@ -9,7 +9,7 @@ import { inside, News } from './news.ts'
 import { type Act, type Notifications, plainly, withdraw } from './notify.ts'
 import { linuxNotifications } from './notify-linux.ts'
 import { macNotifications } from './notify-mac.ts'
-import { register, windowsNotifications } from './notify-win.ts'
+import { group, register, windowsNotifications } from './notify-win.ts'
 import { outside } from './outside.ts'
 import { play } from './play.ts'
 import { type Question, quit } from './quitting.ts'
@@ -22,7 +22,7 @@ import type { windows } from './windows.ts'
 const mac = process.platform === 'darwin', linux = process.platform === 'linux'
 
 function notifications(data: string, act: Act): Notifications {
-  if (process.platform === 'win32') return windowsNotifications(Notification, act, register(data, app.getAppPath()))
+  if (process.platform === 'win32') return windowsNotifications(Notification, act, group(data), register(data, app.getAppPath()))
   const sound = () => { void play(false, () => shell.beep()) }
   const plain = plainly(sound)
   if (linux) return linuxNotifications(act, plain, sound)
@@ -170,7 +170,10 @@ export function lifetime(win: BrowserWindow, data: string, link: Link, chats: Re
     }
     try {
       if (stopped) await stopped
-      const result = await quit({ check: () => drafts.check(), stop: () => link.stopEngine(), ask }, signingOut)
+      const result = await quit({
+        check: last => drafts.check(last), thaw: () => { if (!ending) drafts.thaw() },
+        stop: () => { trace('Quit asks the engine to stop.'); return link.stopEngine() }, ask,
+      }, signingOut)
       if (result !== 'cancel') {
         if (result === 'stopped' && !ending && !deadline && !page.isDestroyed()) {
           trace('Engine confirmed stop.')

@@ -37,14 +37,16 @@ async function offer(t: TestContext, options: { admin?: boolean; tried?: number 
     calm: async (): Promise<Calm | undefined> => calm,
     drafts: async (): Promise<Saved | undefined> => saved,
     stop: async (): Promise<Outcome | undefined> => ({ ok: { is: 'done' } }),
-    refused: async () => false, starts: true, prepared: undefined as Promise<boolean> | undefined,
+    refused: async () => false, starts: true, downloading: false, prepared: undefined as Promise<boolean> | undefined,
   }
   const copy = options.admin ? { kind: 'deb', target: root, tools: { pkexec: '/bin/pkexec', apt: '/bin/apt-get' } } as const
     : { kind: 'folder', target: root } as const
   const u = new Updater(root, '1.0.0', copy, source, {
     quitting, get: async () => assert.fail('the signed download is here'), tell: s => { if (s.ready) found.resolve() },
     calm() { calls.push('calm'); return answers.calm() },
-    drafts() { assert.ok(quitting.taken); calls.push('drafts'); return answers.drafts() },
+    drafts(last) { assert.ok(quitting.taken); calls.push(last ? 'last' : 'drafts'); return answers.drafts() },
+    thaw() { assert.ok(quitting.taken); calls.push('thaw') },
+    downloading: () => answers.downloading,
     begin(path, how) {
       assert.ok(quitting.taken)
       assert.equal(path, file)
@@ -77,7 +79,7 @@ test('the old engine works until preparation succeeds and the last draft precede
     if (action === 'refuse') writeFileSync(join(folder, 'refused.txt'), 'start')
     pending.resolve(action !== 'refuse')
     const result = await done
-    if (action === 'ready') assert.deepEqual(calls.slice(3), ['engine.stopForUpdate', 'refused?', 'drafts', 'commit', 'end'])
+    if (action === 'ready') assert.deepEqual(calls.slice(3), ['engine.stopForUpdate', 'refused?', 'last', 'commit', 'end'])
     if (action === 'cancel') {
       assert.deepEqual(calls.slice(3), ['called off'])
       assert.equal(tried(), null)
@@ -106,7 +108,7 @@ test('a restart keeps the claim through both draft checks and the end', async t 
   for (const anyway of [false, true]) {
     const { u, calls, quitting, tried } = await offer(t)
     await u.answer({ ...click, anyway })
-    assert.deepEqual(calls, ['calm', 'drafts', 'open', anyway ? 'engine.stop' : 'engine.stopForUpdate', 'refused?', 'drafts', 'end'])
+    assert.deepEqual(calls, ['calm', 'drafts', 'open', anyway ? 'engine.stop' : 'engine.stopForUpdate', 'refused?', 'last', 'end'])
     assert.equal(quitting.claim(), undefined)
     assert.equal(tried()?.new.version, release.version)
   }
@@ -155,34 +157,35 @@ test('an early refusal keeps the time, but a late draft calls off the helper and
     answers.refused = async () => refused
     const s = await u.answer(click)
     assert.equal(s.kind, refused ? 'install' : 'drafts')
-    assert.deepEqual(calls.slice(4), refused ? ['refused?'] : ['refused?', 'drafts', 'called off'])
+    assert.deepEqual(calls.slice(4), refused ? ['refused?'] : ['refused?', 'last', 'thaw', 'called off'])
     assert.equal(quitting.taken, false)
     assert.equal(!!tried(), refused)
   }
 })
 
-test('Cancel at the last draft prevents the end. Ending the session during the stop also calls off the helper', async t => {
-  for (const session of [false, true]) {
+test('Cancel at the last check thaws the pages. Ending the session keeps them frozen and calls off the helper', async t => {
+  for (const when of ['cancel', 'end during stop', 'end during check']) {
     const { u, answers, calls, quitting, tried } = await offer(t)
     const stopped = Promise.withResolvers<Outcome>(), last = Promise.withResolvers<Saved>()
     answers.stop = () => stopped.promise
     const clickDone = u.answer(click)
     await turn()
     assert.deepEqual(calls.slice(-2), ['open', 'engine.stopForUpdate'])
-    if (session) u.close()
+    if (when === 'end during stop') u.close()
     answers.drafts = () => last.promise
     stopped.resolve({ ok: { is: 'done' } })
-    if (!session) {
+    if (when !== 'end during stop') {
       await turn()
-      assert.deepEqual(calls.slice(-2), ['refused?', 'drafts'])
-      await u.answer(cancel)
+      assert.deepEqual(calls.slice(-2), ['refused?', 'last'])
+      if (when === 'cancel') await u.answer(cancel)
+      else u.close()
     }
     last.resolve(saved)
     await clickDone
-    assert.equal(calls.at(-1), 'called off')
+    assert.equal(calls.at(-1), when === 'cancel' ? 'thaw' : 'called off')
     assert.equal(calls.filter(call => call === 'called off').length, 1)
     assert.equal(tried(), null)
-    assert.equal(quitting.taken, session)
+    assert.equal(quitting.taken, when !== 'cancel')
   }
 })
 
@@ -218,7 +221,7 @@ test('the same clock checks a wait every three seconds. Cancel invalidates its l
   release()
   t.mock.timers.tick(3000)
   await turn()
-  assert.deepEqual(calls, ['calm', 'drafts', 'open', 'engine.stopForUpdate', 'refused?', 'drafts', 'end'])
+  assert.deepEqual(calls, ['calm', 'drafts', 'open', 'engine.stopForUpdate', 'refused?', 'last', 'end'])
   assert.ok(quitting.taken)
 })
 
@@ -239,13 +242,17 @@ test('the tray needs ten uninterrupted ticks, no work or reminders, and no saved
     assert.deepEqual(calls.splice(0), ['calm'])
   }
   answers.calm = async () => calm
+  answers.downloading = true
+  await advance(tick)
+  assert.deepEqual(calls.splice(0), ['calm'], 'an accepted download of the browser tab')
+  answers.downloading = false
   answers.drafts = async () => ({ ...saved, any: true })
   await advance(tick)
   assert.deepEqual(calls.splice(0), ['calm', 'drafts'])
   assert.equal(quitting.taken, false)
   answers.drafts = async () => saved
   await advance(tick)
-  assert.deepEqual(calls, ['calm', 'drafts', 'tray', 'engine.stopForUpdate', 'refused?', 'drafts', 'end'])
+  assert.deepEqual(calls, ['calm', 'drafts', 'tray', 'engine.stopForUpdate', 'refused?', 'last', 'end'])
   assert.ok(quitting.taken)
 })
 
@@ -265,7 +272,8 @@ test('coming back, switching off or a new draft calls off a quiet restart, even 
     if (when === 'busy') answers.stop = async () => undefined
     await advance(10 * source.every)
     if (when === 'first') assert.deepEqual(calls, ['calm', 'drafts'])
-    else assert.equal(calls.at(-1), 'called off')
+    else if (when === 'busy') assert.equal(calls.at(-1), 'called off')
+    else assert.deepEqual(calls.slice(-3), ['last', 'thaw', 'called off'])
     assert.equal(tried(), null)
     assert.equal(quitting.taken, false)
     assert.equal((await u.answer(state)).doing, null)

@@ -17,7 +17,7 @@ import { lifetime } from './lifetime.ts'
 import { Link } from './link.ts'
 import { WindowInUse, windowLock } from './locks.ts'
 import { logError } from './log.ts'
-import { activator, appId } from './notify-win.ts'
+import { appId, setActivator } from './notify-win.ts'
 import { recover } from './recover.ts'
 import { picked } from './picked.ts'
 import { read, replace } from './save.ts'
@@ -26,7 +26,7 @@ import { shared, spelling } from './session.ts'
 import { dictionaries } from './spelling.ts'
 import { speech } from './speech.ts'
 import { startup } from './startup.ts'
-import { drive, trace } from './test.ts'
+import { drive, fakeMedia, trace } from './test.ts'
 import { firstScreen, make } from './window.ts'
 import { type One, type Own, windows } from './windows.ts'
 
@@ -111,10 +111,12 @@ function show(data: string, link: Link, theme: ReturnType<typeof appearance>, lo
   const dark = () => theme.dark(nativeTheme.shouldUseDarkColors)
   const main = make(link, placement(read(file)), wayland, test, dark())
   const { win, start } = main
+  let tabs: typeof import('./tab/tab.ts') | undefined
   const chats = windows({
     data, wayland, offscreen: !!test, main,
     make: chat => make(link, chat.saved.kept ?? undefined, wayland, test, dark(), chat),
     load, front: where => life.front(where), changed: () => life.menus(),
+    home: (task, one) => tabs?.home(task, one.win, one.link.folders),
   })
   const speaking = speech(data, () => chats.all.values())
   const { protect, see } = shared(link.folders, page => chats.all.get(page.id)?.page === page, speaking.pressed)
@@ -147,6 +149,7 @@ function show(data: string, link: Link, theme: ReturnType<typeof appearance>, lo
     })
     if (!own) appear = present
     const recovery = recover(win, link, present, fail, !!test, own?.chat.saved.task)
+    const choices = dialogs(win, link.folders, !!test, last)
     bridge(win, data, link, own ? 'chat' : 'main', {
       came_back: recovery.came_back, updates: args => life.updates(page, args),
       windows: args => chats.handle(one, args), startup: login.on,
@@ -156,9 +159,14 @@ function show(data: string, link: Link, theme: ReturnType<typeof appearance>, lo
         return login.set(args.on)
       },
       ...speaking.attach(page),
-      ...dialogs(win, link.folders, !!test, last),
+      ...choices,
       ...fileActions(page, link.folders, !!test),
       see_file: args => see.see_file(args, link.folders), see_page: args => see.see_page(args, link.folders),
+      browser: app.commandLine.hasSwitch('no-sandbox') ? undefined :
+        async args => {
+          tabs ??= await import('./tab/tab.ts')
+          return tabs.browser(win, link.folders, !!test, args, choices.save_as, task => chats.owns(one, task))
+        },
       ...controls(win, remember, () => screen.getCursorScreenPoint(), start.size),
       clock_hours: () => clock(systemPreferences), app_icon: icon.app_icon,
     })
@@ -192,8 +200,7 @@ function begin() {
   app.setPath('sessionData', here)
   app.setAppUserModelId(appId)
   if (process.platform === 'win32') {
-    app.setToastActivatorCLSID(activator)
-    if (!existsSync(join(dirname(process.execPath), 'uninstall.exe'))) app.name = 'Jetto (unpacked)'
+    setActivator(app, existsSync(join(dirname(process.execPath), 'uninstall.exe')))
   }
   if (process.platform === 'linux') app.setDesktopName(appId)
   // Chromium also says no when it cannot create its own lock. A running Jetto holds both.
@@ -209,10 +216,9 @@ function begin() {
     throw new StartupError("Jetto can't open its window profile. Check that its lock file can be created.")
   }
   if (drive) app.commandLine.appendSwitch('remote-debugging-port', '0')
-  if (drive && process.env.JETTO_TEST_MICROPHONE === '1') {
-    app.commandLine.appendSwitch('use-fake-device-for-media-stream')
-    app.commandLine.appendSwitch('mute-audio')
-  }
+  const microphone = drive && process.env.JETTO_TEST_MICROPHONE === '1'
+  if (microphone || fakeMedia) app.commandLine.appendSwitch('use-fake-device-for-media-stream')
+  if (microphone) app.commandLine.appendSwitch('mute-audio')
   const words = process.platform === 'darwin' || dictionaries(here, process.resourcesPath)
   log = join(data, 'webview', 'window.log')
   const theme = appearance(here)

@@ -3,6 +3,8 @@ import { spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
+import { consoleLocked } from '../../../apps/window/src/notify-mac.ts'
+import { group } from '../../../apps/window/src/notify-win.ts'
 import { desktop, mac } from '../window/desktop.mjs'
 import { assert, fact, hosted, str, windows } from './lib.mjs'
 import { card, sees, still } from './things.mjs'
@@ -62,17 +64,40 @@ async function decline(t) {
 
 const toast = what => JSON.parse(desktop('powershell.exe', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass',
   '-File', join(import.meta.dirname, '../window/toasts.ps1'), what))
+// Earlier flows left toasts of their own data folders in Action Center.
+const mine = t => toast('history').filter(n => n.group === group(t.data))
 async function history(t, tag, lines, buttons = []) {
   const rows = await t.wait(() => {
-    const all = toast('history')
+    const all = mine(t)
     if (all.some(n => n.tag === tag)) return all
   }, 'Windows history for ' + tag)
-  assert.deepEqual(rows, [{ tag, group: 'jetto', lines, buttons, silent: true }])
+  assert.deepEqual(rows, [{ tag, group: group(t.data), lines, buttons, silent: true }])
+}
+
+const empty = t => t.wait(() => !mine(t).length, 'no toast left in Action Center')
+const other = () => toast('history').some(n => n.group === 'jetto-other')
+
+async function windowsCrash(t) {
+  assert.ok(hosted)
+  await start(t)
+  await hide(t)
+  const reminder = () => history(t, 'closed', ['Jetto', tray])
+  await reminder()
+  // Kill the window and read the old toast again before Jetto restarts.
+  await t.w.again({ before: async () => {
+    await reminder()
+    toast('other')
+    await t.wait(other, 'a toast of another copy')
+  } })
+  await start(t)
+  await empty(t)
+  assert.ok(other(), 'the toast of the other copy is still there')
+  toast('forget')
+  fact('The reminder survived the crash. The next start removed it from Action Center and left the one of another copy.')
 }
 
 async function windowsDesktop(t) {
   assert.ok(hosted)
-  assert.ok(toast('start'))
   await start(t)
   await hide(t)
   await history(t, 'closed', ['Jetto', tray])
@@ -85,18 +110,18 @@ async function windowsDesktop(t) {
   assert.ok(existsSync(entry.icon))
   assert.equal(entry.target, join(t.w.bin, 'jetto.exe'), 'Start menu shortcuts ' + str(entry.links))
   assert.equal(entry.server, entry.target)
+  assert.equal(entry.installedServer, false)
   assert.equal(entry.installed, false)
   await reopen(t)
   await hide(t)
   assert.equal(first(t), 1)
   await history(t, 'closed', ['Jetto', tray])
-  const empty = () => t.wait(() => !toast('history').length, 'no toast left in Action Center')
-  await t.w.again({ close: true, before: empty })
-  fact('The unpacked shortcut and fixed activator point at this Jetto. Quit removed the one tray reminder.')
+  await t.w.again({ close: true, before: () => empty(t) })
+  fact('Only the unpacked shortcut and activator point at this Jetto. Quit removed the one tray reminder.')
   const task = await question(t)
   await history(t, task, [title, 'Run this command?', line], ['Allow', 'Decline'])
   await decline(t)
-  await empty()
+  await empty(t)
   fact('Windows kept one question with both buttons and the original title. Decline in the chat removed it.')
   await t.key('n', { ctrl: true })
   const second = await question(t, 'echo pear')
@@ -132,6 +157,10 @@ async function recorded(t, command = line) {
 
 async function macDesktop(t) {
   assert.ok(hosted)
+  const at = performance.now()
+  const locked = await consoleLocked()
+  fact(`ioreg reported IOConsoleLocked = ${locked} in ${(performance.now() - at).toFixed(1)} ms.`)
+  assert.equal(locked, false, 'the Mac session running the desktop is unlocked')
   const result = async index => {
     const line = await t.wait(() => t.w.outside().match(/^Mac notification (?:accepted|failed).*$/gm)?.[index], 'the answer of Notification Center')
     fact(line)
@@ -235,10 +264,13 @@ async function linuxDesktop(t) {
   }
 }
 
+// The shell resolves the Start menu through USERPROFILE. Use the same disposable account as PowerShell.
+const shell = { env: { ...options.env, USERPROFILE: process.env.USERPROFILE } }
 export default [
   ...(process.platform === 'linux' ? [['Linux shows a question through dunst and takes Allow from it', linuxDesktop, { ...options, seed: recorder }]] : []),
-  // The shell resolves the Start menu through USERPROFILE. Use the same disposable account as PowerShell.
-  ...(windows ? [['Windows shows a question in Action Center and removes it on answer and Quit', windowsDesktop,
-    { env: { ...options.env, USERPROFILE: process.env.USERPROFILE } }]] : []),
+  ...(windows ? [
+    ['Windows shows a question in Action Center and removes it on answer and Quit', windowsDesktop, shell],
+    ['Windows removes a notification left by a crashed window on the next start', windowsCrash, shell],
+  ] : []),
   ...(mac ? [['A Mac asks the notification centre and only an unbundled copy uses osascript', macDesktop, { ...options, seed: recorder }]] : []),
 ]
