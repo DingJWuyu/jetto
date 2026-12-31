@@ -476,7 +476,8 @@ export default [
     const b = await detach(t, first)
     assert.notEqual(await t.task(), first, 'the main window gave the chat away')
     await b.say('The last plum', { send: false })
-    if (process.platform === 'win32') t.w.control('quit')
+    // Quit would ask, because one page gives no answer.
+    if (process.platform === 'win32') t.w.control('end')
     else process.kill(t.w.pid, 'SIGTERM')
     await t.wait(() => t.w.exitCode === 0, 'the end of Jetto')
     assert.equal(loads().length, 3, 'the page of the second chat was still away')
