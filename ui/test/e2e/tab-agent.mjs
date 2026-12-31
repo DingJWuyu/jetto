@@ -408,6 +408,34 @@ async function duringLogin(t) {
   }
 }
 
+async function backgroundLogin(t) {
+  await tab(t)
+  const page = await visit(t)
+  await page.run(() => {
+    window.presses = []
+    addEventListener('keydown', e => {
+      presses.push('down ' + e.key)
+      if (e.key === 'Enter') fetch('/members/1').then(r => { window.statusCode = r.status })
+    })
+    addEventListener('keyup', e => presses.push('up ' + e.key))
+    document.querySelector('button').onclick = e => {
+      e.preventDefault()
+      document.querySelector('h1').textContent = 'Ordered'
+    }
+  })
+  const [keys, read, click, errors, shot] = await use(t, { do: 'press', text: 'Enter w a d' },
+    { do: 'read' }, { do: 'click', at: 'Order' }, { do: 'errors' }, { do: 'picture' })
+  await sees(t, 'Sign in to', '.web-q')
+  assert.deepEqual(await page.run('presses'), ['Enter', 'w', 'a', 'd'].flatMap(k => ['down ' + k, 'up ' + k]))
+  for (const reply of [keys, read, click, errors, shot]) assert.ok(reply.ok, reply.output)
+  assert.match(read.output, /The page asks the user something[\s\S]*Your cart/)
+  assert.match(click.output, /Ordered/)
+  assert.ok(existsSync(shot.step.file))
+  await signIn(t, 'pears')
+  assert.equal(await page.until('window.statusCode', 'the request finished'), 200)
+  page.close()
+}
+
 async function copyDuringKeys(t) {
   assert.ok(hosted, 'clipboard tests need a disposable desktop')
   await tab(t)
@@ -589,6 +617,7 @@ export default [
     web: store, seed: ({ top }) => ({ JETTO_TEST_DIALOGS: str({ save: [join(top, 'bill.txt')] }) }),
   }],
   ['The agent hears about a sign-in during its action', duringLogin, { web: entrance }],
+  ['The agent can use a page while a background request waits for sign-in', backgroundLogin, { web: store }],
   ['Only the user can copy while the agent presses keys', copyDuringKeys, { web }],
   ['The user follows local links while the agent waits for a page', userLinks, { web, env: { JETTO_TEST_TAB_OPEN: '1' } }],
   ['A hidden page rests after the agent finishes reading a long page', rest, { web, env: { JETTO_BROWSER_REST: '2500' } }],
