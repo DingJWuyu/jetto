@@ -1,12 +1,12 @@
 // The top left corner on a Mac: AppKit draws three buttons there, so the page keeps it free on every screen, and has none of its
-// own. The buttons are drawn here where mac_window.rs puts them. SHOTS=<folder> keeps pictures. Also: on Windows nothing changed.
+// own. The test draws buttons at the positions set in controls.ts. SHOTS=<folder> keeps pictures. Also: on Windows nothing changed.
 import assert from 'node:assert/strict'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { until, wait, withEdge } from './edge.mjs'
 
 const shots = process.env.SHOTS; if (shots) mkdirSync(shots, { recursive: true })
-/// As `arrange` in mac_window.rs: 13 from the left, 20 apart, in the middle of the bar, and never larger with the text or the zoom.
+/// As in controls.ts, 13 from the left, 20 apart, in the middle of the bar, and never larger with the text or the zoom.
 const draw = () => {
   document.querySelectorAll('.test-light').forEach((e) => e.remove())
   const bar = document.querySelector('.lights')?.getBoundingClientRect(); if (!bar) return []
