@@ -328,15 +328,35 @@ function members(url, req, res, body) {
   } else return store(url, req, res, body)
 }
 
-async function firstLogin(t) {
-  const task = await start(t, 'A chat without a project.'), url = t.w.at + '/members'
+async function firstVisit(t, path) {
+  const task = await start(t, 'A chat without a project.'), url = t.w.at + path
   if (!await t.run('!!document.querySelector("[data-tab=changes]")')) await t.key('p', { ctrl: true })
   await t.until('document.querySelector("[data-tab=changes]")', 'the side panel')
   assert.equal(await t.run('!!document.querySelector("[data-tab=web]")'), false)
   await ask(t, 'task.send', { task, text: 'page: ' + str({ do: 'open', at: url }), files: [], when: 'after_step' })
-  await t.wait(() => t.w.heard.includes('GET /members'), 'the first visit')
-  await t.until('document.querySelector("[data-tab=web]")', 'the browser tab while the site waits for sign-in', 5000)
+  await t.wait(() => t.w.heard.includes('GET ' + path), 'the first visit')
+  await t.until('document.querySelector("[data-tab=web]")', 'the browser tab while the site waits for an answer', 5000)
   await openTab(t)
+  return url
+}
+
+async function firstDownload(t) {
+  await firstVisit(t, '/bill')
+  const answer = await t.wait(() => steps(t)[0], 'an answer while the file waits for the user', 5000)
+  await sees(t, 'wants to save bill.txt', '.web-q', 3000)
+  assert.ok(answer.ok, answer.output)
+  assert.match(answer.output, /download.*user/i)
+  assert.doesNotMatch(answer.output, /about:blank/)
+  const file = join(t.top, 'bill.txt')
+  assert.ok(!existsSync(file))
+  await t.click('.web-q .b', 'Save as')
+  await sees(t, 'Saved bill.txt', '.web-q')
+  assert.equal(readFileSync(file, 'utf8'), 'apples 4\npears 6\n')
+  assert.equal(t.w.heard.filter(s => s === 'GET /bill').length, 1)
+}
+
+async function firstLogin(t) {
+  const url = await firstVisit(t, '/members')
   await sees(t, 'Sign in to', '.web-q')
   assert.equal(await t.run('document.querySelector(".web-a input").value'), url.slice(7))
   const first = await t.wait(() => steps(t)[0], 'an answer while the site still waits', 20_000)
@@ -513,6 +533,9 @@ export default [
   programs,
   ['Only the user can leave an unsaved form while the agent works', unsaved, { web }],
   ['The first visit by the agent shows the sign-in in a new browser tab', firstLogin, { web: members }],
+  ['The first download by the agent waits for the user to save it', firstDownload, {
+    web: store, seed: ({ top }) => ({ JETTO_TEST_DIALOGS: str({ save: [join(top, 'bill.txt')] }) }),
+  }],
   ['The agent hears about a sign-in during its action', duringLogin, { web: entrance }],
   ['The user follows local links while the agent waits for a page', userLinks, { web, env: { JETTO_TEST_TAB_OPEN: '1' } }],
   ['A hidden page rests after the agent finishes reading a long page', rest, { web, env: { JETTO_BROWSER_REST: '2500' } }],

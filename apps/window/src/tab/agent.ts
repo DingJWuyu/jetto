@@ -167,6 +167,10 @@ async function run(what: PageDo, view: View, signal: AbortSignal, untilLogin: Ab
   const { url, file, error } = at
   if (view.uses.stayed) return no("The page has changes that aren't saved, so it stays open. Only the user can leave it.", '', url)
   if (error) return no(broken(error), '', url)
+  // An attachment leaves the first document blank. The user has already received its Save question.
+  if (what.do === 'open' && url === 'about:blank' && at.asks) {
+    return { ok: true, line: 'A download is waiting for the user to choose where to save it.', text: '', url: '', picture: await small(signal) }
+  }
   const lines = await errors(signal)
   if (what.do === 'errors') {
     line = lines.length ? 'What the console has, the oldest first:' : 'The console has no errors.'
