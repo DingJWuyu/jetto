@@ -72,7 +72,8 @@ export function List({ chat, task }: { chat: Chat; task: Task }) {
   const all: Row[] = later.length ? [...said, ...later] : said
   const [whole, setWhole] = useState(false), [pick, setPick] = useState<{ x: number; y: number; text: string } | null>(null)
   const [{ want, news }] = useState(() => { const w = met.has(chat) || chat.view.top !== null ? null : places.of(here), n = w || chat.view.top !== null ? null : newsOf(ends.all[here], chat); met.add(chat); return { want: w ?? (n && [n[0], 0] as [string, number]), news: n } })
-  const s = useRef({ want, news, keys: [] as string[], pre: new Float64Array(64), n: 0, a: 0, b: 0, stick: chat.view.top === null && !want, vh: 600, top: chat.view.top ?? 0, adj: 0, busy: false, mine: -1, opened: 0, unfolded: 0, from: 0, most: 0, low: 0, lowAt: -1e9, jump: 0, held: false, sent: chat.mine.at(-1)?.key, way: new Glide(), pin: null as [string, string] | null, kept: null as HTMLElement | null, back: null as string | null }).current
+  // At the same window size a returning chat can draw the right rows on the first pass.
+  const s = useRef({ want, news, keys: [] as string[], pre: new Float64Array(64), n: 0, a: 0, b: 0, stick: chat.view.top === null && !want, vh: chat.view.viewport, top: chat.view.top ?? 0, adj: 0, busy: false, mine: -1, opened: 0, unfolded: 0, from: 0, most: 0, low: 0, lowAt: -1e9, jump: 0, held: false, sent: chat.mine.at(-1)?.key, way: new Glide(), pin: null as [string, string] | null, kept: null as HTMLElement | null, back: null as string | null }).current
   const h = chat.view.heights
 
   const sums = (from: number) => {
@@ -233,7 +234,7 @@ export function List({ chat, task }: { chat: Chat; task: Task }) {
     }
     b.addEventListener('scroll', on, { passive: true }); b.addEventListener('scrollend', settle); addEventListener('pagehide', save)
     if (s.top < 2000) void chat.loadOlder()
-    return () => { hand.off(); s.way.stop(); ro.disconnect(); for (const k of ['wheel', 'pointerdown', 'touchmove', 'keydown'] as const) b.removeEventListener(k, away); b.removeEventListener('focusin', focus); b.removeEventListener('scroll', on); b.removeEventListener('scrollend', settle); removeEventListener('pagehide', save); save(); chat.view.top = s.stick ? null : s.top }
+    return () => { hand.off(); s.way.stop(); ro.disconnect(); for (const k of ['wheel', 'pointerdown', 'touchmove', 'keydown'] as const) b.removeEventListener(k, away); b.removeEventListener('focusin', focus); b.removeEventListener('scroll', on); b.removeEventListener('scrollend', settle); removeEventListener('pagehide', save); save(); chat.view.top = s.stick ? null : s.top; chat.view.viewport = s.vh }
   }, [])
   const to = (y: number, stick = false) => { s.busy = false; s.back = s.news = null; s.jump = stick && !s.stick ? Math.max(0, end() - s.vh - s.top) : 0; s.stick = stick; s.top = Math.max(0, y); if (latest.current.range()) flushSync(again); latest.current.place(); latest.current.glide(); latest.current.marks() }
   // Opening something keeps its first line in place, also at the end of the chat.

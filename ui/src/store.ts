@@ -146,7 +146,7 @@ export class Chat {
   problem: Problem | null = null
   signal = new Signal()
   /// What the list remembers while another chat is open.
-  view: { heights: Map<string, number>; top: number | null } = { heights: new Map(), top: null }
+  view: { heights: Map<string, number>; top: number | null; viewport: number } = { heights: new Map(), top: null, viewport: 600 }
   open = new Map<string, boolean>()
   mine: Mine[] = []
   /// What a message of yours is called in the list, by its id: from the moment you send it until long after it was read (queue.tsx).

@@ -154,10 +154,23 @@ function Head({ l, tab, it }: { l: Line & { k: 'head' }; tab: boolean; it: Do })
     {n > 0 && <small aria-label={n === 1 ? '1 needs you' : `${n} need you`}><Mark s="ask" z={13} />{n > 99 ? '99+' : n}</small>}</h2>
 }
 
+// Reading scrollTop when a chat button gets focus makes the browser lay out the outgoing chat.
+// Save the position only when React actually replaces or removes the list.
+let scrolled = 0
+function useSidebarList() {
+  const el = useRef<HTMLElement>(null)
+  useLayoutEffect(() => {
+    const list = el.current!
+    if (scrolled) list.scrollTop = scrolled
+    return () => { scrolled = list.scrollTop }
+  }, [])
+  return el
+}
+
 function List({ it, cur, setCur }: { it: Do; cur: string; setCur: (key: string) => void }) {
   const v = useView(), u = useUi(), now = 'task' in v ? v.task : null, lines = useLines(now), sel = picks.all
   useSignal(sPicks); drawn.all = lines
-  const el = useRef<HTMLElement>(null), [tall, setTall] = useState({ head: 42, task: 30, none: 28, fold: 32, pins: 32, later: 32, older: 30, clash: 30, less: 30 }), [r, setR] = useState({ from: 0, to: 60 }), [tick, setTick] = useState(0)
+  const el = useSidebarList(), [tall, setTall] = useState({ head: 42, task: 30, none: 28, fold: 32, pins: 32, later: 32, older: 30, clash: 30, less: 30 }), [r, setR] = useState({ from: 0, to: 60 }), [tick, setTick] = useState(0)
   const [text, setText] = useState(drafts)
   useEffect(() => { const i = setInterval(() => setTick((n) => n + 1), 30_000); return () => clearInterval(i) }, [])
   useEffect(() => setText(drafts()), [v])
@@ -260,7 +273,8 @@ function range(to: Id) {
 }
 export const ProjectFilter = part(() => import('./project-filter').then((m) => m.ProjectFilter))
 function Projects() {
-  return <nav className="side-l" aria-label="Projects"><Suspense fallback={null}><ProjectFilter /></Suspense><Horizon /></nav>
+  const el = useSidebarList()
+  return <nav ref={el} className="side-l" aria-label="Projects"><Suspense fallback={null}><ProjectFilter /></Suspense><Horizon /></nav>
 }
 /// How much of a plan is used, as a gauge, and only what matters next to it: when it runs out, or that it's used up. Pointing
 /// at it shows the number and the time until it starts again. A plan without a number says so, instead of leaving the row out.
