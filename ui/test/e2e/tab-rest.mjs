@@ -103,7 +103,7 @@ async function dialogs(t) {
   page.close()
 }
 
-let hold = false, waiting
+let hold = false, waiting, slow = false
 export default [
   ...(hosted ? [['A hidden page cannot put a dialog over the next chat', dialogs, { web }]] : []),
   ['A first request can be retried after a redirect, Stop or HTTP 204', retry,
@@ -181,12 +181,23 @@ export default [
     await t.shot('Last picture while loading')
     waiting.writeHead(200, { 'content-type': 'text/html' }).end(cart)
     page = await there(730)
+    hold = false
+    slow = true
+    await away(() => t.click('[data-tab=changes]'), 730)
+    page.close()
+    await rest(730)
+    await openTab(t)
+    page = await t.w.page(x => x.url === t.w.at + '/cart')
+    await t.until('!document.querySelector(".web-i")', 'the page before its last picture came')
+    assert.equal(await t.run('!!document.querySelector(".web-a[aria-busy=true]")'), true)
+    await page.until('scrollY === 730', 'the scroll position of a page that still loads')
     page.close()
   }, { env: { JETTO_BROWSER_REST: '3000' }, web(url, req, res, body) {
     if (url.pathname === '/cart') {
       if (hold) { waiting = res; return }
-      return cart
+      return cart + (slow ? '<img src="/slow">' : '')
     }
+    if (url.pathname === '/slow') return
     return web(url, req, res, body)
   } }],
 ]

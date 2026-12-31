@@ -17,12 +17,13 @@ function reason(code: number) {
 }
 
 export function state(page: WebContents, task: string, project: PageFolder, send: Send) {
-  let zoom = 1, scheme = '', loading = false, left = false, started = false
+  let zoom = 1, scheme = '', loading = false, ready = false, left = false, started = false
+  let soon: NodeJS.Timeout | undefined
   let error: string | null = null, failed = '', scroll: [number, number] | undefined
   function now() {
     const url = failed || page.getURL(), address = URL.parse(url), history = page.navigationHistory
     return {
-      is: 'page' as const, url, file: address && fileOf(task, address), title: page.getTitle(), loading, error,
+      is: 'page' as const, url, file: address && fileOf(task, address), title: page.getTitle(), loading, ready, error,
       back: history.canGoBack(), forward: history.canGoForward(), asks: false, left,
     }
   }
@@ -38,7 +39,9 @@ export function state(page: WebContents, task: string, project: PageFolder, send
   page.on('did-start-navigation', event => {
     if (!event.isMainFrame || event.isSameDocument) return
     if (event.url !== 'about:blank') started = true
+    clearTimeout(soon)
     loading = true
+    ready = false
     failed = ''
     error = null
     show()
@@ -70,12 +73,24 @@ export function state(page: WebContents, task: string, project: PageFolder, send
     if (page.getURL() === 'about:blank') scroll = undefined
     show()
   })
-  page.on('did-finish-load', () => {
+  // A page that can be used doesn't wait behind its old picture for a slow file.
+  page.on('dom-ready', () => {
+    clearTimeout(soon)
+    if (loading) soon = setTimeout(() => {
+      if (page.isDestroyed() || !loading) return
+      back()
+      ready = true
+      show()
+    }, 1000)
+  })
+  page.on('did-finish-load', back)
+  function back() {
     if (page.isDestroyed() || !scroll || error) return
     const [x, y] = scroll
     scroll = undefined
-    void page.executeJavaScriptInIsolatedWorld(1, [{ code: `scrollTo({left:${x},top:${y},behavior:'instant'})` }]).catch(() => {})
-  })
+    // The calls of webContents wait for the end of loading.
+    void page.mainFrame.executeJavaScript(`scrollTo({left:${x},top:${y},behavior:'instant'})`).catch(() => {})
+  }
 
   return {
     now, colour,

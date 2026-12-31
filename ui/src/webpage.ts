@@ -16,7 +16,7 @@ export type Do =
 /// What the page did or asks. Its words come from the page or from another site: only ever shown as text.
 export type Line = { key: number; is: 'asks' | 'leaves' | 'saved' | 'stuck'; id?: number; what?: string; from?: string; name?: string; size?: number; url?: string; ok?: boolean }
 export type Heard = { task: Id } & (
-  | { is: 'page'; url: string; file: string | null; title: string; loading: boolean; error: string | null; back: boolean; forward: boolean }
+  | { is: 'page'; url: string; file: string | null; title: string; loading: boolean; ready?: boolean; error: string | null; back: boolean; forward: boolean }
   | { is: 'found'; at: number; of: number }
   | { is: 'agent'; url: string; file: string | null }
   | { is: 'zoom'; to: number } | { is: 'key'; key: string; ctrl: boolean; alt: boolean; shift: boolean } | { is: 'rests' | 'crashed' } | { is: 'over'; id: number } | Omit<Line, 'key'>)
@@ -94,7 +94,8 @@ export class Page {
           if (window.jetto && !h.loading && this.loading) this.set({ opening: false, alive: false, loading: false, restoring: false, picture: null })
           return
         }
-        if (h.loading) this.find = 0
+        // The last files of a page can be slow. It can be used before they come.
+        if (h.loading && !h.ready) this.find = 0
         else this.restoring = false
         this.set({ url: h.url, file: h.file, title: h.title, loading: h.loading, error: h.error, back: h.back, forward: h.forward })
         if (!h.error && !h.loading) setLast(this.task.id, h.file ? { path: h.file } : { url: h.url })
