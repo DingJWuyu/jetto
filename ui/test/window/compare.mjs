@@ -208,7 +208,7 @@ async function turn(top, name, count, warm) {
     const first = Math.max(drawn, shown)
     console.log(name, count, warm ? 'warm-up' : 'start', first, 'ms, drawn', drawn, 'shown', shown, 'load', load, 'focused', typed[2])
     if (warm) {
-      sample('memory')
+      if (!quick) sample('memory')
       await until('the full chat index', () => helper('indexed', data, count), 500, 480000)
       return
     }
@@ -219,7 +219,7 @@ async function turn(top, name, count, warm) {
       else if (windows) {
         await wait(1000)
         other = spawn(python, ['-I', counter, 'unfocus', String(child.pid), ''], { windowsHide: true, stdio: 'inherit' })
-      } else if (niri) { await wait(1000); away(child.pid) }
+      } else if (niri || mac) { await wait(1000); away(child.pid) }
       else if (typed[2] === '1') away(child.pid)
       const state = await until('an open window', log => /save compare idle (\d)/.exec(log))
       if (other && other.exitCode !== null) throw Error('The comparison window closed')

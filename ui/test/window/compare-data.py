@@ -168,14 +168,28 @@ def unfocus(pid):
 def programs(pid):
     root = psutil.Process(pid)
     found = [root, *root.children(recursive=True)]
-    if sys.platform == 'darwin':
-        # WebKit helpers are launched by the system. Use the same ownership test as engine/src/load.rs.
-        owner = getattr(ctypes.CDLL(None), 'responsibility_get_pid_responsible_for_pid', None)
-        for p in psutil.process_iter(['ppid', 'name']):
-            if p.info['ppid'] == 1 and 'WebKit' in (p.info['name'] or '') and owner and owner(p.pid) == pid:
-                found.append(p)
-        if not root.exe().endswith('.app/Contents/MacOS/jetto') and not any('WebKit' in p.name() for p in found):
-            raise RuntimeError('Missing WebKit processes for the Tauri window')
+    if sys.platform == 'darwin' and not root.exe().endswith('.app/Contents/MacOS/jetto'):
+        # launchd starts WebKit. A command-line application and its helpers can share the
+        # launcher's responsible PID. Exclude helpers that were there before this launch.
+        owner = ctypes.CDLL(None).responsibility_get_pid_responsible_for_pid
+        owners, start = (pid, owner(pid)), root.create_time()
+        content = False
+        for p in psutil.process_iter(['ppid']):
+            if p.info['ppid'] != 1:
+                continue
+            by = owner(p.pid)
+            if by <= 1 or by not in owners:
+                continue
+            try:
+                # The short process name can end at "com.apple.WebKi".
+                name = Path(p.exe()).name
+                if p.create_time() >= start and name.startswith('com.apple.WebKit.'):
+                    found.append(p)
+                    content |= name.startswith('com.apple.WebKit.WebContent')
+            except (psutil.NoSuchProcess, psutil.AccessDenied):
+                pass
+        if not content:
+            raise RuntimeError('Missing WebKit WebContent process for the Tauri window')
     return found
 
 
