@@ -60,9 +60,13 @@ export default [
         }
       } else {
         await t.wait(() => dialog(t, parent, from), what)
-        // The Mac reports the sheet at the start of its animation, before it takes keys.
-        if (mac) await sleep(450)
-        escape()
+        // The Mac reports the sheet at the start of its animation. A slow one loses the first Escape.
+        if (mac) await t.wait(async () => {
+          await sleep(450)
+          if (await t.run('window.chosen !== "waiting"')) return true
+          escape()
+        }, 'Escape closes ' + name)
+        else escape()
       }
       await t.until('window.chosen !== "waiting"', 'Escape closes ' + name)
       assert.deepEqual(await t.run('window.chosen'), expected)
