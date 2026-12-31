@@ -14,6 +14,7 @@ import { digest } from './release-file.mjs'
 import { debIntact, installDeb, permission, rootRefusals, sandbox } from './linux/update-test.mjs'
 import { engineLives } from '../apps/window/src/locks.ts'
 import { KEYS, LIST } from '../apps/window/src/source.ts'
+import { archiveTop } from '../apps/window/src/swap.ts'
 import { signer } from '../apps/window/test/signer.ts'
 import { helpers, hosted, shop, sleep, str } from '../ui/test/e2e/lib.mjs'
 import { cdp, gone } from '../ui/test/window/kit.mjs'
@@ -446,6 +447,7 @@ function damaged(expected, what) {
 
 function refused(why, words) {
   return async ({ t, open, check, restart, quit, kept }) => {
+    if (why === 'foreign') writeFileSync(join(target, 'notes.txt'), 'My notes')
     const old = await open(), before = inventory(target)
     await check()
     if (why === 'changed') {
@@ -549,6 +551,9 @@ try {
     permission(true)
   }
   if (kind === 'folder') {
+    install()
+    assert.deepEqual(readdirSync(target).sort(), archiveTop, 'the updater knows every name shipped at the top of the archive')
+    await trial('kept a file that shared the folder with Jetto.', refused('foreign', /other files in Jetto’s folder/))
     install()
     await trial('protected a data folder inside the installation.', nested, true)
   }

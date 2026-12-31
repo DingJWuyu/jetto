@@ -13,6 +13,7 @@ export type Staged = Portable & { scratch: string; next: string; was: string }
 export class Refusal extends Error {}
 
 const marks = ['jetto', 'app/jetto', 'app/jetto-engine', 'app/resources/app.asar', 'LICENSE.txt', 'third-party.txt']
+export const archiveTop: readonly string[] = ['LICENSE.txt', 'THIRD_PARTY.md', 'add-to-menu', 'app', 'jetto', 'jetto.png', 'third-party.txt']
 const name = (target: string) => '.' + basename(target) + '.jetto-new-'
 
 export function program({ kind, target }: Portable | { kind: 'deb'; target: string }) {
@@ -81,10 +82,17 @@ function protectData(target: string, file: string) {
   }
 }
 
+// Someone may have copied just the launcher and app into a folder of their own.
+// Check the installed version's names. A newer archive may have added others.
+function checkFolder(target: string) {
+  if (readdirSync(target).some(name => !archiveTop.includes(name))) throw new Refusal('foreign')
+}
+
 export function prepare(copy: Portable, file: string, release: Release, unpacked = () => {}) {
   const { target, kind } = copy
   if (kind !== 'appimage') protectData(target, file)
   const was = identity(target)
+  if (kind === 'folder') checkFolder(target)
   const scratch = mkdtempSync(join(dirname(target), name(target)))
   const next = join(scratch, kind === 'bundle' ? 'Jetto.app' : kind === 'folder' ? 'Jetto' : 'Jetto.AppImage')
   const stage = { ...copy, scratch, next, was }
@@ -129,6 +137,7 @@ export function putInPlace(stage: Staged, swap = exchange, move = renameSync) {
   if (!complete(stage)) throw new Refusal('incomplete')
   // The user can have moved Jetto away, or Jetto with another data folder can have put in a newer version meanwhile.
   if (identity(target) !== was) throw new Refusal('replaced')
+  if (kind === 'folder') checkFolder(target)
   if (kind === 'appimage') return move(next, target)
   if (swap(next, target)) return
   const old = join(scratch, 'old')
