@@ -302,8 +302,10 @@ export class Updater {
 
   // Quit already holds the claim and has a confirmed stop and two complete saves. The next start belongs to the user.
   atQuit() {
-    if (this.ended || !this.ready || this.active || !this.state.on || this.state.admin || this.state.manual) return
+    if (this.ended || !this.ready || this.state.doing === 'getting' || !this.state.on || this.state.admin || this.state.manual) return
     if (this.kept.tried && Date.now() - this.kept.tried.at < day) return
+    // Asking for the list leaves the checked download alone. A new download can replace it.
+    this.active?.abort()
     if (!this.setup('quit')) this.forgetTry()
   }
 

@@ -410,6 +410,24 @@ export default [
     assert.equal(asked(t).length, 2)
   }),
 
+  offer('Quit uses the checked download while the daily list is late', async (t, release) => {
+    release.serve('slow list')
+    await t.w.again({ end: true, before() {
+      writeFileSync(join(t.data, 'update/state.json'), JSON.stringify({ ...state(t), looked: null }))
+    } })
+    await t.wait(() => t.w.heard.filter(path => path === 'GET /' + release.list).length === 2, 'the daily request')
+    const looking = await call(t)
+    assert.equal(looking.doing, 'looking')
+    assert.equal(looking.ready.version, next)
+    t.w.control('quit')
+    await t.wait(() => t.w.exitCode === 0, 'Jetto ended normally')
+    assert.equal(state(t).tried?.new.version, next)
+    await t.wait(() => asked(t).includes('closed'), 'permission to install')
+    assert.deepEqual(asked(t)[0].args, [release.path])
+    release.serve('good')
+    await t.w.again()
+  }),
+
   offer('Quit during a restart leaves the one helper in charge', async (t, release) => {
     const resume = await holdHelper(t)
     t.w.control('quit')
