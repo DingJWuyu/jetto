@@ -31,7 +31,7 @@ async function desktop(platform, reply = () => undefined, electron = false, scri
   }
   const link = await load(bridge, {
     navigator: { platform }, ...pictures, say: text => messages.push(text), mockImport: name => api[name.split('/').at(-1)],
-    at, keep: { get: () => 'zed' }, b: { can: { scripts }, call: api.core.invoke, on: api.window.getCurrentWindow().listen },
+    at, keep: { get: () => 'zed' }, b: { can: { scripts, browser: scripts }, call: api.core.invoke, on: api.window.getCurrentWindow().listen },
   }, electron ? 'electron(b)' : 'tauri()')
   const routes = load(routing, {
     shell: () => link, view: () => ({ task:'t' }), openTab: tab => tabs.push(tab),
@@ -41,6 +41,26 @@ async function desktop(platform, reply = () => undefined, electron = false, scri
 }
 
 for (const platform of ['Linux x86_64', 'MacIntel', 'Win32']) {
+  test(platform + ' in Electron routes local links to the sandboxed tab', async () => {
+    const d = await desktop(platform, undefined, true)
+    d.hearPages()
+    assert.ok(d.events.some(([name]) => name === 'browser'))
+    assert.ok(d.hasSite({ id: 't' }))
+    d.openLink('http://0.0.0.0:5173/')
+    assert.ok(d.openHere({ path: 'index.html' }))
+    assert.deepEqual(d.tabs, ['web', 'web'])
+    await d.link.browser('t', 'p', { do: 'last' })
+    d.openLink('https://example.org/')
+    assert.deepEqual(d.calls, [
+      ['browser', { task: 't', project: 'p', what: { do: 'last' } }],
+      ['open_url', { url: 'https://example.org/' }],
+    ])
+    const plain = await desktop(platform, undefined, true, false)
+    assert.equal(plain.link.browser, undefined)
+    assert.equal(plain.link.onBrowser, undefined)
+    assert.equal(plain.hasSite({ id: 't' }), false)
+  })
+
   test(platform + ' in Electron streams media and offers scripts only with permission', async () => {
     for (const scripts of [true, false]) {
       const { link: { see }, calls } = await desktop(platform, undefined, true, scripts)
