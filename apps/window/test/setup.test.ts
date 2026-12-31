@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict'
+import processes, { type ChildProcess, type SpawnOptions } from 'node:child_process'
+import { once } from 'node:events'
 import { closeSync, constants, existsSync, linkSync, mkdirSync, mkdtempSync, openSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs'
+import { syncBuiltinESMExports } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test, type TestContext } from 'node:test'
@@ -16,7 +19,7 @@ const release = {
   size: 3, sha256: 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad',
 }
 
-async function downloaded(t: TestContext) {
+async function downloaded(t: TestContext, end?: () => void) {
   const data = mkdtempSync(join(tmpdir(), 'jetto setup ')), folder = join(data, 'update'), file = join(folder, release.file)
   const uninstall = join(data, 'uninstall.exe')
   mkdirSync(folder)
@@ -27,12 +30,60 @@ async function downloaded(t: TestContext) {
   const u = new Updater(data, '1.0.0', { kind: 'windows', target: data }, source, {
     quitting, tell(s) { if (s.ready) found.resolve() }, get: assert.fail, downloading: () => false,
     drafts: async () => ({ any: false, now: false, saving: false }), thaw: assert.fail,
-    calm: async () => ({ works: [], runs: [], waits: [], soon: false }), stop: assert.fail, end: assert.fail,
+    calm: async () => ({ works: [], runs: [], waits: [], soon: false }),
+    stop: end ? async () => ({ ok: { is: 'done' } }) : assert.fail, end: end ?? assert.fail,
   })
   t.after(() => { u.close(); rmSync(data, { recursive: true, force: true }) })
   await found.promise
   return { data, folder, file, uninstall, u, quitting }
 }
+
+// Substitute only the executable. The real updater still launches a child and waits for its exit or the deadline.
+async function runSetup(t: TestContext, body: string) {
+  const end = t.mock.fn(), { folder, file, u, quitting } = await downloaded(t, end)
+  writeFileSync(join(folder, 'setup.cjs'), body)
+  const spawn = processes.spawn
+  let child: ChildProcess | undefined, started = 0
+  const launch = t.mock.method(processes, 'spawn', (program: string, _args: string[], options: SpawnOptions) => {
+    assert.equal(program, file)
+    started = performance.now()
+    child = spawn(process.execPath, ['setup.cjs'], options)
+    return child
+  })
+  syncBuiltinESMExports()
+  try {
+    const state = await u.answer({ do: 'install', anyway: false })
+    assert.ok(child?.pid)
+    const closed = end.mock.callCount()
+    assert.equal(quitting.taken, closed === 1)
+    return { state, code: child.exitCode, closed, elapsed: performance.now() - started }
+  } finally {
+    launch.mock.restore()
+    syncBuiltinESMExports()
+    if (child?.exitCode === null && child.signalCode === null) {
+      child.ref()
+      const exited = once(child, 'exit')
+      child.kill()
+      await exited
+    }
+  }
+}
+
+test('a setup that refuses early leaves the window open', async t => {
+  const { state, code, closed } = await runSetup(t, 'process.exit(5)')
+  assert.equal(closed, 0)
+  assert.equal(code, 5)
+  assert.equal(state.kind, 'install')
+  assert.equal(state.doing, null)
+})
+
+test('a setup still running after two seconds lets the window close', async t => {
+  const { state, code, closed, elapsed } = await runSetup(t, 'setTimeout(() => {}, 30000)')
+  assert.equal(closed, 1)
+  assert.equal(code, null)
+  assert.equal(state.problem, null)
+  assert.ok(elapsed >= 1900, 'setup lost its time to refuse')
+})
 
 test('setup checks the installed copy and the signed bytes again before starting anything', async t => {
   for (const reason of ['uninstalled', 'changed', 'start']) {
