@@ -4,7 +4,7 @@ import { once } from 'node:events'
 import { createServer } from 'node:net'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { ask, assert, fact, sleep, str, windows } from './lib.mjs'
+import { ask, assert, fact, hosted, sleep, str, windows } from './lib.mjs'
 import { go, loaded, openTab, press, tab, visit } from './tab.mjs'
 import { signIn, store } from './tab-asks.mjs'
 import { chord } from './tab-keys.mjs'
@@ -340,6 +340,10 @@ async function firstVisit(t, path) {
   return url
 }
 
+async function lastUrl(t) {
+  return t.run(id => JSON.parse(localStorage.getItem('web'))?.[id]?.url ?? null, await t.task())
+}
+
 async function firstDownload(t) {
   await firstVisit(t, '/bill')
   const answer = await t.wait(() => steps(t)[0], 'an answer while the file waits for the user', 5000)
@@ -352,7 +356,16 @@ async function firstDownload(t) {
   await t.click('.web-q .b', 'Save as')
   await sees(t, 'Saved bill.txt', '.web-q')
   assert.equal(readFileSync(file, 'utf8'), 'apples 4\npears 6\n')
+  assert.equal(await lastUrl(t), null, 'a download left no page to come back to')
+  await t.click('[data-tab=changes]')
+  await t.run(task => window.jetto.call('browser', { task, project: task, what: { do: 'close' } }), await t.task())
+  await openTab(t)
+  await sees(t, 'Type an address above', '.web-n')
   assert.equal(t.w.heard.filter(s => s === 'GET /bill').length, 1)
+  await sees(t, 'A download is waiting', '[data-chat] .md')
+  await t.until('!document.querySelector(".shots")', 'no missing screenshot under the answer', 3000)
+  await t.click('.work .sum', 'Worked')
+  await t.until('document.querySelector(".step") && !document.querySelector(".shots")', 'no missing screenshot in the step', 3000)
 }
 
 async function firstLogin(t) {
@@ -383,19 +396,26 @@ function entrance(url, req, res, body) {
   if (url.pathname === '/entry') return `<h1>Club</h1><button onclick="enter()">Enter</button>
     <input aria-label="Name" oninput="enter()"><script>
       function enter() { location.href = '/members' }
-      onkeydown = e => { if (e.key === 'Enter') enter() }
+      window.presses = []
+      onkeydown = e => { presses.push('down ' + e.key); if (e.key === 'Enter') enter() }
+      onkeyup = e => presses.push('up ' + e.key)
     </script>`
-  // The first document finishes. The next visit starts while the agent reads the console.
-  if (url.pathname === '/automatic') return '<h1>Club</h1><script>setTimeout(() => location.href = "/members", 450)</script>'
+  // Keep the first document loading until its script starts the visit that asks for sign-in.
+  if (url.pathname === '/automatic') {
+    res.writeHead(200, { 'content-type': 'text/html' })
+    res.write('<h1>Club</h1><script>location.href = "/members"</script>')
+    return
+  }
+  if (url.pathname === '/welcome') return '<h1>Welcome</h1><script>onkeyup = () => window.released = true</script>'
   return store(url, req, res, body)
 }
 
 async function duringLogin(t) {
   await tab(t)
-  const actions = [{ do: 'open', at: t.w.at + '/automatic' }, { do: 'press', text: 'Enter' },
+  const actions = [{ do: 'open', at: t.w.at + '/automatic' }, { do: 'press', text: 'Enter a' },
     { do: 'click', at: 'Enter' }, { do: 'type', at: 'Name', text: 'Lee' }]
   for (const action of actions) {
-    if (action.do !== 'open') (await visit(t, '/entry')).close()
+    const page = action.do === 'open' ? null : await visit(t, '/entry')
     const reply = use(t, action)
     await sees(t, 'Sign in to', '.web-q')
     const [answer] = await reply
@@ -405,7 +425,89 @@ async function duringLogin(t) {
     assert.equal(existsSync(answer.step.file), false, 'no picture of the old page')
     await t.click('.web-h .b', 'Stop loading')
     await t.until('!document.querySelector(".web-q")', 'the user cancelled sign-in')
+    if (action.do === 'press') {
+      await page.until('presses.includes("up Enter")', 'the original document got the key release', 2000)
+      assert.deepEqual(await page.run('presses'), ['down Enter', 'up Enter'])
+      await page.run('onkeydown = () => location.href = "/welcome"')
+      const [next] = await use(t, { do: 'press', text: 'Enter' })
+      assert.ok(next.ok, next.output)
+      await loaded(t, page, '/welcome')
+      assert.equal(await page.run('!!window.released'), false, 'the next document got no stray key release')
+    }
+    page?.close()
   }
+}
+
+async function backgroundLogin(t) {
+  await tab(t)
+  const page = await visit(t)
+  await page.run(() => {
+    window.presses = []
+    addEventListener('keydown', e => {
+      presses.push('down ' + e.key)
+      if (e.key === 'Enter') fetch('/members/1').then(r => { window.statusCode = r.status })
+    })
+    addEventListener('keyup', e => presses.push('up ' + e.key))
+    document.querySelector('button').onclick = e => {
+      e.preventDefault()
+      document.querySelector('h1').textContent = 'Ordered'
+    }
+  })
+  const [keys, read, click, errors, shot] = await use(t, { do: 'press', text: 'Enter w a d' },
+    { do: 'read' }, { do: 'click', at: 'Order' }, { do: 'errors' }, { do: 'picture' })
+  await sees(t, 'Sign in to', '.web-q')
+  assert.deepEqual(await page.run('presses'), ['Enter', 'w', 'a', 'd'].flatMap(k => ['down ' + k, 'up ' + k]))
+  for (const reply of [keys, read, click, errors, shot]) assert.ok(reply.ok, reply.output)
+  assert.match(read.output, /The page asks the user something[\s\S]*Your cart/)
+  assert.match(click.output, /Ordered/)
+  assert.ok(existsSync(shot.step.file))
+  await signIn(t, 'pears')
+  assert.equal(await page.until('window.statusCode', 'the request finished'), 200)
+  page.close()
+}
+
+async function copyDuringKeys(t) {
+  assert.ok(hosted, 'clipboard tests need a disposable desktop')
+  await tab(t)
+  const page = await visit(t, '/shop')
+  await page.send('Emulation.setFocusEmulationEnabled', { enabled: true })
+  await page.run(() => {
+    const copy = text => navigator.clipboard.writeText(text).then(() => 'copied', e => e.name)
+    addEventListener('keydown', e => {
+      if (e.key === 'k') copy('From the agent').then(result => { window.byKey = result })
+    })
+    order.textContent = 'Copy'
+    order.onclick = () => setTimeout(() => copy('From the user').then(result => { window.byClick = result }), 750)
+  })
+  const typing = use(t, { do: 'press', text: 'a b c k' })
+  await page.until('keys.textContent.includes("a/")', 'the first key')
+  await press(page, '#customer')
+  const key = await page.until('window.byKey', 'the copy attempted by the last key')
+  await press(page, '#order')
+  assert.equal(steps(t).length, 0, 'the user pressed Copy while the agent was working')
+  await typing
+  const click = await page.until('window.byClick', 'the delayed copy from the button')
+  assert.deepEqual([key, click], ['NotAllowedError', 'copied'])
+  assert.equal(await t.run('navigator.clipboard.readText()'), 'From the user')
+  page.close()
+}
+
+async function heldLink(t) {
+  const { task } = await tab(t)
+  const page = await visit(t, '/buttons')
+  const [x, y] = await page.run(() => {
+    const r = document.querySelector('a[target="_blank"]').getBoundingClientRect()
+    return [r.x + r.width / 2, r.y + r.height / 2]
+  })
+  await page.mouse(x, y, 'mousePressed')
+  // Choosing a file is refused at once, so a whole agent action fits inside the user's click.
+  await ask(t, 'task.send', { task, text: 'page: ' + str({ do: 'click', at: 'File' }), files: [], when: 'after_step' })
+  const answer = await t.wait(() => steps(t)[0], 'the agent finished before the mouse went up')
+  await page.mouse(x, y, 'mouseReleased')
+  assert.equal(answer.output, 'Only the user can choose a file.')
+  await t.wait(() => t.w.heard.includes('GET /home'), 'the local link opened on release', 3000)
+  await loaded(t, page, '/home')
+  page.close()
 }
 
 async function userLinks(t) {
@@ -448,6 +550,42 @@ async function userLinks(t) {
     assert.doesNotMatch(t.w.outside(), /^url /m)
   }
   assert.equal(t.w.outside().match(/^Browser menu .*"Open link"/gm)?.length, 2)
+  page.close()
+}
+
+function holdFirst() {
+  let first = true
+  return (url, req, res) => {
+    if (url.pathname === '/shop' && first) { first = false; return }
+    return web(url, req, res)
+  }
+}
+
+async function stoppedVisit(t, agent) {
+  await tab(t)
+  const url = t.w.at + '/shop', visits = () => t.w.heard.filter(s => s === 'GET /shop').length
+  const opening = agent && use(t, { do: 'open', at: url })
+  if (!agent) await go(t, url)
+  await t.wait(() => visits() === 1, 'the first visit is waiting for headers')
+  await t.click('.web-h .b', 'Stop loading')
+  await t.until('!document.querySelector(".web-a[aria-busy=true]")', 'the first visit stopped')
+  if (opening) {
+    const [answer] = await opening
+    assert.equal(answer.ok, false, answer.output)
+    assert.match(answer.output, /stopped before/i)
+  }
+  const replies = await use(t, { do: 'read' }, { do: 'errors' })
+  for (const answer of replies) {
+    assert.equal(answer.ok, false, answer.output)
+    assert.equal(answer.output, 'No page is open. Open one first.')
+  }
+  assert.equal(await t.run('document.querySelector(".web-a input").value'), url.slice(7))
+  assert.equal(await lastUrl(t), null, 'a stopped first visit left no page to come back to')
+  await t.click('.web-h .b', 'Load again')
+  await t.wait(() => visits() === 2, 'Load again asked the server a second time')
+  const page = await t.w.page(x => x.url === url)
+  await loaded(t, page, '/shop')
+  assert.equal(await lastUrl(t), url)
   page.close()
 }
 
@@ -563,11 +701,16 @@ export default [
     web: store, seed: ({ top }) => ({ JETTO_TEST_DIALOGS: str({ save: [join(top, 'bill.txt')] }) }),
   }],
   ['The agent hears about a sign-in during its action', duringLogin, { web: entrance }],
+  ['The agent can use a page while a background request waits for sign-in', backgroundLogin, { web: store }],
+  ['Only the user can copy while the agent presses keys', copyDuringKeys, { web }],
+  ['A local link opens when an agent action falls between mouse down and up', heldLink, { web }],
   ['The user follows local links while the agent waits for a page', userLinks, { web, env: { JETTO_TEST_TAB_OPEN: '1' } }],
   ['A hidden page rests after the agent finishes reading a long page', rest, { web, env: { JETTO_BROWSER_REST: '2500' } }],
   ['The agent gets an answer even when the renderer stops answering', stuck, { web }],
   ['The user can restart a page stuck on a later key from the agent', laterKey, { web }],
   ['Only the user can choose files and open outside links after an agent clicks', guard, { web }],
+  ['The agent leaves a stopped first visit ready for Load again', t => stoppedVisit(t, false), { web: holdFirst() }],
+  ['The user can retry a stopped first visit by the agent', t => stoppedVisit(t, true), { web: holdFirst() }],
   ['The agent can go on after a failed visit, a question and a page that keeps loading', trouble, { web }],
   ['An agent opens the first file of a detached chat and keeps typing across tabs', own, { web, env: { JETTO_BROWSER_REST: '3000' } }],
   ['The agent uses the visible tab and the terminal of its chat', t => shop(t, false), { web, env }],

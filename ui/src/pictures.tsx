@@ -22,7 +22,15 @@ export const isShot = (it: { step: Step; state: string }) => (it.step.kind === '
 /// The picture of a step. One of the page is in Jetto's own folder, at a place that Jetto chose, and the other ones are in the copy of the task.
 export function picOf(s: Step, task: string): Pic { if (s.kind !== 'page') return pic(s.file!, task); learn(s.file!); return pic(s.file!) }
 /// What stands with a step or in an answer: what came from a tool, and the picture of the step itself.
-export const picsOf = (x: Item | Row, task: string): Pic[] => [...(x.k === 'step' && isShot(x) && x.step.file ? [picOf(x.step, task)] : []), ...((x.k === 'step' ? x.pics : x.k === 'pics' ? x : null)?.files ?? []).map((f) => pic(f))]
+export function picsOf(x: Item | Row, task: string): Pic[] {
+  const list = ((x.k === 'step' ? x.pics : x.k === 'pics' ? x : null)?.files ?? []).map((f) => pic(f))
+  if (x.k === 'step' && isShot(x) && x.step.file) {
+    const p = picOf(x.step, task)
+    // The engine gives a browser step a path before it knows whether the page has a picture.
+    if (x.step.kind !== 'page' || shows(p)) list.unshift(p)
+  }
+  return list
+}
 /// Every picture of a chat that can be shown, in order: yours and the agent's. The viewer goes from one to the next.
 export const openInChat = (rows: Row[], task: string, p: Pic) => openIn(chatPictures(rows, task), p)
 export function chatPictures(rows: Row[], task: string): Pic[] {

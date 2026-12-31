@@ -5,7 +5,7 @@ import { join, sep } from 'node:path'
 import { test, type TestContext } from 'node:test'
 import { pathToFileURL } from 'node:url'
 import { Refusal } from '../src/contract.ts'
-import { act, address, broken, console, done } from '../src/tab/agent.ts'
+import { act, address, broken, console, done, press } from '../src/tab/agent.ts'
 import { capture } from '../src/tab/last.ts'
 
 function folder(t: TestContext) {
@@ -108,11 +108,13 @@ test('a disconnect releases the held key before the page rests and starts no fur
   const view = {
     asks: { untilLogin: new AbortController().signal },
     now: () => ({ loading: false, asks: false }),
-    tame: async (_signal: AbortSignal, what: string, key: string, way: string) => {
+    tame: async (signal: AbortSignal, what: string, key: string) => {
       if (what === 'read') return { text: 'Start' }
-      keys.push(key + ' ' + way)
-      if (way === 'down') pipe.abort()
-      return { name: key }
+      return press(signal, async way => {
+        keys.push(key + ' ' + way)
+        if (way === 'down') pipe.abort()
+        return { name: key }
+      })
     },
   } as unknown as Parameters<typeof act>[1]
   await assert.rejects(act({ do: 'press', keys: 'ArrowUp w' }, view, pipe.signal), { name: 'AbortError' })
@@ -120,6 +122,21 @@ test('a disconnect releases the held key before the page rests and starts no fur
   assert.deepEqual(await act({ do: 'press', keys: 'a '.repeat(61) }, view, new AbortController().signal),
     { ok: false, line: "That's more than 60 keys. Press fewer at once.", url: '', text: '', picture: null })
   assert.equal(keys.length, 2)
+})
+
+test('a sign-in releases the key without waiting for the old document to answer', async () => {
+  const login = new AbortController(), events: string[] = []
+  const release = Promise.withResolvers<never>()
+  const pending = press(login.signal, async way => {
+    events.push(way)
+    if (way === 'up') return release.promise
+    return { name: 'Enter' }
+  })
+  await Promise.resolve()
+  login.abort()
+  await assert.rejects(pending, { name: 'AbortError' })
+  assert.deepEqual(events, ['down', 'up'])
+  release.reject(new Error('The document went away.'))
 })
 
 test('a page that cannot be drawn for a moment gives an answer without a picture', async () => {

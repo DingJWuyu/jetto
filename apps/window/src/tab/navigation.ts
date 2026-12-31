@@ -14,19 +14,20 @@ type Options = {
 
 export function navigation({ task, place, page, uses, seen, ask }: Options) {
   const { visible } = place
-  let input = -Infinity, told = false
+  let input = -Infinity, permission = -Infinity, told = false
   page.on('input-event', (_event, event) => {
     // The agent's script dispatches DOM events, so every press in the view is the user's.
     // A release belongs to the same gesture, even if the page opened a site on the press.
-    input = uses.press(event.type) ?? input
+    const at = uses.press(event.type)
+    if (at !== undefined) input = permission = at
   })
-  page.on('did-navigate', () => { input = -Infinity })
-  function pressed() {
-    return input >= uses.since && performance.now() - input < 1000 && visible()
-  }
+  page.on('did-navigate', () => { input = permission = -Infinity })
+  function recent(at: number) { return performance.now() - at < 1000 && visible() }
+  function pressed() { return recent(permission) }
+  function beforeInput() { permission = -Infinity }
   // One press can open at most one site. A redirect is a choice by the server.
-  function clicked() {
-    const yes = pressed()
+  function clicked(localLink = false) {
+    const yes = (localLink || input >= uses.since) && recent(input)
     input = -Infinity
     return yes
   }
@@ -37,11 +38,12 @@ export function navigation({ task, place, page, uses, seen, ask }: Options) {
     else void openLink(url.href, seen).catch(() => {})
   }
   function link(address: string, fromMenu = false) {
-    // A choice from the context menu also uses up the press that opened it.
-    const click = clicked() || fromMenu
     const url = URL.parse(address)
+    const here = !!url && mayGo(task, url)
+    // A choice from the context menu also uses up the press that opened it.
+    const click = clicked(here) || fromMenu
     if (!url || page.isDestroyed()) return
-    if (!mayGo(task, url)) return leave(url, click)
+    if (!here) return leave(url, click)
     if (!click) return
     told = true
     void page.loadURL(url.href).catch(() => {})
@@ -96,5 +98,5 @@ export function navigation({ task, place, page, uses, seen, ask }: Options) {
       buttons: ['Leave', 'Stay'], defaultId: 0, cancelId: 1,
     }) === 0) event.preventDefault()
   })
-  return { link, pressed, told() { told = true } }
+  return { link, pressed, beforeInput, told() { told = true } }
 }
