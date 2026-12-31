@@ -1,10 +1,9 @@
 // Changing a file inside Jetto and the branches of a repository, with the real disk and the real Git.
 import { execFileSync } from 'node:child_process'
-import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { assert, shop, str } from './lib.mjs'
 import { answered, chat, open, sees, words } from './things.mjs'
-import { detach } from './windows.mjs'
 
 const git = (dir, ...a) => execFileSync('git', ['-C', dir, ...a], { encoding: 'utf8', windowsHide: true, env: { ...process.env, GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: join(dir, '..', 'none') } }).trim()
 const CONTENT = `[...document.querySelectorAll('.ed .cm-line')].map((e) => e.innerText.replace(/\\n$/, '')).join('\\n')`
@@ -40,49 +39,4 @@ export default [
     assert.match(await words(t, '.menu.br [role=alert]'), /would write over changes/); assert.equal(now(), 'a-new-idea'); assert.equal(readFileSync(cart, 'utf8'), '// Changed and not committed\n'); await t.key('Escape')
     assert.equal(git(dir, 'fsck', '--no-dangling'), '', 'the repository is whole')
   }, { limit: 150 }],
-
-  ...['Quit', ...(process.platform === 'linux' ? ['SIGTERM'] : [])].map(way => [way + ' keeps what you wrote in a file and leaves a half typed name alone', async t => {
-    const was = 'First line\n', dir = await chat(t, { 'notes.txt': was, 'plan.txt': was }), id = await t.task()
-    const write = async (t, name, text) => {
-      await open(t, name)
-      await t.click('.fp .b', 'Change this file')
-      await t.until(`${CONTENT}.includes('First line')`, 'the editor', 20_000)
-      await t.click('.ed .cm-line')
-      await t.key('Home')
-      await t.main.type(text)
-      await sees(t, 'Not saved', '.fp header')
-    }
-    const kept = t => t.run(`new Promise(yes => {
-      const file = indexedDB.open('unsaved', 1)
-      file.onsuccess = () => {
-        const all = file.result.transaction('drafts').objectStore('drafts').getAll()
-        all.onsuccess = () => { file.result.close(); yes(all.result.map(d => d.path + ': ' + d.text).sort()) }
-      }
-    })`)
-    const notes = 'notes.txt: Pears. First line\n', plan = 'plan.txt: Plums. First line\n'
-    await write(t, 'notes.txt', 'Pears. ')
-    await t.wait(async () => (await kept(t)).length === 1, 'the text in the store')
-    await t.click('.box textarea')
-    const a = await detach(t, id)
-    // Half a name in the chat window, for the file that has text of yours.
-    await a.key('p', { ctrl: true })
-    await a.until('!!document.querySelector(".tr[data-path=\'notes.txt\']")', 'the files')
-    await a.run('document.querySelector(".ft-r").focus()')
-    await a.key('n')
-    await a.key('F2')
-    await a.until('document.activeElement.matches(".tr.naming input")', 'the box for the name')
-    await a.main.type('half a na')
-    // Text in the main window that has not come to the store.
-    await t.say('say: Another one.')
-    await answered(t, /Another one\./, 2)
-    await write(t, 'plan.txt', 'Plums. ')
-    if (way === 'Quit') t.w.control('quit')
-    else process.kill(t.w.pid, way)
-    await t.wait(() => t.w.exitCode === 0, 'the end of Jetto')
-    assert.deepEqual(readdirSync(dir).filter(name => name.endsWith('.txt') || name.startsWith('half')), ['notes.txt', 'plan.txt'])
-    assert.deepEqual([readFileSync(join(dir, 'notes.txt'), 'utf8'), readFileSync(join(dir, 'plan.txt'), 'utf8')], [was, was])
-    await t.w.again()
-    await t.until('!!document.querySelector(".nav.task")', 'the interface')
-    assert.deepEqual(await kept(t), [notes, plan])
-  }]),
 ]

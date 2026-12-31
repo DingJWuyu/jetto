@@ -102,7 +102,7 @@ These run with `--only`. On Mac and Linux they refuse to run anywhere else, beca
 | `frames.mjs` | which frames can give a command | Says for each frame what it has of Tauri's start scripts (on the page of the run too). Fails when a frame has the way to send a command, when a page with scripts can read the key, or when it gets any command through. |
 | `edits.mjs` | change a file and save it, with a clash | Another program changes the file meanwhile: nothing is written over before you choose, and both choices do what they say. |
 | | switch branches | Another branch, a new one, and one that Git refuses, in a temporary repository. |
-| | Quit keeps what you wrote in a file and leaves a half typed name alone | The last letters in one file, and half a new name for another whose text isn't saved, in two windows. On Linux once more with SIGTERM. |
+| `texts.mjs` (Electron) | Quit keeps what you wrote in a file and leaves a half typed name alone | The last letters in one file, and half a new name for another whose text isn't saved, in two windows. On Linux once more with SIGTERM. |
 | `paid.mjs` | a question on the side | It knows the chat, changes nothing, and the chat doesn't hear of it. |
 | | another agent looks at the changes | Its list, and **Fix this**. |
 | | a paid request asks first | The made-up key goes to the real key store and nowhere else, the pretend service hears nothing before the yes or after a no, and the key is gone at the end. |
