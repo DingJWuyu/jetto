@@ -344,7 +344,7 @@ if (mode === 'allow') {
   for (const theme of ['light', 'dark']) await trial(test => picture(theme, test))
 } else if (mode === 'deny') await trial(deny)
 else if (mode === 'normal') {
-  for (const path of process.argv.slice(3).filter(x => x !== '--electron')) await trial(async ({ t, start, close, kept }) => {
+  for (const path of process.argv.slice(3)) await trial(async ({ t, start, close, kept }) => {
     await start(resolve(path), true)
     await privacy(t)
     assert.doesNotMatch(await t.text(), /Shield web pages and files/)

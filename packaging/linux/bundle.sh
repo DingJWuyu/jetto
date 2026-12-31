@@ -2,13 +2,13 @@
 # Packs the folder that packaging/linux/package.py made into the four Linux downloads:
 #   Jetto-linux-x64.AppImage   one file, kept mounted for the engine by AppRun
 #   jetto_<version>_amd64.deb  installs to /opt/jetto, with a menu entry and /usr/bin/jetto
-#   Jetto-linux-x64.tar.xz     a Jetto/ folder to unpack anywhere (.tar.gz for Tauri)
+#   Jetto-linux-x64.tar.xz     a Jetto/ folder to unpack anywhere
 #   jetto-<version>-1.x86_64.rpm  the files of the .deb, for Fedora and others with rpm
 # and SHA256SUMS.txt for those four. Runs on Ubuntu or Debian (dpkg-deb, dpkg-shlibdeps, mksquashfs, rpmbuild).
 # They need at least the C library of the system that built the programs, see linux-build.yml.
 # Installs, starts and signs nothing.
 #
-#   bash packaging/linux/bundle.sh [--electron [--fast]] <folder from package.py> <version> <AppImage runtime> <empty out folder>
+#   bash packaging/linux/bundle.sh [--fast] <folder from package.py> <version> <AppImage runtime> <empty out folder>
 #
 # <AppImage runtime> is the type2 runtime from github.com/AppImage/type2-runtime, already checked
 # against its SHA-256 by the caller. It is only copied in front of the image, never run here.
@@ -16,14 +16,10 @@
 set -euo pipefail
 umask 022
 
-electron=false fast=false
-if [[ ${1:-} == --electron ]]; then
-  electron=true
-  shift
-  if [[ ${1:-} == --fast ]]; then fast=true; shift; fi
-fi
+fast=false
+if [[ ${1:-} == --fast ]]; then fast=true; shift; fi
 if [ "$#" -ne 4 ]; then
-  echo "Use: bundle.sh [--electron [--fast]] <folder from package.py> <version> <AppImage runtime> <empty out folder>" >&2
+  echo "Use: bundle.sh [--fast] <folder from package.py> <version> <AppImage runtime> <empty out folder>" >&2
   exit 2
 fi
 src=$1 version=$2 runtime=$3 out=$4
@@ -35,26 +31,15 @@ stop() { echo "$1" >&2; exit 1; }
 [ "$(uname -s)" = Linux ] || stop "Pack on Linux, so the modes and owners are right."
 if [ ! -d "$out" ] || [ -n "$(ls -A "$out")" ]; then stop "The out folder must exist and be empty."; fi
 [ -s "$runtime" ] || stop "No AppImage runtime at $runtime"
-for tool in dpkg-deb dpkg-shlibdeps mksquashfs unsquashfs rpmbuild rpm tar gzip xz sha256sum desktop-file-validate; do
+for tool in dpkg-deb dpkg-shlibdeps mksquashfs unsquashfs rpmbuild rpm tar xz sha256sum desktop-file-validate; do
   command -v "$tool" >/dev/null || stop "Missing $tool"
 done
 
 # Exactly what package.py makes. Its desktop entry names the build folder, so it stays behind.
-expected='LICENSE.txt
-THIRD_PARTY.md
-dev.jetto.desktop
-jetto
-jetto-dictation
-jetto-engine
-jetto.png
-third-party.txt'
-if $electron; then
-  expected="$expected chrome-sandbox chrome_crashpad_handler resources/app.asar locales/en-US.pak LICENSE LICENSES.chromium.html"
-  [ -z "$(find "$src" ! -type d ! -type f -print -quit)" ] || stop "Unexpected link or special file in $src"
-else
-  [ "$(cd "$src" && LC_ALL=C ls -A)" = "$expected" ] || stop "Unexpected files in $src"
-fi
-for name in $expected; do
+expected=(LICENSE.txt THIRD_PARTY.md dev.jetto.desktop jetto jetto-dictation jetto-engine jetto.png third-party.txt
+          chrome-sandbox chrome_crashpad_handler resources/app.asar locales/en-US.pak LICENSE LICENSES.chromium.html)
+[ -z "$(find "$src" ! -type d ! -type f -print -quit)" ] || stop "Unexpected link or special file in $src"
+for name in "${expected[@]}"; do
   if [ -L "$src/$name" ] || [ ! -f "$src/$name" ] || [ ! -s "$src/$name" ]; then stop "$name is missing or empty"; fi
 done
 programs=(jetto jetto-engine jetto-dictation)
@@ -72,49 +57,34 @@ entry() { # <Exec> : a desktop entry for the menu
 # Copies the programs and texts into a folder: programs 755, the rest 644.
 fill() {
   mkdir -p "$1"
-  if $electron; then
-    cp -a "$src/." "$1/"
-    rm "$1/dev.jetto.desktop" "$1/jetto.png"
-    find "$1" -type d -exec chmod 755 {} +
-    return
-  fi
-  for name in "${programs[@]}"; do install -m 755 "$src/$name" "$1/$name"; done
-  for name in "${texts[@]}"; do install -m 644 "$src/$name" "$1/$name"; done
+  cp -a "$src/." "$1/"
+  rm "$1/dev.jetto.desktop" "$1/jetto.png"
+  find "$1" -type d -exec chmod 755 {} +
 }
 
 stamp() { find "$1" -exec touch -h -d "@$SOURCE_DATE_EPOCH" {} +; }
 
 # Test copies do not go to users. Pack them quickly, with the same formats and permissions.
-archive=Jetto-linux-x64.tar.gz
-compress=(gzip -9 -n)
 deb_options=(-Zxz)
-squash=()
-rpm_payload=
-if $electron; then
-  archive=Jetto-linux-x64.tar.xz
-  compress=(xz -9e -T1)
-  # With 1 MiB blocks the mounted window took over a second to accept its first letter.
-  squash=(-Xcompression-level 22 -b 256K)
-  rpm_payload='%global _binary_payload w9.xzdio'
-  if $fast; then
-    compress=(xz -1 -T1)
-    squash=(-Xcompression-level 1 -b 256K)
-    deb_options=(-Zxz -z1)
-    rpm_payload='%global _binary_payload w1.xzdio'
-  fi
+archive=Jetto-linux-x64.tar.xz
+compress=(xz -9e -T1)
+# With 1 MiB blocks the mounted window took over a second to accept its first letter.
+squash=(-Xcompression-level 22 -b 256K)
+rpm_payload='%global _binary_payload w9.xzdio'
+if $fast; then
+  compress=(xz -1 -T1)
+  squash=(-Xcompression-level 1 -b 256K)
+  deb_options=(-Zxz -z1)
+  rpm_payload='%global _binary_payload w1.xzdio'
 fi
 
 # ---------- The archive
 pack_archive() {
   local folder=$work/tar/Jetto
-  if $electron; then
-    fill "$folder/app"
-    for name in "${texts[@]}"; do mv "$folder/app/$name" "$folder/"; done
-    install -m 755 "$here/launcher.sh" "$folder/jetto"
-    install -m 644 "$here/portable.sh" "$folder/app/portable.sh"
-  else
-    fill "$folder"
-  fi
+  fill "$folder/app"
+  for name in "${texts[@]}"; do mv "$folder/app/$name" "$folder/"; done
+  install -m 755 "$here/launcher.sh" "$folder/jetto"
+  install -m 644 "$here/portable.sh" "$folder/app/portable.sh"
   install -m 644 "$src/jetto.png" "$folder/jetto.png"
   install -m 755 "$here/menu.sh" "$folder/add-to-menu"
   stamp "$work/tar"
@@ -140,26 +110,13 @@ ln -s /opt/jetto/jetto "$deb/usr/bin/jetto"
 # The libraries the programs link, as package names of the system that built them.
 mkdir -p "$work/shlibs/debian"
 printf 'Source: jetto\n\nPackage: jetto\nArchitecture: amd64\n' > "$work/shlibs/debian/control"
-libs=()
-deb_tray='libayatana-appindicator3-1, '
-rpm_tray='Recommends: libayatana-appindicator-gtk3'
-tray='The tray icon needs an AppIndicator library (recommended).'
-if $electron; then
-  # Only an installation owned by root can provide the setuid sandbox.
-  chmod 4755 "$deb/opt/jetto/chrome-sandbox"
-  libs=("-l$deb/opt/jetto")
-  deb_tray='' tray=''
-  # libffmpeg.so is private to Electron. AutoProv is off so RPM cannot satisfy that dependency itself.
-  rpm_tray='Requires: gtk3, xdg-utils, util-linux
-%global __requires_exclude ^libffmpeg[.]so'
-fi
-depends=$(cd "$work/shlibs" && dpkg-shlibdeps -O "${libs[@]}" "${programs[@]/#/$deb/opt/jetto/}" | sed -n 's/^shlibs:Depends=//p')
+# Only an installation owned by root can provide the setuid sandbox.
+chmod 4755 "$deb/opt/jetto/chrome-sandbox"
+depends=$(cd "$work/shlibs" && dpkg-shlibdeps -O "-l$deb/opt/jetto" "${programs[@]/#/$deb/opt/jetto/}" | sed -n 's/^shlibs:Depends=//p')
 [ -n "$depends" ] || stop "dpkg-shlibdeps found no libraries"
-if $electron; then
-  [[ $depends == *libgtk-3-0* ]] || depends+=', libgtk-3-0'
-  # The tray and the dark mode of the desktop are read with gdbus.
-  depends+=', xdg-utils, util-linux, libglib2.0-bin'
-fi
+[[ $depends == *libgtk-3-0* ]] || depends+=', libgtk-3-0'
+# The tray and the dark mode of the desktop are read with gdbus.
+depends+=', xdg-utils, util-linux, libglib2.0-bin'
 size=$(du -sk --exclude=DEBIAN "$deb" | cut -f1)
 cat > "$deb/DEBIAN/control" <<EOF
 Package: jetto
@@ -168,13 +125,12 @@ Architecture: amd64
 Maintainer: Jetto <jetto@localhost>
 Installed-Size: $size
 Depends: $depends
-Recommends: ${deb_tray}git, libnotify-bin, curl, pkexec | policykit-1
+Recommends: git, libnotify-bin, curl, pkexec | policykit-1
 Section: devel
 Priority: optional
 Description: Desktop app that runs coding agents side by side
  Jetto runs coding agents such as Claude Code and Codex side by side,
  each in its own task. The agents themselves are installed separately.
-${tray:+ $tray}
 EOF
 stamp "$deb"
 pack_deb() {
@@ -192,7 +148,9 @@ Release: 1
 Summary: Desktop app that runs coding agents side by side
 License: Apache-2.0
 AutoProv: no
-$rpm_tray
+Requires: gtk3, xdg-utils, util-linux
+# libffmpeg.so is private to Electron. AutoProv is off so RPM cannot satisfy that dependency itself.
+%global __requires_exclude ^libffmpeg[.]so
 $rpm_payload
 Recommends: git
 Recommends: curl
@@ -208,7 +166,6 @@ Recommends: libnotify
 %description
 Jetto runs coding agents such as Claude Code and Codex side by side,
 each in its own task. The agents themselves are installed separately.
-$tray
 
 %install
 mkdir -p "%{buildroot}"
@@ -237,7 +194,7 @@ pack_image() {
   app=$work/Jetto.AppDir
   fill "$app/usr/lib/jetto"
   install -m 755 "$here/AppRun" "$app/AppRun"
-  if $electron; then install -m 644 "$here/portable.sh" "$app/usr/lib/jetto/portable.sh"; fi
+  install -m 644 "$here/portable.sh" "$app/usr/lib/jetto/portable.sh"
   install -m 755 "$here/menu.sh" "$app/usr/lib/jetto/add-to-menu"
   install -m 644 "$src/jetto.png" "$app/dev.jetto.png"
   ln -s dev.jetto.png "$app/.DirIcon"
@@ -257,20 +214,13 @@ pack_image() {
   cmp -s -i "$(stat -c %s "$runtime")":0 "$image" "$work/image.squashfs"
 }
 
-if $electron; then
-  pack_archive & archive_pid=$!
-  pack_image & image_pid=$!
-  pack_deb & deb_pid=$!
-  pack_rpm & rpm_pid=$!
-  failed=0
-  for pid in "$archive_pid" "$image_pid" "$deb_pid" "$rpm_pid"; do wait "$pid" || failed=1; done
-  if ((failed)); then stop 'A Linux package failed.'; fi
-else
-  pack_archive
-  pack_deb
-  pack_rpm
-  pack_image
-fi
+pack_archive & archive_pid=$!
+pack_image & image_pid=$!
+pack_deb & deb_pid=$!
+pack_rpm & rpm_pid=$!
+failed=0
+for pid in "$archive_pid" "$image_pid" "$deb_pid" "$rpm_pid"; do wait "$pid" || failed=1; done
+if ((failed)); then stop 'A Linux package failed.'; fi
 
 # ---------- sums
 (cd "$out" && sha256sum Jetto-linux-x64.AppImage "jetto_${version}_amd64.deb" "$archive" "jetto-$version-1.x86_64.rpm" > SHA256SUMS.txt)

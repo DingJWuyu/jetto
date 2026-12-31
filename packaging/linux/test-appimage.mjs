@@ -39,7 +39,7 @@ try {
   assert(mounted(), 'the AppImage needs a real mount')
 
   // The open flows kill and restart the window while keeping its engine. Use this mount for all of them.
-  execFileSync(process.execPath, ['ui/test/e2e/run.mjs', bin, '--electron', '--only', 'open'], {
+  execFileSync(process.execPath, ['ui/test/e2e/run.mjs', bin, '--only', 'open'], {
     env: { ...process.env, APPIMAGE: image, APPDIR: mount }, stdio: 'inherit',
   })
 

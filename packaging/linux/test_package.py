@@ -7,9 +7,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from package import check_ui, dependencies, inventory, linux_texts, package
-
-CRATES_IO = 'registry+https://github.com/rust-lang/crates.io-index'
+from package import check_ui, inventory, package
 
 
 class ThisRepository(unittest.TestCase):
@@ -18,30 +16,6 @@ class ThisRepository(unittest.TestCase):
         reviewed = inventory((root / 'THIRD_PARTY.md').read_text(encoding='utf8'))
         check_ui(root, reviewed['Interface'])
         self.assertIn('pdfjs-dist', [name for name, _ in reviewed['Interface']])
-
-
-class LinuxNotices(unittest.TestCase):
-    def test_exact_locked_workspace_texts(self):
-        packaging = Path(__file__).resolve().parents[1]
-        dl = linux_texts(packaging, 'dlopen2 0.8.2 MIT')
-        self.assertEqual(len(dl), 1)
-        self.assertIn('OpenByte', dl[0])
-        self.assertEqual(linux_texts(packaging, 'dlopen2_derive 0.4.3 MIT'), dl)
-        mit, apache = linux_texts(packaging, 'libappindicator-sys 0.10.0 Apache-2.0 OR MIT')
-        self.assertIn('Tauri Apps Contributors', mit)
-        self.assertIn('Apache License', apache)
-        self.assertFalse(linux_texts(packaging, 'dlopen2 0.8.3 MIT'))
-        self.assertFalse(linux_texts(packaging, 'dlopen2 0.8.2 Apache-2.0'))
-
-    def test_missing_or_changed_text_fails(self):
-        with tempfile.TemporaryDirectory() as area:
-            folder = Path(area)
-            (folder / 'attribution').mkdir()
-            with self.assertRaises(FileNotFoundError):
-                linux_texts(folder, 'dlopen2 0.8.2 MIT')
-            (folder / 'attribution/dlopen2.txt').write_text('different', encoding='utf8')
-            with self.assertRaisesRegex(ValueError, 'Unexpected licence text'):
-                linux_texts(folder, 'dlopen2 0.8.2 MIT')
 
 
 class DirectoryTests(unittest.TestCase):
@@ -53,46 +27,20 @@ class DirectoryTests(unittest.TestCase):
         self.out.parent.mkdir()
         self.bin = root / 'release'
         self.bin.mkdir()
-        self.meta = root / 'metadata.json'
-        self.graph = {'packages': [], 'resolve': {'nodes': []}, 'workspace_members': ['jetto', 'engine', 'dictation']}
-        text = '### Rust\n\n**In the Mac and Linux app: 2**\n'
-        for name in ['jetto', 'engine', 'dictation', 'webkit2gtk', 'transcribe-cpp-sys', 'test-only']:
-            folder = root / (name + '-1.0.0')
-            folder.mkdir()
-            local = name in self.graph['workspace_members']
-            self.graph['packages'].append(dict(name=name, id=name, source=None if local else CRATES_IO,
-                version='1.0.0', license='MIT', manifest_path=str(folder / 'Cargo.toml')))
-            deps = []
-            if name == 'jetto':
-                deps = [dict(pkg='webkit2gtk', dep_kinds=[dict(kind=None)]),
-                        dict(pkg='test-only', dep_kinds=[dict(kind='dev')])]
-            if name == 'dictation':
-                deps = [dict(pkg='transcribe-cpp-sys', dep_kinds=[dict(kind=None)])]
-            self.graph['resolve']['nodes'].append(dict(id=name, deps=deps))
-        (root / 'webkit2gtk-1.0.0/LICENSE').write_text('Linux component', encoding='utf8')
         (root / 'LICENSE').write_text('app licence', encoding='utf8')
-        for inside in ('', 'ggml', 'src/third_party/miniz', 'src/third_party/silero_vad'):
-            folder = root / 'transcribe-cpp-sys-1.0.0' / inside
-            folder.mkdir(parents=True, exist_ok=True)
-            (folder / 'LICENSE').write_text(f'speech component {inside}', encoding='utf8')
-        (root / 'packaging/attribution').mkdir(parents=True)
-        (root / 'packaging/attribution/transcribe-cpp.txt').write_text('speech credits', encoding='utf8')
-        (root / 'packaging/notices.txt').write_text('icon notice', encoding='utf8')
-        (root / 'THIRD_PARTY.md').write_text(text + '| [webkit2gtk](example) 1.0.0 | MIT |\n'
+        (root / 'THIRD_PARTY.md').write_text('### Rust\n\n**In the Linux app: 1**\n'
             + '| [transcribe-cpp-sys](example) 1.0.0 | MIT |\n'
             + '### Interface\n**In the Windows app: 1**\n| [react](example) 2.0.0 | MIT |\n', encoding='utf8')
-        react = root / 'ui/node_modules/react'
-        react.mkdir(parents=True)
+        (root / 'ui').mkdir()
         (root / 'ui/package-lock.json').write_text(json.dumps({'packages': {
             '': {}, 'node_modules/react': {'version': '2.0.0', 'license': 'MIT'},
             'node_modules/dev': {'version': '1.0.0', 'license': 'MIT', 'dev': True},
         }}), encoding='utf8')
-        (react / 'package.json').write_text('{"name":"react","version":"2.0.0"}', encoding='utf8')
-        (react / 'LICENSE').write_text('interface component', encoding='utf8')
         self.icon = root / 'apps/window/icons/icon.png'
         self.icon.parent.mkdir(parents=True)
         self.icon.write_bytes((Path(__file__).resolve().parents[2] / 'apps/window/icons/icon.png').read_bytes())
-        for name in ('jetto', 'jetto-engine', 'jetto-dictation'):
+        self.speech = root / 'jetto-dictation'
+        for name in ('jetto', 'jetto-engine', 'jetto-dictation', 'chrome-sandbox', 'chrome_crashpad_handler'):
             h = bytearray(64)
             h[:7] = b'\x7fELF\x02\x01\x01'
             h[16:20] = b'\x03\0\x3e\0'
@@ -100,144 +48,72 @@ class DirectoryTests(unittest.TestCase):
             struct.pack_into('<HHH', h, 52, 64, 56, 1)
             size = 120 + len(name)
             segment = struct.pack('<IIQQQQQQ', 1, 5, 0, 0x400000, 0, size, size, 4096)
-            (self.bin / name).write_bytes(h + segment + name.encode())
-        (self.bin / 'private.txt').write_text('unrelated')
-
-    def build(self):
-        self.meta.write_text(json.dumps(self.graph), encoding='utf8')
-        package(self.root, self.bin, self.meta, self.out)
-
-    def electron(self):
-        window = self.root / 'window'
+            file = self.speech if name == 'jetto-dictation' else self.bin / name
+            file.write_bytes(h + segment + name.encode())
+            file.chmod(0o755)
+        (root / 'private.txt').write_text('unrelated')
         for name in ('locales/en-US.pak', 'resources/app.asar', 'resources/dictionaries/en-US.bdic',
                      'resources/dictionaries/LICENSE', 'resources/dictionaries/COPYING',
                      'libffmpeg.so', 'icudtl.dat', 'resources.pak', 'LICENSE', 'LICENSES.chromium.html'):
-            file = window / name
+            file = self.bin / name
             file.parent.mkdir(parents=True, exist_ok=True)
             file.write_bytes(name.encode())
-        for name in ('jetto', 'jetto-engine', 'chrome-sandbox', 'chrome_crashpad_handler'):
-            body = (self.bin / (name if name.startswith('jetto') else 'jetto')).read_bytes()
-            (window / name).write_bytes(body)
-            (window / name).chmod(0o755)
-        return window
+
+    def build(self):
+        package(self.root, self.bin, self.speech, self.out)
 
     def test_electron_keeps_the_build_tree_and_adds_only_speech_and_the_notices(self):
-        window = self.electron()
-        speech = self.bin / 'jetto-dictation'
-
         def notices(args, check):
             self.assertTrue(check)
             self.assertIn('--linux', args)
-            self.assertIn('--electron', args)
             file = Path(args[args.index('--texts') + 1])
             self.assertTrue((file.parent / 'resources/dictionaries/LICENSE').is_file())
             file.write_text('Linux notices', encoding='utf8')
 
         with patch('subprocess.run', side_effect=notices) as generate:
-            package(self.root, window, speech, self.out, electron=True)
+            self.build()
         generate.assert_called_once()
-        for file in window.rglob('*'):
+        for file in self.bin.rglob('*'):
             if file.is_file():
-                copy = self.out / file.relative_to(window)
+                copy = self.out / file.relative_to(self.bin)
                 self.assertEqual(copy.read_bytes(), file.read_bytes())
                 if os.name == 'posix':
                     self.assertEqual(copy.stat().st_mode & 0o7777, 0o755 if file.stat().st_mode & 0o111 else 0o644)
-        self.assertEqual((self.out / 'jetto-dictation').read_bytes(), speech.read_bytes())
+        self.assertEqual((self.out / 'jetto-dictation').read_bytes(), self.speech.read_bytes())
         self.assertEqual((self.out / 'third-party.txt').read_text(), 'Linux notices')
         self.assertFalse((self.out / 'private.txt').exists())
-
-    def test_electron_needs_its_programs_resources_and_both_licences(self):
-        window = self.electron()
-        for name in ('jetto-engine', 'chrome-sandbox', 'resources/app.asar', 'locales/en-US.pak',
-                     'LICENSE', 'LICENSES.chromium.html', 'libffmpeg.so'):
-            with self.subTest(name=name):
-                path = window / name
-                path.rename(self.root / 'missing')
-                with self.assertRaises((FileNotFoundError, ValueError)):
-                    package(self.root, window, self.bin / 'jetto-dictation', self.out, electron=True)
-                self.assertFalse(self.out.exists())
-                (self.root / 'missing').rename(path)
-
-    @unittest.skipUnless(os.name == 'posix', 'needs file links')
-    def test_electron_refuses_links_empty_files_and_collisions_in_the_build_tree(self):
-        window = self.electron()
-        for name, target in [('resources/link', self.bin), ('link', self.bin / 'jetto'),
-                             ('resources/empty', None), ('jetto-dictation', None), ('third-party.txt', None)]:
-            with self.subTest(name=name):
-                path = window / name
-                if target:
-                    path.symlink_to(target)
-                else:
-                    path.write_bytes(b'' if name == 'resources/empty' else b'other')
-                with self.assertRaises(ValueError):
-                    package(self.root, window, self.bin / 'jetto-dictation', self.out, electron=True)
-                self.assertFalse(self.out.exists())
-                path.unlink()
-
-    def test_self_contained_folder(self):
-        self.build()
-        self.assertEqual({f.name for f in self.out.iterdir()},
-            {'jetto', 'jetto-engine', 'jetto-dictation', 'LICENSE.txt', 'third-party.txt', 'THIRD_PARTY.md',
-             'dev.jetto.desktop', 'jetto.png'})
-        for name in ('jetto', 'jetto-engine', 'jetto-dictation'):
-            self.assertEqual((self.out / name).read_bytes(), (self.bin / name).read_bytes())
-            if os.name == 'posix':
-                self.assertEqual((self.out / name).stat().st_mode & 0o777, 0o755)
         entry = (self.out / 'dev.jetto.desktop').read_text(encoding='utf8').splitlines()
         self.assertIn(f'Exec="{self.out.as_posix()}/jetto"', entry)
         self.assertIn(f'Icon={self.out.as_posix()}/jetto.png', entry)
         self.assertIn('Terminal=false', entry)
         self.assertEqual((self.out / 'jetto.png').read_bytes(), self.icon.read_bytes())
         self.assertEqual((self.out / 'LICENSE.txt').read_text(), 'app licence')
-        notices = (self.out / 'third-party.txt').read_text(encoding='utf8')
-        for part in ('icon notice', 'Linux component', 'interface component', 'speech component ggml',
-                     'speech component src/third_party/miniz', 'speech component src/third_party/silero_vad',
-                     'speech credits'):
-            self.assertIn(part, notices)
-        self.assertNotIn(str(self.root), notices)
-        self.assertNotIn('test-only', notices)
 
-    def test_linux_workspace_licences_reach_the_package_only_for_exact_versions(self):
-        labels = {
-            'dlopen2 0.8.2 MIT': ('dlopen2.txt',),
-            'dlopen2_derive 0.4.3 MIT': ('dlopen2.txt',),
-            'libappindicator-sys 0.10.0 Apache-2.0 OR MIT': (
-                'libappindicator-mit.txt', 'libappindicator-apache.txt'),
-        }
-        source = Path(__file__).resolve().parents[1] / 'attribution'
-        copies = self.root / 'packaging/attribution'
-        copies.mkdir(exist_ok=True)
-        rows, expected = [], []
-        for label, files in labels.items():
-            name, version, licence = label.split(' ', 2)
-            folder = self.root / name
-            folder.mkdir()  # The published crate omits its workspace licence.
-            self.graph['packages'].append(dict(name=name, id=name, source=CRATES_IO,
-                version=version, license=licence, manifest_path=str(folder / 'Cargo.toml')))
-            self.graph['resolve']['nodes'].append(dict(id=name, deps=[]))
-            self.graph['resolve']['nodes'][0]['deps'].append(dict(pkg=name, dep_kinds=[dict(kind=None)]))
-            rows.append(f'| [{name}](example) {version} | {licence} |\n')
-            parts = [label, f'Source: https://crates.io/crates/{name}/{version}']
-            for filename in files:
-                (copies / filename).write_bytes((source / filename).read_bytes())
-                parts.append((source / filename).read_text(encoding='utf8'))
-            expected.append('\n\n'.join(parts))
-        manifest = self.root / 'THIRD_PARTY.md'
-        inventory = manifest.read_text(encoding='utf8').replace('Linux app: 2', 'Linux app: 5')
-        inventory = inventory.replace('### Interface', ''.join(rows) + '### Interface')
-        manifest.write_text(inventory, encoding='utf8')
-        self.build()
-        notices = (self.out / 'third-party.txt').read_text(encoding='utf8')
-        for section in expected:
-            self.assertIn(section, notices)
+    def test_electron_needs_its_programs_resources_and_both_licences(self):
+        for name in ('jetto-engine', 'chrome-sandbox', 'resources/app.asar', 'locales/en-US.pak',
+                     'LICENSE', 'LICENSES.chromium.html', 'libffmpeg.so'):
+            with self.subTest(name=name):
+                path = self.bin / name
+                path.rename(self.root / 'missing')
+                with self.assertRaises((FileNotFoundError, ValueError)):
+                    self.build()
+                self.assertFalse(self.out.exists())
+                (self.root / 'missing').rename(path)
 
-        # Even updating the reviewed list cannot reuse a previous release's text.
-        self.out = self.out.with_name('changed')
-        next(p for p in self.graph['packages'] if p['name'] == 'dlopen2')['version'] = '0.8.3'
-        manifest.write_text(inventory.replace('0.8.2', '0.8.3'), encoding='utf8')
-        with self.assertRaisesRegex(ValueError, r'Missing licence text for dlopen2 0\.8\.3 MIT'):
-            self.build()
-        self.assertFalse(self.out.exists())
+    @unittest.skipUnless(os.name == 'posix', 'needs file links')
+    def test_electron_refuses_links_empty_files_and_collisions_in_the_build_tree(self):
+        for name, target in [('resources/link', self.root), ('link', self.speech),
+                             ('resources/empty', None), ('jetto-dictation', None), ('third-party.txt', None)]:
+            with self.subTest(name=name):
+                path = self.bin / name
+                if target:
+                    path.symlink_to(target)
+                else:
+                    path.write_bytes(b'' if name == 'resources/empty' else b'other')
+                with self.assertRaises(ValueError):
+                    self.build()
+                self.assertFalse(self.out.exists())
+                path.unlink()
 
     def test_engine_must_not_be_another_copy_of_the_window(self):
         (self.bin / 'jetto-engine').write_bytes((self.bin / 'jetto').read_bytes())
@@ -246,21 +122,12 @@ class DirectoryTests(unittest.TestCase):
         self.assertFalse(self.out.exists())
 
     def test_speech_program_must_be_there_and_be_its_own(self):
-        speech = self.bin / 'jetto-dictation'
+        speech = self.speech
         speech.write_bytes((self.bin / 'jetto-engine').read_bytes())
         with self.assertRaisesRegex(ValueError, 'identical'):
             self.build()
         speech.unlink()
         with self.assertRaises(FileNotFoundError):
-            self.build()
-        self.assertFalse(self.out.exists())
-
-    def test_speech_needs_its_recogniser_and_the_licences_inside(self):
-        (self.root / 'transcribe-cpp-sys-1.0.0/ggml/LICENSE').unlink()
-        with self.assertRaisesRegex(ValueError, 'Missing licence text inside transcribe-cpp-sys'):
-            self.build()
-        self.graph['resolve']['nodes'][2]['deps'] = []
-        with self.assertRaisesRegex(ValueError, 'recogniser'):
             self.build()
         self.assertFalse(self.out.exists())
 
@@ -323,77 +190,10 @@ class DirectoryTests(unittest.TestCase):
             self.build()
         self.assertFalse(self.out.exists())
 
-    def test_reject_incomplete_licences(self):
-        (self.root / 'webkit2gtk-1.0.0/LICENSE').unlink()
-        with self.assertRaisesRegex(ValueError, 'webkit2gtk'):
-            self.build()
-        self.assertFalse(self.out.exists())
-
-    def test_only_normal_edges_reach_the_notices_and_shared_dependencies_appear_once(self):
-        desktop, engine = self.graph['resolve']['nodes'][:2]
-        desktop['deps'][0]['dep_kinds'] = [dict(kind='build'), dict(kind=None)]
-        desktop['deps'].append(dict(pkg='build-only', dep_kinds=[dict(kind='build')]))
-        # A build-only and a dev-only edge must not pull in files from those packages.
-        self.build()
-        first = (self.out / 'third-party.txt').read_text(encoding='utf8')
-        self.assertEqual(first.count('Linux component'), 1)
-        engine['deps'].append(dict(pkg='webkit2gtk', dep_kinds=[dict(kind=None)]))
-        self.out = self.out.with_name('shared')
-        self.build()
-        self.assertEqual(first, (self.out / 'third-party.txt').read_text(encoding='utf8'))
-
-    def test_only_crates_io_can_receive_a_crates_io_source_link(self):
-        sources = [None, 'git+https://example.invalid/repo', 'registry+https://example.invalid',
-                   CRATES_IO + '/other']
-        for index, source in enumerate(sources):
-            with self.subTest(source=source):
-                self.out = self.out.with_name(f'source-{index}')
-                self.graph['packages'][3]['source'] = source
-                with self.assertRaises(ValueError):
-                    self.build()
-                self.assertFalse(self.out.exists())
-
-    def test_linux_graph_rejects_mixed_native_webviews_before_reading_licences(self):
-        reviewed = {('webkit2gtk', '1.0.0'): 'MIT', ('transcribe-cpp-sys', '1.0.0'): 'MIT'}
-        extra = dict(self.graph['packages'][3], id='extra')
-        self.graph['packages'].append(extra)
-        self.graph['resolve']['nodes'].append(dict(id='extra', deps=[]))
-        self.graph['resolve']['nodes'][1]['deps'].append(dict(pkg='extra', dep_kinds=[dict(kind=None)]))
-        for name in ['webview2-com', 'objc2-web-kit']:
-            with self.subTest(name=name):
-                extra['name'] = name
-                reviewed[name, '1.0.0'] = 'MIT'
-                with self.assertRaises(ValueError):
-                    list(dependencies(self.graph, reviewed))
-
-    def test_two_desktop_members_cannot_replace_the_engine(self):
-        self.graph['packages'][1]['name'] = 'jetto'
-        with self.assertRaises(ValueError):
-            self.build()
-        self.assertFalse(self.out.exists())
-
-    def test_reject_other_platform_graph(self):
-        self.graph['resolve']['nodes'][0]['deps'] = []
-        with self.assertRaises(ValueError):
-            self.build()
-        self.assertFalse(self.out.exists())
-
-    def test_reject_stale_interface_packages(self):
-        (self.root / 'ui/node_modules/react/package.json').write_text('{"name":"react","version":"1"}')
-        with self.assertRaisesRegex(ValueError, 'react'):
-            self.build()
-        self.assertFalse(self.out.exists())
-
     def test_reject_incomplete_package_inventory(self):
         manifest = self.root / 'THIRD_PARTY.md'
         manifest.write_text(manifest.read_text().replace('Windows app: 1', 'Windows app: 2'))
         with self.assertRaisesRegex(ValueError, 'inventory'):
-            self.build()
-        self.assertFalse(self.out.exists())
-
-    def test_reject_unreviewed_rust_licence(self):
-        self.graph['packages'][3]['license'] = 'unknown'
-        with self.assertRaisesRegex(ValueError, 'Unreviewed Rust dependency'):
             self.build()
         self.assertFalse(self.out.exists())
 
