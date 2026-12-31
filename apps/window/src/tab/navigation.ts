@@ -24,8 +24,8 @@ export function navigation({ task, place, page, uses, seen, ask }: Options) {
   function pressed() { return recent(permission) }
   function beforeInput() { permission = -Infinity }
   // One press can open at most one site. A redirect is a choice by the server.
-  function clicked() {
-    const yes = input >= uses.since && recent(input)
+  function clicked(localLink = false) {
+    const yes = (localLink || input >= uses.since) && recent(input)
     input = -Infinity
     return yes
   }
@@ -36,11 +36,12 @@ export function navigation({ task, place, page, uses, seen, ask }: Options) {
     else void openLink(url.href, seen).catch(() => {})
   }
   function link(address: string, fromMenu = false) {
-    // A choice from the context menu also uses up the press that opened it.
-    const click = clicked() || fromMenu
     const url = URL.parse(address)
+    const here = !!url && mayGo(task, url)
+    // A choice from the context menu also uses up the press that opened it.
+    const click = clicked(here) || fromMenu
     if (!url || page.isDestroyed()) return
-    if (!mayGo(task, url)) return leave(url, click)
+    if (!here) return leave(url, click)
     if (!click) return
     told = true
     void page.loadURL(url.href).catch(() => {})

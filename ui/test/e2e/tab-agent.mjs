@@ -475,6 +475,24 @@ async function copyDuringKeys(t) {
   page.close()
 }
 
+async function heldLink(t) {
+  const { task } = await tab(t)
+  const page = await visit(t, '/buttons')
+  const [x, y] = await page.run(() => {
+    const r = document.querySelector('a[target="_blank"]').getBoundingClientRect()
+    return [r.x + r.width / 2, r.y + r.height / 2]
+  })
+  await page.mouse(x, y, 'mousePressed')
+  // Choosing a file is refused at once, so a whole agent action fits inside the user's click.
+  await ask(t, 'task.send', { task, text: 'page: ' + str({ do: 'click', at: 'File' }), files: [], when: 'after_step' })
+  const answer = await t.wait(() => steps(t)[0], 'the agent finished before the mouse went up')
+  await page.mouse(x, y, 'mouseReleased')
+  assert.equal(answer.output, 'Only the user can choose a file.')
+  await t.wait(() => t.w.heard.includes('GET /home'), 'the local link opened on release', 3000)
+  await loaded(t, page, '/home')
+  page.close()
+}
+
 async function userLinks(t) {
   await tab(t)
   const page = await visit(t, '/presses'), count = await t.w.pages()
@@ -666,6 +684,7 @@ export default [
   ['The agent hears about a sign-in during its action', duringLogin, { web: entrance }],
   ['The agent can use a page while a background request waits for sign-in', backgroundLogin, { web: store }],
   ['Only the user can copy while the agent presses keys', copyDuringKeys, { web }],
+  ['A local link opens when an agent action falls between mouse down and up', heldLink, { web }],
   ['The user follows local links while the agent waits for a page', userLinks, { web, env: { JETTO_TEST_TAB_OPEN: '1' } }],
   ['A hidden page rests after the agent finishes reading a long page', rest, { web, env: { JETTO_BROWSER_REST: '2500' } }],
   ['The agent gets an answer even when the renderer stops answering', stuck, { web }],
