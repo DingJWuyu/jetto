@@ -1,6 +1,7 @@
 // The test desktop records the XML that Windows takes, on every system.
 import { existsSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { crash } from './crash.mjs'
 import { assert, shop, str } from './lib.mjs'
 import { card, sees, still } from './things.mjs'
 import { detach, row } from './windows.mjs'
@@ -71,6 +72,14 @@ async function outside(t) {
 
 const command = (t, what) => t.w.control('act ' + what)
 
+async function button(t, word, line) {
+  await t.until(card('Run this command?'), 'the question about ' + line)
+  const xml = await t.wait(() => notices(t).find(s => s.includes('<text>' + line + '</text>')), 'the buttons for ' + line)
+  const action = [...xml.matchAll(/<action content="([^"]+)" arguments="([^"]+)"/g)].find(m => m[1] === word)
+  assert.ok(action)
+  return action[2]
+}
+
 async function buttons(t) {
   await t.mode('Ask me')
   await t.run(() => {
@@ -80,22 +89,15 @@ async function buttons(t) {
       if (reply.t === 'reply' && reply.id >= 2 ** 50) window.privateReplies.push(reply.id)
     })
   })
-  const button = async (word, line) => {
-    await t.until(card('Run this command?'), 'the question about ' + line)
-    const xml = await t.wait(() => notices(t).find(s => s.includes('<text>' + line + '</text>')), 'the buttons for ' + line)
-    const action = [...xml.matchAll(/<action content="([^"]+)" arguments="([^"]+)"/g)].find(m => m[1] === word)
-    assert.ok(action)
-    return action[2]
-  }
   await t.say('first: echo apple\nsay: The apple is red.')
-  const allow = await button('Allow', 'echo apple')
+  const allow = await button(t, 'Allow', 'echo apple')
   command(t, allow + '\nact ' + allow)
   await sees(t, 'You chose Allow once: echo apple', '[data-chat]')
   await sees(t, 'That command is done.', '[data-chat] .md p')
   await sees(t, 'The apple is red.', '[data-chat] .md p')
   await t.until('!document.querySelector("section.card, .send.stop")', 'the first turn ended')
   await t.say('run: echo pear')
-  const deny = await button('Decline', 'echo pear')
+  const deny = await button(t, 'Decline', 'echo pear')
   command(t, allow + '\nact ' + deny)
   await sees(t, 'You chose Decline: echo pear', '[data-chat]')
   await sees(t, 'Okay, I left that out.', '[data-chat] .md p')
@@ -108,6 +110,29 @@ async function buttons(t) {
     [[questions[0], 'allow'], [questions[1], 'deny']])
   assert.equal(t.w.outside().match(/^Answer from a notification\.$/gm)?.length, 2)
   assert.deepEqual(await t.run('window.privateReplies'), [])
+}
+
+// After the second crash Jetto waits a second with the next page. The notification is on the desktop all that time.
+async function away(t) {
+  await t.mode('Ask me')
+  await t.say('first: echo apple\nsay: The apple is red.')
+  const allow = await button(t, 'Allow', 'echo apple')
+  await crash(t, 1)
+  await t.until('!!document.querySelector(".nav.task")', 'the list after the first crash')
+  const page = Number([...t.w.outside().matchAll(/^Interface loaded in (\d+)\.$/gm)].at(-1)[1])
+  assert.ok(page > 1 && page !== t.w.pid && !t.w.engines().includes(page))
+  process.kill(page, 'SIGKILL')
+  await t.wait(() => t.w.outside().includes('Page stopped. Trying again after 1000 ms.'), 'the wait without a page')
+  command(t, allow)
+  await t.wait(() => answers(t).length === 1, 'the answer')
+  await t.wait(() => t.w.outside().match(/^Interface loaded in/gm).length === 3, 'the next page')
+  await t.until('!!document.querySelector(".nav.task")', 'the list again')
+  await t.click('.nav.task')
+  await sees(t, 'The apple is red.', '[data-chat] .md p')
+  assert.deepEqual(answers(t).map(e => e.data.given[0].answers), [['allow']])
+  await t.wait(() => notices(t).length >= 3, 'the notice of the answer')
+  assert.deepEqual(notices(t).map(s => s.match(/<text>([^<]*)<\/text><text>([^<]*)/)?.slice(1).join(': ') ?? s.split(' ').slice(0, 2).join(' ')),
+    ['first: echo apple: Run this command?', 'take back', 'first: echo apple: The test agent answered'], 'each once')
 }
 
 // Ask in two chats together. Only the one the user cannot see belongs in the message with Open.
@@ -165,6 +190,7 @@ async function inside(t) {
 export default [
   ['Only new questions, answers and failures reach the desktop, even after an engine restart', outside],
   ['Allow and Decline answer their own question once, even with a late click', buttons],
+  ['Allow works while the page is away after a crash', away],
   ['Open in a message finds the other chat, and the chat on screen stays quiet', inside,
     { env: { JETTO_POS: undefined, JETTO_FAKE_COMMAND_GATE: '1' } }],
 ]

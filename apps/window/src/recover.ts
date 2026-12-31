@@ -61,8 +61,9 @@ export function recover(win: BrowserWindow, link: Link, present: () => Promise<v
     // The last word is on the screen, and the window ends with it.
     if (link.over || win.isDestroyed() || page.isDestroyed()) return
     const pause = crashes.next(performance.now())
-    if (!chat && (plain || pause === undefined)) link.withoutPage()
-    else link.close()
+    // The main connection also hears the news and answers its buttons, so it goes on without a page.
+    if (chat) link.close()
+    else link.withoutPage()
     if (plain) { void ask(); return }
     trace(pause === undefined ? 'Page stopped.' : `Page stopped. Trying again after ${pause} ms.`)
     if (chat && pause === undefined) return failed('The chat window keeps stopping.')
