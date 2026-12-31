@@ -695,7 +695,7 @@ The chat tests simulate a missing display with an unreachable saved corner. They
 
 The Electron notification flow runs on a disposable desktop. On X11 it presses Allow through dunst, opens the answer and stops the service to check what `notify-send` receives. The unpacked build has no installed `dev.jetto` icon there. GNOME, KDE and bringing Jetto forward from a Wayland notification still need checking. The plain commands on Linux and Mac have no way to withdraw their notifications.
 
-On Windows the test reads the toast history, shortcut and registry. A real button press in Action Center still needs checking. The Mac test logs the response to the ad hoc signed bundle and checks `osascript` outside the bundle. A response to a request does not prove that a banner appeared. A click on a real Mac notification and Allow on a locked Mac remain untested. The tests simulate the lock and delayed button presses.
+On Windows the test reads the toast history, shortcut and registry. UI Automation found no visible Allow button in the Windows shell. A real press there still needs checking. One Intel Mac runner refused notifications for the ad hoc signed bundle. Another accepted both requests. Acceptance alone says nothing about whether a banner appeared. The test checks that only a copy outside the bundle calls `osascript`. A click on a real Mac notification and Allow on a locked Mac remain untested. The tests simulate the lock and delayed button presses.
 
 An automation pause without a new run has no event id. If a reconnect repeats that transition it can sound again, as in the Tauri window.
 
