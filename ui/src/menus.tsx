@@ -168,7 +168,8 @@ export function RightClick() {
         open(inBox(box, Array.isArray(reply) ? reply.slice(0, 5) : reply.suggestions, range))
       }
       spelled = show
-      setTimeout(show, 600, [])
+      // A Mac that looks a word up for the first time can take longer than that.
+      setTimeout(show, window.jetto ? 2000 : 600, [])
     }
     addEventListener('contextmenu', on); return () => removeEventListener('contextmenu', on)
   }, [])

@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { test } from 'node:test'
 import { withdraw } from '../src/notify.ts'
-import { macNotifications } from '../src/notify-mac.ts'
-import { windowsNotifications } from '../src/notify-win.ts'
+import { consoleLocked, macNotifications } from '../src/notify-mac.ts'
+import { group, register, setActivator, windowsNotifications } from '../src/notify-win.ts'
 import { card, stillHere, words } from '../src/words.ts'
 import { asking } from './news-data.ts'
 
@@ -29,8 +32,9 @@ function system() {
   const act = (what: string) => { actions.push(what) }
   return {
     actions, shown, plain, clears: () => clears, lock: (on: boolean) => { locked = on },
-    mac: (bundle = true) => macNotifications(native, act, () => locked, bundle, c => plain.push(c.title)),
-    win: () => windowsNotifications(native, act, Promise.resolve()),
+    mac: (bundle = true, check: () => Promise<boolean | undefined> = async () => false) =>
+      macNotifications(native, act, () => locked, bundle, c => plain.push(c.title), check),
+    win: (registered = Promise.resolve()) => windowsNotifications(native, act, 'jetto-test', registered),
     activate: (args: string, actionIndex: number) => activate({ type: 'action', arguments: args, actionIndex }),
   }
 }
@@ -67,7 +71,41 @@ test('a no on macOS is not the same as no notification centre', () => {
   assert.equal(s.shown.length, 2)
 })
 
-test('a locked Mac keeps the question and a late press cannot answer a replacement', () => {
+const checked = () => new Promise(resolve => setImmediate(resolve))
+
+test('a Mac locked before Jetto started has sent no lock event, but Allow still leaves the question up', async () => {
+  const s = system(), desktop = s.mac(true, () => consoleLocked(async () => '<key>IOConsoleLocked</key>\n\t<true/>'))
+  desktop.show(question('waiting'), true)
+  s.shown[0].emit('action', { actionIndex: 0 })
+  await checked()
+  assert.deepEqual(s.actions, [])
+  assert.equal(s.shown[1].options.id, 'task|waiting')
+  assert.equal(s.shown[1].options.silent, true)
+})
+
+test('an unknown lock state opens the question instead of granting permission', async () => {
+  const s = system(), desktop = s.mac(true, () => consoleLocked(async () => ''))
+  desktop.show(question('unknown'), true)
+  s.shown[0].emit('action', { actionIndex: 0 })
+  await checked()
+  assert.deepEqual(s.actions, ['open|task'])
+  assert.equal(s.shown[1].options.id, 'task|unknown')
+  assert.equal(s.shown[1].options.silent, true)
+})
+
+test('a question taken back while the Mac checks the lock stays withdrawn', async () => {
+  const check = Promise.withResolvers<boolean>()
+  const s = system(), desktop = s.mac(true, () => check.promise)
+  desktop.show(question('old'), false)
+  s.shown[0].emit('action', { actionIndex: 0 })
+  desktop.take('task')
+  check.resolve(false)
+  await checked()
+  assert.deepEqual(s.actions, [])
+  assert.equal(s.shown.length, 1)
+})
+
+test('a locked Mac keeps the question and a late press cannot answer a replacement', async () => {
   const s = system(), desktop = s.mac()
   desktop.show(question('one'), true)
   const allow = { actionIndex: 0 }, decline = { actionIndex: 1 }
@@ -83,6 +121,7 @@ test('a locked Mac keeps the question and a late press cannot answer a replaceme
   first.emit('action', allow)
   s.shown[1].emit('action', { actionIndex: 2 })
   s.shown[1].emit('action', allow)
+  await checked()
   s.shown[1].emit('action', decline)
   desktop.show(question('two'), false)
   desktop.show(question('three'), false)
@@ -95,13 +134,57 @@ test('a locked Mac keeps the question and a late press cannot answer a replaceme
   assert.deepEqual(s.actions, ['allow|task|one', 'deny|task|three'])
 })
 
+test('an unpacked Jetto leaves the installed notification server registered', () => {
+  const servers = new Map<string, string>()
+  function launch(exe: string, installed: boolean) {
+    const app = { name: 'Jetto', setToastActivatorCLSID(id: string) { servers.set(id, exe) } }
+    setActivator(app, installed)
+    return app.name
+  }
+  assert.equal(launch('installed.exe', true), 'Jetto')
+  assert.equal(launch('first.exe', false), 'Jetto (unpacked)')
+  assert.equal(launch('second.exe', false), 'Jetto (unpacked)')
+  assert.equal(servers.get('{81E43EEC-9DF2-4CC6-ADA8-CC9182DF5E83}'), 'installed.exe')
+  assert.deepEqual([...servers.values()], ['installed.exe', 'second.exe'])
+})
+
+test('Windows clears the toasts of a crashed window with the same data before showing a new one', async t => {
+  const folder = mkdtempSync(join(tmpdir(), 'jetto-toasts-')), root = process.env.SystemRoot
+  t.after(() => {
+    if (root === undefined) delete process.env.SystemRoot
+    else process.env.SystemRoot = root
+    rmSync(folder, { recursive: true, force: true })
+  })
+  process.env.SystemRoot = folder
+  const history = ['old'], ready = Promise.withResolvers<void>()
+  const registered = register(folder, folder, async (program: string, args: string[]) => {
+    if (program.endsWith('powershell.exe')) {
+      assert.match(args.at(-1)!, /ToastNotificationManager.*::History/)
+      assert.ok(args.at(-1)!.includes(`.RemoveGroup('${group(folder)}', 'dev.jetto.desktop')`))
+      assert.notEqual(group(folder), group(folder + '-other'))
+      await ready.promise
+      history.length = 0
+    }
+    return ''
+  })
+  const s = system(), desktop = s.win(registered)
+  desktop.show(question('new'), false)
+  await checked()
+  const early = s.shown.length
+  ready.resolve()
+  await registered
+  assert.deepEqual(history, [])
+  assert.equal(early, 0)
+  assert.equal(s.shown.length, 1)
+})
+
 test('Windows takes a button number and returns the exact toast that supplied it', async () => {
   const s = system(), desktop = s.win()
   desktop.show(question('one'), false)
   await Promise.resolve()
   const first = s.shown[0], xml = first.options.toastXml!
   assert.equal(first.options.id, 'task')
-  assert.equal(first.options.groupId, 'jetto')
+  assert.equal(first.options.groupId, 'jetto-test')
   assert.ok(xml.includes('<text>A &lt;b&gt; &amp; B</text><text>Run this command?</text><text>echo &quot;&lt;b&gt;&amp;&quot;</text>'))
   assert.ok(xml.includes('<audio silent="true"/>'))
   assert.ok(!xml.includes('allow|') && !xml.includes('deny|'))
