@@ -755,3 +755,5 @@ The sound tests check the saved choices, the options passed to each service and 
 Packages and updates have later milestones. The [ledger](ledger.tsv) lists them.
 
 The [release comparison](PARTS.md#light-and-fast) uses the editor and chat buttons in the page. It checks visibility after two animation frames. The time from a physical key press to a change on the monitor remains unmeasured. The 0.5% idle limit is for an unfocused window or a window hidden in the tray. The focused editor has a blinking cursor.
+
+With 5,000 tasks on [Windows Server 2025](https://github.com/DingJWuyu/jetto/actions/runs/53025986764), switching chats took 62.85 ms in Electron and 57.00 ms in Tauri. Both exceeded 50 ms. Electron was slower in all five pairs, so it missed the limit even with Tauri as the reference.
