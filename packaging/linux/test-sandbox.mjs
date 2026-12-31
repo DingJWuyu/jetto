@@ -262,11 +262,14 @@ async function appImage({ t, image, sourceImage, start, close, trace, kept, answ
   console.log('A new AppImage at the same path kept permission. A move asked again.')
 }
 
-async function archive({ t, folder, launcher, sourceFolder, start, close, allow, again }) {
+async function archive({ t, folder, launcher, sourceFolder, start, close, answer, allow, again }) {
   cpSync(sourceFolder, folder, { recursive: true })
   const path = join(folder, 'app/jetto')
   await start(launcher)
   await allow(path)
+  await answer(restart, false)
+  await privacy(t)
+  await t.click('.set-privacy button', 'Restart Jetto')
   await again()
   await withTab(t)
   await close()

@@ -119,6 +119,19 @@ test('one grant and one restart offer even when Settings asks during the first q
   assert.equal(asked.length, 3)
 })
 
+test('Privacy reads a pending restart without asking for permission or restarting', async t => {
+  const { open, asked, installed, restarted } = trial(t)
+  const window = open([true, false])
+  assert.equal(await window.allow('state'), false)
+  assert.equal(asked.length, 0)
+  await window.first()
+  assert.equal(await window.allow('state'), true)
+  assert.equal(asked.length, 2)
+  assert.equal(installed.length, 1)
+  assert.deepEqual(restarted, [])
+  assert.equal(await open([]).allow('state'), false)
+})
+
 test('a path with a quotation mark gives directions before asking for a password', async t => {
   const { open, asked, installed } = trial(t)
   assert.equal(await open([true, true], '/tmp/"Jetto"').first(), false)
