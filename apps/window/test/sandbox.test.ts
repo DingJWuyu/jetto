@@ -1,0 +1,87 @@
+import assert from 'node:assert/strict'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { test, type TestContext } from 'node:test'
+import type { Question } from '../src/quitting.ts'
+import { ruleFor, sandbox } from '../src/sandbox.ts'
+
+test('AppArmor names the permanent path exactly, including accents and pattern characters', () => {
+  assert.deepEqual(ruleFor('/tmp/My café *{.AppImage'), {
+    file: '/etc/apparmor.d/dev.jetto.042e8039',
+    text: `abi <abi/4.0>,
+include <tunables/global>
+profile dev.jetto.042e8039 "/tmp/My café \\*\\{.AppImage" flags=(unconfined) {
+  userns,
+}
+`,
+  })
+  assert.equal(ruleFor('/opt/Jetto/app/jetto')?.file, '/etc/apparmor.d/dev.jetto.73067c8e')
+  assert.ok(ruleFor('/tmp/*?[]{}^@\\/$share')?.text.includes('"/tmp/\\*\\?\\[\\]\\{\\}\\^\\@\\\\/$share"'))
+  for (const name of ['Jetto', '/tmp/"', '/tmp/\nJetto', '/tmp/\rJetto', '/tmp/\0', '/tmp/\uFFFD']) assert.equal(ruleFor(name), undefined)
+})
+
+function trial(t: TestContext) {
+  const profile = mkdtempSync(join(tmpdir(), 'jetto-sandbox-'))
+  t.after(() => rmSync(profile, { recursive: true, force: true }))
+  const asked: Question[] = [], installed: string[] = [], restarted: string[] = []
+  const copy = { path: '/opt/Jetto/app/jetto', launcher: '/opt/Jetto/jetto' }
+  const open = (choices: boolean[], path = copy.path, problem?: string) => sandbox(profile,
+    { path, launcher: path === copy.path ? copy.launcher : path },
+    async q => { asked.push(q); assert.ok(choices.length, 'unexpected question: ' + q.title); return choices.shift()! },
+    async program => { restarted.push(program) },
+    async rule => { installed.push(rule.file); return problem })
+  return { open, asked, installed, restarted, file: join(profile, 'sandbox.json'), copy }
+}
+
+test('Not now belongs to this path, even with two copies using the same profile', async t => {
+  const { open, asked, installed, restarted, file, copy } = trial(t)
+  assert.equal(await open([false]).first(), false)
+  const image = '/tmp/Jetto.AppImage'
+  assert.equal(await open([false], image).first(), false)
+  assert.equal(open([]).first(), undefined)
+  assert.equal(open([], image).first(), undefined)
+  assert.deepEqual(JSON.parse(readFileSync(file, 'utf8')), { [image]: false, [copy.path]: false })
+  assert.equal(asked.length, 2)
+  assert.deepEqual(asked[0].buttons, ['Allow', 'Not now'])
+  assert.deepEqual(installed, [])
+  assert.deepEqual(restarted, [])
+  writeFileSync(file, 'broken')
+  assert.equal(await open([false]).first(), false)
+})
+
+test('a failed password or a missing tool says why once and leaves Settings available', async t => {
+  const { open, installed, asked, restarted } = trial(t)
+  const path = '/tmp/Jetto.AppImage'
+  const first = open([true, true], path, 'The system said no.')
+  assert.equal(await first.first(), false)
+  assert.equal(asked[1].message, 'The system said no.')
+  assert.deepEqual(asked[1].buttons, ['OK'])
+  assert.deepEqual(restarted, [])
+  const again = open([true, true], path)
+  assert.equal(again.first(), undefined)
+  assert.equal(await again.allow(), true)
+  assert.equal(installed.length, 2)
+  assert.deepEqual(restarted, [path])
+})
+
+test('one grant and one restart offer even when Settings asks during the first question', async t => {
+  const { open, asked, installed, restarted, copy } = trial(t)
+  const window = open([true, false, true])
+  const first = window.first()
+  assert.equal(window.allow(), first)
+  assert.equal(await first, true)
+  assert.deepEqual(asked[1].buttons, ['Restart now', 'Later'])
+  assert.deepEqual(restarted, [])
+  assert.equal(await window.allow(), true)
+  assert.deepEqual(installed, ['/etc/apparmor.d/dev.jetto.73067c8e'])
+  assert.deepEqual(restarted, [copy.launcher])
+  assert.equal(asked.length, 3)
+})
+
+test('a path with a quotation mark gives directions before asking for a password', async t => {
+  const { open, asked, installed } = trial(t)
+  assert.equal(await open([true, true], '/tmp/"Jetto"').first(), false)
+  assert.match(asked[1].message, /Move Jetto/)
+  assert.deepEqual(installed, [])
+})

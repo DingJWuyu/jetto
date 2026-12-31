@@ -48,11 +48,18 @@ export function choice(entry: Entry | undefined, exe: string) {
   }
 }
 
+// Sign-in and a restart both go through the script. AppArmor sees the executable itself.
+export function portable(exe: string, env: NodeJS.ProcessEnv) {
+  const image = appImage(exe, env)
+  if (image) return { launcher: image, path: image }
+  if (!exe.endsWith('/app/jetto')) return
+  const launcher = join(exe, '../../jetto')
+  if (existsSync(launcher)) return { launcher, path: exe }
+}
+
 export function startup(data: string, env = process.env, exe = process.execPath) {
-  const image = process.platform === 'linux' ? appImage(exe, env) : undefined
-  // In the Linux archive the launcher beside add-to-menu must run before Electron.
-  const script = process.platform === 'linux' && exe.endsWith('/app/jetto') && !image ? join(exe, '../../jetto') : undefined
-  const program = script && existsSync(script) ? script : image ?? exe
+  const copy = process.platform === 'linux' ? portable(exe, env) : undefined
+  const program = copy?.launcher ?? exe
   if (env.JETTO_DATA !== undefined || env.JETTO_POS !== undefined) return choice(inFile(data), program)
   if (process.platform === 'win32') return runKey(exe)
   if (process.platform === 'darwin') {
@@ -61,5 +68,6 @@ export function startup(data: string, env = process.env, exe = process.execPath)
   }
   const root = config(env)
   const available = root && env.FLATPAK_ID === undefined && env.SNAP === undefined
-  return choice(available ? desktopEntry(root, !!image, program === script ? exe : undefined) : undefined, program)
+  const image = copy?.path === program
+  return choice(available ? desktopEntry(root, image, copy && !image ? exe : undefined) : undefined, program)
 }

@@ -132,11 +132,11 @@ export function lifetime(win: BrowserWindow, data: string, link: Link, chats: Re
     void Promise.allSettled([saved, cleared]).then(leave)
   }
 
-  async function ask({ title, message, buttons, line }: Question) {
-    if (ending) return false
+  async function ask({ title, message, buttons, line }: Question, parent = false) {
+    if (ending || (parent && link.quitting.taken)) return false
     // Without a window on the screen a Mac shows a question that holds the whole program, also when the session ends.
     if (title === 'Jetto is still open') chats.allFront()
-    else if (mac || title !== 'Quit without checking drafts?') front()
+    else if (!parent && (mac || title !== 'Quit without checking drafts?')) front()
     if (drive) trace('Question ' + JSON.stringify([title, ...buttons]))
     if (offscreen) {
       note(line)
@@ -146,11 +146,11 @@ export function lifetime(win: BrowserWindow, data: string, link: Link, chats: Re
     const cancelId = buttons.length - 1
     const question = mac && title !== 'Jetto' ? { message: title, detail: message } : { title, message }
     const options = { ...question, buttons, defaultId: cancelId, cancelId }
-    const result = mac && win.isVisible() ? await dialog.showMessageBox(win, options) : await dialog.showMessageBox(options)
+    const result = (parent || mac) && win.isVisible() ? await dialog.showMessageBox(win, options) : await dialog.showMessageBox(options)
     return result.response === 0
   }
 
-  async function request(signingOut = false) {
+  async function request(signingOut = false, restart?: string) {
     // Before the first picture there is nothing to lose. Electron can hand us a signal from then as Quit.
     if (!painted) return end()
     // Quit can still wait for an answer. The end of the session asks something else, after it.
@@ -159,8 +159,10 @@ export function lifetime(win: BrowserWindow, data: string, link: Link, chats: Re
     if (!cancel || ending) return
     try {
       const result = await quit({ check: () => drafts.check(), stop: () => link.stopEngine(), ask }, signingOut)
-      if (result !== 'cancel') {
+      if (!ending && result !== 'cancel') {
         if (drive && result === 'stopped') trace('Engine confirmed stop.')
+        // A cancelled Quit must not leave a relaunch waiting for the next ordinary exit.
+        if (restart) app.relaunch({ execPath: restart, args: process.argv.slice(1).filter(a => a !== '--no-sandbox' && a !== '--tray') })
         end()
       }
     } finally {
@@ -256,6 +258,8 @@ export function lifetime(win: BrowserWindow, data: string, link: Link, chats: Re
   void begin()
   return {
     front, menus, number: icon.number,
+    ask: (question: Question) => ask(question, true),
+    restart: (launcher: string) => request(false, launcher),
     notification_sounds: (args: unknown) => sounds.notification_sounds(args),
     news_sound: (args: unknown) => sounds.news_sound(args, () => { void play(offscreen, () => shell.beep()) }),
     colour: offscreen || mac ? undefined : icon.colour,

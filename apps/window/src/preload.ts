@@ -31,7 +31,8 @@ function firstScreen() {
 function expose() {
   // This runs before the main process has heard that the page is here. Chromium then refuses it the local storage, and
   // asks only once: the page would stay without its drafts and settings. The news and this question take the same way.
-  ipcRenderer.sendSync('arrived')
+  // Electron reports a sandboxed preload even when --no-sandbox turns off Chromium's process sandbox.
+  const sandboxed = ipcRenderer.sendSync('arrived') === true && process.sandboxed
   firstScreen()
   let full = false
   ipcRenderer.on('full_screen', (_, value: boolean) => {
@@ -61,7 +62,7 @@ function expose() {
     if (['http:', 'https:', 'mailto:'].includes(link.protocol)) link.click()
   })
   const bridge: Bridge = {
-    can: { browser: process.sandboxed, scripts: process.sandboxed },
+    can: { browser: sandboxed, scripts: sandboxed },
     async call<K extends keyof Calls>(name: K, ...args: Calls[K]['args'] extends void ? [] : [Calls[K]['args']]) {
       if (!isCall(name)) throw unavailable
       const answer: Answer<Calls[K]['gives']> = await ipcRenderer.invoke('call', name, ...args)
