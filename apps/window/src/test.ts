@@ -13,7 +13,8 @@ function loginTest() {
   return env.HOME === home && (process.platform !== 'win32' || env.LOCALAPPDATA === home)
 }
 
-export const drive = typeof TEST_BUILD !== 'undefined' && TEST_BUILD && process.argv.includes('--fake') && (!!process.env.JETTO_DATA || loginTest())
+export const drive = typeof TEST_BUILD !== 'undefined' && TEST_BUILD && process.geteuid?.() !== 0 &&
+  process.argv.includes('--fake') && (!!process.env.JETTO_DATA || loginTest())
 export function trace(line: string) {
   if (drive && process.env.JETTO_TEST_LOG) appendFileSync(process.env.JETTO_TEST_LOG, line + '\n')
 }

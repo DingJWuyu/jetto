@@ -63,7 +63,7 @@ export async function whole({ release, file }: Ready) {
   } catch { return false }
 }
 
-export async function onDisk(folder: string, source: Source, mine: string) {
+export function savedRelease(folder: string, source: Source, mine: string) {
   const path = join(folder, 'ready.txt')
   let list: Buffer | undefined
   try {
@@ -73,7 +73,13 @@ export async function onDisk(folder: string, source: Source, mine: string) {
   } catch { return }
   const release = list && readRelease(list, source.platform, source.keys)
   if (!release || !newer(release.version, mine)) return
-  const ready = { release, file: join(folder, release.file) }
+  return { release, list: list!, file: join(folder, release.file) }
+}
+
+export async function onDisk(folder: string, source: Source, mine: string) {
+  const saved = savedRelease(folder, source, mine)
+  if (!saved) return
+  const ready = { release: saved.release, file: saved.file }
   if (await whole(ready)) return ready
 }
 

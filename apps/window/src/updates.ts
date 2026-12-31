@@ -14,6 +14,7 @@ import type { Pending } from './quitting.ts'
 import { canExit, idle, lastDraft, prepare, quitting, refusedStop, type Restart, stopCall } from './restart.ts'
 import { replace } from './save.ts'
 import type { Source } from './source.ts'
+import { tidyOld } from './swap.ts'
 import { checked, clear, dailyWait, day, hour, type Kept, load, refused, type Result } from './update-state.ts'
 import { newer } from './version.ts'
 
@@ -86,8 +87,12 @@ export class Updater {
     try {
       folderAt(this.folder)
       // Flushed, so that a power cut cannot turn the checks on again.
-      if (replace(join(this.folder, 'state.json'), JSON.stringify(this.kept), true)) this.state.unsaved = false
+      if (replace(join(this.folder, 'state.json'), JSON.stringify(this.kept), true)) {
+        this.state.unsaved = false
+        return true
+      }
     } catch { /* The switch stays as requested. The page offers Retry. */ }
+    return false
   }
 
   private put(ready: Ready) {
@@ -104,10 +109,17 @@ export class Updater {
         this.kept.done = tried.new
         this.kept.tried = null
       } else {
-        Object.assign(this.state, refused(this.folder, tried.new.version, this.state.version))
+        if (!tried.told) {
+          Object.assign(this.state, refused(this.folder, tried.new.version, this.state.version))
+          tried.told = true
+        }
         if (!found) this.kept.tried = null
       }
       this.save()
+    }
+    const copy = this.copy
+    if (copy.kind === 'folder' || copy.kind === 'bundle' || copy.kind === 'appimage') {
+      void tidyOld(copy.target).catch(() => {})
     }
     if (found) {
       this.put(found)
@@ -212,10 +224,26 @@ export class Updater {
   private setup(how: How) {
     if (!this.ready || !this.state.ready) return
     this.kept.tried = { at: Date.now(), new: this.state.ready }
-    this.save()
+    if (!this.save()) return
     try { unlinkSync(join(this.folder, 'refused.txt')) } catch { /* No reason left from a previous try. */ }
-    try { return (this.window.begin ?? begin)(this.ready.file, how) }
+    try { return (this.window.begin ?? begin)(this.ready.file, how, this.ready.release, this.copy) }
     catch { return }
+  }
+
+  private refused() {
+    this.helper = undefined
+    const tried = this.kept.tried!
+    const why = refused(this.folder, tried.new.version, this.state.version)
+    // Keep the time for the day without an automatic retry, but say why just once.
+    tried.told = true
+    if (why.kind === 'changed') {
+      this.ready = undefined
+      this.state.ready = null
+      this.kept.tried = null
+      tidy(this.folder)
+    }
+    this.save()
+    this.say({ doing: null, ...why })
   }
 
   private forgetTry() {
@@ -259,19 +287,25 @@ export class Updater {
         this.say({ doing: null, kind: 'start', problem: "The new version couldn't be started" })
         return
       }
+      if (helper.prepared) {
+        const ready = await helper.prepared
+        if (this.ended) return
+        if (cancelled()) {
+          await this.callOff()
+          this.say({ doing: null, calm: null })
+          return
+        }
+        if (!ready) return this.refused()
+      }
       const blocked = refusedStop(request, await this.window.stop(stopCall(request)).catch(() => undefined))
       if (this.ended) return
       const gaveUp = !blocked && await helper.refused()
       if (this.ended) return
-      if (gaveUp && this.helper === helper) {
-        this.helper = undefined
-        // Keep the time of this try. Jetto must not try again by itself today.
-        this.say({ doing: null, ...refused(this.folder, this.kept.tried!.new.version, this.state.version) })
-        return
-      }
+      if (gaveUp && this.helper === helper) return this.refused()
       const last = !blocked && !cancelled() ? await this.window.drafts().catch(() => undefined) : undefined
       if (this.ended) return
       if (canExit(request, last) && !cancelled()) {
+        helper.commit?.()
         this.helper = undefined
         this.ended = true
         this.window.end()
@@ -301,12 +335,23 @@ export class Updater {
   }
 
   // Quit already holds the claim and has a confirmed stop and two complete saves. The next start belongs to the user.
-  atQuit() {
+  async atQuit() {
     if (this.ended || !this.ready || this.state.doing === 'getting' || !this.state.on || this.state.admin || this.state.manual) return
     if (this.kept.tried && Date.now() - this.kept.tried.at < day) return
     // Asking for the list leaves the checked download alone. A new download can replace it.
     this.active?.abort()
-    if (!this.setup('quit')) this.forgetTry()
+    clearTimeout(this.clock)
+    const helper = this.helper = this.setup('quit')
+    if (!helper) return this.forgetTry()
+    if (helper.prepared && !await helper.prepared) {
+      // Quit has no page left to tell. Leave the refusal for the next start.
+      this.helper = undefined
+      return
+    }
+    if (this.helper !== helper || this.ended) return
+    if (!this.state.on) return this.callOff()
+    helper.commit?.()
+    this.helper = undefined
   }
 
   close() {
@@ -322,7 +367,7 @@ export class Updater {
     switch (what.do) {
       case 'state': break
       case 'look':
-        if (this.source && !this.state.doing && !this.checking) void this.look(this.source, true)
+        if (this.source && !this.state.doing && !this.checking && !this.helper) void this.look(this.source, true)
         break
       case 'on':
         if (!('on' in what) || typeof what.on !== 'boolean') throw unavailable

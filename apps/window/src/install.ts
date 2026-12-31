@@ -1,31 +1,93 @@
-// The helper waits for the window's end of its input pipe to close. Until then it can be called off.
-import { testHelper } from './test.ts'
+// The helper works in its own process. The window can still answer while the copy is unpacked and checked.
+import { closeSync, existsSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+import { type Copy, detect } from './copy.ts'
+import { WindowInUse, windowLock } from './locks.ts'
+import { start } from './process.ts'
+import type { Release } from './release.ts'
+import { program } from './swap.ts'
+import { drive, testHelper, trace } from './test.ts'
+import { load } from './update-state.ts'
 
 export type How = 'open' | 'tray' | 'quit'
 export type Helper = {
+  prepared?: Promise<boolean>
   refused: () => Promise<boolean>
   callOff: () => Promise<void>
+  commit?: () => void
 }
 
-// M15 supplies the real installer. An ordinary copy keeps the download and reports that it couldn't start.
-export function begin(file: string, how: How): Helper | undefined {
-  const child = testHelper(file, how === 'quit' ? [] : how === 'tray' ? ['--open', '--tray'] : ['--open'])
+export const working = 'working.lock'
+const pretend = () => process.argv.includes('--fake') ? ['--fake'] : []
+
+function launcher(copy: Copy) {
+  if (copy.kind === 'folder' || copy.kind === 'bundle' || copy.kind === 'appimage' || copy.kind === 'deb')
+    return program({ kind: copy.kind, target: copy.target })
+}
+
+export function reopen(copy: Copy, tray: boolean) {
+  const file = launcher(copy)
+  if (!file) throw new Error('No program')
+  const env = { ...process.env }
+  if (env.JETTO_DATA) env.JETTO_DATA = resolve(env.JETTO_DATA)
+  const child = start(file, [...pretend(), ...tray ? ['--tray'] : []], { detached: true, stdio: 'ignore', cwd: '/', env })
+  if (!child.pid) throw new Error('Could not reopen Jetto')
+  child.unref()
+}
+
+// A second start may already have loaded the old app.asar. Start from the installed path again after the lock goes.
+export function waitForUpdate(data: string) {
+  const folder = join(data, 'update')
+  if (!existsSync(join(folder, working))) return false
+  const tried = load(folder).tried
+  if (!tried || Date.now() - tried.at >= 180_000) return false
+  const copy = detect(), pause = new Int32Array(new SharedArrayBuffer(4))
+  let waited = false
+  for (const end = performance.now() + 120_000; performance.now() < end;) {
+    try {
+      if (existsSync(join(folder, working))) closeSync(windowLock(folder, working))
+      if (waited) reopen(copy, process.argv.includes('--tray'))
+      return waited
+    } catch (error) {
+      if (!(error instanceof WindowInUse)) throw error
+      if (!waited) trace('Waiting for the update.')
+      waited = true
+      Atomics.wait(pause, 0, 0, 200)
+    }
+  }
+  return true
+}
+
+export function begin(file: string, how: How, release: Release, copy: Copy): Helper | undefined {
+  const flags = how === 'quit' ? [] : how === 'tray' ? ['--open', '--tray'] : ['--open']
+  const standIn = testHelper(file, flags)
+  // A test that names an imaginary installation may only use the stand-in.
+  const exe = !standIn && !(drive && process.env.JETTO_TEST_PROGRAM) && launcher(copy)
+  const child = standIn || (exe && start(exe, ['--finish-update', release.version, release.sha256, ...flags, ...pretend()], {
+    detached: true, stdio: ['pipe', 'pipe', 'ignore'],
+  }))
   if (!child) return
   const ended = new Promise<void>(done => {
     child.once('exit', () => done())
     child.once('error', () => done())
   })
   if (!child.pid) return
-  // A slow machine can take longer to start Node than the engine takes to stop. The stand-in says when it is waiting.
-  const waiting = new Promise<void>(done => child.stdout!.once('data', () => done()))
+  child.stdin!.on('error', () => { /* The helper may have stopped already. */ })
+  const waiting = new Promise<boolean>(done => child.stdout!.once('data', () => done(true)))
+  const prepared = Promise.race([waiting, ended.then(() => false)])
   return {
+    // The stand-in can hold its reply until the engine stops, to test the final draft check.
+    prepared: standIn ? undefined : prepared,
     async refused() {
-      await Promise.race([waiting, ended])
+      await prepared
       return child.exitCode !== null || child.signalCode !== null
     },
     async callOff() {
-      child.kill('SIGKILL')
+      if (standIn) child.kill('SIGKILL')
+      else child.stdin!.end()
       await ended
     },
+    // A crash before the final draft check must not count as permission. The pipe stays open until app.exit.
+    commit() { if (!standIn) child.stdin!.write('1') },
   }
 }

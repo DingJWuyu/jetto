@@ -9,10 +9,10 @@ const exclusive = process.platform === 'darwin' ? 0x20 | constants.O_NONBLOCK : 
 export class WindowInUse extends StartupError {}
 
 // Chromium keeps two Electron windows out of one profile. Setup and the Tauri window use window.lock.
-export function windowLock(data: string) {
+export function windowLock(data: string, name = 'window.lock') {
   let fd: number
   try {
-    fd = openSync(join(data, 'window.lock'), constants.O_CREAT | constants.O_RDWR |
+    fd = openSync(join(data, name), constants.O_CREAT | constants.O_RDWR |
       (process.platform === 'linux' ? constants.O_NOFOLLOW : exclusive), 0o600)
   } catch (e) {
     const code = (e as NodeJS.ErrnoException).code

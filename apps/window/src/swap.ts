@@ -1,0 +1,146 @@
+// The helper prepares a complete sibling. No file in the running copy changes until putInPlace.
+import { createHash } from 'node:crypto'
+import { chmodSync, closeSync, constants, copyFileSync, fstatSync, fsyncSync, lstatSync, mkdtempSync, openSync,
+  readSync, renameSync, rmSync, unlinkSync, writeFileSync } from 'node:fs'
+import { lstat, readdir, readFile, rm } from 'node:fs/promises'
+import { basename, dirname, join } from 'node:path'
+import { run } from './process.ts'
+import type { Release } from './release.ts'
+import { newer } from './version.ts'
+
+export type Portable = { kind: 'folder' | 'appimage' | 'bundle'; target: string }
+export type Staged = Portable & { scratch: string; next: string }
+export class Refusal extends Error {}
+
+const marks = ['jetto', 'app/jetto', 'app/jetto-engine', 'app/resources/app.asar', 'LICENSE.txt', 'third-party.txt']
+const name = (target: string) => '.' + basename(target) + '.jetto-new-'
+
+export function program({ kind, target }: Portable | { kind: 'deb'; target: string }) {
+  if (kind === 'folder') return join(target, 'jetto')
+  if (kind === 'bundle') return join(target, 'Contents/MacOS/jetto')
+  return target
+}
+
+// The installer runs before Electron's event loop. Check the copy that will actually be opened by tar or run.
+export function checkFile(file: string, release: Release, copy?: (bytes: Buffer) => void) {
+  const fd = openSync(file, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK)
+  try {
+    const info = fstatSync(fd)
+    if (!info.isFile() || info.nlink !== 1 || info.size !== release.size) throw new Refusal('changed')
+    const hash = createHash('sha256'), bytes = Buffer.allocUnsafe(128 * 1024)
+    for (;;) {
+      const n = readSync(fd, bytes)
+      if (!n) break
+      const block = bytes.subarray(0, n)
+      hash.update(block)
+      copy?.(block)
+    }
+    if (hash.digest('hex') !== release.sha256) throw new Refusal('changed')
+  } finally { closeSync(fd) }
+}
+
+function complete({ kind, next }: Staged) {
+  const at = (part: string) => lstatSync(join(next, part), { throwIfNoEntry: false })
+  if (kind === 'appimage') return at('.')?.isFile()
+  if (!at('.')?.isDirectory()) return false
+  if (kind === 'bundle') return at('Contents')?.isDirectory() && at('Contents/MacOS')?.isDirectory() &&
+    at('Contents/Info.plist')?.isFile() && at('Contents/MacOS/jetto')?.isFile()
+  return at('app')?.isDirectory() && at('app/resources')?.isDirectory() && marks.every(mark => at(mark)?.isFile())
+}
+
+export function checkMac(id: string, minimum: string, system: string) {
+  if (id !== 'dev.jetto.desktop') throw new Refusal('incomplete')
+  const three = (v: string) => (v + '.0.0').split('.').slice(0, 3).join('.')
+  if (newer(three(minimum), three(system))) throw new Refusal('mac')
+}
+
+function checkBundle(app: string) {
+  const field = (key: string) => run('/usr/bin/plutil', ['-extract', key, 'raw', '-o', '-', join(app, 'Contents/Info.plist')])
+    .stdout?.trim() ?? ''
+  checkMac(field('CFBundleIdentifier'), field('LSMinimumSystemVersion'), run('/usr/bin/sw_vers', ['-productVersion']).stdout?.trim() ?? '')
+  // As in install.sh, remove quarantine only from this private copy and verify every nested signature.
+  const flag = 'com.apple.quarantine'
+  if (run('/usr/bin/find', [app, '-xattrname', flag, '-exec', '/usr/bin/xattr', '-d', flag, '{}', '+']).status !== 0)
+    throw new Refusal('quarantine')
+  if (run('/usr/bin/codesign', ['--verify', '--deep', '--strict', app]).status !== 0) throw new Refusal('signature')
+}
+
+export function prepare(copy: Portable, file: string, release: Release, unpacked = () => {}) {
+  const { target, kind } = copy
+  const scratch = mkdtempSync(join(dirname(target), name(target)))
+  const next = join(scratch, kind === 'bundle' ? 'Jetto.app' : kind === 'folder' ? 'Jetto' : 'Jetto.AppImage')
+  const stage = { ...copy, scratch, next }
+  try {
+    writeFileSync(join(scratch, 'owner'), String(process.pid), { flag: 'wx', mode: 0o600 })
+    const image = kind === 'appimage', download = image ? next : join(scratch, 'archive')
+    const source = lstatSync(file, { throwIfNoEntry: false })
+    if (!source?.isFile() || source.nlink !== 1 || source.size !== release.size) throw new Refusal('changed')
+    copyFileSync(file, download, constants.COPYFILE_EXCL)
+    checkFile(download, release)
+    if (image) {
+      chmodSync(next, (lstatSync(target).mode & 0o777) | 0o100)
+      const fd = openSync(next, 'r')
+      try { fsyncSync(fd) } finally { closeSync(fd) }
+    } else {
+      const result = run('/usr/bin/tar', [kind === 'folder' ? '-xJf' : '-xzf', download, '-C', scratch])
+      if (result.status !== 0) throw new Refusal('archive')
+      unlinkSync(download)
+    }
+    if (!complete(stage)) throw new Refusal('incomplete')
+    unpacked()
+    if (kind === 'bundle') checkBundle(next)
+    const said = run(program({ kind, target: next }), ['--version'], { timeout: 60_000, killSignal: 'SIGKILL' })
+    if (said.status !== 0 || said.stdout?.trim() !== release.version) throw new Refusal('start')
+    return stage
+  } catch (error) {
+    discard(stage)
+    throw error
+  }
+}
+
+// Perl can call renameat2 even on a Linux with an older C library.
+export function exchange(a: string, b: string) {
+  if (process.platform !== 'linux' || process.arch !== 'x64') return false
+  return run('/usr/bin/perl', ['-e', 'exit(syscall(316, -100, $ARGV[0], -100, $ARGV[1], 2) != 0)', a, b]).status === 0
+}
+
+export function putInPlace(stage: Staged, swap = exchange, move = renameSync) {
+  const { kind, target, scratch, next } = stage
+  if (!complete(stage)) throw new Refusal('incomplete')
+  if (kind === 'appimage') return move(next, target)
+  if (swap(next, target)) return
+  const old = join(scratch, 'old')
+  move(target, old)
+  try { move(next, target) }
+  catch (error) {
+    move(old, target)
+    throw error
+  }
+}
+
+export function discard({ scratch, target }: Staged) {
+  try {
+    // If even the rollback failed, this folder holds the only copy of the old version.
+    if (lstatSync(target, { throwIfNoEntry: false })) rmSync(scratch, { force: true, recursive: true })
+  } catch { /* A later start can finish removing it. */ }
+}
+
+// Another data folder can have its own helper working on the same installation.
+export async function tidyOld(target: string, now = Date.now()) {
+  const parent = dirname(target), prefix = name(target)
+  await lstat(target)
+  for (const entry of await readdir(parent)) {
+    if (!entry.startsWith(prefix) || !/^[A-Za-z0-9]{6}$/.test(entry.slice(prefix.length))) continue
+    const scratch = join(parent, entry)
+    try {
+      const info = await lstat(scratch)
+      if (!info.isDirectory() || info.uid !== process.geteuid!() || now - info.mtimeMs <= 600_000) continue
+      const owner = Number(await readFile(join(scratch, 'owner'), 'utf8'))
+      if (!Number.isSafeInteger(owner) || owner <= 0) continue
+      try { process.kill(owner, 0); continue } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== 'ESRCH') continue
+      }
+      await rm(scratch, { recursive: true, force: true })
+    } catch { /* Someone else may already have removed it. */ }
+  }
+}

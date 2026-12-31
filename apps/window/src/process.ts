@@ -1,8 +1,13 @@
 // All programs started by the window leave the desktop alone, including console programs on Windows. Only an editor shows itself.
-import { spawn, spawnSync, type SpawnOptions } from 'node:child_process'
+import { spawn, spawnSync, type SpawnOptions, type SpawnSyncOptions } from 'node:child_process'
 import { join } from 'node:path'
 
-const gtk = process.env.GTK_THEME
+const gtk = process.geteuid?.() === 0 ? undefined : process.env.GTK_THEME
+
+// Before Chromium starts, a child has to answer synchronously.
+export function run(program: string, args: string[], options: SpawnSyncOptions = {}) {
+  return spawnSync(program, args, { stdio: ['ignore', 'pipe', 'ignore'], ...options, encoding: 'utf8', windowsHide: true, shell: false })
+}
 
 // GTK must have the right colour before Electron's ready event, when the portal can still be starting.
 // Not every desktop keeps its choice where GNOME does. The portal knows it for the others, such as KDE.

@@ -174,7 +174,7 @@ export function lifetime(win: BrowserWindow, data: string, link: Link, chats: Re
       if (result !== 'cancel') {
         if (result === 'stopped' && !ending && !deadline && !page.isDestroyed()) {
           trace('Engine confirmed stop.')
-          updates.atQuit()
+          await updates.atQuit()
         }
         end()
       }

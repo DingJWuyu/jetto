@@ -37,7 +37,7 @@ async function offer(t: TestContext, options: { admin?: boolean; tried?: number 
     calm: async (): Promise<Calm | undefined> => calm,
     drafts: async (): Promise<Saved | undefined> => saved,
     stop: async (): Promise<Outcome | undefined> => ({ ok: { is: 'done' } }),
-    refused: async () => false, starts: true,
+    refused: async () => false, starts: true, prepared: undefined as Promise<boolean> | undefined,
   }
   const copy = options.admin ? { kind: 'deb', target: root, tools: { pkexec: '/bin/pkexec', apt: '/bin/apt-get' } } as const
     : { kind: 'folder', target: root } as const
@@ -51,6 +51,8 @@ async function offer(t: TestContext, options: { admin?: boolean; tried?: number 
       assert.equal(load(folder).tried?.new.version, release.version)
       calls.push(how)
       if (answers.starts) return {
+        prepared: answers.prepared,
+        commit: answers.prepared && (() => calls.push('commit')),
         refused() { calls.push('refused?'); return answers.refused() },
         async callOff() { assert.ok(quitting.taken); calls.push('called off') },
       }
@@ -60,8 +62,45 @@ async function offer(t: TestContext, options: { admin?: boolean; tried?: number 
   })
   t.after(() => { u.close(); rmSync(root, { recursive: true, force: true }) })
   await found.promise
-  return { u, answers, calls, quitting, tried: () => load(folder).tried }
+  return { u, folder, answers, calls, quitting, tried: () => load(folder).tried }
 }
+
+test('the old engine works until preparation succeeds and the last draft precedes permission', async t => {
+  for (const action of ['ready', 'cancel', 'refuse']) {
+    const { u, answers, calls, folder, tried } = await offer(t)
+    const pending = Promise.withResolvers<boolean>()
+    answers.prepared = pending.promise
+    const done = u.answer(click)
+    await turn()
+    assert.deepEqual(calls, ['calm', 'drafts', 'open'])
+    if (action === 'cancel') await u.answer(cancel)
+    if (action === 'refuse') writeFileSync(join(folder, 'refused.txt'), 'start')
+    pending.resolve(action !== 'refuse')
+    const result = await done
+    if (action === 'ready') assert.deepEqual(calls.slice(3), ['engine.stopForUpdate', 'refused?', 'drafts', 'commit', 'end'])
+    if (action === 'cancel') {
+      assert.deepEqual(calls.slice(3), ['called off'])
+      assert.equal(tried(), null)
+    }
+    if (action === 'refuse') {
+      assert.equal(result.kind, 'install')
+      assert.match(result.problem!, /start on this computer/)
+      assert.equal(tried()?.told, true)
+      assert.equal(calls.length, 3)
+    }
+  }
+})
+
+test('a refusal during Quit survives until the next window can show it', async t => {
+  const { u, answers, calls, quitting, tried } = await offer(t)
+  answers.prepared = Promise.resolve(false)
+  quitting.claim()
+  await u.atQuit()
+  u.close()
+  assert.deepEqual(calls, ['quit'])
+  assert.equal(tried()?.new.version, release.version)
+  assert.equal(tried()?.told, undefined)
+})
 
 test('a restart keeps the claim through both draft checks and the end', async t => {
   for (const anyway of [false, true]) {

@@ -11,7 +11,7 @@ export type Kept = {
   off: boolean
   looked: number | null
   seen: number | null
-  tried: { at: number; new: New } | null
+  tried: { at: number; new: New; told?: boolean } | null
   done: New | null
 }
 
@@ -36,7 +36,7 @@ export function load(folder: string): Kept {
     kept.looked = time(saved.looked)
     kept.seen = time(saved.seen)
     const at = time(saved.tried?.at), last = news(saved.tried?.new)
-    if (at !== null && last) kept.tried = { at, new: last }
+    if (at !== null && last) kept.tried = { at, new: last, ...saved.tried.told === true && { told: true } }
     kept.done = news(saved.done)
   } catch { /* The first start or an unreadable preference. */ }
   return kept
@@ -78,9 +78,18 @@ export function checked(kept: Kept, result: Result, asked: boolean, stopped: boo
   return { why, retry }
 }
 
-// Windows setup writes a single word. The page still reads the reason between these sentences.
+// Only known words from setup or the helper reach the page.
 export function refused(folder: string, tried: string, current: string): Problem {
   const reasons: Record<string, string> = {
+    permission: 'Jetto can’t write in its folder',
+    archive: 'the download couldn’t be unpacked',
+    incomplete: 'the download doesn’t hold all files of Jetto',
+    start: 'it doesn’t start on this computer',
+    mac: 'it needs a newer version of macOS',
+    quarantine: 'this Mac couldn’t remove the quarantine flag from the new version',
+    signature: 'the new app’s code signature is broken',
+    password: 'the computer didn’t give Jetto permission to install it',
+    deb: 'the system couldn’t install the package',
     older: 'this computer has a newer version already',
     windows: 'it needs Windows 10 version 1809 or newer',
     busy: 'Jetto was still working',
@@ -91,6 +100,9 @@ export function refused(folder: string, tried: string, current: string): Problem
   const path = join(folder, 'refused.txt')
   const word = read(path)?.toString().trim()
   try { unlinkSync(path) } catch { /* Setup need not leave a reason. */ }
+  if (word === 'changed') return {
+    kind: 'changed', problem: 'The new version on this disk was changed, so it was thrown away. Nothing of it ran.',
+  }
   const why = word && Object.hasOwn(reasons, word) ? ', because ' + reasons[word] : ''
   return { kind: 'install', problem: `Jetto ${tried} couldn’t be installed${why}. You still have ${current}, and nothing changed.` }
 }
