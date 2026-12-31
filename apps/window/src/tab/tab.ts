@@ -36,6 +36,8 @@ function make(win: BrowserWindow, folders: Folders, offscreen: boolean, task: st
     session: profile(folders.data, project), sandbox: true, contextIsolation: true, nodeIntegration: false,
     safeDialogs: true, backgroundThrottling: false, disableHtmlFullscreenWindowResize: true, plugins: true,
     devTools: true, spellcheck: true, navigateOnDragDrop: false,
+    // Electron checks a write after Save has emptied the file. The check cannot tell Save from Open.
+    disableBlinkFeatures: 'FileSystemAccessLocal',
   } })
   const page = view.webContents, uses = new PageUses()
   const ended = new AbortController()
@@ -48,7 +50,7 @@ function make(win: BrowserWindow, folders: Folders, offscreen: boolean, task: st
   const files = new ProjectFiles(location, folders.data, task, page)
   const visit = new EventEmitter()
   let hidden = false, saving = false
-  const asks = questions(page, folders.data, send, active => {
+  const asks = questions(page, folders.data, send, () => go.pressed(), active => {
     if (saving === active) return
     saving = active
     scheduleRest()
@@ -61,7 +63,11 @@ function make(win: BrowserWindow, folders: Folders, offscreen: boolean, task: st
   })
   const current = state(page, task, files.folder, send, asks)
   page.on('did-stop-loading', () => visit.emit('change'))
-  const place = display(win, view, initial, out => { hidden = out; scheduleRest() })
+  const place = display(win, view, initial, out => {
+    hidden = out
+    scheduleRest()
+    if (!out) answers.repeat()
+  })
   function scheduleRest() {
     clearTimeout(timer)
     timer = undefined
@@ -109,7 +115,7 @@ function make(win: BrowserWindow, folders: Folders, offscreen: boolean, task: st
   win.once('closed', close)
   page.once('destroyed', close)
   page.once('render-process-gone', () => end('crashed'))
-  const ready = files.start().then(keys.watchWheel).catch(() => {
+  const ready = files.start().then(() => keys.watch(answers.printing)).catch(() => {
     close()
     throw new Refusal("The browser can't start.")
   })

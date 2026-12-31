@@ -21,8 +21,7 @@ export function permissions(ses: Session) {
   ses.setDisplayMediaRequestHandler((_request, done) => done(null))
   ses.setPermissionCheckHandler((page, permission, origin, details) => {
     if (permission === 'fullscreen') return true
-    const what = wish(permission, details.mediaType)
-    return !!page && !!what && !!requests.get(page)?.allowed(what, origin, details)
+    return !!page && !!requests.get(page)?.allowed(permission, origin, details)
   })
   ses.setPermissionRequestHandler((page, permission, done, details) => {
     if (permission === 'fullscreen') return done(true)
@@ -32,7 +31,12 @@ export function permissions(ses: Session) {
   })
 }
 
-export function questions(page: WebContents, data: string, send: Send, downloading: (active: boolean) => void, asking: () => void) {
+function needsPress(kind: string) {
+  return kind === 'clipboard-sanitized-write' || kind === 'pointerLock'
+}
+
+export function questions(page: WebContents, data: string, send: Send, pressed: () => boolean,
+    downloading: (active: boolean) => void, asking: () => void) {
   const waiting = new Map<number, { ask: Ask; reply: Reply; choosing?: boolean }>()
   let grants = new Set<string>()
   let login: { key: string; replies: Reply[] } | undefined
@@ -64,18 +68,22 @@ export function questions(page: WebContents, data: string, send: Send, downloadi
     return !!url && local(url) && url.origin === URL.parse(page.getURL())?.origin &&
       (!details.securityOrigin || URL.parse(details.securityOrigin)?.origin === url.origin)
   }
-  function allowed(what: string, origin: string, details: Electron.PermissionCheckHandlerHandlerDetails) {
-    return here(origin, details) && grants.has(key(what, details))
+  function allowed(kind: string, origin: string, details: Electron.PermissionCheckHandlerHandlerDetails) {
+    if (!here(origin, details)) return false
+    if (needsPress(kind)) return pressed()
+    const what = wish(kind, details.mediaType)
+    return !!what && grants.has(key(what, details))
   }
   async function permission(kind: string, details: Details) {
     const from = URL.parse(details.requestingUrl)?.origin, document = grants
     if (!from || !here(from, details)) return false
+    if (needsPress(kind)) return pressed()
     const types = kind === 'media' ? details.mediaTypes : [undefined]
     if (!types?.length) return false
     for (const type of types) {
       const what = wish(kind, type)
       if (!what) return false
-      if (allowed(what, from, details)) continue
+      if (grants.has(key(what, details))) continue
       const yes = await new Promise<boolean>(resolve => ask({ what, from }, a => resolve(!!a?.yes)))
       if (!yes || document !== grants) return false
       if (process.platform === 'darwin' && !fakeMedia && (what === 'camera' || what === 'microphone')) {

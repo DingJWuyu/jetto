@@ -19,9 +19,13 @@ export function navigation({ task, place, page, uses, seen, ask }: Options) {
     // The agent's script dispatches DOM events. Only a press in the view counts here.
     if (['mouseDown', 'keyDown', 'rawKeyDown'].includes(event.type)) input = performance.now()
   })
+  page.on('did-navigate', () => { input = -Infinity })
+  function pressed() {
+    return input >= uses.since && performance.now() - input < 1000 && visible()
+  }
   // One press can open at most one site. A redirect is a choice by the server.
   function clicked() {
-    const yes = input >= uses.since && performance.now() - input < 1000 && place.visible()
+    const yes = pressed()
     input = -Infinity
     return yes
   }
@@ -91,5 +95,5 @@ export function navigation({ task, place, page, uses, seen, ask }: Options) {
       buttons: ['Leave', 'Stay'], defaultId: 0, cancelId: 1,
     }) === 0) event.preventDefault()
   })
-  return { link, told() { told = true } }
+  return { link, pressed, told() { told = true } }
 }
