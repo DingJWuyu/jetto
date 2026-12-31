@@ -163,15 +163,19 @@ export function conversation(write: (data: Buffer) => void, uid: number, receive
   }
 }
 
-export async function session(signal: (p: Packet) => void, path = address(process.env)) {
+export async function session(signal: (p: Packet) => void, late?: (p: Packet) => void) {
+  const path = address(process.env)
   if (!path) throw new Error('No session bus.')
   const socket = connect({ path })
   socket.unref()
+  const expired = new Set<number>()
   let serial = 1, pending: ((p?: Packet) => void) | undefined
   function expect(to: string, result: string) {
     check(!pending && !socket.destroyed)
     return new Promise<Packet>((resolve, reject) => {
-      const timer = setTimeout(() => socket.destroy(), 5000)
+      // Only this call expires. The connection still carries clicks for earlier notifications.
+      const id = serial
+      const timer = setTimeout(() => { expired.add(id); pending?.() }, 5000)
       pending = p => {
         clearTimeout(timer)
         pending = undefined
@@ -189,6 +193,7 @@ export async function session(signal: (p: Packet) => void, path = address(proces
   const read = conversation(bytes => socket.write(bytes), process.getuid!(), p => {
     // A signal in the same read as a reply must follow the caller that is waiting for that reply.
     if (p.kind === 4) return queueMicrotask(() => signal(p))
+    if (expired.delete(p.reply)) return late?.(p)
     check(pending && p.reply === serial)
     pending(p)
   })
