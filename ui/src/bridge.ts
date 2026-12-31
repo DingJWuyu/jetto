@@ -91,8 +91,8 @@ export interface Events {
   dictation: Dictation
   'dictation-heard': { run: number; heard: Dictated }
   browser: Heard
-  /// Better words after a right click on one that is spelled wrong. Empty: none, or the word is right.
-  'jetto-spelling': string[]
+  /// The click in page coordinates, the misspelt word and up to five suggestions.
+  'jetto-spelling': { x: number; y: number; word: string; suggestions: string[] }
 }
 
 export interface Bridge {

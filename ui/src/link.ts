@@ -1,5 +1,5 @@
 import type { BackingUp } from './backing-up'
-import { at, type Bridge, type Calls } from './bridge'
+import { at, type Bridge, type Calls, type Events } from './bridge'
 import { address, home } from './pics'
 import type { News } from './news'
 import type { Push, Request } from './protocol'
@@ -15,6 +15,8 @@ let typed = 0
 globalThis.addEventListener?.('input', () => { typed = Date.now() }, true)
 export const recentInput = () => Date.now() - typed < 60_000
 
+/// WebView2 sends just the list.
+export type Spelling = string[] | Events['jetto-spelling']
 export type Then = 'nothing' | 'open' | 'beside'
 export type WinDo = { do: 'list' } | { do: 'open'; task: string; mouse?: boolean } | { do: 'go'; task: string | null; go: object } | { do: 'leave'; task?: string; then: Then } | { do: 'blocked'; attempt: number } | { do: 'done'; attempt: number; draft: Record<string, string> } | { do: 'top' | 'narrow'; on: boolean } | { do: 'title'; text: string }
 export type WinSaid = { is: 'list'; all: Win[] } | { is: 'left'; task: string; draft: Record<string, string> | null; then: Then } | { is: 'close'; attempt: number } | { is: 'news'; news: News } | { is: 'go'; go: { task?: string; auto?: string; new?: boolean; search?: boolean; view?: View } }
@@ -84,7 +86,7 @@ export interface Link {
   /// The next part of the sound: 16,000 samples a second, two bytes each. It stays in memory.
   sound?(part: Uint8Array, run: number): Promise<void>
   /// What the spelling check would write instead, after a right click in a box that wasn't taken away from the browser.
-  onSpelling?(f: (words: string[]) => void): void
+  onSpelling?(f: (reply: Spelling) => void): void
 }
 
 function electron(b: Bridge): Link {

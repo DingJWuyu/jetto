@@ -4,6 +4,7 @@ import { putText } from './composer'
 import { Menu, type MenuItem } from './kit/kit'
 import type { Token, Tokens } from 'marked'
 import { blocks, copy, hostOf, placeOf, opens } from './md'
+import type { Spelling } from './link'
 import { tableItems } from './mdmore'
 import { selected } from './nav'
 import { copyPicture, savePicture } from './picdo'
@@ -21,7 +22,7 @@ import { onWindows } from './startup-label'
 type Box = HTMLInputElement | HTMLTextAreaElement
 const BOX = 'textarea,input:not([type=checkbox],[type=radio],[type=range])'
 /// Who waits for the words of the spelling check.
-let spelled: ((words: string[]) => void) | null = null, listens = false
+let spelled: ((reply: Spelling) => void) | null = null, listens = false
 const spells = () => { const s = shell(); if (!s?.onSpelling) return false; if (!listens) { listens = true; s.onSpelling((w) => spelled?.(w)) } return true }
 const active = (el: Box) => el.isConnected && document.activeElement === el && document.hasFocus()
 /// Typing for you, so that Ctrl Z still takes it back and the box knows about it.
@@ -49,8 +50,8 @@ function wordAt(el: Box): [number, number] {
   return [a - from, a + to]
 }
 /// `right`: what the spelling check would write instead. That comes first, because that is what you clicked for.
-function inBox(el: Box, right: string[] = []): MenuItem[] {
-  const a = el.selectionStart ?? 0, b = el.selectionEnd ?? 0, text = el.value.slice(a, b), [x, y] = wordAt(el), was = el.value
+function inBox(el: Box, right: string[] = [], [x, y] = wordAt(el)): MenuItem[] {
+  const a = el.selectionStart ?? 0, b = el.selectionEnd ?? 0, text = el.value.slice(a, b), was = el.value
   return [
     ...right.map((w): MenuItem => ({ t: w, icon: 'check', do: () => { if (!active(el) || el.value !== was) return; el.setSelectionRange(x, y); type(el, 'insertText', w) } })), ...(right.length ? [null] : []),
     ...usual(el, a, b, text)]
@@ -143,7 +144,24 @@ export function RightClick() {
       if (!box || box.readOnly || !spells()) { e.preventDefault(); open(itemsFor(e)); return }
       // The browser hears of this one. It never shows a menu of its own, but it tells the window what it would put right, a few
       // milliseconds later. The menu waits for that, so that nothing moves under your pointer.
-      const show = (words: string[]) => { if (spelled !== show) return; spelled = null; if (active(box)) open(inBox(box, words.slice(0, 5))) }
+      const show = (reply: Spelling) => {
+        if (spelled !== show) return
+        if (!active(box)) { spelled = null; return }
+        const range = wordAt(box)
+        if (!Array.isArray(reply)) {
+          // The window and the page round the pointer position separately.
+          if (!key && (Math.abs(reply.x - e.clientX) > 2 || Math.abs(reply.y - e.clientY) > 2)) return
+          if (reply.word) {
+            // A selection can include spaces and punctuation around the word. Keep those in place.
+            const selected = box.value.slice(...range), offset = selected.indexOf(reply.word)
+            if (offset < 0 || /[\p{L}\p{M}\p{N}]/u.test(selected.replace(reply.word, ''))) return
+            range[0] += offset
+            range[1] = range[0] + reply.word.length
+          }
+        }
+        spelled = null
+        open(inBox(box, Array.isArray(reply) ? reply.slice(0, 5) : reply.suggestions, range))
+      }
       spelled = show
       if (!window.jetto) setTimeout(show, 600, [])
     }

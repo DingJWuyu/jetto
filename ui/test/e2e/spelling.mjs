@@ -25,13 +25,13 @@ async function fix(t, wrong, right) {
   await t.run(`document.querySelector('${box}').select(); document.execCommand('delete')`)
 }
 
-export async function correct(t, box, wrong, right) {
-  const [x, y, width, height] = await t.run((box, word) => {
+async function underlined(t, box, wrong, before = '') {
+  const [x, y, width, height] = await t.run((box, word, before) => {
     const input = document.querySelector(box), r = input.getBoundingClientRect(), style = getComputedStyle(input)
     const pen = document.createElement('canvas').getContext('2d')
     pen.font = style.font
-    return [r.x + parseFloat(style.paddingLeft), r.y + parseFloat(style.paddingTop), pen.measureText(word).width, parseFloat(style.lineHeight) || r.height]
-  }, box, wrong)
+    return [r.x + parseFloat(style.paddingLeft) + pen.measureText(before).width, r.y + parseFloat(style.paddingTop), pen.measureText(word).width, parseFloat(style.lineHeight) || r.height]
+  }, box, wrong, before)
   const clip = { x, y, width, height: height + 3, scale: 1 }
   await t.wait(async () => {
     const shot = await t.main.send('Page.captureScreenshot', { format: 'png', clip })
@@ -43,18 +43,50 @@ export async function correct(t, box, wrong, right) {
     }
     return red > 4
   }, 'the spelling line under ' + wrong)
-  await t.shot('The line under ' + wrong)
-  await t.main.right(x + width / 2, y + height / 2)
+  await t.shot('The line under ' + wrong + (before ? ' after another misspelling' : box === '.start textarea' ? '' : ' in the title'))
+  return [x + width / 2, y + height / 2]
+}
+
+export async function correct(t, box, wrong, right, point) {
+  await t.main.right(...(point ?? await underlined(t, box, wrong)))
   await t.until('document.querySelectorAll(".menu").length === 1', 'one menu')
   const items = await t.run(`[...document.querySelectorAll('.menu .mi')].map(e => e.innerText.split('\\n')[0].trim())`)
   const better = items.findIndex(s => s.toLowerCase() === right.toLowerCase()), usual = items.findIndex(s => ['Cut', 'Copy', 'Paste', 'Select all'].includes(s))
   assert.ok(better >= 0 && better < usual && usual <= 5, str(items))
-  await t.shot('Better words for ' + wrong)
+  await t.shot('Better words for ' + wrong + (point ? ' after the second click' : box === '.start textarea' ? '' : ' in the title'))
   await t.click('.menu .mi', items[better])
   return items[better]
 }
 
 export default [
+  ['Two right clicks in the same box offer words only for the last click', async t => {
+    await t.main.send('Emulation.setFocusEmulationEnabled', { enabled: false })
+    await t.until(`document.hasFocus() && document.activeElement.matches('${box}')`, 'the composer has focus')
+    await still(t)
+    const first = 'wrold', second = 'helllo'
+    const before = first + ' “', after = '.” '
+    await t.main.type(before + second + after)
+    const one = await underlined(t, box, first), two = await underlined(t, box, second, before)
+    // Deliver the second click just before the page hears the reply to the first.
+    await t.run((box, [x, y], from) => {
+      const stop = window.jetto.on('jetto-spelling', answer => {
+        stop()
+        const el = document.querySelector(box)
+        // Chromium reports just the misspelt word, even when the selection includes punctuation.
+        el.setSelectionRange(from, el.value.length)
+        el.dispatchEvent(new MouseEvent('contextmenu', { clientX: x, clientY: y, bubbles: true, cancelable: true }))
+        window.firstReply = answer
+      })
+    }, box, two, first.length + 1)
+    await t.main.right(...one)
+    await t.until('!!window.firstReply', 'the first spelling reply')
+    await t.run(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true)))))
+    assert.equal(await t.run('document.querySelector(".menu")?.innerText ?? ""'), '', 'no menu for the first word')
+    assert.equal(await t.run('window.firstReply.word'), first)
+    const better = await correct(t, box, second, 'hello', two)
+    await t.until(`document.querySelector('${box}').value === ${str(before + better + after)}`, 'only the second word changed')
+  }, { env: { JETTO_POS: undefined, JETTO_TEST_LANGUAGES: 'en-US' } }],
+
   ['Spelling suggests better words offline, replaces one and takes it back', async t => {
     try {
       if (proxy) {

@@ -210,7 +210,7 @@ apps/desktop/src/sounds.rs::mute_is_saved_without_changing_the_visible_notice_or
 apps/desktop/src/sounds.rs::a_peer_already_muted_before_a_stale_window_lost_access	M8	-	-	-
 apps/desktop/src/sounds.rs::saved_mute_survives_reload_without_enabling_other_profiles_or_replays	M8	-	-	-
 apps/desktop/src/sounds.rs::damaged_or_unreadable_preferences_keep_the_notice_quiet	M8	-	-	-
-apps/desktop/src/spelling.rs	M9	apps/window/src/spelling.ts, src/session.ts and ui/src/menus.tsx	Window on WML, spelling.mjs and spelling.test.ts, including two languages offline on Windows and Linux	-
+apps/desktop/src/spelling.rs	M9	apps/window/src/spelling.ts, src/session.ts and ui/src/menus.tsx	Window on WML, spelling.mjs and spelling.test.ts, including two right clicks in one box and two languages offline on Windows and Linux	-
 apps/desktop/src/spelling.rs::the_best_of_each_language_comes_first	M9	-	-	Chromium supplies one ordered list for all the languages. Jetto takes its first five words.
 apps/desktop/src/spelling.rs::windows_knows_better	M9	-	-	Electron supplies the suggestions on Windows too. There is no second list to combine with them.
 apps/desktop/src/startup.rs	M4	apps/window/src/startup.ts, src/windows-startup.ts and src/main.ts	Window on WML, startup.mjs, Settings, the system entry, a quiet start and uninstall	-

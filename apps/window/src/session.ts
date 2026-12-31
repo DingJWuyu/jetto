@@ -65,7 +65,10 @@ export function shared(folders: Folders, owns: (page: WebContents) => boolean, p
   function protect(page: WebContents) {
     page.on('context-menu', (_, details) => {
       if (!page.isDestroyed() && details.isEditable && details.frame === page.mainFrame) {
-        tell(page, 'jetto-spelling', details.dictionarySuggestions.slice(0, 5))
+        const zoom = page.getZoomFactor()
+        tell(page, 'jetto-spelling', {
+          x: details.x / zoom, y: details.y / zoom, word: details.misspelledWord, suggestions: details.dictionarySuggestions.slice(0, 5),
+        })
       }
     })
     page.on('will-attach-webview', event => event.preventDefault())

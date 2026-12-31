@@ -33,7 +33,7 @@ Run `--only files,visuals,frames` with the Electron test build on each system. `
 
 The Electron flows in `speak` need `target/window-test/examples/pretend-dictation` (with `.exe` on Windows). The test archive uses Chromium's built-in pretend microphone and mutes the output. It checks the button without the program, permission before and after speaking, the words after Stop and Hide, and the process id after a crash and a reload. On Linux it also checks a second window taking over, refusing the old sound and closing the chat. Run these flows only on a disposable desktop. The Mac test uses the fake device without asking for system microphone access.
 
-`spelling` checks the underline, suggestions, replacement and Undo in English. Windows and Linux use German too. A local proxy counts every connection from startup until a web page with permission makes the control request. A Mac uses the system spelling service.
+`spelling` checks the underline, suggestions, replacement and Undo in English. It makes a second right click in the same box before the first spelling reply arrives. Only the second word gets its suggestions. Windows and Linux use German too. A local proxy counts every connection from startup until a web page with permission makes the control request. A Mac uses the system spelling service.
 
 `writing` checks the menu with the system clipboard, including a picture. It also checks a right click elsewhere before the spelling reply, and a language with no matching dictionary on Windows and Linux. It uses Chromium's input method commands for Chinese, Japanese and Korean. The page must hear Enter during composition, keep one copy of the chosen word and undo it. Enter without composition then sends one message.
 
