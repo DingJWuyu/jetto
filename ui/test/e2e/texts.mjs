@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { assert } from './lib.mjs'
 import { answered, chat, open, sees } from './things.mjs'
-import { closed, detach } from './windows.mjs'
+import { close, closed, detach } from './windows.mjs'
 
 const was = 'First line\n'
 const editor = `[...document.querySelectorAll('.ed .cm-line')].map(e => e.innerText.replace(/\\n$/, '')).join('\\n')`
@@ -44,7 +44,8 @@ async function rename(t) {
   await t.until(`document.activeElement.matches('.tr.naming input')`, 'the box for the name')
   await t.main.type('half a na')
 }
-const shut = t => t.click('header .x, .bar .x, [aria-label="Close"]')
+/// The page draws the button on Linux. The others have the one of the system, which does the same as this call.
+const shut = t => process.platform === 'linux' ? t.click('.win.close') : close(t)
 
 const ends = way => async t => {
   const dir = await chat(t, { 'notes.txt': was, 'plan.txt': was }), id = await t.task()
@@ -75,7 +76,7 @@ async function returns(t) {
   let a = await detach(t, id)
   await write(a, 'notes.txt', 'Plums. ')
   await busy(t)
-  await a.run('void window.jetto.call("window", { do: "close" })')
+  await close(a)
   await closed(t, a, id)
   assert.deepEqual(await kept(t), ['notes.txt: Plums. Pears. First line\n'])
   // The main window knew the older text, and its next letter would have written that over the newer one.
