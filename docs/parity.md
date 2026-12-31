@@ -141,7 +141,7 @@ The real window run takes 51 entry files on Windows and 53 on Mac and Linux. The
 - `mac-linux-desktop.mjs` reads Tauri's private AppKit log and drives WebKit processes. Window uses `controls`, `bars`, `drag`, `crash`, `open`, `lifetime` and `tray` for the buttons, move, full screen, lost page, denied folder, drafts and Quit.
 - `update.mjs` needs two Tauri builds. Window packages uses real Electron installations and upgrades in `test-self-update.mjs` on Mac and Linux and `test-update.mjs` on Windows.
 
-The three standalone drivers in `ui/test/window` used WebView2 or WebKit. The `tab` flows, including `tab-agent`, cover `browser.mjs` and `agent.mjs`. The `windows`, `chat-desktop` and `tab-life` flows cover `windows.mjs`. The remaining files in that folder are drivers and helpers, as are `lib`, `things`, `ordinary-window`, `test-release`, `update-helper` and `update-proxy` in `e2e`. The interface unit tests run `things.test.mjs`. The [ledger](ledger.tsv) names the replacements for each old driver.
+The three standalone drivers in `ui/test/window` used WebView2 or WebKit. The `tab` flows, including `tab-agent`, cover `browser.mjs` and `agent.mjs`. The `windows`, `chat-desktop` and `tab-life` flows cover `windows.mjs`. The remaining files in that folder are drivers and helpers, as are `lib`, `things`, `ordinary-window`, `test-release`, `update-helper` and `update-proxy` in `e2e`. The interface unit tests run `things.test.mjs`. The ledger at commit `7455a0e0` records the replacement for each old driver.
 
 ## Actions in the user guide
 
