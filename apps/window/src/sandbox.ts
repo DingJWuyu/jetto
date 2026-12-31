@@ -56,7 +56,7 @@ function answers(file: string): Record<string, boolean> {
 export function sandbox(profile: string, copy: { path: string; launcher: string }, ask: (q: Question) => Promise<boolean | undefined>,
     restart: (launcher: string, here: () => boolean) => Promise<void>, put = install, present = executable) {
   const file = join(profile, 'sandbox.json'), saved = answers(file)
-  let pending: Promise<boolean> | undefined, allowed = false
+  let pending: Promise<boolean> | undefined, allowed = false, begun = false
   const question = (title: string, message: string, buttons: string[]) => ask({ title, message, buttons, line: message })
   const here = () => present(copy.path) && present(copy.launcher)
   const moved = () => question('Jetto has moved', 'Open Jetto from its new location.', ['OK'])
@@ -91,7 +91,12 @@ export function sandbox(profile: string, copy: { path: string; launcher: string 
     return pending ??= decide().finally(() => { pending = undefined })
   }
   return {
-    first() { if (saved[copy.path] !== false) return allow() },
+    // After a quiet start the first window can be a separate chat.
+    first() {
+      if (begun) return
+      begun = true
+      if (saved[copy.path] !== false) return allow()
+    },
     allow,
   }
 }

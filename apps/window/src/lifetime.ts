@@ -147,7 +147,8 @@ export function lifetime(win: BrowserWindow, data: string, link: Link, chats: Re
     const cancelId = buttons.length - 1
     const question = mac && title !== 'Jetto' ? { message: title, detail: message } : { title, message }
     const options = { ...question, buttons, defaultId: cancelId, cancelId }
-    const result = (parent || mac) && win.isVisible() ? await dialog.showMessageBox(win, options) : await dialog.showMessageBox(options)
+    const over = parent ? [...chats.all.values()].map(w => w.win).find(w => w.isVisible()) : mac && win.isVisible() ? win : undefined
+    const result = over ? await dialog.showMessageBox(over, options) : await dialog.showMessageBox(options)
     return result.response === 0
   }
 

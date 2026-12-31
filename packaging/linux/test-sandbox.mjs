@@ -221,6 +221,31 @@ async function quitFirst({ t, image, sourceImage, start, close, trace, command, 
   console.log('A quiet start waited for Quit to be cancelled before asking for permission.')
 }
 
+// A chat with its own window can be the first one on the screen, for example from the tray menu.
+async function chatFirst({ t, data, image, sourceImage, start, close, trace, command, kept, answer }) {
+  copyFileSync(sourceImage, image)
+  await start(image)
+  await answer(prompt, false)
+  await t.wait(() => existsSync(kept), 'the first answer')
+  await chat(t)
+  const task = await t.task()
+  await close()
+  rmSync(kept)
+  writeFileSync(join(data, 'windows.json'), JSON.stringify([{ task, kept: null, top: false, wide: null }]))
+  await start(image, false, { quiet: true })
+  command('act open|' + task)
+  await t.wait(() => trace().includes('Chat ' + task + ' shown.'), 'the separate chat')
+  assert(!trace().includes('Window shown.'))
+  await answer(prompt, false)
+  await t.wait(() => existsSync(kept), 'the answer on the chat')
+  command('show')
+  await t.wait(() => trace().includes('Window shown.'), 'the main window')
+  await sleep(250)
+  assert(!trace().includes(prompt))
+  await close()
+  console.log('After a quiet start, the separate chat that opened first asked for permission, once.')
+}
+
 async function appImage({ t, image, sourceImage, start, close, trace, kept, answer, allow, again }) {
   copyFileSync(sourceImage, image)
   await start(image)
@@ -311,6 +336,7 @@ async function deny({ t, image, sourceImage, start, close, answer, trace, outsid
 
 if (mode === 'allow') {
   await trial(quitFirst)
+  await trial(chatFirst)
   await trial(appImage)
   await trial(archive)
   for (const theme of ['light', 'dark']) await trial(test => picture(theme, test))

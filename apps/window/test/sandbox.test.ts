@@ -107,6 +107,16 @@ test('Settings hears the state after the open question, not the one before it', 
   assert.equal(window.allow('state'), true)
 })
 
+test('only the first window to show asks', async t => {
+  const { open, asked } = trial(t)
+  const window = open([true, false])
+  const first = window.first()
+  assert.equal(window.first(), undefined)
+  await first
+  assert.equal(window.first(), undefined)
+  assert.equal(asked.length, 2)
+})
+
 test('a failed password or a missing tool says why once and leaves Settings available', async t => {
   const { open, installed, asked, restarted } = trial(t)
   const path = '/tmp/Jetto.AppImage'
