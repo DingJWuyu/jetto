@@ -11,7 +11,7 @@ async function until(ready, what) {
   }
 }
 
-function sandbox(window) {
+export function sandbox(window) {
   // Chromium can have a renderer and local storage before the window handles a signal to quit.
   const visible = spawnSync('xdotool', ['search', '--onlyvisible', '--all', '--pid', String(window), '--name', 'Jetto$'])
   if (visible.error) throw visible.error
@@ -21,5 +21,7 @@ function sandbox(window) {
   return sandboxed(window)
 }
 
-await normalWindow(process.argv[2] ?? '/opt/jetto', until, pid => until(() => sandbox(pid), 'a visible window with a sandboxed renderer'))
-console.log('The .deb opened with Seccomp: 2, no --no-sandbox, no Node script and no debugging port.')
+if (import.meta.main) {
+  await normalWindow(process.argv[2] ?? '/opt/jetto', until, pid => until(() => sandbox(pid), 'a visible window with a sandboxed renderer'))
+  console.log('The .deb opened with Seccomp: 2, no --no-sandbox, no Node script and no debugging port.')
+}

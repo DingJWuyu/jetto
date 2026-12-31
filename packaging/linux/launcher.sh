@@ -12,8 +12,11 @@ case ${1:-} in
     fi
     ;;
 esac
-here=$(dirname "$(readlink -f "$0")")
+here=$(readlink -f "$0")
+here=${here%/*}
 # shellcheck disable=SC1091 # bundle.sh places the shared check beside the program.
 . "$here/app/portable.sh"
-check_libraries "$here/app/jetto" "${1:-}"
+check_program "$here/app/jetto" "${1:-}"
+# The updater reads its two modes from the first argument, so this one goes to the end.
+if sandbox_blocked "$here/app/jetto" "$here/app/chrome-sandbox"; then set -- "$@" --no-sandbox; fi
 exec "$here/app/jetto" "$@"

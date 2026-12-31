@@ -20,12 +20,13 @@ import { logError } from './log.ts'
 import { appId, setActivator } from './notify-win.ts'
 import { recover } from './recover.ts'
 import { picked } from './picked.ts'
+import { sandbox } from './sandbox.ts'
 import { read, replace } from './save.ts'
 import { placement } from './screen.ts'
 import { shared, spelling } from './session.ts'
 import { dictionaries } from './spelling.ts'
 import { speech } from './speech.ts'
-import { startup } from './startup.ts'
+import { portable, startup } from './startup.ts'
 import { drive, fakeMedia, trace } from './test.ts'
 import { firstScreen, make } from './window.ts'
 import { type One, type Own, windows } from './windows.ts'
@@ -44,7 +45,10 @@ for (const name of ['remote-debugging-port', 'remote-debugging-pipe', 'remote-de
 // Chromium writes local storage at most once a minute when it changes often. A Wayland session, the power or this program
 // can end without a word, and then the last sentences of a draft are gone. With this it writes a second after a change.
 app.commandLine.appendSwitch('enable-aggressive-domstorage-flushing')
-app.enableSandbox()
+// enableSandbox removes --no-sandbox. Only the two portable launchers may ask to start without it.
+const blocked = process.platform === 'linux' && process.env.JETTO_SANDBOX === 'blocked' && app.commandLine.hasSwitch('no-sandbox')
+  ? portable(process.execPath, process.env) : undefined
+if (!blocked) app.enableSandbox()
 const privileges = { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true }
 protocol.registerSchemesAsPrivileged([
   { scheme: 'jetto', privileges },
@@ -132,6 +136,7 @@ function show(data: string, link: Link, theme: ReturnType<typeof appearance>, lo
     if (drive && process.env.JETTO_TEST_ERROR === 'end') process.nextTick(() => { throw new Error('Test while ending') })
     return tabs?.quitDownloads()
   })
+  const permission = blocked && sandbox(app.getPath('userData'), blocked, life.ask, life.restart)
   const icon = icons(win, data, pale, () => [...chats.all.values()].map(w => w.win), life.colour)
 
   function remember(choice: Parameters<typeof theme.remember>[0]) {
@@ -160,6 +165,7 @@ function show(data: string, link: Link, theme: ReturnType<typeof appearance>, lo
     bridge(win, data, link, own ? 'chat' : 'main', {
       came_back: recovery.came_back, updates: args => life.updates(page, args),
       windows: args => chats.handle(one, args), startup: login.on,
+      allow_sandbox: permission?.allow,
       notification_sounds: life.notification_sounds, news_sound: life.news_sound,
       set_startup(args) {
         if (!args || typeof args !== 'object' || !('on' in args) || typeof args.on !== 'boolean') throw new Error()
@@ -193,6 +199,7 @@ function show(data: string, link: Link, theme: ReturnType<typeof appearance>, lo
     trace('Window shown.')
     if (process.env.JETTO_TEST_ERROR === '1') setImmediate(() => { throw new Error('Test after show') })
   })
+  if (permission) win.once('show', () => { void permission.first() })
   load(main)
   return life.front
 }

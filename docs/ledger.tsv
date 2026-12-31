@@ -307,7 +307,7 @@ apps/desktop/src/update/unix.rs::it_fetches_with_curl_and_tells_what_went_wrong	
 apps/desktop/tauri.conf.json	M1	apps/window/build.ts, src/main.ts, src/session.ts, src/window.ts and src/page.ts	Window on WML, pack and open.mjs, origin and first paint	-
 .github/workflows/checks.yml	M16	-	-	-
 .github/workflows/linux-build.yml	M13	.github/workflows/window-packages.yml, linux and linux-start	Window packages on Linux, four sizes, two builds with matching sums and five clean installations	-
-.github/workflows/linux-trial.yml	M13	.github/workflows/window-packages.yml, linux-desktop and .github/workflows/window.yml	Window packages on Ubuntu, test-installed.mjs, speech.mjs check, open.mjs and startup.mjs	-
+.github/workflows/linux-trial.yml	M13	.github/workflows/window-packages.yml, linux-desktop and .github/workflows/window.yml	Window packages on Ubuntu, test-installed.mjs, test-sandbox.mjs, speech.mjs check, open.mjs and startup.mjs	-
 .github/workflows/mac-build.yml	M12	.github/workflows/window-packages.yml	Window packages builds and installs the image and archive on Apple silicon and Intel	-
 .github/workflows/mac-free.yml	M12	-	-	Testing each native build requires its own processor. A free Mac of another kind cannot replace it.
 .github/workflows/mac-runner.yml	M12	-	-	Window packages requests macos-26 and macos-15-intel directly to run both native builds.
@@ -348,7 +348,7 @@ packaging/test-update.mjs	M15	-	-	-
 packaging/test-window-isolation.mjs	M12	-	-	It reads the Rust source for the order of the last draft check, the stop of the engine and an update. lifetime.mjs, windows.mjs and restart.mjs (M14b) try these ends in the real window. news.mjs reads the notices of a window off screen in outside.txt, and no desktop gets them.
 packaging/test-window-migration.mjs	M15	-	-	-
 packaging/test.mjs	M12	packaging/test.mjs, test-recovery.mjs, test-mend.rs and test-installed.mjs	Window packages on Windows, both stand-ins, installed normal Electron and open.mjs in the installed test build	-
-packaging/linux/AppRun	M13	packaging/linux/AppRun waits for its own mounted engine	Window packages on Linux, test-appimage.mjs quits during a turn and checks the mount before and after the engine stops	-
+packaging/linux/AppRun	M13	packaging/linux/AppRun waits for its own mounted engine and shares portable.sh with launcher.sh	Window packages on Linux, test-appimage.mjs checks the mount during and after a turn. test-sandbox.mjs checks permission, restart and replacement.	-
 packaging/linux/bundle.sh	M13	packaging/linux/bundle.sh --electron, launcher.sh and AppRun	Window packages on Linux, two matching builds, the size of every file and installation on five systems	-
 packaging/linux/manifest.mjs	M13	packaging/linux/manifest.mjs accepts the xz archive and the old gzip one	Window packages on Linux, test-manifest.mjs and linux-x64.unsigned.json from the real archive	-
 packaging/linux/menu.sh	M13	packaging/linux/menu.sh uses the archive launcher or the permanent AppImage path	Window packages on Linux, test_menu.py and desktop-file-validate in test-start.sh	-
@@ -358,7 +358,7 @@ packaging/linux/smoke_wayland.py	M13	ui/test/window/linux.sh runs the Electron w
 packaging/linux/smoke_x11.py	M13	ui/test/e2e/lifetime.mjs and startup.mjs on Xvfb	Window on Linux checks quiet launches and restoring the original window. Window packages checks the installed XDG command.	-
 packaging/linux/test-manifest.mjs	M13	packaging/linux/test-manifest.mjs for both archive layouts	Window packages on Linux checks file names, compressed bytes, the news and missing programs	-
 packaging/linux/test-start.sh	M13	packaging/linux/test-start.sh --electron	Window packages on Ubuntu 22.04 and 24.04, Debian 12 and 13 and Fedora, engine lock, chat pictures and package removal	-
-packaging/linux/test_menu.py	M13	packaging/linux/test_menu.py for the shared menu and archive script	Window packages on Linux checks quoting, exact arguments, exit status and removal	-
+packaging/linux/test_menu.py	M13	packaging/linux/test_menu.py for the shared menu and both portable launchers	Window packages on Linux checks quoting, exact arguments, exit status, removal and when to ask for sandbox permission	-
 packaging/linux/test_package.py	M13	packaging/linux/test_package.py for both layouts	Window packages on Linux checks executables, omitted notices, extra resources, links and collisions	-
 packaging/linux/test_wayland.py	M13	-	-	The Sway tree parser and the check for window.name belong to the offline Tauri trial. Window on Linux uses Weston and reads the Electron page directly.
 packaging/linux/test_wayland_guard.py	M13	-	-	The checks guard a manual VM-only Tauri trial. The Electron tests start their own private displays on disposable runners.
@@ -387,9 +387,9 @@ ui/test/detached-save.mjs	M7	ui/test/detached-save.mjs and ui/test/e2e/windows.m
 ui/test/edge.mjs	M16	-	-	-
 ui/test/first-size.mjs	M1	Same check on the shared interface with both bridges	Window on WML, npm --prefix ui test	-
 ui/test/frame.mjs	M6	ui/test/frame.mjs stays with the shared interface, ui/test/e2e/drag.mjs checks the native title bar	Local Linux, frame.mjs in the demo, including files and links. Window on WML, drag.mjs	-
-ui/test/frame-scripts.mjs	M6	ui/test/frame-scripts.mjs with apps/window/src/preload.ts	Window on WML, the platform sandbox flag and the preload on the main page, the error page and subframes	-
+ui/test/frame-scripts.mjs	M6	ui/test/frame-scripts.mjs with apps/window/src/preload.ts	Window on WML, the preload on the main page, the error page and subframes, including when the main process disables the browser and scripts	-
 ui/test/idle.mjs	M16	-	-	-
-ui/test/mac-browser.mjs	M5	ui/test/mac-browser.mjs and apps/window/test/bridge.test.ts	Window on WML, the picture handler, folder choice, editor id, link errors, script permission preview addresses and sandboxed tab routing	-
+ui/test/mac-browser.mjs	M5	ui/test/mac-browser.mjs and apps/window/test/bridge.test.ts	Window on WML, the picture handler, folder choice, editor id, link errors, script permission preview addresses, sandboxed tab routing and asking for protection again on Linux	-
 ui/test/mac-profile.mjs	M1	ui/test/e2e/open.mjs, profile before navigation (Dock in tray.mjs, detached in windows.mjs)	Window on macOS, two folders and a restart, Dock reopen	-
 ui/test/mac-quit.mjs	M4	ui/test/e2e/tray.mjs, lifetime.mjs and apps/window/test/quitting.test.ts	Window on Mac, actual keys, Dock Quit, cancellation and a shutdown event with a deadline	-
 ui/test/see-files.mjs	M6	ui/test/see-files.mjs uses apps/window/src/html.ts, page.ts and see/	Local Linux, see.mjs in the demo. Window on WML, the same documents and pages in files.mjs	-

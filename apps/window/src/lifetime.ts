@@ -12,6 +12,7 @@ import { macNotifications } from './notify-mac.ts'
 import { group, register, windowsNotifications } from './notify-win.ts'
 import { outside } from './outside.ts'
 import { play } from './play.ts'
+import { start } from './process.ts'
 import { type Question, quit } from './quitting.ts'
 import { commands, drive, trace } from './test.ts'
 import { tray } from './tray.ts'
@@ -139,11 +140,11 @@ export function lifetime(win: BrowserWindow, data: string, link: Link, chats: Re
     void Promise.allSettled([saved, cleared, downloads]).then(leave)
   }
 
-  async function ask({ title, message, buttons, line }: Question) {
-    if (ending) return false
+  async function ask({ title, message, buttons, line }: Question, parent = false) {
+    if (ending || (parent && link.quitting.taken)) return false
     // Without a window on the screen a Mac shows a question that holds the whole program, also when the session ends.
     if (title === 'Jetto is still open') chats.allFront()
-    else if (mac || title !== 'Quit without checking drafts?') front()
+    else if (!parent && (mac || title !== 'Quit without checking drafts?')) front()
     if (drive) trace('Question ' + JSON.stringify([title, ...buttons]))
     if (offscreen) {
       note(line)
@@ -153,11 +154,11 @@ export function lifetime(win: BrowserWindow, data: string, link: Link, chats: Re
     const cancelId = buttons.length - 1
     const question = mac && title !== 'Jetto' ? { message: title, detail: message } : { title, message }
     const options = { ...question, buttons, defaultId: cancelId, cancelId }
-    const result = mac && win.isVisible() ? await dialog.showMessageBox(win, options) : await dialog.showMessageBox(options)
+    const result = (parent || mac) && win.isVisible() ? await dialog.showMessageBox(win, options) : await dialog.showMessageBox(options)
     return result.response === 0
   }
 
-  async function request(signingOut = false) {
+  async function request(signingOut = false, restart?: string) {
     // Before the first picture there is nothing to lose. Electron can hand us a signal from then as Quit.
     if (!painted) return end()
     // Claim as soon as the restart or Quit lets go. Waiting for the helper here lets the old engine reconnect.
@@ -175,8 +176,16 @@ export function lifetime(win: BrowserWindow, data: string, link: Link, chats: Re
         stop: () => { trace('Quit asks the engine to stop.'); return link.stopEngine() }, ask,
       }, signingOut)
       if (result !== 'cancel') {
-        if (result === 'stopped' && !ending && !deadline && !page.isDestroyed()) {
-          trace('Engine confirmed stop.')
+        const whole = result === 'stopped' && !ending && !deadline && !page.isDestroyed()
+        if (whole) trace('Engine confirmed stop.')
+        if (restart && !ending) {
+          // Electron's relauncher lives on the AppImage mount that goes away with this window.
+          // The system shell waits for our pipe to close on exit before starting the permanent launcher.
+          const args = process.argv.slice(1).filter(a => a !== '--no-sandbox' && a !== '--tray')
+          start('/bin/sh', ['-c', 'read -r wait; exec "$@"', 'jetto', restart, ...args],
+            { detached: true, stdio: ['pipe', 'ignore', 'ignore'] }).unref()
+        } else if (whole) {
+          // An update waits for the next Quit when Jetto only starts again with its protection.
           await updates.atQuit()
         }
         end()
@@ -278,6 +287,8 @@ export function lifetime(win: BrowserWindow, data: string, link: Link, chats: Re
   void begin()
   return {
     front, menus, number: icon.number,
+    ask: (question: Question) => ask(question, true),
+    restart: (launcher: string) => request(false, launcher),
     notification_sounds: (args: unknown) => sounds.notification_sounds(args),
     news_sound: (args: unknown) => sounds.news_sound(args, () => { void play(offscreen, () => shell.beep()) }),
     colour: offscreen || mac ? undefined : icon.colour,
