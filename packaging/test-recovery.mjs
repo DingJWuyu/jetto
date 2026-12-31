@@ -170,11 +170,13 @@ export async function recovery({ top, setup, smaller, previous, contents, start,
       running.push(hold)
       await until(() => existsSync(held), 'the file is held')
       try {
-        assert.equal(await repair(folder), 5)
+        // A blocked restore cannot start. A file awaiting deletion leaves a complete installation.
+        assert.equal(await repair(folder), name === 'LICENSE.txt' ? 5 : 0)
         assert(existsSync(marker))
         assert(existsSync(join(folder, '.jetto-new/.record')))
         assert(existsSync(join(folder, name)))
         if (name === 'LICENSE.txt') assert(existsSync(join(folder, '.jetto-old/LICENSE.txt')))
+        else verify(folder, reference, 'only cleanup is left', true)
       } finally { unlinkSync(held); assert.equal(await hold.end, 0) }
       assert.equal(await repair(folder), 0)
       verify(folder, reference, 'after the file is free')

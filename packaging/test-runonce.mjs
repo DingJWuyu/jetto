@@ -62,6 +62,7 @@ function signIn(line) {
 async function checkWindow(start) {
   await wait(() => {
     if (start) assert.equal(start.exitCode, null, trace())
+    assert.ok((trace().match(/^Started setup /gm) ?? []).length <= 1, 'a single start asked for repair twice')
     return trace().includes('Window shown.') && trace().includes('Started engine ')
   }, 'one window')
   const line = trace(), pid = Number(/^Started window (\d+)\./m.exec(line)?.[1])
@@ -69,6 +70,17 @@ async function checkWindow(start) {
   appendFileSync(log + '.commands', 'quit\n')
   await wait(() => !live(pid), 'the window to quit')
   for (const prefix of ['Started window ', 'Started engine ', 'Window shown.']) assert.equal(trace().split(prefix).length, 2, trace())
+}
+
+async function startAndRepair() {
+  writeFileSync(log, '')
+  // Enable the updater's startup cleanup. Checks are off in state.json.
+  const child = spawn(program, ['--fake'], {
+    env: { ...env, JETTO_UPDATES: 'http://127.0.0.1:1/ unused' }, stdio: 'ignore', windowsHide: true,
+  })
+  assert.equal((await once(child, 'exit'))[0], 0, trace())
+  assert.match(trace(), /Started setup /)
+  await checkWindow()
 }
 
 async function interrupted(point, how, want) {
@@ -82,7 +94,26 @@ async function interrupted(point, how, want) {
       return existsSync(pause)
     }, 'pause at ' + point)
     const line = runOnce()
-    if (how === 'wait') {
+    if (how === 'held') {
+      // The last executable has moved. Keep a backup open while setup finishes and through two starts.
+      const backup = join(target, '.jetto-old/LICENSE.txt')
+      const held = openSync(backup, constants.O_RDWR | 0x10000000)
+      try {
+        assert.throws(() => readFileSync(backup), { code: 'EBUSY' })
+        unlinkSync(pause)
+        assert.equal((await end)[0], 0)
+        assert.equal(runOnce(), undefined)
+        for (let i = 0; i < 2; i++) {
+          assert.ok(existsSync(join(stage, 'installing')) && existsSync(mend))
+          writeFileSync(join(update, 'obsolete'), 'old download')
+          await startAndRepair()
+          assert.ok(!existsSync(join(update, 'obsolete')))
+          assert.ok(existsSync(backup) && existsSync(mend))
+        }
+      } finally { closeSync(held) }
+      await startAndRepair()
+      assert.ok(!existsSync(join(target, '.jetto-old')) && !existsSync(stage))
+    } else if (how === 'wait') {
       assert.equal(line, command)
       const start = spawnSync(program, ['--fake'], { env, windowsHide: true, stdio: 'ignore', timeout: 20_000 })
       assert.equal(start.status, 0)
@@ -109,10 +140,7 @@ async function interrupted(point, how, want) {
         signIn(line)
       } else {
         assert.equal(line, how === 'marked' ? command : undefined)
-        const child = spawn(program, ['--fake'], { env, stdio: 'ignore', windowsHide: true })
-        assert.equal((await once(child, 'exit'))[0], 0, trace())
-        assert.match(trace(), /Started setup /)
-        await checkWindow()
+        await startAndRepair()
       }
     }
     assert.deepEqual(inventory(target), want, point)
@@ -133,6 +161,7 @@ assert.ok(!existsSync(top))
 try {
   const { old, current, install } = await windowsCopies({ first, next, expected: join(work, 'expected'), work, target, inventory })
   for (const [point, how, want] of [
+    ['jetto.exe', 'held', current],
     ['writing', 'start', old], ['record', 'start', old], ['unpacked', 'start', old],
     ['backup:jetto.exe', 'start', old], ['before', 'marked', old], ['jetto-engine.exe', 'missing', old],
     ['uninstall.exe', 'login', old], ['resources\\app.asar', 'marked', old], ['jetto-files.txt', 'login', old],

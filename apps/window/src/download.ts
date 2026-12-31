@@ -12,6 +12,9 @@ import { newer } from './version.ts'
 
 export type Ready = { release: Release; file: string }
 
+// Setup verified the installation but still needs its saved copy to remove a locked file on the next start.
+export const cleanupPending = process.platform === 'win32' && process.argv.includes('--cleanup-pending')
+
 export function folderAt(path: string) {
   mkdirSync(path, { recursive: true, mode: 0o700 })
   if (!lstatSync(path).isDirectory()) throw new Miss('save')
@@ -21,6 +24,7 @@ export function tidy(folder: string, keep?: string) {
   try {
     if (!lstatSync(folder).isDirectory()) return
     for (const name of readdirSync(folder)) {
+      if (cleanupPending && name === 'mend.exe') continue
       // Without its lock a helper is invisible, and the next start would open the copy that it is about to replace.
       if (name === 'state.json' || name === working || (keep && (name === keep || name === 'ready.txt'))) continue
       try { unlinkSync(join(folder, name)) } catch { /* It may be in use. */ }

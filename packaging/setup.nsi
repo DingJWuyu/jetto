@@ -112,7 +112,7 @@ Var Refused     ; why this update changes nothing, one word for Jetto
   !define MEND "${DATA}\update\mend.exe"
   !define ONCE "Software\Microsoft\Windows\CurrentVersion\RunOnce"
   !define RESUME '"${MEND}" /S /UPDATE /MEND /D=$INSTDIR'
-  Var Mending
+  Var Mending ; 1 during /MEND, "done" after the installation has been checked again
   !ifndef TRY
     !define RECOVERY
   !else ifdef TESTUPDATE
@@ -371,10 +371,12 @@ Function Again
     Call DropSetupLock
   !endif
   !ifdef ELECTRON
-    ; A failed repair cannot safely reopen the same interrupted installation.
+    ; A failed repair must not reopen the window. If only cleanup remains, skip repair for this start alone.
     ${If} $Mending = 1
-    ${AndIf} ${FileExists} "${NEW}\installing"
       Return
+    ${ElseIf} $Mending == "done"
+    ${AndIf} ${FileExists} "${NEW}\installing"
+      StrCpy $Tray "$Tray --cleanup-pending"
     ${EndIf}
   !endif
   ${If} $Restart = 1
@@ -1543,6 +1545,10 @@ Section
     Call CleanAll
     ${If} ${FileExists} "${OLD}\*.*"
     ${OrIf} ${FileExists} "${NEW}\*.*"
+      !ifdef ELECTRON
+        ; A new installation needs both folders free. A repair can retry cleanup at the next start.
+        StrCmp $Mending 1 +2
+      !endif
       StrCpy $Failed 1
       Call CheckStaging
     ${EndIf}
@@ -1559,6 +1565,7 @@ Section
 
   !ifdef ELECTRON
     ${If} $Mending = 1
+      StrCpy $Mending "done"
       Call Release
       Return
     ${EndIf}
