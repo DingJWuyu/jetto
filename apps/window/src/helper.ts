@@ -12,6 +12,7 @@ import { replace } from './save.ts'
 import { source } from './source.ts'
 import { discard, prepare, putInPlace, Refusal, type Staged } from './swap.ts'
 import { drive, trace } from './test.ts'
+import { newer, version } from './version.ts'
 
 // Only the installed test build can stop at a named step for the interruption tests.
 function checkpoint(step: string) {
@@ -38,26 +39,33 @@ function finish(mine: string) {
   let stage: Staged | undefined, input: number | undefined, agreed = false, done = false
   try {
     if (copy.kind !== 'folder' && copy.kind !== 'appimage' && copy.kind !== 'bundle' && copy.kind !== 'deb') throw new Refusal('permission')
-    const place = source(copy.kind)
-    const saved = place && savedRelease(folder, place, mine)
-    if (!saved || saved.release.version !== process.argv[2] || saved.release.sha256 !== process.argv[3]) throw new Refusal('changed')
-    // Quit already stopped the engine. Once we hold the lock it can close while we unpack.
-    if (!open && !reply()) return 0
-    if (copy.kind === 'deb') {
-      if (!copy.tools || !open || tray) throw new Refusal('permission')
-      input = send(saved.file, saved.list, saved.release)
-    } else {
-      stage = prepare({ kind: copy.kind, target: copy.target }, saved.file, saved.release, () => checkpoint('unpacked'))
+    // A manual installation can put a newer helper here while the old window still offers a restart.
+    const wanted = process.argv[2]
+    const installed = version(wanted) && version(mine) && !newer(wanted, mine)
+    if (!installed) {
+      const place = source(copy.kind)
+      const saved = place && savedRelease(folder, place, mine)
+      if (!saved || saved.release.version !== wanted || saved.release.sha256 !== process.argv[3]) throw new Refusal('changed')
+      // Quit already stopped the engine. Once we hold the lock it can close while we unpack.
+      if (!open && !reply()) return 0
+      if (copy.kind === 'deb') {
+        if (!copy.tools || !open || tray) throw new Refusal('permission')
+        input = send(saved.file, saved.list, saved.release)
+      } else {
+        stage = prepare({ kind: copy.kind, target: copy.target }, saved.file, saved.release, () => checkpoint('unpacked'))
+      }
     }
-    if (open && !reply()) return 0
+    if ((open || installed) && !reply()) return 0
     checkpoint('waiting')
     // The last draft and the engine have to agree. Even then it is EOF that says the window has really gone.
     if (readFileSync(0, 'utf8') !== '1') return 0
     agreed = true
-    checkpoint('before swap')
-    if (copy.kind === 'deb') ask(copy.tools!.pkexec, input!)
-    else putInPlace(stage!)
-    checkpoint('after swap')
+    if (!installed) {
+      checkpoint('before swap')
+      if (copy.kind === 'deb') ask(copy.tools!.pkexec, input!)
+      else putInPlace(stage!)
+      checkpoint('after swap')
+    }
     done = true
   } catch (error) {
     const why = error instanceof Refusal ? error.message : 'files'

@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import { execFileSync, spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { appendFileSync, chmodSync, closeSync, copyFileSync, createReadStream, existsSync, lstatSync, mkdirSync, mkdtempSync, openSync, readFileSync,
-  readdirSync, readlinkSync, realpathSync, rmSync, writeFileSync, writeSync } from 'node:fs'
+  readdirSync, readlinkSync, realpathSync, renameSync, rmSync, writeFileSync, writeSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { basename, join, resolve } from 'node:path'
 import { workspaceVersion } from './mac/manifest.mjs'
@@ -321,6 +321,30 @@ async function click({ t, open, check, restart, returned, quit }) {
   await quit()
 }
 
+async function manual({ t, env, pid, open, check, restart, returned, quit }) {
+  const old = await open()
+  await check()
+  // The old window still offers the download after someone installed that version by hand.
+  renameSync(target, join(apps, 'previous'))
+  unpack(next, apps)
+  const installed = lstatSync(target, { bigint: true }).ino, before = pid()
+  await restart()
+  await until(() => !live(before) || !existsSync(join(t.data, 'update', file)), 'the restart after a manual update')
+  assert.ok(!live(before), 'the old window discarded the download instead of restarting')
+  const now = await returned()
+  assert.equal(now.version, version)
+  assert.deepEqual(now.done, { version, news })
+  assert.equal(now.problem, null)
+  await quit()
+  // Even an older request gets the usual reply. Closing the pipe without permission leaves the installation alone.
+  const reply = execFileSync(program, ['--finish-update', old.version, digest(first).sha256, '--fake'],
+    { env, input: '', encoding: 'utf8', timeout: 10_000 })
+  assert.equal(reply, 'waiting\n')
+  assert.ok(!existsSync(join(t.data, 'update/refused.txt')))
+  assert.equal(lstatSync(target, { bigint: true }).ino, installed)
+  assert.deepEqual(inventory(target), want)
+}
+
 async function quiet({ t, open, check, returned, command, trace, quit }) {
   await open()
   await check()
@@ -603,6 +627,7 @@ try {
     await trial('kept a file that shared the folder with Jetto.', refused('foreign', /other files in Jetto’s folder/))
     await test('kept the download without a refusal when the window closed before the helper replied.', closedPipe)
     await test('gave up on a silent helper at Quit and opened the original copy again.', silentQuit)
+    await test('opened an update already installed by hand without replacing it.', manual)
     install()
     await trial('protected a data folder inside the installation.', nested, true)
   }
