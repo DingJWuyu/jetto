@@ -116,6 +116,7 @@ function make(win: BrowserWindow, folders: Folders, offscreen: boolean, task: st
       case 'forward': if (keys.step(false)) go.told(); break
       case 'stop':
         files.stop()
+        asks.stopLogin()
         // A visit that hadn't begun yet ends without an event.
         send(current.now())
         break
