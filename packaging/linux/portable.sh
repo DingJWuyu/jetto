@@ -9,8 +9,11 @@ sandbox_blocked() {
   export JETTO_SANDBOX=blocked
 }
 
-# A menu hides the dynamic loader's error. Show all missing libraries before starting the window.
-check_libraries() {
+# A menu hides the terminal. Show the problem before starting the window.
+check_program() {
+  # Electron rejects a line break in the name of app.asar before any of our code runs.
+  case $1 in *'
+'*|*"$(printf '\r')"*) cannot_start 'Move Jetto to a path without line breaks and open it again.' ;; esac
   separator=
   missing=$(LC_ALL=C ldd "$1" 2>/dev/null | while read -r name arrow path; do
     if [ "$arrow" = '=>' ] && [ "$path" = 'not found' ]; then
@@ -19,7 +22,11 @@ check_libraries() {
     fi
   done)
   [ -n "$missing" ] || return 0
-  message="Jetto can't start. This system is missing $missing. Install these libraries with your system's package manager."
+  cannot_start "Jetto can't start. This system is missing $missing. Install these libraries with your system's package manager."
+}
+
+cannot_start() {
+  message=$1
   printf '%s\n' "$message" >&2
   if command -v zenity >/dev/null; then zenity --error --title=Jetto --text="$message"
   elif command -v kdialog >/dev/null; then kdialog --title Jetto --error "$message"

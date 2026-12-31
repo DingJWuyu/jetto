@@ -79,6 +79,25 @@ class Menu(unittest.TestCase):
         script = script.replace('/proc/sys/kernel/apparmor_restrict_unprivileged_userns', '"$HOME/restrict"')
         (folder / 'portable.sh').write_text(script.replace('/etc/apparmor.d/', '$HOME/'))
 
+    def test_a_line_break_gets_directions_before_electron_tries_to_load_the_archive(self):
+        dialog = self.top / 'zenity'
+        dialog.write_text('#!/bin/sh\nprintf "%s\\n" "$*"\n')
+        dialog.chmod(0o755)
+        for name in ['my\napps', 'apps\r', 'apps\n']:
+            with self.subTest(name=name):
+                place = self.folder(name)
+                (place / 'app').mkdir()
+                shutil.copyfile(HERE / 'launcher.sh', place / 'jetto')
+                self.portable(place / 'app')
+                exe = place / 'app/jetto'
+                exe.write_text('#!/bin/sh\necho started\n')
+                exe.chmod(0o755)
+                result = self.run_it('sh', place / 'jetto', PATH=str(self.top) + ':' + os.environ['PATH'])
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn('Move Jetto to a path without line breaks', result.stderr)
+                self.assertIn(result.stderr.strip(), result.stdout)
+                self.assertNotIn('started', result.stdout)
+
     def test_only_a_blocked_portable_copy_starts_without_the_sandbox(self):
         tools = self.top / 'tools'
         tools.mkdir()
