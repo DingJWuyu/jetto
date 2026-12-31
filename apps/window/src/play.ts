@@ -1,6 +1,6 @@
 // In front the page asks for one sound for the whole group of messages. Use the user's system sound.
-import { basename, join } from 'node:path'
-import { start } from './process.ts'
+import { basename } from 'node:path'
+import { powershell, start } from './process.ts'
 import { trace } from './test.ts'
 
 export const sound = 'message-new-instant'
@@ -29,10 +29,7 @@ export async function play(offscreen: boolean, beep: () => void) {
     else beep()
     return
   }
-  const programs: [string, string[]][] = process.platform === 'win32' ? [
-    [join(process.env.SystemRoot!, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'),
-      ['-NoProfile', '-NonInteractive', '-Command', script]],
-  ] : linux
+  const programs = process.platform === 'win32' ? [powershell(script)] : linux
   if (offscreen) {
     trace('Sound programs ' + JSON.stringify(programs.map(([program, args]) => [basename(program), ...args])))
     return

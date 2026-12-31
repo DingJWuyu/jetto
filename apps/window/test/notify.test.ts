@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { test } from 'node:test'
 import { withdraw } from '../src/notify.ts'
 import { consoleLocked, macNotifications } from '../src/notify-mac.ts'
-import { windowsNotifications } from '../src/notify-win.ts'
+import { register, windowsNotifications } from '../src/notify-win.ts'
 import { card, stillHere, words } from '../src/words.ts'
 import { asking } from './news-data.ts'
 
@@ -31,7 +34,7 @@ function system() {
     actions, shown, plain, clears: () => clears, lock: (on: boolean) => { locked = on },
     mac: (bundle = true, check: () => Promise<boolean | undefined> = async () => false) =>
       macNotifications(native, act, () => locked, bundle, c => plain.push(c.title), check),
-    win: () => windowsNotifications(native, act, Promise.resolve()),
+    win: (registered = Promise.resolve()) => windowsNotifications(native, act, registered),
     activate: (args: string, actionIndex: number) => activate({ type: 'action', arguments: args, actionIndex }),
   }
 }
@@ -129,6 +132,35 @@ test('a locked Mac keeps the question and a late press cannot answer a replaceme
   desktop.take('task')
   s.shown[4].emit('action', decline)
   assert.deepEqual(s.actions, ['allow|task|one', 'deny|task|three'])
+})
+
+test('Windows clears the history of a crashed window before showing a new toast', async t => {
+  const folder = mkdtempSync(join(tmpdir(), 'jetto-toasts-')), root = process.env.SystemRoot
+  t.after(() => {
+    if (root === undefined) delete process.env.SystemRoot
+    else process.env.SystemRoot = root
+    rmSync(folder, { recursive: true, force: true })
+  })
+  process.env.SystemRoot = folder
+  const history = ['old'], ready = Promise.withResolvers<void>()
+  const registered = register(folder, folder, async (program: string, args: string[]) => {
+    if (program.endsWith('powershell.exe')) {
+      assert.match(args.at(-1)!, /ToastNotificationManager.*::History/)
+      assert.ok(args.at(-1)!.includes(".Clear('dev.jetto.desktop')"))
+      await ready.promise
+      history.length = 0
+    }
+    return ''
+  })
+  const s = system(), desktop = s.win(registered)
+  desktop.show(question('new'), false)
+  await checked()
+  const early = s.shown.length
+  ready.resolve()
+  await registered
+  assert.deepEqual(history, [])
+  assert.equal(early, 0)
+  assert.equal(s.shown.length, 1)
 })
 
 test('Windows takes a button number and returns the exact toast that supplied it', async () => {

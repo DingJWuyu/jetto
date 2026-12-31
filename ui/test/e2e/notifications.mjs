@@ -71,9 +71,23 @@ async function history(t, tag, lines, buttons = []) {
   assert.deepEqual(rows, [{ tag, group: 'jetto', lines, buttons, silent: true }])
 }
 
+const empty = t => t.wait(() => !toast('history').length, 'no toast left in Action Center')
+
+async function windowsCrash(t) {
+  assert.ok(hosted)
+  await start(t)
+  await hide(t)
+  const reminder = () => history(t, 'closed', ['Jetto', tray])
+  await reminder()
+  // Kill the window and read the old toast again before Jetto restarts.
+  await t.w.again({ before: reminder })
+  await start(t)
+  await empty(t)
+  fact('The reminder survived the crash. The next start removed it from Action Center.')
+}
+
 async function windowsDesktop(t) {
   assert.ok(hosted)
-  assert.ok(toast('start'))
   await start(t)
   await hide(t)
   await history(t, 'closed', ['Jetto', tray])
@@ -91,13 +105,12 @@ async function windowsDesktop(t) {
   await hide(t)
   assert.equal(first(t), 1)
   await history(t, 'closed', ['Jetto', tray])
-  const empty = () => t.wait(() => !toast('history').length, 'no toast left in Action Center')
-  await t.w.again({ close: true, before: empty })
+  await t.w.again({ close: true, before: () => empty(t) })
   fact('The unpacked shortcut and fixed activator point at this Jetto. Quit removed the one tray reminder.')
   const task = await question(t)
   await history(t, task, [title, 'Run this command?', line], ['Allow', 'Decline'])
   await decline(t)
-  await empty()
+  await empty(t)
   fact('Windows kept one question with both buttons and the original title. Decline in the chat removed it.')
   await t.key('n', { ctrl: true })
   const second = await question(t, 'echo pear')
@@ -240,10 +253,13 @@ async function linuxDesktop(t) {
   }
 }
 
+// The shell resolves the Start menu through USERPROFILE. Use the same disposable account as PowerShell.
+const shell = { env: { ...options.env, USERPROFILE: process.env.USERPROFILE } }
 export default [
   ...(process.platform === 'linux' ? [['Linux shows a question through dunst and takes Allow from it', linuxDesktop, { ...options, seed: recorder }]] : []),
-  // The shell resolves the Start menu through USERPROFILE. Use the same disposable account as PowerShell.
-  ...(windows ? [['Windows shows a question in Action Center and removes it on answer and Quit', windowsDesktop,
-    { env: { ...options.env, USERPROFILE: process.env.USERPROFILE } }]] : []),
+  ...(windows ? [
+    ['Windows shows a question in Action Center and removes it on answer and Quit', windowsDesktop, shell],
+    ['Windows removes a notification left by a crashed window on the next start', windowsCrash, shell],
+  ] : []),
   ...(mac ? [['A Mac asks the notification centre and only an unbundled copy uses osascript', macDesktop, { ...options, seed: recorder }]] : []),
 ]

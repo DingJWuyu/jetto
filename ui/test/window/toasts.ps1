@@ -5,10 +5,6 @@ if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hoste
 $id = 'dev.jetto.desktop'
 $history = [Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType=WindowsRuntime]::History
 switch ($What) {
-  'start' {
-    $history.Clear($id)
-    'true'
-  }
   'history' {
     $rows = @(foreach ($n in $history.GetHistory($id)) {
       [xml]$xml = $n.Content.GetXml()

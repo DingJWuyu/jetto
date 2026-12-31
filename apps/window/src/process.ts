@@ -38,6 +38,11 @@ export function answer(program: string, args: string[], env?: NodeJS.ProcessEnv)
 
 export const regExe = () => join(process.env.SystemRoot!, 'System32', 'reg.exe')
 
+export function powershell(script: string): [string, string[]] {
+  return [join(process.env.SystemRoot!, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'),
+    ['-NoProfile', '-NonInteractive', '-Command', script]]
+}
+
 export function regNow(args: string[]) {
   const out = spawnSync(regExe(), args, { windowsHide: true, stdio: 'ignore', timeout: 3000 })
   // No answer in time says nothing about what is there.
