@@ -124,6 +124,7 @@ async function interrupted(point, how, want) {
   // Both the saved program and a running setup's lock belong to the installation, even with another profile.
   const profile = how === 'profile' || how === 'wait' ? join(top, 'other profile') : data
   const environment = { ...env, JETTO_DATA: profile }
+  if (how === 'refused') environment.JETTO_TEST_FAIL_FLUSH = '1'
   if (profile !== data) {
     mkdirSync(join(profile, 'update'), { recursive: true })
     writeFileSync(join(profile, 'update/state.json'), JSON.stringify({ off: true }))
@@ -138,7 +139,20 @@ async function interrupted(point, how, want) {
       return existsSync(pause)
     }, 'pause at ' + point)
     const line = runOnce()
-    if (how === 'held') {
+    if (how === 'refused') {
+      const staged = join(stage, 'third-party.txt')
+      const held = openSync(staged, constants.O_RDWR | 0x10000000)
+      try {
+        assert.throws(() => readFileSync(staged), { code: 'EBUSY' })
+        unlinkSync(pause)
+        assert.equal((await end)[0], 5)
+        assert.equal(readFileSync(join(update, 'refused.txt'), 'utf8'), 'files')
+        assert.equal(runOnce(), undefined)
+        assert.ok(existsSync(staged) && existsSync(join(stage, 'installing')))
+      } finally { closeSync(held) }
+      signIn(command)
+      assert.ok(existsSync(join(target, 'resources/retired.pak')), 'repair retired a file of the version that stayed')
+    } else if (how === 'held') {
       // The last executable has moved. Keep a backup open while setup finishes and through two starts.
       const backup = join(target, '.jetto-old/LICENSE.txt')
       const held = openSync(backup, constants.O_RDWR | 0x10000000)
@@ -232,6 +246,7 @@ try {
   await gone(top)
 
   for (const [point, how, want] of [
+    ['unpacked', 'refused', old],
     ['record', 'tray', old], ['before', 'tray-race', old],
     ['before', 'wait-tray', current], ['before', 'wait-both', current],
     ['jetto.exe', 'held', current],

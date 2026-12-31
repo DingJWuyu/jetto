@@ -1695,14 +1695,15 @@ Section
   !endif
   !insertmacro Each Keep
   !ifdef ELECTRON
+    !ifdef RECOVERY
+      ${If} $Failed = 0
+      ${AndIf} $Staging = 1
+        Call AtSignIn
+      ${EndIf}
+    !endif
+    ; With .backed in place, cleanup can make a missing .window look like a completed swap.
     ${If} $Failed = 0
       !insertmacro Mark "${BACKED}"
-      !ifdef RECOVERY
-        ${If} $Staging = 1
-        ${AndIf} $Failed = 0
-          Call AtSignIn
-        ${EndIf}
-      !endif
     ${EndIf}
   !endif
   !ifdef TRY
