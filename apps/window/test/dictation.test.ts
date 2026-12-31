@@ -147,10 +147,11 @@ test('a broken program reports once and an invalid line is ignored', async t => 
   assert.deepEqual(events, [{ run: 1, heard: { is: 'words', text: 'kept' } }, heard(1, 'broken')])
 })
 
-for (const last of ['end of file', 'done', 'cancel', 'another window']) {
+for (const last of ['end of file', 'done', 'its reason', 'cancel', 'another window']) {
   test('a failed write leaves the words in the pipe for the same run until ' + last, async t => {
     const script = `console.log('{"is":"words","text":"kept"}'); process.stdin.resume()`
-    const { d, listen, events, children } = waiting(t, script + (last === 'done' ? `; console.log('{"is":"done"}')` : ''))
+    const word = last === 'done' ? `; console.log('{"is":"done"}')` : last === 'its reason' ? `; console.log('{"is":"failed","why":"model"}')` : ''
+    const { d, listen, events, children } = waiting(t, script + word)
     await d.command(1, state)
     const done = listen(1)
     const { stdin, stdout } = children[0]
@@ -176,7 +177,7 @@ for (const last of ['end of file', 'done', 'cancel', 'another window']) {
     await done
     if (last === 'cancel') assert.deepEqual(events, [])
     else if (last === 'another window') assert.deepEqual(events, [heard(1, 'elsewhere')])
-    else assert.deepEqual(events, [{ run: 1, heard: { is: 'words', text: 'kept' } }, heard(1, 'broken')])
+    else assert.deepEqual(events, [{ run: 1, heard: { is: 'words', text: 'kept' } }, heard(1, last === 'its reason' ? 'model' : 'broken')])
   })
 }
 

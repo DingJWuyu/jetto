@@ -197,7 +197,8 @@ export class Dictation {
       const heard = message(line)
       if (!heard) return
       const last = heard.is === 'failed' || heard.is === 'done'
-      if (last && !run.pass) return broken()
+      // Without the last sound an answer is only a part. Why it failed is still worth knowing.
+      if (heard.is === 'done' && !run.pass) return broken()
       hear(heard)
       if (last) this.end()
     })
