@@ -95,6 +95,38 @@ function startAgain(environment = env, quiet = false) {
   assert.equal(start.status, 0, trace())
 }
 
+function button(child, name, waitOnly = false) {
+  return execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-File', join(import.meta.dirname, 'setup-page.ps1'),
+    String(child.pid), name, ...waitOnly ? ['-WaitOnly'] : []], { windowsHide: true, encoding: 'utf8', timeout: 60_000 })
+}
+
+async function manualUpdate() {
+  const child = spawn(next, ['/D=' + target], {
+    ...options(next), windowsHide: false, env: { ...env, JETTO_TEST_PAUSE_AFTER: 'before' }, stdio: 'ignore',
+  })
+  const end = once(child, 'exit')
+  try {
+    button(child, 'Next|Install')
+    await wait(() => {
+      assert.equal(child.exitCode, null)
+      return existsSync(pause)
+    }, 'the manual update')
+    startAgain()
+    assert.ok(existsSync(join(update, 'open')))
+    unlinkSync(pause)
+    button(child, 'Finish', true)
+    assert.ok(!existsSync(join(update, 'working.lock')), 'the last setup page still holds the lock')
+    await checkWindow()
+    assert.equal(child.exitCode, null)
+    writeFileSync(log, '')
+    button(child, 'Finish')
+    assert.equal((await end)[0], 0)
+    await checkWindow()
+  } finally {
+    if (child.exitCode === null && !child.signalCode) child.kill()
+  }
+}
+
 async function startAndRepair({ environment = env, quiet = false, click = false } = {}) {
   writeFileSync(log, '')
   const child = spawn(program, startArgs(quiet), { env: environment, stdio: 'ignore', windowsHide: true })
@@ -321,6 +353,13 @@ try {
   assert.equal(runOnce(), undefined)
   assert.deepEqual(inventory(target), old)
   report('A failed RunOnce flush refused the update and kept every old file.')
+  await gone(top)
+
+  await install()
+  mkdirSync(update, { recursive: true })
+  await manualUpdate()
+  assert.deepEqual(inventory(target), current)
+  report('A click during a manual update opened Jetto before Finish.')
   await gone(top)
 
   for (const [point, how, want] of [

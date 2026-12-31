@@ -1774,6 +1774,13 @@ Section
     WriteRegDWORD HKCU "${UNINSTALL}" "EstimatedSize" $0
   !endif
   Call Release
+  !ifdef RECOVERY
+    ; The last page can stay open long after the files are ready.
+    ${IfNot} ${Silent}
+      Call Again
+      StrCpy $Restart 0
+    ${EndIf}
+  !endif
 SectionEnd
 
 Function .onInstSuccess
