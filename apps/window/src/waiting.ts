@@ -3,13 +3,18 @@ import type { Push, Task } from '../../../ui/src/protocol.ts'
 export type Waiting = Pick<Task, 'id' | 'title'>
 type Entry = Waiting & Pick<Task, 'since'>
 
+export function waits({ state, deleted }: Pick<Task, 'state' | 'deleted'>) {
+  return deleted === null && (state === 'question' || state === 'failed' || state === 'ready')
+}
+
 // Keep only what the menu needs. The page knows which answers were read, so 'answered' is left to it.
 export function waiting(show: (list: Waiting[]) => void) {
   const tasks = new Map<string, Entry>()
   let last: Entry[] = []
 
-  function update({ id, title, since, state, deleted }: Task) {
-    if (deleted !== null || (state !== 'question' && state !== 'failed' && state !== 'ready')) return tasks.delete(id)
+  function update(task: Task) {
+    const { id, title, since } = task
+    if (!waits(task)) return tasks.delete(id)
     const old = tasks.get(id)
     if (old?.title === title && old.since === since) return false
     tasks.set(id, { id, title, since })

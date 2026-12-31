@@ -8,7 +8,7 @@ on:
       flows:
         description: Flow files in ui/test/e2e, separated by commas
         required: true
-        default: open,place,controls,icon,drag,keys,paint,bars,recovery,backup,tauri,crash,return,stays,lifetime,tray,startup,waiting,attachments,dialogs,file-actions,files,visuals,frames,windows,chat-desktop,speak,spelling,writing
+        default: open,place,controls,icon,drag,keys,paint,bars,recovery,backup,tauri,crash,return,stays,lifetime,tray,startup,waiting,attachments,dialogs,file-actions,files,edits,texts,visuals,frames,windows,chat-desktop,asks,autos,news,news-sound,speak,spelling,writing
 
 permissions:
   contents: read
@@ -106,7 +106,7 @@ jobs:
           "$bin/python" -m pip install --disable-pip-version-check --quiet Pillow==13.0.0
       - name: Run the real window with a fresh data folder for each flow
         env:
-          FLOWS: ${{ inputs.flows || 'open,place,controls,icon,drag,keys,paint,bars,recovery,backup,tauri,crash,return,stays,lifetime,tray,startup,waiting,attachments,dialogs,file-actions,files,visuals,frames,windows,chat-desktop,speak,spelling,writing' }}
+          FLOWS: ${{ inputs.flows || 'open,place,controls,icon,drag,keys,paint,bars,recovery,backup,tauri,crash,return,stays,lifetime,tray,startup,waiting,attachments,dialogs,file-actions,files,edits,texts,visuals,frames,windows,chat-desktop,asks,autos,news,news-sound,speak,spelling,writing' }}
           E2E_KEEP: '1'
           E2E_OUT: window-results
         run: |

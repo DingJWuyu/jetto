@@ -105,12 +105,12 @@ The order is the order of the pull requests. Putting packages together (M12a, M1
 - **Evidence:** Unit tests for the saved windows, the numbered attempts to close, the rights of each window over every call of the bridge, the place of a new window and a second connection to the engine, and flows in the real window (`windows`, `chat-desktop`): two chats in windows of their own that open once, keep their title, width and place on top, and send each message once; half a message that comes back to the main window; a save that fails or never answers; Quit and a new start with both windows, also with a screen that is gone; four crashes of one page, after which its chat opens in the main window and the other goes on; every call that only the main window has, tried from a chat's page; a chat dragged out of the sidebar and files dropped on its window; the menu of the tray. [Run 52847863453](https://github.com/DingJWuyu/jetto/actions/runs/52847863453) at `03e91644` is green on three systems: 94 flows on Windows, 98 on a Mac, 101 on Linux under X11 and 3 under Wayland. The missing screen is a changed place in the saved file, and nobody dragged a window between two real screens.
 - **Review:**
 
-### [ ] M8a. What there is to tell
+### [?] M8a. What there is to tell
 
 - **Goal:** Which news there is, once each, with its words, buttons and sound, a yes or no that answers only its own question, and the message in the page while the user looks at Jetto.
 - **Rows:** O1 (what is told), O2 (the rule for Allow and the answer), O3, O4, O5 (the choices and the sound in the window).
 - **Depends on:** M7.
-- **Evidence:**
+- **Evidence:** All 18 tests of `news.rs`, the two of its history and the five of the sound choices moved over one by one, and flows in the real window (`news`, `news-sound`, `asks`, `autos`): a question with a short command that can be answered from the notice and one that can only be opened, its answer, a failure, each told once with its words and buttons and taken back when it is answered in the window; nothing told twice after the engine was killed; news that goes on behind the plain page after four crashes; two chats that ask at once, of which only the one out of sight is announced, and **Open** that goes there; a press on Allow that counts once and only for the question it showed; the choices of sounds after a restart. [Run 52859081313](https://github.com/DingJWuyu/jetto/actions/runs/52859081313) at `ce375c6f` is green on three systems: 101 flows on Windows, 105 on a Mac, 108 on Linux under X11 and 3 under Wayland. Nothing shows outside the window yet: that is M8b.
 - **Review:**
 
 ### [ ] M8b. The system shows it

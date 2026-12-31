@@ -23,7 +23,7 @@ function numbered(n: number, base?: NativeImage) {
   return nativeImage.createFromBitmap(badge(n, size, base?.toBitmap()), { width: size, height: size })
 }
 
-export function tray(win: BrowserWindow, open: Parameters<typeof trayMenu>[0], quit: () => void, offscreen: boolean) {
+export function tray(all: () => BrowserWindow[], act: Parameters<typeof trayMenu>[0], quit: () => void, offscreen: boolean) {
   let current: Tray | undefined, host: string | undefined, base: NativeImage | undefined
   let menu: Menu, tasks: Waiting[] = [], chats: ChatMenu | undefined
   const count = launcher()
@@ -37,7 +37,7 @@ export function tray(win: BrowserWindow, open: Parameters<typeof trayMenu>[0], q
     return mac || !tasks.length ? base : numbered(tasks.length, base)
   }
   function update(icon: Tray) {
-    const next = Menu.buildFromTemplate(trayMenu(open, quit, tasks, chats))
+    const next = Menu.buildFromTemplate(trayMenu(act, quit, tasks, chats))
     if (drive) next.on('menu-will-show', () => trace('Tray menu ' + JSON.stringify(next.items.map(item => item.label)) + '.'))
     menu = next
     if (mac) icon.setTitle(tasks.length ? String(tasks.length) : '')
@@ -60,7 +60,7 @@ export function tray(win: BrowserWindow, open: Parameters<typeof trayMenu>[0], q
       const pixels = drawing()
       const icon = current = new Tray(pixels)
       update(icon)
-      icon.on('click', () => open())
+      icon.on('click', () => act('open|'))
       // A permanently attached NSMenu also opens on a left click. That click should just bring Jetto back.
       if (mac) {
         icon.setIgnoreDoubleClickEvents(true)
@@ -106,13 +106,20 @@ export function tray(win: BrowserWindow, open: Parameters<typeof trayMenu>[0], q
     base = icon
     paint()
   }
-  function overlay() {
+  // Each window has a button of its own in the taskbar, and any of them can be the only one there.
+  function overlay(windows = all()) {
     const pixels = tasks.length ? numbered(tasks.length) : null
-    win.setOverlayIcon(pixels, tip())
+    for (const win of windows) {
+      if (win.isDestroyed()) continue
+      win.setOverlayIcon(pixels, tip())
+      if (drive) trace('Number ' + tasks.length + ' on ' + win.id + '.')
+    }
     if (drive) keepPicture('overlay', pixels)
   }
-  // Windows recreates the taskbar button when the window comes back from the tray.
-  if (process.platform === 'win32' && !offscreen) win.on('show', () => { if (tasks.length) overlay() })
+  // Windows makes a new button whenever a window appears, also when it comes back from the tray.
+  function number(win: BrowserWindow) {
+    if (process.platform === 'win32' && !offscreen) win.on('show', () => { if (tasks.length) overlay([win]) })
+  }
 
   function waiting(list: Waiting[]) {
     const changed = tasks.length !== list.length
@@ -133,5 +140,5 @@ export function tray(win: BrowserWindow, open: Parameters<typeof trayMenu>[0], q
     chats = actions
     if (current) update(current)
   }
-  return { available, remove, bounds: () => current?.getBounds(), colour, waiting, windows }
+  return { available, remove, number, bounds: () => current?.getBounds(), colour, waiting, windows }
 }
