@@ -38,13 +38,17 @@ function make(win: BrowserWindow, folders: Folders, offscreen: boolean, task: st
   }
   const files = new ProjectFiles(location, folders.data, task, page)
   let hidden = false, saving = false
-  const asks = questions(page, folders.data, send, active => {
+  const asks = questions(page, folders.data, send, () => go.pressed(), active => {
     if (saving === active) return
     saving = active
     scheduleRest()
   })
   const current = state(page, task, files.folder, send, asks)
-  const place = display(win, view, initial, out => { hidden = out; scheduleRest() })
+  const place = display(win, view, initial, out => {
+    hidden = out
+    scheduleRest()
+    if (!out) answers.repeat()
+  })
   function scheduleRest() {
     clearTimeout(timer)
     timer = undefined
@@ -88,7 +92,7 @@ function make(win: BrowserWindow, folders: Folders, offscreen: boolean, task: st
   win.once('closed', close)
   page.once('destroyed', close)
   page.once('render-process-gone', () => end('crashed'))
-  const ready = files.start().then(keys.watchWheel).catch(() => {
+  const ready = files.start().then(() => keys.watch(answers.printing)).catch(() => {
     close()
     throw new Refusal("The browser can't start.")
   })

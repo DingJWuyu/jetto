@@ -13,10 +13,10 @@ export async function point(page: WebContents, top?: string, where?: Where) {
   const url = page.getURL(), name = where ? 'where' : 'marks'
   const script = scripts[name] ??= readFileSync(join(app.getAppPath(), 'tab', name + '.js'), 'utf8')
   const expression = `(${script})(${where ? JSON.stringify(where.sel) : ''})`
-  const result = await page.debugger.sendCommand('Runtime.evaluate',
-    { expression, returnByValue: true, awaitPromise: true, silent: true }).catch(() => null)
-  if (page.isDestroyed() || page.getURL() !== url) return null
-  const value = result?.result?.value ?? null
+  // DevTools can keep a command until the next document loads. The user points at the current one.
+  const frame = page.mainFrame
+  const value = await frame.executeJavaScript(expression).catch(() => null)
+  if (page.isDestroyed() || page.mainFrame !== frame || page.getURL() !== url) return null
   if (!where) return value
   if (!top) return null
   return placeOf(top, value, url, where.tag, where.words)

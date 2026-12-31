@@ -17,14 +17,14 @@ async function copyNew(from: string, path: string, signal: AbortSignal) {
 
 export async function moveDownload(file: string, to: string, replace: boolean, signal: AbortSignal,
     hardLink = link, copy = copyNew) {
-  // Some disks have no hard links. Both operations fail if the name has been taken.
-  async function add(from: string, path: string) {
+  // On disks without hard links an empty file reserves the name for a rename.
+  async function reserve(from: string, path: string) {
     try { await hardLink(from, path) }
     catch (error) {
       const { code } = error as NodeJS.ErrnoException
       if (code === 'EEXIST' || (from === file && code === 'EXDEV')) throw error
-      if (signal.aborted) return
-      await copy(from, path, signal)
+      signal.throwIfAborted()
+      return open(path, 'wx')
     }
   }
 
@@ -34,12 +34,23 @@ export async function moveDownload(file: string, to: string, replace: boolean, s
     const { dir, name, ext } = parse(to)
     for (let n = 0; !signal.aborted; n++) {
       const path = n ? join(dir, name + ' (' + n + ')' + ext) : to
-      try {
-        await add(from, path)
-        return basename(path)
-      } catch (error) {
+      let empty
+      try { empty = await reserve(from, path) }
+      catch (error) {
         if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error
+        continue
       }
+      if (empty) {
+        try {
+          await empty.close()
+          signal.throwIfAborted()
+          await rename(from, path)
+        } catch (error) {
+          await unlink(path).catch(() => {})
+          throw error
+        }
+      }
+      return basename(path)
     }
   }
   try { return await put(file) }

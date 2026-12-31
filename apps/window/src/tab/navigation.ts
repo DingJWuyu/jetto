@@ -19,9 +19,13 @@ export function navigation({ task, place, page, uses, seen, ask }: Options) {
     // A release belongs to the same gesture, even if the page opened a site on the press.
     input = uses.press(event.type) ?? input
   })
+  page.on('did-navigate', () => { input = -Infinity })
+  function pressed() {
+    return !uses.active && input >= uses.since && performance.now() - input < 1000 && visible()
+  }
   // One press can open at most one site. A redirect is a choice by the server.
   function clicked() {
-    const yes = !uses.active && input >= uses.since && performance.now() - input < 1000 && place.visible()
+    const yes = pressed()
     input = -Infinity
     return yes
   }
@@ -83,5 +87,5 @@ export function navigation({ task, place, page, uses, seen, ask }: Options) {
       buttons: ['Leave', 'Stay'], defaultId: 0, cancelId: 1,
     }) === 0) event.preventDefault()
   })
-  return { link, told() { told = true } }
+  return { link, pressed, told() { told = true } }
 }
