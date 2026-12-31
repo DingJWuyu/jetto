@@ -5,6 +5,7 @@ import { delimiter, dirname, join } from 'node:path'
 import { unavailable } from '../../../apps/window/src/contract.ts'
 import { engineLives } from '../../../apps/window/src/locks.ts'
 import { win32 } from '../window/desktop.mjs'
+import { drop } from './attachments.mjs'
 import { assert, shop, str, windows } from './lib.mjs'
 import { current, next, releases } from './test-release.mjs'
 import { openTab, press, shop as cart, visit } from './tab.mjs'
@@ -183,6 +184,14 @@ async function slowFile(t, release, quit) {
     await sees(other, 'Plums.', '.ed .cm-line')
   } finally { resume() }
   await t.until('checks.length === 2', 'the check while the chat is still saving')
+  if (!quit) {
+    const file = join(t.top, 'late.txt')
+    writeFileSync(file, 'Too late.')
+    await t.run(() => { window.jetto.on('dropped', () => { window.droppedWhileFrozen = document.documentElement.inert }) })
+    await drop(t, [file])
+    await t.until('window.droppedWhileFrozen', 'the drop reached the frozen page')
+    assert.equal(await t.run('!!document.querySelector(".start .chip")'), false, 'no attachment appeared')
+  }
   await blockSave(t)
   await t.main.type(' Lost.')
   const text = await t.run('document.querySelector(".start textarea").value')

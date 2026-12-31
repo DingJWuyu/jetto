@@ -151,7 +151,8 @@ function electron(b: Bridge): Link {
       fullScreen: () => action({ do: 'full_screen' }), zoom: to => action({ do: 'zoom', to }), drag: unavailable,
       onFullScreen: f => b.on('full_screen', f),
     },
-    onDrop(f) { b.on('dropped', ({ files, folder }) => f(files, false, folder ?? undefined)) },
+    // A drop can still reach a frozen page. Clear the drag hint without accepting the files.
+    onDrop(f) { b.on('dropped', ({ files, folder }) => thaw ? f(null, false) : f(files, false, folder ?? undefined)) },
     appIcon: pixels => b.call('app_icon', pixels),
     clockHours: () => b.call('clock_hours'), cameBack: () => b.call('came_back'),
     notificationSounds: edit => b.call('notification_sounds', { edit: edit ?? null }),
