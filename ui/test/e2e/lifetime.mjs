@@ -234,8 +234,7 @@ export default [
   ['A hung page has an explicit way out without stopping the engine', async t => {
     await ready(t)
     const [engine] = t.w.engines()
-    await t.main.send('Debugger.enable')
-    await t.main.send('Debugger.pause')
+    await t.main.hold()
     const start = performance.now()
     t.w.control('quit')
     await hear(t, 'quit blocked by draft')
@@ -251,8 +250,7 @@ export default [
 
   ['A session end still gets through a hung page and a pending Quit', async t => {
     await hear(t, 'Window shown.')
-    await t.main.send('Debugger.enable')
-    await t.main.send('Debugger.pause')
+    await t.main.hold()
     t.w.control('quit')
     await hear(t, 'quit blocked by draft')
     if (windows) win32(t, 'session')
@@ -311,8 +309,7 @@ export default [
 
   ...(process.platform === 'linux' ? [['Linux waits a second for a hung page before it shuts down', async t => {
     await hear(t, 'Window shown.')
-    await t.main.send('Debugger.enable')
-    await t.main.send('Debugger.pause')
+    await t.main.hold()
     await shutdown(t, async released => {
       await waitForExit(t, 5000)
       const delay = await released()

@@ -7,7 +7,7 @@ import { Drafts } from '../src/drafts.ts'
 function page() {
   const sent: number[] = [], names: string[] = []
   const web = {
-    mainFrame: { origin, url: origin + '/' }, isDestroyed: () => false,
+    mainFrame: { origin, url: origin + '/' }, isDestroyed: () => false, isCrashed: () => false,
     send: (name: string, n: number) => { names.push(name); sent.push(n) },
   } as unknown as WebContents
   return { web, sent, names }
@@ -81,4 +81,11 @@ test('a missing saving flag means false, and only booleans can confirm a save', 
   }
   drafts.reply(web, { do: 'typed', probe: 1, any: true, now: false })
   assert.equal(await result, 'saved')
+})
+
+test('a page that has just crashed leaves the question to the others', async () => {
+  const { web, names } = page()
+  const crashed = { isDestroyed: () => false, isCrashed: () => false, get mainFrame() { throw new Error('No frame') } } as unknown as WebContents
+  assert.equal(await new Drafts(() => [crashed, web]).ask(1, true), undefined)
+  assert.deepEqual(names, ['updates-last'])
 })
