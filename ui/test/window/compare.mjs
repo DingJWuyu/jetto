@@ -67,6 +67,9 @@ async function measure() {
         if (!button || !visible(button)) throw Error('chat button ' + i)
         const answer = 'Order ' + i + ' is complete.'
         const start = performance.now()
+        // A mouse press gives the button focus before the click. click() alone leaves
+        // the editor focused while React removes it. Include the focus change in the time.
+        button.focus({ preventScroll: true })
         button.click()
         const message = await until('the answer in chat ' + i, () =>
           [...document.querySelectorAll('[data-chat] .md p')].find(p => p.textContent === answer))
