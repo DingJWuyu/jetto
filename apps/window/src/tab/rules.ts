@@ -47,6 +47,10 @@ export class PageFolder {
     if (this.opening?.url === url.split('#')[0]) this.base = this.opening.base
     this.opening = undefined
   }
+  // Another document was asked for and isn't here yet. A request can already be its own.
+  coming(request: string, committed: string) {
+    return !!this.opening && ![request, committed].some(url => url.split('#')[0] === this.opening?.url)
+  }
   forPage(url: string) {
     if (URL.parse(url)?.origin !== ownSite(this.task)) return
     return this.opening?.url === url.split('#')[0] ? this.opening.base : this.base
