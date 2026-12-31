@@ -1,9 +1,9 @@
 // One reader for each page. Keep the original JSON unchanged on the way to the page.
 import type { BackingUp } from '../../../ui/src/backing-up.ts'
 import { setTimeout as wait } from 'node:timers/promises'
-import type { Outcome, Push, Request } from '../../../ui/src/protocol.ts'
+import type { Outcome, PageSaid, Push, Request } from '../../../ui/src/protocol.ts'
 import type { Failure } from './backup.ts'
-import { fromPage, ours, pageAck, type PageRequest, unavailable } from './contract.ts'
+import { fromPage, ours, pageAck, type PageRequest, Refusal, unavailable } from './contract.ts'
 import { StartupError } from './data.ts'
 import { findEngine, type launch } from './engine.ts'
 import { Folders } from './folders.ts'
@@ -13,13 +13,27 @@ import { ask, open, type Pipe, replyId } from './pipe.ts'
 import { Pending } from './quitting.ts'
 import { drive, trace } from './test.ts'
 
-function answerPage(pipe: Pipe, json: string) {
-  const request: Extract<Push, { t: 'page' }> = JSON.parse(json)
+export type PageQuestion = Extract<Push, { t: 'page' }>
+type UsePage = (question: PageQuestion, signal: AbortSignal) => Promise<PageSaid>
+
+// A page may still be answering when a new connection takes over. Only this socket can take its answer.
+async function answerPage(pipe: Pipe, request: PageQuestion, signal: AbortSignal, use?: UsePage) {
   const reply: Request = {
     id: pageAck, cmd: 'page.done',
     args: { id: request.id, said: { ok: false, line: unavailable, text: '', url: '', picture: null } },
   }
-  pipe.socket.write(frame(JSON.stringify(reply)))
+  let bytes: Buffer
+  try {
+    if (use) reply.args.said = await use(request, signal)
+    if (signal.aborted) return
+    bytes = frame(JSON.stringify(reply))
+  } catch (error) {
+    if (signal.aborted) return
+    const line = error instanceof Refusal ? error.problem.text : "The page doesn't answer."
+    reply.args.said = { ok: false, line, text: '', url: '', picture: null }
+    bytes = frame(JSON.stringify(reply))
+  }
+  if (pipe.socket.writable && !pipe.socket.readableEnded) pipe.socket.write(bytes)
 }
 
 function restarted(id: number) {
@@ -56,6 +70,7 @@ export class Link {
   readonly quitting: Pending
   readonly folders: Folders
   observe?: (push: Push) => void
+  page?: UsePage
   private next = ours
   private stopping = false
   private readonly questions = new Map<number, (reply?: Outcome) => void>()
@@ -143,6 +158,8 @@ export class Link {
     while (!signal.aborted) {
       const pipe = await this.ready
       if (!pipe || signal.aborted) return
+      const closed = new AbortController()
+      const connection = AbortSignal.any([signal, closed.signal])
       // Once a write begins it may have reached the engine. Keep only its number, on this pipe.
       const waiting = new Set<number>()
       const write = ({ id, text }: PageRequest) => {
@@ -162,7 +179,7 @@ export class Link {
             // Only requests that have not gone to any engine may cross to this one.
             for (const request of this.unsent.splice(0)) write(request)
           }
-          if (json.startsWith('{"t":"page"')) { answerPage(pipe, json); continue }
+          if (json.startsWith('{"t":"page"')) { void answerPage(pipe, JSON.parse(json), connection, this.page); continue }
           const id = replyId(json)
           if (id !== undefined) {
             if (id >= ours) {
@@ -192,6 +209,7 @@ export class Link {
           }
         }
       } finally {
+        closed.abort()
         if (this.write === write) {
           this.write = undefined
           for (const finish of this.questions.values()) finish()

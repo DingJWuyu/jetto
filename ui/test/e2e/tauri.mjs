@@ -1,7 +1,7 @@
 // The old window wrote this folder. Only the absolute paths change when it travels.
 import { cpSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { basename, join, relative } from 'node:path'
-import { assert, root, shop, str } from './lib.mjs'
+import { ask, assert, root, shop, str } from './lib.mjs'
 
 const folder = join(root, 'fixtures/tauri')
 const lines = (top, name) => readFileSync(join(folder, name), 'utf8').trim().split('\n')
@@ -14,19 +14,6 @@ function seed({ top, data }) {
     writeFileSync(join(data, name), lines(top, name).map(x => str(x)).join('\n') + '\n')
   }
   for (const name of ['Garden', 'Market', 'Harbour']) shop(join(top, name))
-}
-
-function ask(t, cmd, args = {}) {
-  return t.run(request => new Promise((resolve, reject) => {
-    const off = window.jetto.on('engine', raw => {
-      const msg = JSON.parse(raw)
-      if (msg.t !== 'reply' || msg.id !== request.id) return
-      off()
-      if (msg.result.err) reject(new Error(msg.result.err.text))
-      else resolve(msg.result.ok)
-    })
-    window.jetto.send(JSON.stringify(request))
-  }), { id: 900_001, cmd, args })
 }
 
 export default [
