@@ -1,49 +1,70 @@
 # Jetto for Linux x86-64
 
-Linux is a preview. The files here build two things from the same programs:
+[Window packages](../../.github/workflows/window-packages.yml) makes four unsigned test downloads of the Electron window. The artifact `jetto-linux-x64-electron` also contains `SHA256SUMS.txt` and `linux-x64.unsigned.json`. It stays on GitHub for seven days. See [TESTING.md](TESTING.md) for the desktop checks.
 
-- **Test downloads** (`bundle.sh`, `AppRun`, `menu.sh`, `manifest.mjs`): an AppImage, a `.deb`, a `.rpm` and a `.tar.gz`, built by the workflow [`linux-build.yml`](../../.github/workflows/linux-build.yml). How to try them on a real Ubuntu or Fedora computer: [TESTING.md](TESTING.md).
-- **A private trial folder** (`package.py`, `smoke_*.py`): an offline X11 and Wayland start check on disposable VMs. See the [Linux desktop trial checklist](NATIVE.md).
-
-None of them installs anything on the build machine, starts the window or the engine, changes desktop settings or registers an updater. `test-start.sh` does start them, only inside a container that is thrown away. The workflow uses no secrets and makes no release.
-
-## How the downloads are made
-
-1. `npm --prefix ui run build`, then `cargo build --release --locked -p engine -p jetto` and `node packaging/speech.mjs build` (the program for speech, which needs CMake) in a container of Ubuntu 22.04.
-2. [`package.py`](package.py) assembles the folder: the three programs, the 256-pixel icon, `LICENSE.txt`, `THIRD_PARTY.md` and `third-party.txt`. It refuses unreviewed licences and checks that the programs are x86-64 Linux executables. Details below.
-3. [`bundle.sh`](bundle.sh) packs that folder four ways and writes `SHA256SUMS.txt`. Every file time is `SOURCE_DATE_EPOCH` (the commit time), so the same programs give the same bytes (not checked for the `.rpm`).
-4. [`manifest.mjs`](manifest.mjs) writes `linux-x64.unsigned.json`, the body of a future update list. It has the keys of `windows-x64.txt`: `what` is `jetto linux-x64`, `file` is the `.tar.gz`. It is unsigned. The signed lists that the updater reads are made as in [docs/RELEASE.md](../../docs/RELEASE.md#sign-every-platform-at-once).
-
-| File | Where Jetto goes | Notes |
+| File | Where Jetto goes | How it starts |
 | --- | --- | --- |
-| `Jetto-linux-x64.AppImage` | wherever you put the file | Uses the system's WebKitGTK 4.1 and GTK 3; they are not inside. `AppRun` keeps the AppImage open while its engine still runs, because the engine outlives the window. Start with Windows (autostart) is off for AppImages. `--add-to-menu` puts it in the menu of your desktop and `--remove-from-menu` takes it out. |
-| `jetto_<version>_amd64.deb` | `/opt/jetto`, with `/usr/bin/jetto`, a menu entry and an icon | Depends are what `dpkg-shlibdeps` found on Ubuntu 22.04, so it is meant for Ubuntu 22.04 and Debian 12, and newer. Recommends the AppIndicator library for the tray, Git, `libnotify-bin` (`notify-send`, only where the desktop has no notification service on D-Bus), curl, which the Codex approval hook and updates need, and pkexec, which asks for the password when Jetto installs a new .deb. |
-| `Jetto-linux-x64.tar.gz` | a folder `Jetto/` you unpack anywhere | `Jetto/add-to-menu` ([`menu.sh`](menu.sh)) makes a menu entry, `add-to-menu --remove` takes it away. The file the update list points at, as on Mac. |
-| `jetto-<version>-1.x86_64.rpm` | the same places as the `.deb` | For Fedora. It asks for libraries by their own names. Not signed. It has no update list: Jetto says when there is a new version, and you install that `.rpm` yourself. |
+| `Jetto-linux-x64.AppImage` | Wherever you keep the file | `AppRun` starts `usr/lib/jetto/jetto` and keeps the mount until its engine ends. The menu and sign-in entry name the AppImage itself. |
+| `jetto_<version>_amd64.deb` | `/opt/jetto`, with `/usr/bin/jetto` as a link and an entry in the menu | Ubuntu and Debian install `chrome-sandbox` as root with mode 4755. Chromium can use it where the system restricts user namespaces. |
+| `jetto-<version>-1.x86_64.rpm` | The same places and permissions as the `.deb` | Fedora installs the same programs. The package has no update list of its own. |
+| `Jetto-linux-x64.tar.xz` | A folder `Jetto/` you can unpack anywhere | The menu and sign-in entry start `Jetto/jetto`. This shell script runs `Jetto/app/jetto` with the same arguments. The engine, speech program and Electron files sit beside that binary. |
 
-The window finds its engine beside its own program ([link.rs](../../apps/desktop/src/link.rs)), so they always sit in one folder. The program for speech is found the same way; without it Jetto has no microphone button.
+The AppImage and archive currently need a system that allows Chromium's user namespace sandbox. On Ubuntu 24.04 with its default restrictions, use the `.deb`. The permission question for portable copies belongs to M13b. On every system the engine can stay up after the window quits. Removing a system package takes away the installed files and leaves the user's data and settings alone.
 
-The AppImage runtime is the type2 runtime of [AppImage/type2-runtime](https://github.com/AppImage/type2-runtime), release `20251108`. The workflow fetches it and checks its SHA-256 first. It is copied in front of the packed files and never run during the build.
+## Libraries for the AppImage and archive
 
-All of them are built against glibc 2.35 (Ubuntu 22.04). Older systems, such as Debian 11, can't start them. After a build, [`test-start.sh`](test-start.sh) installs and starts them in containers of Ubuntu 22.04 and 24.04, Debian 12 and 13 and the newest Fedora, on a virtual screen, and keeps a picture of each. Version 0.1.1 was still built on Ubuntu 24.04 and needs glibc 2.39.
+Both portable copies use the system's GTK 3, NSS, NSPR, ALSA, GBM and CUPS libraries. On a small desktop some may be missing. The launcher uses `ldd` to list missing libraries in the terminal. It also shows the message with the first available program among `zenity`, `kdialog`, `notify-send` and `xmessage`.
 
-There is no download for ARM: the updater ([release.rs](../../apps/desktop/src/update/release.rs)) has no list for it, so an ARM copy would look for the x64 one.
+On Debian 12, install the libraries and desktop tools with this command.
 
-## What `package.py` puts in
+```sh
+sudo apt install libgtk-3-0 libnss3 libnspr4 libasound2 libgbm1 libcups2 util-linux xdg-utils
+```
 
-- Three x86-64 ELF executables, the 256-pixel Jetto PNG and a desktop entry. The packager checks that the program header table and loadable segments fit in each file and that the entry point falls inside executable bytes. The desktop entry passes no URLs or file arguments and requests no terminal. It names the folder it was made in, so `bundle.sh` leaves it out and writes its own.
-- `LICENSE.txt`, the reviewed dependency list `THIRD_PARTY.md` and `third-party.txt`. The latter includes asset notices, interface licences, fonts and normal Rust dependencies reachable from the desktop, engine and program for speech in the supplied Linux metadata. It adds source links and uses the reviewed attribution files for known missing licence texts. Keep those mappings aligned with [the existing generator](../licences.mjs). No build metadata is copied.
-- Missing notices, an unreviewed external crate, stale UI packages and ambiguous desktop entry paths block packaging. Existing destinations are refused.
+On Fedora, use this command.
 
-## Check the scripts without Linux
+```sh
+sudo dnf install gtk3 nss nspr alsa-lib mesa-libgbm cups-libs util-linux xdg-utils
+```
+
+Other distributions may use different package names. The AppImage also needs FUSE to mount itself. To run it without a mount, use `APPIMAGE_EXTRACT_AND_RUN=1 ./Jetto-linux-x64.AppImage`.
+
+## How to build
+
+The workflow pins the AppImage type 2 runtime to [20251108](https://github.com/AppImage/type2-runtime/releases/tag/20251108) and checks its SHA-256 before use. It builds the engine and speech program on Ubuntu 22.04 for glibc 2.35. The same binaries run on Debian 12 and newer systems. Use the Node and Rust versions in the repository, CMake and the tools and libraries listed in the Linux job.
+
+From the repository root, with `runtime` the checked runtime and `version` the version in `Cargo.toml`, run these commands in a fresh build folder.
+
+```sh
+npm --prefix ui ci
+npm --prefix apps/window ci
+node apps/window/node_modules/electron/install.js
+npm --prefix ui run build
+cargo build --release --locked -j 4 -p engine
+node packaging/speech.mjs build
+npm --prefix apps/window run pack
+node packaging/licences.mjs --check
+python3 -I -B -S packaging/linux/package.py --electron target/window target/release/jetto-dictation target/Jetto
+mkdir downloads
+export SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)
+bash packaging/linux/bundle.sh --electron target/Jetto "$version" "$runtime" downloads
+```
+
+- [package.py](package.py) checks the x86-64 ELF programs, icon, required resources and licences. It takes the full tree from [build.ts](../../apps/window/build.ts), including locales and any spelling dictionaries. It rejects links, special files, empty files and names reserved for packaging. The staging desktop entry names this folder only. Each download gets its own launcher or entry.
+- [licences.mjs](../licences.mjs) collects the interface notices and normal Linux dependencies of the engine and speech program. Electron's `LICENSE` and `LICENSES.chromium.html` travel with the binary. Jetto's `LICENSE.txt`, `THIRD_PARTY.md` and `third-party.txt` sit beside the launcher in the archive.
+- [bundle.sh](bundle.sh) uses xz for the archive, Deb and RPM, and zstd with 256 KiB blocks for the AppImage. It sets file times from the commit. The workflow packs a second time from the same files, checks all four sums and limits each download to 160,000,000 bytes. The separate test build uses `pack -- --test` and `bundle.sh --electron --fast` for the window driver.
+- The Deb asks for the shared libraries found by `dpkg-shlibdeps`. Both system packages require GTK 3, xdg-utils and util-linux, and the Deb also `libglib2.0-bin` for `gdbus`. The RPM leaves the private `libffmpeg.so` out of its system requirements. Both packages recommend Git, curl and a way to run `notify-send`. The Deb also recommends pkexec for an update.
+- [manifest.mjs](manifest.mjs) checks the archive and writes the unsigned body of a Linux update list. It names the archive and hashes the compressed bytes. Release signing and the updater change in later milestones.
+
+## Tests
 
 ```sh
 node --test packaging/linux/test-manifest.mjs
 python3 -I -B -S -m unittest discover -s packaging/linux -p 'test_*.py'
 ```
 
-`bundle.sh` needs Linux with `dpkg-deb`, `dpkg-shlibdeps` (dpkg-dev), `mksquashfs` (squashfs-tools), `rpmbuild` (rpm) and `desktop-file-validate` (desktop-file-utils).
+The archive tests use `tar` and `xz`. [test-start.sh](test-start.sh) installs the system package in a disposable container, starts it and both portable copies on Xvfb and checks removal. On the Ubuntu host, [test-installed.mjs](test-installed.mjs) checks the sandbox, disabled Node mode and closed debugging port. [test-appimage.mjs](test-appimage.mjs) uses a real FUSE mount and a working pretend agent. The window flows check the answer in the chat and the XDG sign-in command.
 
-## Limits
+## The Tauri build
 
-Nothing here has started on a Linux desktop yet. The test downloads are unsigned. What is still Windows-only is listed in [docs/GAPS.md](../../docs/GAPS.md). Verify the generated notices and try the downloads on a real machine before any release claim.
+[linux-build.yml](../../.github/workflows/linux-build.yml) still uses the same scripts without `--electron`. Its `package.py` takes the release folder, Linux Cargo metadata and a new destination. It includes the WebKitGTK window's Rust notices and the reviewed attribution files for crates that omit their workspace licences. Its portable folder is flat and the archive ends in `.tar.gz`. The [offline VM checks](NATIVE.md) are for that eight-file staging folder only.

@@ -66,7 +66,7 @@ function check(line: string, image: boolean) {
   if (!info.isFile() || !(info.mode & 0o111) || !safe(info, 'program', image)) throw new Error(unsafe)
 }
 
-export function desktopEntry(root: string, image: boolean): Entry {
+export function desktopEntry(root: string, image: boolean, wrapped?: string): Entry {
   const folder = root + '/autostart', path = join(folder, 'dev.jetto.desktop')
   const config = join(root, '.')
   function read() {
@@ -93,7 +93,10 @@ export function desktopEntry(root: string, image: boolean): Entry {
   }
 
   function keep(line?: string) {
-    if (line !== undefined) check(line, image)
+    if (line !== undefined) {
+      check(line, image)
+      if (wrapped) check(`"${wrapped}" --tray`, false)
+    }
     const old = read()
     if (old === line) return
     if (old !== undefined) {

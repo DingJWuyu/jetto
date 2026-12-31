@@ -647,9 +647,16 @@ async function realTest(setup) {
     assert.equal(await engine.end, 0); assert.equal(await p.end, 0); assert(Date.now() - t < 20000, 'it should not wait for the idle time')
   })
   if (electron) await step('Windows starts the installed copy at sign-in', () => signIn(dir, until))
+  const activator = /activator = '(.+)'/.exec(readFileSync(join(root, 'apps/window/src/notify-win.ts'), 'utf8'))[1]
+  const registry = (...args) => spawnSync('reg.exe', args, { windowsHide: true }).status
+  const server = 'HKCU\\Software\\Classes\\CLSID\\' + activator
+  if (electron) assert.equal(registry('add', server + '\\LocalServer32', '/ve', '/d', join(dir, 'jetto.exe'), '/f'), 0)
   await step('uninstall keeps the data', async () => {
     start(join(dir, 'uninstall.exe'), ['/S']); await until(() => !existsSync(dir) && !listed() && !existsSync(link), 'it is gone'); assert(existsSync(data))
-    if (electron) assert.equal(signInEntry(), null, 'uninstall removed the entry for sign-in')
+    if (electron) {
+      assert.equal(signInEntry(), null, 'uninstall removed the entry for sign-in')
+      assert.equal(registry('query', server), 1, 'uninstall removed the server for notifications')
+    }
   })
   await step('uninstall with the data', async () => {
     assert.equal(await start(setup, ['/S']).end, 0); start(join(dir, 'uninstall.exe'), ['/S', '/DELETECHATS'])

@@ -5,11 +5,11 @@
 // something is there, and clang reads them: a small file that uses every name is compiled for the oldest macOS, never linked or run.
 // A name that no header has must be in BEFORE. What is asked for while Jetto runs, such as an Objective-C class, isn't seen here.
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { OLDEST_MAC } from '../speech.mjs'
-import { takes } from './macho.mjs'
+import { framework, takes } from './macho.mjs'
 
 /// In macOS 11, from the lists of Apple's documentation: every one of these came with 11.0 or before.
 const LIBRARIES = /^\/(?:System\/Library\/Frameworks\/(?:AVFoundation|Accelerate|AppKit|ApplicationServices|AudioToolbox|CFNetwork|Carbon|Cocoa|ColorSync|CoreAudio|CoreFoundation|CoreGraphics|CoreMedia|CoreServices|CoreText|CoreVideo|DiskArbitration|Foundation|IOKit|IOSurface|ImageIO|LocalAuthentication|Metal|MetalKit|Network|OpenGL|QuartzCore|Quartz|Security|ServiceManagement|SystemConfiguration|UniformTypeIdentifiers|UserNotifications|WebKit)\.framework\/Versions\/\w+\/\w+|usr\/lib\/(?:libSystem\.B|libobjc\.A|libc\+\+\.1|libc\+\+abi|libiconv\.2|libz\.1|libresolv\.9|libsqlite3)\.dylib)$/
@@ -97,16 +97,22 @@ if (import.meta.main) {
   const [app, out] = process.argv.slice(2)
   if (!app || process.platform !== 'darwin') { console.error('On a Mac: node packaging/mac/oldest.mjs <Jetto.app> [<folder for what it found>]'); process.exit(1) }
   const said = spawnSync('/usr/libexec/PlistBuddy', ['-c', 'Print :LSMinimumSystemVersion', join(resolve(app), 'Contents/Info.plist')], { encoding: 'utf8' }).stdout.trim()
+  const electron = existsSync(join(resolve(app), 'Contents/Resources/app.asar'))
+  if (electron && said !== OLDEST_MAC) throw Error('Jetto needs macOS ' + OLDEST_MAC + '.')
   const folder = mkdtempSync(join(tmpdir(), 'jetto-oldest-')), wrong = []
   if (out) mkdirSync(out, { recursive: true })
   try {
     headers(folder)
     for (const program of ['jetto', 'jetto-engine', 'jetto-dictation']) {
       const speech = program === 'jetto-dictation', oldest = speech ? OLDEST_MAC : said
-      for (const { arch, minimum, libraries, names } of takes(readFileSync(join(resolve(app), 'Contents/MacOS', program)))) {
+      const launcher = electron && program === 'jetto'
+      for (const { arch, minimum, libraries, names: imports } of takes(readFileSync(join(resolve(app), 'Contents/MacOS', program)), launcher)) {
         const no = line => wrong.push(`${program} (${arch}): ${line}`), full = v => [...v.split('.'), '0', '0'].slice(0, 3).join('.')
-        if (minimum !== full(oldest)) no(`made for macOS ${minimum}, and not for ${oldest}`)
-        for (const l of libraries) if (!LIBRARIES.test(l.name) && !l.weak) no(`the library ${l.name} isn’t known to be in macOS 11`)
+        // The pinned launcher starts on 13.0. Its own framework comes with it, so only ask Apple about the system libraries.
+        if (launcher ? older(oldest, minimum) : minimum !== full(oldest)) no(`made for macOS ${minimum}, and not for ${oldest}`)
+        if (launcher && !libraries.some(l => l.name === framework && !l.weak)) no('missing Electron Framework')
+        for (const l of libraries) if (!(launcher && l.name === framework) && !LIBRARIES.test(l.name) && !l.weak) no(`the library ${l.name} isn’t known to be in macOS 11`)
+        const names = launcher ? imports.filter(n => n.from !== framework) : imports
         // The compiler itself refuses what a newer library of C++ has, because it knows for which macOS the program is made.
         const cpp = names.filter(n => speech && n.name.startsWith('__Z')), rest = names.filter(n => !cpp.includes(n) && !BEFORE.has(n.name))
         const asked = rest.filter(n => use(n.name)), found = since(asked.map(n => n.name), arch, oldest, folder), weak = []

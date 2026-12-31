@@ -1,135 +1,103 @@
-# Testing the Linux downloads on a real computer
+# Testing the Linux downloads
 
-Nothing below has run on a Linux desktop yet. The workflow and scripts were written on Windows. `bundle.sh` was tried on Ubuntu 24.04 (WSL) with stand-in programs, and the update list maker has unit tests. Record what you find in [docs/GAPS.md](../../docs/GAPS.md).
+## What GitHub checks
 
-## What the build makes
+The [Window packages workflow](../../.github/workflows/window-packages.yml) builds the Electron downloads in Ubuntu 22.04. The summary lists the four sizes in bytes. It packs the same inputs twice and compares the resulting files. Each download must fit in 160,000,000 bytes.
 
-**Actions → Linux downloads (test build) → Run workflow** (`.github/workflows/linux-build.yml`). It also runs on every push to `test/next`. It uses no secrets, makes no release and keeps its files as a workflow artifact for 7 days: `jetto-linux-x64-<commit>`.
-
-| File | For |
+| Where | What the test checks |
 | --- | --- |
-| `Jetto-linux-x64.AppImage` | Ubuntu and Fedora: one file, no install |
-| `jetto_<version>_amd64.deb` | Ubuntu 22.04 or newer, Debian 12 or newer |
-| `jetto-<version>-1.x86_64.rpm` | Fedora |
-| `Jetto-linux-x64.tar.gz` | any x86-64 system with glibc 2.35 or newer: unpack and run |
-| `SHA256SUMS.txt` | the sums of those four |
-| `linux-x64.unsigned.json` | the unsigned update list body (`what`, `version`, `file`, `size`, `sha256`, `news`). Not read by Jetto yet. |
+| Ubuntu 22.04 and 24.04, Debian 12 and 13, latest Fedora | `test-start.sh` starts the AppImage, unpacked folder and installed program with `--fake` on Xvfb and saves a picture of each. It checks the engine lock, types a message, copies back the reply from the chat and saves the answer on screen. It checks the sandbox permissions, removes the package and checks that the installed files went away and the user's file stayed. |
+| Debian 12 and latest Fedora | Before installing anything, the test checks that both portable copies name the missing NSS and NSPR libraries in the terminal and in a simulated desktop dialog. With only the [documented dependencies](README.md#libraries-for-the-appimage-and-archive), both must load and remove a test sign-in entry without a display. The test then adds the Xvfb tools and checks both windows before installing the Deb or RPM. |
+| Ubuntu 24.04 host with restricted user namespaces | The ordinary Deb runs with the root-owned mode 4755 sandbox helper. The test checks for a renderer with `Seccomp: 2` and checks the process tree for `--no-sandbox`. A supplied Node script leaves no file with `ELECTRON_RUN_AS_NODE=1`. A connection to the requested debugging port is refused. |
+| Ubuntu 24.04 host, test build | The Deb, unpacked folder and mounted AppImage run the `open` flows, which look for the pretend agent's answer in the visible chat. The Deb and folder use the XDG entry from Settings. The AppImage test checks the path for sign-in, quits while a command waits, lets the command finish and checks that the mount goes away after the engine stops. |
 
-The same run has a job **Rust and interface tests on Linux**. Check that it passed before you test the files.
+The containers use `APPIMAGE_EXTRACT_AND_RUN=1`. The workflow allows user namespaces on their disposable hosts and gives Docker the permissions Chromium needs to set up its own sandbox. The desktop job tests the Deb with Ubuntu's restriction in force before allowing user namespaces for portable copies. On the disposable runner, `/opt` starts with mode 777. The job restores the usual 755 so the sign-in entry points to a trusted directory. Leave your computer's settings alone.
 
-## Before you start
+## Get the ordinary downloads
 
-- An x86-64 computer or VM with a desktop: **Ubuntu 24.04 or newer** (GNOME), and **Fedora 40 or newer** (GNOME) if you can. Ubuntu 22.04 and Debian 12 are the oldest that can start these builds (they need glibc 2.35).
-- Best: a VM, or a new user account made only for this (`sudo useradd -m -s /bin/bash jettest && sudo passwd jettest`, then log in as `jettest`). Jetto keeps its data in `~/.jetto`. A new user starts with none.
-- Quit any Jetto that already runs for that user.
-- Write down the system, its version and the session type:
+Use the artifact **jetto-linux-x64-electron** from the run for the commit you are checking. The separate **linux-window-tests** artifact enables the test driver and is only for the workflow. The old [Linux downloads workflow](../../.github/workflows/linux-build.yml) builds Tauri, with a `.tar.gz` and WebKitGTK.
 
-```sh
-. /etc/os-release && echo "$PRETTY_NAME"
-uname -m                      # expect x86_64
-ldd --version | head -1       # expect 2.39 or higher
-echo "$XDG_SESSION_TYPE"      # wayland or x11
-```
-
-- Download the artifact while signed in to GitHub (the run page → **Artifacts**), or with the GitHub CLI: `gh run download <run id> --repo OWNER/jetto --name jetto-linux-x64-<commit> --dir ~/Downloads/jetto-linux`.
+Use a disposable VM or a new test account with a desktop on each system listed above. The account should have no existing Jetto, credentials, personal projects or other work. Start the test from its own directory. Download the ordinary artifact through GitHub or set `run_id` to the number at the end of the run's URL and use these commands.
 
 ```sh
 mkdir -p ~/jetto-test && cd ~/jetto-test
-unzip ~/Downloads/jetto-linux-x64-*.zip -d files    # GitHub wraps artifacts in a zip; skip if gh already unpacked it
+gh run download "${run_id:?Set run_id to the GitHub run number}" --repo DingJWuyu/jetto --name jetto-linux-x64-electron --dir files
 cd files
-sha256sum --check --strict SHA256SUMS.txt             # expect 3 lines ending in OK
+sha256sum --check --strict SHA256SUMS.txt
+. /etc/os-release && echo "$PRETTY_NAME"
+uname -m
+ldd --version | head -1
+echo "$XDG_SESSION_TYPE"
 ```
 
-## 1. Libraries
+Expect four matching sums, x86_64 and glibc 2.35 or newer. Record the desktop, session type and display scale too. For manual trials use `--fake` with a new private data folder. A test of the real sign-in switch needs both `JETTO_DATA` and `JETTO_POS` unset in the disposable account.
 
-Install what the window needs. Ubuntu:
+## 1. Install the system package
+
+On Ubuntu or Debian use the Deb.
 
 ```sh
-sudo apt update
-sudo apt install libwebkit2gtk-4.1-0 libgtk-3-0t64 libayatana-appindicator3-1 libxdo3 git
+sudo apt install ./jetto_*_amd64.deb
+apt show jetto | sed -n '/^Depends/p;/^Recommends/p'
 ```
 
-Fedora:
+On Fedora use the RPM.
 
 ```sh
-sudo dnf install webkit2gtk4.1 gtk3 libayatana-appindicator-gtk3 libxdo fuse3 git
+sudo dnf install ./jetto-*.x86_64.rpm
+rpm --verify jetto
 ```
 
-Then check that nothing is missing:
+On each system check the program, sandbox and menu.
 
 ```sh
-mkdir -p ../tar && tar -xzf Jetto-linux-x64.tar.gz -C ../tar
-ldd ../tar/Jetto/jetto ../tar/Jetto/jetto-engine ../tar/Jetto/jetto-dictation | grep 'not found'    # expect no output
+readlink -f /usr/bin/jetto
+stat -c '%U:%G %a' /opt/jetto/chrome-sandbox
+desktop-file-validate /usr/share/applications/dev.jetto.desktop
+JETTO_DATA=$(mktemp -d) jetto --fake
 ```
 
-Write down any `not found` line and the package that fixed it.
+Expect `/opt/jetto/jetto`, `root:root 4755` and a valid desktop file. Check that Jetto appears with its icon in the app list. Run the desktop checks below. Keep the runtime libraries installed for the portable trials. On a system that blocks user namespaces, test the Deb now and record the portable launches as pending M13b.
 
-## 2. The .tar.gz
-
-```sh
-cd ~/jetto-test/tar/Jetto
-ls -l                      # jetto, jetto-engine and jetto-dictation are executable (rwx)
-./jetto
-```
-
-Check each, and write pass, fail or not tried:
-
-1. The window opens within a few seconds and shows the first screen. A blank or white window: note the terminal output and `journalctl --user -b --since -5min | grep -i -E 'webkit|apparmor|bwrap'`.
-2. `pgrep -a jetto-engine` shows one engine, started from the same folder.
-3. Typing, scrolling, menus and the file dialog (**Open folder**) work. Try it with a project folder.
-4. **The tray.** Ubuntu shows the Jetto icon at the top right. Fedora's GNOME shows it only with the *AppIndicator and KStatusNotifierItem Support* extension. Without a tray, closing the window must still leave a way back: note what happens.
-5. Close the window. Start `./jetto` again: the same window comes back, and there is still one engine (`pgrep -c jetto-engine` is `1`).
-6. **Agents.** With Claude Code or Codex installed for this user (`command -v claude codex`), Jetto finds them and their sign-in. Note any agent that works in a terminal but shows as missing in Jetto, and how it was installed (npm, nvm, the native installer).
-7. Start a task with an agent, let it run a command, then press **Stop**. Then check `ps -ef --forest` for anything the agent started that still runs. Linux does not stop everything yet (see the gap list), so write down what is left.
-8. **A terminal in a task:** it opens your shell (`echo $SHELL`), takes input, resizes with the panel, and `Ctrl+C` stops `sleep 100`.
-9. **Open in editor** (with VS Code, Cursor, Zed or a JetBrains IDE installed): a file opens at the right line.
-10. **The engine outlives the terminal.** Start `./jetto` from a terminal, start a task, then close that terminal window. `pgrep -a jetto-engine` in a new terminal still shows the engine, and the window still works.
-11. **Start with the system** (Settings): turning it on writes `~/.config/autostart/dev.jetto.desktop`. Log out and in: Jetto starts in the tray, without a window. Turn it off: the file is gone.
-12. **Quit** from the tray or the menu. With no agent working, both the window and the engine end (`pgrep jetto` shows nothing).
-
-## 3. The .deb (Ubuntu only)
+## 2. Unpack the archive
 
 ```sh
 cd ~/jetto-test/files
-sudo apt install ./jetto_*_amd64.deb
-apt show jetto | sed -n '/^Depends/p;/^Recommends/p'
-ls -l /usr/bin/jetto /opt/jetto
+mkdir ../tar
+tar -xJf Jetto-linux-x64.tar.xz -C ../tar
+cd ../tar/Jetto
+ldd app/jetto app/jetto-engine app/jetto-dictation | grep 'not found'
+./add-to-menu
+JETTO_DATA=$(mktemp -d) ./jetto --fake
 ```
 
-1. **Jetto** is in the app list (Activities, type "Jetto") with its icon. Opening it from there works like step 2 above.
-2. Run `jetto` in a terminal: the same.
-3. Repeat checks 4, 5, 11 and 12 of step 2.
-4. A question of an agent (**Ask me**, a short command) while another window is in front: the notification has **Allow** and **Decline**. Allow lets the command run once. Click Allow on a question you already answered in the window, if it's still there: nothing happens.
-5. The update can only be tried with a newer signed release: **Restart now** closes Jetto, the password window names `/opt/jetto/jetto`, and the new version opens. **Cancel** there: the old version opens and says the update didn't install.
-6. Remove it: `sudo apt remove jetto`. `/opt/jetto` and the menu entry are gone. Your data in `~/.jetto` stays.
+Record any missing library and which package supplied it. The launcher, menu helper, icon and Jetto texts sit outside `app/`. Check the menu command after unpacking into a folder with spaces. It must name the outer `jetto` script. Run the desktop checks, then use `./add-to-menu --remove`.
 
-## 4. The AppImage (Ubuntu and Fedora)
+## 3. Try the AppImage
 
 ```sh
 cd ~/jetto-test/files
 chmod +x Jetto-linux-x64.AppImage
-./Jetto-linux-x64.AppImage
+./Jetto-linux-x64.AppImage --add-to-menu
+JETTO_DATA=$(mktemp -d) ./Jetto-linux-x64.AppImage --fake
 ```
 
-If it says FUSE is missing, write down the message, then install `fuse3` (Fedora: `sudo dnf install fuse3`; Ubuntu: `sudo apt install fuse3`) and try again. If it still fails, try `./Jetto-linux-x64.AppImage --appimage-extract-and-run` and note that you needed it.
+Use a machine with FUSE to check the mount. Record any need for `--appimage-extract-and-run` separately. The menu and sign-in entry must point to the AppImage in its permanent location. Move it, open it again and check that the sign-in entry follows the move. Register the menu again after moving the file. Use `--remove-from-menu` at the end.
 
-1. Repeat checks 1 to 5 and 12 of step 2.
-2. `mount | grep -c .mount_Savr` is `1` while Jetto runs.
-3. **Quit while an agent works:** start a long task, choose Quit and **Quit the window**. The window ends, the engine keeps running (`pgrep -a jetto-engine`) and the mount stays. When the task is over and the engine ends, the mount goes within about 10 seconds. If the engine crashed instead, note it: the engine runs from that mount.
-4. **Start with the system** is not offered for an AppImage (a moving mount can't be started at login). Check that Settings doesn't offer it and nothing is written to `~/.config/autostart`.
+Start a long task. Choose **Quit Jetto**, then **Quit the window**. Verify that Jetto's window ends, its engine keeps running and the mount stays. Check that the task finishes and that the mount goes away within about ten seconds of the engine ending. A successful start after extraction alone cannot show this.
 
-## 5. Both sessions
+## 4. Check the desktop
 
-On Ubuntu, log out, pick **Ubuntu on Xorg** with the gear at the bottom right of the login screen, log in, and repeat checks 1, 4 and 5 of step 2. Note which session each result was in.
+Try each download in both Wayland and X11 sessions where available. Record pass, fail or untested for each check.
 
-## 6. Clean up and report
+1. The message box takes text. Send `say: The apple is green.` and look for **The apple is green.** in the agent's reply in the chat. Check typing, scrolling, menus, opening a project folder and the terminal.
+2. The tray shows the right icon where a panel is available. On GNOME record which extension supplies it. Close Jetto and open it again. Where the tray is present, the original window returns with the same engine. Check the behaviour without a panel too.
+3. In the disposable account, start with `--fake` and no test variables. Under **Settings**, **General**, turn on **Start Jetto when you sign in**. Inspect `~/.config/autostart/dev.jetto.desktop`. Its command must quote the permanent program and end in `--tray`. Sign out and back in. Check that Jetto starts quietly and can be brought back. Turn the setting off and check that the entry goes away.
+4. Check the menu entry from the desktop, closing a terminal that started Jetto, opening a file in an editor and stopping a command in a task. Record anything that remains after a stop. Test notification actions when the build includes them.
+5. Choose **Quit Jetto** with no work running. Check that the window and engine both end.
 
-```sh
-pkill -x jetto; pkill -x jetto-engine
-rm -rf ~/jetto-test ~/.jetto
-sudo apt remove jetto          # Ubuntu, if the .deb is still installed
-```
+## 5. Remove and report
 
-Or remove the test user: `sudo userdel -r jettest`.
+Use `sudo apt remove jetto` or `sudo dnf remove jetto`. Check that `/opt/jetto`, the link and the system menu entry are gone and the test account's data stays. Package removal runs no command as the user. To remove the managed sign-in entry, switch it off first or run that copy with `--uninstall` as the test user before removal.
 
-Report: commit, system and version, session type, glibc, which file, and pass, fail or not tried for every numbered check. Leave out user names, paths of your own, tokens and screenshots of personal data. Add the result to `docs/GAPS.md`.
+Record the commit, package, system, session, results and any errors in [GAPS.md](../../docs/GAPS.md). Keep account names, home paths, credentials and personal data out of the report. Discard the disposable VM or account after the test.

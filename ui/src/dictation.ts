@@ -103,7 +103,7 @@ const hear = (d: Dictation) => {
   const here = d.models.find((m) => m.id === was)?.here, text = here ? 'Ready. Press the microphone and speak' : d.trouble ? missed(d.trouble) : ''
   if (text && mic.is === 'card') speak(text); else if (text) say(text, { bad: !here })
 }
-const ask = (what: DictationDo) => shell()?.dictation?.(what).then((d) => { hear(d); return d })
+const ask = (what: DictationDo, run?: number) => shell()?.dictation?.(what, run).then((d) => { hear(d); return d })
 const listening = () => talk.phase.is === 'listening' || talk.phase.is === 'starting'
 
 /// Whether the button is there. Looking never opens the microphone.
@@ -155,7 +155,8 @@ export async function start() {
     sound = new AudioContext({ sampleRate: 16_000 })
     const ready = Promise.all([sound.resume(), sound.audioWorklet.addModule(new URL('listen.js', document.baseURI).href)])
     ready.catch(() => {})
-    await ask({ do: 'mic' })
+    await ask({ do: 'mic' }, mine)
+    if (mine !== turn) return shut()
     open = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, noiseSuppression: true, autoGainControl: true, echoCancellation: false } })
     if (mine !== turn) return shut()
     // The microphone is open now. When its sound doesn't come, the browser says nothing, so it doesn't wait forever.
@@ -165,12 +166,12 @@ export async function start() {
     if (sound.sampleRate !== 16_000) throw new Error('rate')
   } catch (e) { shut(); if (mine === turn) fail(whyNot(e)); return }
   // The program reads its model while you already speak. What you say meanwhile waits here, in order.
-  let way: Promise<unknown> = l.listen(modelFor(c), c.language, (h) => { if (mine === turn) heard(h) })
+  let way: Promise<unknown> = l.listen(modelFor(c), c.language, (h) => { if (mine === turn) heard(h) }, mine)
   way.catch((e) => { if (mine === turn) fail(e === 'model' || e === 'memory' ? e : 'broken') })
   // Nobody takes the sound anymore. The microphone closes now; why it is may still be on its way.
   const lost = () => { if (mine !== turn) return; shut(); setTimeout(() => { if (mine === turn) fail('broken') }, 200) }
   let parts: Int16Array[] = []
-  const send = () => { if (!parts.length) return; const p = joined(parts); parts = []; way = way.then(() => l.sound?.(p)); way.catch(lost) }
+  const send = () => { if (!parts.length) return; const p = joined(parts); parts = []; way = way.then(() => l.sound?.(p, mine)); way.catch(lost) }
   const node = new AudioWorkletNode(sound, 'listen', { channelCount: 1, channelCountMode: 'explicit' })
   let last: (() => void) | null = null
   node.port.onmessage = ({ data }: MessageEvent<{ part: Int16Array; loud: number; last?: boolean }>) => {
@@ -190,7 +191,7 @@ export async function start() {
   // word is in it. So the end is where the sound says it is. Without an answer it ends anyway.
   ends = () => {
     mute()
-    const end = () => { if (!last) return; last = null; clearTimeout(late); if (mine !== turn) return; shut(); send(); way.then(() => ask({ do: 'end' })).catch(() => {}) }, late = setTimeout(end, 3000)
+    const end = () => { if (!last) return; last = null; clearTimeout(late); if (mine !== turn) return; shut(); send(); way.then(() => ask({ do: 'end' }, mine)).catch(() => {}) }, late = setTimeout(end, 3000)
     last = end; node.port.postMessage('end')
   }
   phase({ is: 'listening', from: Date.now() })
@@ -213,8 +214,8 @@ export function finish() {
 }
 /// Throws away what was said.
 export function cancel() {
-  const ran = talk.phase.is !== 'setup' && talk.phase.is !== 'trouble'
-  close(); if (ran) void ask({ do: 'cancel' })?.catch(() => {})
+  const mine = turn, ran = talk.phase.is !== 'setup' && talk.phase.is !== 'trouble'
+  close(); if (ran) void ask({ do: 'cancel' }, mine)?.catch(() => {})
 }
 function close() { turn++; off?.(); off = ends = give = null; said = []; held = false; mic.at = null; phase({ is: 'setup' }); if (talk.now) void look(talk.now) }
 
@@ -223,12 +224,12 @@ function hand() { const words = said.join(' ').trim(); said = []; if (words) giv
 function heard(h: Dictated) {
   if (h.is === 'words') said.push(h.text.trim())
   else if (h.is === 'failed') fail(h.why)
-  else if (h.is === 'done') { if (hand()) { close(); speak('Your words are in the message'); void ask({ do: 'cancel' })?.catch(() => {}) } else fail('silent') }
+  else if (h.is === 'done') { if (hand()) { const mine = turn; close(); speak('Your words are in the message'); void ask({ do: 'cancel' }, mine)?.catch(() => {}) } else fail('silent') }
 }
 function fail(why: Why) {
-  const some = hand()
+  const mine = turn, some = hand()
   turn++; off?.(); off = ends = null; held = false
-  void ask({ do: 'cancel' })?.catch(() => {})
+  void ask({ do: 'cancel' }, mine)?.catch(() => {})
   phase({ is: 'trouble', why, some })
   speak(trouble(why, some, !!talk.now?.settings).text)
 }

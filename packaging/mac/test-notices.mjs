@@ -137,3 +137,14 @@ test('verified objc2 terms accompany the matching release and altered text is re
     f.put('packaging/attribution/' + file, original)
   }
 })
+
+test('Electron takes the Mac engine, recogniser and interface licences without the Tauri window', t => {
+  const f = fixture(t)
+  const notices = macNotices(f.root, ['arm64', 'x86_64'], f.graph, true)
+  // In this graph the Intel-only dependency belongs to WebKit.
+  assert.doesNotMatch(notices, /objc2-web-kit|intel-only|test-only|build-only/)
+  for (const part of ['fixture shared', 'fixture speech credits', 'fixture react']) assert.ok(notices.includes(part), part)
+  const graph = f.graph('arm')
+  graph.resolve.nodes[0].deps.push(f.edge('objc2-web-kit'))
+  assert.throws(() => macNotices(f.root, ['arm64'], () => graph, true), /Mac dependency graph/)
+})

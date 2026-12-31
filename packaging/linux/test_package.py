@@ -5,6 +5,7 @@ import struct
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from package import check_ui, dependencies, inventory, linux_texts, package
 
@@ -105,6 +106,73 @@ class DirectoryTests(unittest.TestCase):
     def build(self):
         self.meta.write_text(json.dumps(self.graph), encoding='utf8')
         package(self.root, self.bin, self.meta, self.out)
+
+    def electron(self):
+        window = self.root / 'window'
+        for name in ('locales/en-US.pak', 'resources/app.asar', 'resources/dictionaries/en-US.bdic',
+                     'resources/dictionaries/LICENSE', 'resources/dictionaries/COPYING',
+                     'libffmpeg.so', 'icudtl.dat', 'resources.pak', 'LICENSE', 'LICENSES.chromium.html'):
+            file = window / name
+            file.parent.mkdir(parents=True, exist_ok=True)
+            file.write_bytes(name.encode())
+        for name in ('jetto', 'jetto-engine', 'chrome-sandbox', 'chrome_crashpad_handler'):
+            body = (self.bin / (name if name.startswith('jetto') else 'jetto')).read_bytes()
+            (window / name).write_bytes(body)
+            (window / name).chmod(0o755)
+        return window
+
+    def test_electron_keeps_the_build_tree_and_adds_only_speech_and_the_notices(self):
+        window = self.electron()
+        speech = self.bin / 'jetto-dictation'
+
+        def notices(args, check):
+            self.assertTrue(check)
+            self.assertIn('--linux', args)
+            self.assertIn('--electron', args)
+            file = Path(args[args.index('--texts') + 1])
+            self.assertTrue((file.parent / 'resources/dictionaries/LICENSE').is_file())
+            file.write_text('Linux notices', encoding='utf8')
+
+        with patch('subprocess.run', side_effect=notices) as generate:
+            package(self.root, window, speech, self.out, electron=True)
+        generate.assert_called_once()
+        for file in window.rglob('*'):
+            if file.is_file():
+                copy = self.out / file.relative_to(window)
+                self.assertEqual(copy.read_bytes(), file.read_bytes())
+                if os.name == 'posix':
+                    self.assertEqual(copy.stat().st_mode & 0o7777, 0o755 if file.stat().st_mode & 0o111 else 0o644)
+        self.assertEqual((self.out / 'jetto-dictation').read_bytes(), speech.read_bytes())
+        self.assertEqual((self.out / 'third-party.txt').read_text(), 'Linux notices')
+        self.assertFalse((self.out / 'private.txt').exists())
+
+    def test_electron_needs_its_programs_resources_and_both_licences(self):
+        window = self.electron()
+        for name in ('jetto-engine', 'chrome-sandbox', 'resources/app.asar', 'locales/en-US.pak',
+                     'LICENSE', 'LICENSES.chromium.html', 'libffmpeg.so'):
+            with self.subTest(name=name):
+                path = window / name
+                path.rename(self.root / 'missing')
+                with self.assertRaises((FileNotFoundError, ValueError)):
+                    package(self.root, window, self.bin / 'jetto-dictation', self.out, electron=True)
+                self.assertFalse(self.out.exists())
+                (self.root / 'missing').rename(path)
+
+    @unittest.skipUnless(os.name == 'posix', 'needs file links')
+    def test_electron_refuses_links_empty_files_and_collisions_in_the_build_tree(self):
+        window = self.electron()
+        for name, target in [('resources/link', self.bin), ('link', self.bin / 'jetto'),
+                             ('resources/empty', None), ('jetto-dictation', None), ('third-party.txt', None)]:
+            with self.subTest(name=name):
+                path = window / name
+                if target:
+                    path.symlink_to(target)
+                else:
+                    path.write_bytes(b'' if name == 'resources/empty' else b'other')
+                with self.assertRaises(ValueError):
+                    package(self.root, window, self.bin / 'jetto-dictation', self.out, electron=True)
+                self.assertFalse(self.out.exists())
+                path.unlink()
 
     def test_self_contained_folder(self):
         self.build()

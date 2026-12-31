@@ -1,6 +1,7 @@
 {
   "extends": "../../ui/tsconfig.json",
   "compilerOptions": {
+    "allowJs": true,
     "lib": ["ES2024", "ESNext.Array", "DOM", "DOM.Iterable"],
     "types": ["node", "vite/client"],
     "typeRoots": ["node_modules/@types", "../../ui/node_modules"]
