@@ -18,6 +18,8 @@ Electron is pinned. TypeScript checks both ends of the contract. esbuild makes o
 
 On Windows and Linux the first build needs `hunspell_dictionaries.zip` from the pinned Electron release. The build uses Electron's downloader, cache and checksums. Once the zip is in the cache, packing works offline. Keep the entire `resources/dictionaries` directory with its licences. A Mac uses its own spelling service.
 
+On Windows, `resedit` sets the icon and version information at build time. Electron uses ProductName for its Start menu shortcut. The normal development build uses `Jetto (unpacked)` so it leaves the installed shortcut alone. Only for a setup payload, use `npm --prefix apps/window run pack -- --setup` or `npm --prefix apps/window run pack -- --test --setup` to name the product `Jetto`.
+
 ## The desktop
 
 Both programs read and write `window.json`, `windows.json` and `appicon.bin` in the data folder. The corner is in physical pixels and the size in unscaled units. On Wayland the compositor chooses the corner. In `webview/chromium`, `Jetto.theme` keeps the choice for the first frame and Windows also has a copy of the current taskbar set in `Jetto.ico`. The page keeps zoom and text size in its own store.
@@ -49,12 +51,14 @@ The PDF viewer, web pages with scripts off and the media player use `doc:`. **Ru
 ```
 npm --prefix apps/window run check
 npm --prefix apps/window test
-node apps/window/ledger.ts 7
+node apps/window/ledger.ts 8
 npm --prefix apps/window run pack -- --test
 node ui/test/e2e/run.mjs target/window-test --electron --only open,recovery,backup,tauri,crash,lifetime
 node ui/test/e2e/run.mjs target/window-test --electron --only files,visuals,frames,windows
 node ui/test/e2e/run.mjs target/window-test --electron --only startup,waiting 'sign-in switch' 'Two waiting tasks survive'
 ```
+
+The Linux notification unit tests need `dbus-daemon`, `gdbus` and PyGObject for `/usr/bin/python3`. They start a private bus and a service of their own.
 
 Both forms of `pack` use the existing `ui/dist` and `target/release/jetto-engine`. The test pack has its own output folder. Only that archive, started with `--fake` and a data folder of its own, enables DevTools and requests a local debugging port. The ordinary build compiles this choice to false, disables DevTools in the window and removes the remote debugging switches at startup. Setting test variables or passing `--fake` to the ordinary build leaves it closed. See [the driver and the flows](../../ui/test/e2e/README.md).
 
@@ -62,4 +66,4 @@ Both forms of `pack` use the existing `ui/dist` and `target/release/jetto-engine
 
 `node apps/window/ledger.ts --list` reads the old files and tests from commit `c2d56bd0` and adds the paths listed in the script. A shallow checkout needs `git fetch --no-tags --depth=1 origin c2d56bd0d28440b67ece840a04eb07231da2ff84` first.
 
-For every source, [ledger.tsv](../../docs/ledger.tsv) gives its milestone, replacement and evidence, or a reason for retiring it. A dash marks an unused field. Only later milestones may leave all three fields open. The check now goes through M7. At 16 the whole list must be complete.
+For every source, [ledger.tsv](../../docs/ledger.tsv) gives its milestone, replacement and evidence, or a reason for retiring it. A dash marks an unused field. Only later milestones may leave all three fields open. The check now goes through M8. At 16 the whole list must be complete.

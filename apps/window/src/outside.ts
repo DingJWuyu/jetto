@@ -5,10 +5,12 @@ import type { Events } from '../../../ui/src/bridge.ts'
 import { Refusal, taskId } from './contract.ts'
 import type { Link } from './link.ts'
 import type { Notice } from './news.ts'
+import type { Notifications } from './notify.ts'
 import { Sounds } from './sounds.ts'
+import { trace } from './test.ts'
 import { card, Cards, stillHere, tag, toast, words } from './words.ts'
 
-export function outside(data: string, offscreen: boolean) {
+export function outside(data: string, offscreen: boolean, desktop?: Notifications) {
   function seen(line: string) {
     if (!offscreen) return false
     try { appendFileSync(join(data, 'outside.txt'), line + '\n', { mode: 0o600 }) }
@@ -27,21 +29,29 @@ export function outside(data: string, offscreen: boolean) {
   function firstClose() {
     try { writeFileSync(join(data, 'closed.once'), '', { flag: 'wx', mode: 0o600 }) }
     catch { return }
+    if (desktop) {
+      trace('First close notification.')
+      desktop.show(card(stillHere(process.platform === 'darwin')), sounds.wanted('tray'))
+      return
+    }
     note('still here')
     if (offscreen && process.platform === 'win32') note('tray ' + trayToast())
   }
 
   function announce(n: Notice) {
-    if (!offscreen) return
     if (n.kind === 'over') {
       buttons.takeBack(tag(n.task))
-      note('take back ' + n.task)
+      if (desktop) desktop.take(tag(n.task))
+      else note('take back ' + n.task)
       return
     }
     const w = words(n)
     if (!w) return
-    if (w.buttons.length) buttons.put(n.task, card(w))
-    note('tell ' + toast(w, sounds.wanted(n.kind, n.first)))
+    const c = card(w), loud = sounds.wanted(n.kind, n.first)
+    if (c.buttons.length) buttons.put(n.task, c)
+    else buttons.takeBack(c.tag)
+    if (desktop) desktop.show(c, loud)
+    else note('tell ' + toast(w, loud))
   }
 
   // The tray, the Mac menus and a click on a notification all go to the window that has the chat.
