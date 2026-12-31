@@ -134,7 +134,7 @@ export function lifetime(win: BrowserWindow, data: string, link: Link, chats: Re
   }
 
   async function ask({ title, message, buttons, line }: Question, parent = false) {
-    if (ending || (parent && link.quitting.taken)) return false
+    if (ending) return false
     // Without a window on the screen a Mac shows a question that holds the whole program, also when the session ends.
     if (title === 'Jetto is still open') chats.allFront()
     else if (!parent && (mac || title !== 'Quit without checking drafts?')) front()
@@ -264,7 +264,11 @@ export function lifetime(win: BrowserWindow, data: string, link: Link, chats: Re
   void begin()
   return {
     front, menus, number: icon.number,
-    ask: (question: Question) => ask(question, true),
+    async ask(question: Question) {
+      // Quit can bring a quiet window to the screen for the first time.
+      while (!ending && link.quitting.taken) await link.quitting.wait()
+      if (!ending) return ask(question, true)
+    },
     restart: (launcher: string) => request(false, launcher),
     notification_sounds: (args: unknown) => sounds.notification_sounds(args),
     news_sound: (args: unknown) => sounds.news_sound(args, () => { void play(offscreen, () => shell.beep()) }),

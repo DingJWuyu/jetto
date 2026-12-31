@@ -51,7 +51,7 @@ function answers(file: string): Record<string, boolean> {
   return {}
 }
 
-export function sandbox(profile: string, copy: { path: string; launcher: string }, ask: (q: Question) => Promise<boolean>,
+export function sandbox(profile: string, copy: { path: string; launcher: string }, ask: (q: Question) => Promise<boolean | undefined>,
     restart: (launcher: string) => Promise<void>, put = install) {
   const file = join(profile, 'sandbox.json'), saved = answers(file)
   let pending: Promise<boolean> | undefined, allowed = false
@@ -62,6 +62,7 @@ export function sandbox(profile: string, copy: { path: string; launcher: string 
       const yes = await question('Protect web pages and files?',
         'Jetto can shield web pages and files that agents show you from the rest of your computer.\n\nLinux needs your permission once, with your password. Until then, the browser tab and Run scripts are off.',
         ['Allow', 'Not now'])
+      if (yes === undefined) return false
       const rule = ruleFor(copy.path)
       const error = !yes ? undefined : rule ? await put(rule) : 'Move Jetto to a path without quotation marks or line breaks and open it again.'
       allowed = yes && !error

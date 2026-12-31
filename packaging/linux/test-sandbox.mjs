@@ -19,6 +19,8 @@ const rule = path => '/etc/apparmor.d/dev.jetto.' + createHash('sha256').update(
 const prompt = 'Question ["Protect web pages and files?","Allow","Not now"]'
 const restart = 'Question ["Restart Jetto?","Restart now","Later"]'
 const refused = 'Question ["Protection is off","OK"]'
+const busy = 'Question ["Jetto","Quit the window","Cancel"]'
+const turns = (t, type) => t.events().filter(e => e.type === type).length
 const filename = 'shield.html'
 const files = { [filename]: '<!doctype html><h1>Still</h1><script>document.querySelector("h1").textContent="Running"</script>' }
 
@@ -49,6 +51,7 @@ async function without(t) {
   }
   await t.say('page: ' + JSON.stringify({ do: 'open', at: filename }))
   await sees(t, unavailable, '[data-chat] .md p')
+  await t.wait(() => turns(t, 'turn.done') === 2, 'the agent to finish before Quit')
   console.log('Not now: the agent answered, the file opened, both controls were absent, both calls were refused, and an agent that asked for the tab heard so.')
   return task
 }
@@ -81,11 +84,11 @@ async function trial(test) {
   }
   let at = 0, pid, child
   const trace = () => read(log).slice(at)
-  async function connect(enabled) {
+  async function connect(enabled, quiet = false) {
     await t.wait(() => {
       if (child) assert.equal(child.exitCode ?? child.signalCode, null, 'the launcher ended before the window opened')
-      return trace().includes('Window shown.')
-    }, 'the visible window', 40_000)
+      return trace().includes(quiet ? 'Quiet start.' : 'Window shown.')
+    }, 'the window to start', 40_000)
     pid = Number(readlinkSync(join(profile, 'SingletonLock')).split('-').at(-1))
     assert(pid > 0 && readlinkSync('/proc/' + pid + '/exe').endsWith('/jetto'))
     const port = Number(read(join(profile, 'DevToolsActivePort')).split('\n')[0])
@@ -99,12 +102,12 @@ async function trial(test) {
       assert(await t.run('window.jetto.call("allow_sandbox").then(() => false, () => true)'))
     } else assert(read('/proc/' + pid + '/cmdline').split(/[\s\0]+/).includes('--no-sandbox'))
   }
-  async function start(path, enabled = false, theme) {
+  async function start(path, enabled = false, { theme, quiet } = {}) {
     at = read(log).length
     const colors = theme ? { JETTO_TEST_THEME: theme, GTK_THEME: theme === 'dark' ? 'Adwaita:dark' : 'Adwaita' } : {}
-    child = spawn(path, ['--fake'], { env: { ...env, ...colors, JETTO_POS: theme ? undefined : '20,40' }, stdio: 'ignore' })
+    child = spawn(path, quiet ? ['--fake', '--tray'] : ['--fake'], { env: { ...env, ...colors, JETTO_POS: theme ? undefined : '20,40' }, stdio: 'ignore' })
     child.unref()
-    await connect(enabled)
+    await connect(enabled, quiet)
   }
   async function close() {
     assert.deepEqual(await w.main.wrong(), [])
@@ -140,7 +143,7 @@ async function trial(test) {
     await t.wait(() => launcher.exitCode === 0, 'the previous launcher to finish')
   }
   try {
-    await test({ t, data, programs, folder, launcher, image, sourceImage, sourceFolder, start, close, trace, answer, allow, again, kept, outside })
+    await test({ t, data, programs, folder, launcher, image, sourceImage, sourceFolder, start, close, trace, command, answer, allow, again, kept, outside })
   } catch (error) {
     console.error(read(log), read(outside))
     throw error
@@ -161,7 +164,7 @@ async function trial(test) {
 
 async function picture(theme, { t, start, close, launcher, folder, sourceFolder, kept }) {
   cpSync(sourceFolder, folder, { recursive: true })
-  await start(launcher, false, theme)
+  await start(launcher, false, { theme })
   const id = await t.wait(() => {
     try { return execFileSync('xdotool', ['search', '--onlyvisible', '--name', '^Protect web pages and files'], { encoding: 'utf8' }).trim() }
     catch { return false }
@@ -183,7 +186,40 @@ async function picture(theme, { t, start, close, launcher, folder, sourceFolder,
   console.log('The system question and Privacy in ' + theme + '.')
 }
 
-async function appImage({ t, data, image, sourceImage, start, close, trace, kept, answer, allow, again }) {
+// Only the first message of a pretend agent can hold its first command.
+async function work(t) {
+  const gate = join(t.data, 'wait-for-desk'), before = turns(t, 'turn.done')
+  writeFileSync(gate, '')
+  await t.say('first: echo apple\nsay: The apples are ready.')
+  await t.wait(() => turns(t, 'turn.started') === before + 1, 'the working agent')
+  await t.until('!!document.querySelector(".chat .box textarea")', 'the follow-up box')
+  return async () => {
+    assert.equal(turns(t, 'turn.done'), before)
+    rmSync(gate)
+    await t.wait(() => turns(t, 'turn.done') === before + 1, 'the agent to finish')
+  }
+}
+
+async function quitFirst({ t, image, sourceImage, start, close, trace, command, kept, answer }) {
+  copyFileSync(sourceImage, image)
+  await start(image, false, { quiet: true })
+  const finish = await work(t)
+  assert(!trace().includes('Window shown.'))
+  command('quit')
+  await t.wait(() => trace().includes(busy), 'Quit to bring the window forward')
+  assert(trace().includes('Window shown.') && !trace().includes(prompt))
+  await answer(busy, false)
+  await finish()
+  await t.wait(() => trace().includes('Quit cancelled.'), 'the cancelled Quit')
+  assert(!existsSync(kept))
+  await answer(prompt, false)
+  await t.wait(() => existsSync(kept), 'the answer after Quit')
+  assert.equal(JSON.parse(read(kept))[image], false)
+  await close()
+  console.log('A quiet start waited for Quit to be cancelled before asking for permission.')
+}
+
+async function appImage({ t, image, sourceImage, start, close, trace, kept, answer, allow, again }) {
   copyFileSync(sourceImage, image)
   await start(image)
   await answer(prompt, false)
@@ -193,24 +229,17 @@ async function appImage({ t, data, image, sourceImage, start, close, trace, kept
   await close()
   await start(image)
   assert(!trace().includes(prompt))
-  // Only the first message of a pretend agent can hold its first command.
   await t.click('aside[aria-label=Tasks] .nav', 'New task')
   await t.until('!!document.querySelector(".start textarea")', 'a new task')
   await t.mode('Full access')
-  const gate = join(data, 'wait-for-desk')
-  writeFileSync(gate, '')
-  await t.say('first: echo apple\nsay: The apples are ready.')
-  await t.wait(() => t.events().filter(e => e.type === 'turn.started').length === 2, 'the working agent')
-  await t.until('!!document.querySelector(".chat .box textarea")', 'the follow-up box')
+  const finish = await work(t)
   await privacy(t)
   await t.click('.set-privacy button', 'Allow')
   await allow(image)
-  assert.equal(t.events().filter(e => e.type === 'turn.done').length, 1)
   await answer(restart, true)
-  await answer('Question ["Jetto","Quit the window","Cancel"]', false)
+  await answer(busy, false)
   await t.wait(() => trace().includes('Quit cancelled.'), 'the cancelled restart')
-  rmSync(gate)
-  await t.wait(() => t.events().filter(e => e.type === 'turn.done').length === 2, 'the agent to finish')
+  await finish()
   await t.click('.set-privacy button', 'Restart Jetto')
   await again()
   await withTab(t, task)
@@ -268,6 +297,7 @@ async function deny({ t, image, sourceImage, start, close, answer, trace, outsid
 }
 
 if (mode === 'allow') {
+  await trial(quitFirst)
   await trial(appImage)
   await trial(archive)
   for (const theme of ['light', 'dark']) await trial(test => picture(theme, test))

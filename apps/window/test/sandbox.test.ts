@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test, type TestContext } from 'node:test'
@@ -26,9 +26,9 @@ function trial(t: TestContext) {
   t.after(() => rmSync(profile, { recursive: true, force: true }))
   const asked: Question[] = [], installed: string[] = [], restarted: string[] = []
   const copy = { path: '/opt/Jetto/app/jetto', launcher: '/opt/Jetto/jetto' }
-  const open = (choices: boolean[], path = copy.path, problem?: string) => sandbox(profile,
+  const open = (choices: (boolean | undefined)[], path = copy.path, problem?: string) => sandbox(profile,
     { path, launcher: path === copy.path ? copy.launcher : path },
-    async q => { asked.push(q); assert.ok(choices.length, 'unexpected question: ' + q.title); return choices.shift()! },
+    async q => { asked.push(q); assert.ok(choices.length, 'unexpected question: ' + q.title); return choices.shift() },
     async program => { restarted.push(program) },
     async rule => { installed.push(rule.file); return problem })
   return { open, asked, installed, restarted, file: join(profile, 'sandbox.json'), copy }
@@ -57,6 +57,14 @@ test('a blocked copy asks again when its old permission no longer works', async 
   assert.deepEqual(asked[2], asked[0])
   assert.equal(installed.length, 1)
   assert.equal(open([]).first(), undefined)
+})
+
+test('a question skipped during Quit leaves no answer for the next start', async t => {
+  const { open, file, installed } = trial(t)
+  await open([undefined]).first()
+  assert(!existsSync(file))
+  assert.equal(await open([false]).first(), false)
+  assert.deepEqual(installed, [])
 })
 
 test('a failed password or a missing tool says why once and leaves Settings available', async t => {
