@@ -2,6 +2,7 @@
 import ctypes
 from datetime import datetime, timedelta, timezone
 import json
+import os
 from pathlib import Path
 import sqlite3
 import sys
@@ -65,6 +66,74 @@ def indexed(folder, count):
     # The engine checks old chats in the background, even after the first screen is ready.
     with sqlite3.connect((folder / 'index.db').as_uri() + '?mode=ro', uri=True) as db:
         return db.execute('SELECT count(*) FROM chats WHERE seq > 0').fetchone()[0] == count
+
+
+def shown():
+    # Wait for the controller to launch the window, after the observer has started.
+    print('ready', flush=True)
+    pid = int(input())
+    if sys.platform == 'darwin':
+        os.execl('/usr/bin/osascript', 'osascript', '-l', 'JavaScript', '-e', '''
+            ObjC.import('CoreGraphics')
+            function run(args) {
+                const pid = Number(args[0])
+                for (;;) {
+                    const all = ObjC.deepUnwrap(ObjC.castRefToObject($.CGWindowListCopyWindowInfo(1, 0)))
+                    if (all.some(w => w.kCGWindowOwnerPID === pid && w.kCGWindowLayer === 0
+                        && w.kCGWindowBounds.Width > 1 && w.kCGWindowBounds.Height > 1)) return String(Date.now())
+                    delay(0.003)
+                }
+            }''', str(pid))
+    elif sys.platform == 'win32':
+        from ctypes import wintypes as w
+        user = ctypes.windll.user32
+        owner, box = w.DWORD(), w.RECT()
+        found = False
+
+        @ctypes.WINFUNCTYPE(w.BOOL, w.HWND, w.LPARAM)
+        def check(handle, _):
+            nonlocal found
+            h = w.HWND(handle)
+            user.GetWindowThreadProcessId(h, ctypes.byref(owner))
+            found = (owner.value == pid and user.IsWindowVisible(h) and not user.IsIconic(h)
+                     and user.GetWindowRect(h, ctypes.byref(box)) and box.right > box.left + 1 and box.bottom > box.top + 1)
+            return not found
+
+        while user.EnumWindows(check, 0):
+            time.sleep(0.003)
+        if not found:
+            raise ctypes.WinError()
+    elif os.environ.get('WAYLAND_DISPLAY'):
+        import socket
+        with socket.socket(socket.AF_UNIX) as stream:
+            stream.connect(os.environ['NIRI_SOCKET'])
+            stream.sendall(b'"EventStream"\n')
+            for line in stream.makefile():
+                event = json.loads(line)
+                windows = event.get('WindowsChanged', {}).get('windows', [])
+                opened = event.get('WindowOpenedOrChanged', {}).get('window')
+                if any(w.get('pid') == pid for w in windows) or (opened and opened.get('pid') == pid):
+                    break
+            else:
+                raise RuntimeError('The compositor stopped reporting windows')
+    else:
+        from Xlib import X, Xatom, display, error
+        server = display.Display()
+        root, owner = server.screen().root, server.intern_atom('_NET_WM_PID')
+
+        def visible(window):
+            try:
+                prop = window.get_full_property(owner, Xatom.CARDINAL)
+                if prop and prop.value[0] == pid and window.get_attributes().map_state == X.IsViewable:
+                    box = window.get_geometry()
+                    return box.width > 1 and box.height > 1
+            except error.BadWindow:
+                pass
+            return False
+
+        while not any(map(visible, root.query_tree().children)):
+            time.sleep(0.003)
+    print(time.time_ns() // 1_000_000)
 
 
 def unfocus(pid):
@@ -140,7 +209,9 @@ def sample(pid, ram):
 
 if __name__ == '__main__':
     action, arg, n = sys.argv[1:]
-    if action == 'make':
+    if action == 'shown':
+        shown()
+    elif action == 'make':
         history(Path(arg), int(n))
     elif action == 'indexed':
         print(json.dumps(indexed(Path(arg), int(n))))
