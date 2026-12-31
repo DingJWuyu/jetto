@@ -32,14 +32,21 @@ test('a writable Mac bundle needs its Info.plist and a writable parent', t => {
   assert.equal(detect(make('A copy.app/MacOS/jetto'), 'darwin').kind, 'none')
 })
 
-test('the folder of the archive includes the script and the engine', t => {
+test('the folder of the archive needs its programs, application archive and both notices', t => {
   const make = folder(t), exe = make('Jetto/app/jetto')
   make('Jetto/app/jetto-engine')
   assert.equal(detect(exe, 'linux', {}).kind, 'none')
   const target = dirname(make('Jetto/jetto'))
+  make('Jetto/LICENSE.txt', 'my licence')
+  make('Jetto/app/resources/app.asar')
+  assert.equal(detect(exe, 'linux', {}).kind, 'none')
+  const notice = make('Jetto/third-party.txt')
   assert.deepEqual(detect(exe, 'linux', {}), { kind: 'folder', target })
   assert.equal(detect(exe, 'linux', {}, () => false).kind, 'package')
   assert.equal(detect(make('Jetto/app/other'), 'linux', {}).kind, 'none')
+  rmSync(notice)
+  mkdirSync(notice)
+  assert.equal(detect(exe, 'linux', {}).kind, 'none')
 })
 
 test('an AppImage must contain this program', t => {

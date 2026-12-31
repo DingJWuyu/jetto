@@ -36,9 +36,13 @@ function trial(t: TestContext) {
 function folder(t: TestContext) {
   const { home, target, file, write, signed } = trial(t)
   const copy = { kind: 'folder', target } as const, src = join(home, 'Jetto')
+  write(join(target, 'jetto'), 'old')
   write(join(target, 'jetto.png'), 'old')
   write(join(src, 'jetto'), '#!/bin/sh\n[ "$1" = --version ] && echo 1.2.3\n')
-  for (const mark of ['app/jetto', 'app/jetto-engine', 'app/resources/app.asar', 'LICENSE.txt', 'third-party.txt']) write(join(src, mark), 'new')
+  for (const mark of ['app/jetto', 'app/jetto-engine', 'app/resources/app.asar', 'LICENSE.txt', 'third-party.txt']) {
+    write(join(target, mark), 'old')
+    write(join(src, mark), 'new')
+  }
   const pack = () => execFileSync('tar', ['-cJf', file, '-C', home, 'Jetto'])
   pack()
   return { home, src, target, file, pack, write, signed, stage: () => prepare(copy, file, signed()) }
@@ -119,6 +123,22 @@ test('a data folder inside a bundle or archive stays where it is', unix, t => {
   assert.equal(readFileSync(saved, 'utf8'), 'keep')
 })
 
+test('a partial archive does not take the user’s licence with it', unix, t => {
+  const { home, target, stage, write } = folder(t)
+  const licence = join(target, 'LICENSE.txt'), notice = join(target, 'third-party.txt')
+  write(licence, 'mine')
+  rmSync(notice)
+  assert.throws(stage, /foreign/)
+  assert.ok(!readdirSync(home).some(name => name.includes('.jetto-new-')))
+  write(notice, 'old')
+  const staged = stage()
+  rmSync(notice)
+  symlinkSync(licence, notice)
+  assert.throws(() => putInPlace(staged), /foreign/)
+  discard(staged)
+  assert.equal(readFileSync(licence, 'utf8'), 'mine')
+})
+
 test('a shared installation folder stays in place, even if a file arrives after preparation', unix, t => {
   const { home, target, write, stage } = folder(t)
   const notes = join(target, 'notes.txt')
@@ -133,6 +153,31 @@ test('a shared installation folder stays in place, even if a file arrives after 
   discard(staged)
   assert.equal(readFileSync(notes, 'utf8'), 'added while waiting')
   assert.equal(readFileSync(join(target, 'jetto.png'), 'utf8'), 'old')
+})
+
+test('a regular .directory keeps Dolphin’s latest settings across the exchange', unix, t => {
+  const { target, stage } = folder(t)
+  const view = join(target, '.directory'), latest = Buffer.from([0, 255, 10, 13])
+  writeFileSync(view, '[Desktop Entry]\nIcon=folder\n')
+  const staged = stage()
+  writeFileSync(view, latest)
+  putInPlace(staged)
+  discard(staged)
+  assert.deepEqual(readFileSync(view), latest)
+  assert.equal(readFileSync(join(target, 'app/jetto-engine'), 'utf8'), 'new')
+})
+
+test('a directory or link called .directory still prevents an update', unix, t => {
+  const { target, stage } = folder(t)
+  const view = join(target, '.directory')
+  mkdirSync(view)
+  assert.throws(stage, /foreign/)
+  rmSync(view, { recursive: true })
+  const staged = stage()
+  symlinkSync('LICENSE.txt', view)
+  assert.throws(() => putInPlace(staged), /foreign/)
+  discard(staged)
+  assert.equal(readFileSync(view, 'utf8'), 'old')
 })
 
 test('a later archive may add a top-level file of its own', unix, t => {

@@ -50,6 +50,19 @@ export function onlyRootWrites(file: string) {
   finally { process.noAsar = previous }
 }
 
+// The launcher and app alone can be in a folder of the user's own. Check the same marks on both sides of an update.
+const marks = ['jetto', 'app/jetto', 'app/jetto-engine', 'app/resources/app.asar', 'LICENSE.txt', 'third-party.txt']
+export function completeFolder(folder: string) {
+  const previous = process.noAsar
+  try {
+    process.noAsar = true
+    const at = (part: string) => lstatSync(join(folder, part))
+    return at('.').isDirectory() && at('app').isDirectory() && at('app/resources').isDirectory() &&
+      marks.every(mark => at(mark).isFile())
+  } catch { return false }
+  finally { process.noAsar = previous }
+}
+
 export function detect(exe = process.execPath, system = process.platform, env = process.env, canWrite = writable): Copy {
   const bin = dirname(exe), outer = dirname(bin)
   const can = (path: string) => canWrite(path) && canWrite(dirname(path))
@@ -70,6 +83,6 @@ export function detect(exe = process.execPath, system = process.platform, env = 
     return { kind: 'deb', target: exe, tools: safe ? tools() : undefined }
   }
   // The archive's outer script stays at the address recorded by the desktop and starts app/jetto.
-  if (basename(bin) !== 'app' || !file(join(outer, 'jetto'))) return { kind: 'none' }
+  if (basename(bin) !== 'app' || !completeFolder(outer)) return { kind: 'none' }
   return can(outer) ? { kind: 'folder', target: outer } : { kind: 'package' }
 }

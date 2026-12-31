@@ -6,7 +6,7 @@ import { test, type TestContext } from 'node:test'
 import { setImmediate as turn } from 'node:timers/promises'
 import type { Calm, Outcome } from '../../../ui/src/protocol.ts'
 import type { Saved } from '../src/drafts.ts'
-import { begin, type How, waitForUpdate } from '../src/install.ts'
+import { begin, type How, reopenCommand, waitForUpdate } from '../src/install.ts'
 import { windowLock, working } from '../src/locks.ts'
 import { Pending } from '../src/quitting.ts'
 import { day, load } from '../src/update-state.ts'
@@ -26,6 +26,23 @@ const saved = { any: false, now: false, saving: false }
 const click = { do: 'install', anyway: false }, cancel = { do: 'cancel' }, state = { do: 'state' }
 
 const unix = { skip: process.platform === 'win32' }
+
+test('macOS opens the bundle through Launch Services, with arguments for a quiet start', () => {
+  const bundle = { kind: 'bundle', target: '/Applications/My Jetto.app' } as const
+  const file = '/usr/bin/open'
+  assert.deepEqual(reopenCommand(bundle, false), { file, args: ['-n', bundle.target] })
+  assert.deepEqual(reopenCommand(bundle, true), { file, args: ['-n', bundle.target, '--args', '--tray'] })
+  const env = { JETTO_DATA: '/tmp/test home', JETTO_POS: '20,40', JETTO_TEST_LOG: '/tmp/log', JETTO_FAKE_SPEED: '20',
+    JETTO_UPDATES: 'http://127.0.0.1:1234/ key 250', JETTO_OTHER: 'private', HOME: '/tmp' }
+  assert.deepEqual(reopenCommand(bundle, true, env), { file, args: [
+    '-n', '--env', 'JETTO_DATA=/tmp/test home', '--env', 'JETTO_POS=20,40', '--env', 'JETTO_TEST_LOG=/tmp/log',
+    '--env', 'JETTO_FAKE_SPEED=20', '--env', 'JETTO_UPDATES=http://127.0.0.1:1234/ key 250',
+    bundle.target, '--args', '--tray', '--fake',
+  ] })
+  assert.deepEqual(reopenCommand(bundle, false, { JETTO_DATA: '/tmp/test' }), {
+    file, args: ['-n', '--env', 'JETTO_DATA=/tmp/test', bundle.target, '--args', '--fake'],
+  })
+})
 
 test('a second start waits up to two minutes for the lock even after sleep or without a saved try', unix, t => {
   const data = mkdtempSync(join(tmpdir(), 'jetto-second-')), folder = join(data, 'update')

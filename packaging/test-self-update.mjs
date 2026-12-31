@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import { execFileSync, spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { appendFileSync, chmodSync, closeSync, copyFileSync, createReadStream, existsSync, lstatSync, mkdirSync, mkdtempSync, openSync, readFileSync,
-  readdirSync, readlinkSync, realpathSync, rmSync, writeFileSync, writeSync } from 'node:fs'
+  readdirSync, readlinkSync, realpathSync, renameSync, rmSync, writeFileSync, writeSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { basename, join, resolve } from 'node:path'
 import { attach, windowsCopies, windowsTests } from './windows-update.mjs'
@@ -159,6 +159,7 @@ async function trial(label, body, inside = false) {
     child = spawn(program, ['--fake'], { env, windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'] })
     child.stderr.on('data', bytes => appendFileSync(join(top, 'stderr'), bytes))
     child.on('error', error => { throw error })
+    return child.pid
   }
   async function connect(number, quiet = false) {
     await until(() => windows() >= number, 'window ' + number)
@@ -335,6 +336,30 @@ async function click({ t, open, check, restart, returned, quit }) {
     copies.downgrade()
     assert.deepEqual(inventory(join(t.data, 'chats')), data)
   }
+}
+
+async function manual({ t, env, pid, open, check, restart, returned, quit }) {
+  const old = await open()
+  await check()
+  // The old window still offers the download after someone installed that version by hand.
+  renameSync(target, join(apps, 'previous'))
+  unpack(next, apps)
+  const installed = lstatSync(target, { bigint: true }).ino, before = pid()
+  await restart()
+  await until(() => !live(before) || !existsSync(join(t.data, 'update', file)), 'the restart after a manual update')
+  assert.ok(!live(before), 'the old window discarded the download instead of restarting')
+  const now = await returned()
+  assert.equal(now.version, version)
+  assert.deepEqual(now.done, { version, news })
+  assert.equal(now.problem, null)
+  await quit()
+  // Even an older request gets the usual reply. Closing the pipe without permission leaves the installation alone.
+  const reply = execFileSync(program, ['--finish-update', old.version, digest(first).sha256, '--fake'],
+    { env, input: '', encoding: 'utf8', timeout: 10_000 })
+  assert.equal(reply, 'waiting\n')
+  assert.ok(!existsSync(join(t.data, 'update/refused.txt')))
+  assert.equal(lstatSync(target, { bigint: true }).ino, installed)
+  assert.deepEqual(inventory(target), want)
 }
 
 async function quiet({ t, open, check, returned, command, trace, quit }) {
@@ -548,9 +573,19 @@ function interrupted(step, second = false) {
       const saved = kept()
       saved.tried.at -= 10 * 60_000
       writeFileSync(join(t.data, 'update/state.json'), JSON.stringify(saved))
-      launch()
-      await until(() => trace().includes('Waiting for the update.') || windows() > 1, 'the second start')
-      assert.ok(trace().includes('Waiting for the update.'))
+      const pidOfLauncher = launch()
+      // The archive must still be in the shell, before the dynamic loader opens any of the old libraries.
+      const inLauncher = () => {
+        if (kind !== 'folder') return false
+        const proc = '/proc/' + pidOfLauncher
+        try {
+          return readlinkSync(proc + '/exe') !== join(target, 'app/jetto') &&
+            readdirSync(proc + '/fd').some(fd => readlinkSync(proc + '/fd/' + fd) === join(t.data, 'update/working.lock'))
+        } catch { return false }
+      }
+      const inWindow = () => trace().includes('Waiting for the update.')
+      await until(() => inLauncher() || inWindow() || windows() > 1, 'the second start')
+      assert.ok(kind === 'folder' ? inLauncher() : inWindow())
       assert.equal(windows(), 1)
       assert.equal(engineLives(t.data), false)
       process.kill(helper, 'SIGCONT')
@@ -610,6 +645,7 @@ try {
     await trial('kept a file that shared the folder with Jetto.', refused('foreign', /other files in Jetto’s folder/))
     await test('kept the download without a refusal when the window closed before the helper replied.', closedPipe)
     await test('gave up on a silent helper at Quit and opened the original copy again.', silentQuit)
+    await test('opened an update already installed by hand without replacing it.', manual)
     install()
     await trial('protected a data folder inside the installation.', nested, true)
   }

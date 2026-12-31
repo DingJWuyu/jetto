@@ -4,6 +4,7 @@ import { chmodSync, closeSync, constants, copyFileSync, fstatSync, fsyncSync, ls
   readdirSync, readSync, renameSync, rmSync, unlinkSync, writeFileSync } from 'node:fs'
 import { lstat, readdir, readFile, rm } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
+import { completeFolder } from './copy.ts'
 import { run } from './process.ts'
 import type { Release } from './release.ts'
 import { newer } from './version.ts'
@@ -12,7 +13,6 @@ export type Portable = { kind: 'folder' | 'appimage' | 'bundle'; target: string 
 export type Staged = Portable & { scratch: string; next: string; was: string }
 export class Refusal extends Error {}
 
-const marks = ['jetto', 'app/jetto', 'app/jetto-engine', 'app/resources/app.asar', 'LICENSE.txt', 'third-party.txt']
 export const archiveTop: readonly string[] = ['LICENSE.txt', 'THIRD_PARTY.md', 'add-to-menu', 'app', 'jetto', 'jetto.png', 'third-party.txt']
 const name = (target: string) => '.' + basename(target) + '.jetto-new-'
 
@@ -41,12 +41,11 @@ export function checkFile(file: string, release: Release, copy?: (bytes: Buffer)
 }
 
 function complete({ kind, next }: Staged) {
+  if (kind === 'folder') return completeFolder(next)
   const at = (part: string) => lstatSync(join(next, part), { throwIfNoEntry: false })
   if (kind === 'appimage') return at('.')?.isFile()
-  if (!at('.')?.isDirectory()) return false
-  if (kind === 'bundle') return at('Contents')?.isDirectory() && at('Contents/MacOS')?.isDirectory() &&
+  return at('.')?.isDirectory() && at('Contents')?.isDirectory() && at('Contents/MacOS')?.isDirectory() &&
     at('Contents/Info.plist')?.isFile() && at('Contents/MacOS/jetto')?.isFile()
-  return at('app')?.isDirectory() && at('app/resources')?.isDirectory() && marks.every(mark => at(mark)?.isFile())
 }
 
 export function checkMac(id: string, minimum: string, system: string) {
@@ -84,8 +83,15 @@ function protectData(target: string, file: string) {
 
 // Someone may have copied just the launcher and app into a folder of their own.
 // Check the installed version's names. A newer archive may have added others.
-function checkFolder(target: string) {
-  if (readdirSync(target).some(name => !archiveTop.includes(name))) throw new Refusal('foreign')
+function checkFolder(target: string, next?: string) {
+  if (!completeFolder(target)) throw new Refusal('foreign')
+  for (const name of readdirSync(target)) {
+    if (archiveTop.includes(name)) continue
+    // Dolphin can change the folder view while the update is unpacking. Copy it just before the exchange.
+    const file = join(target, name)
+    if (name !== '.directory' || !lstatSync(file).isFile()) throw new Refusal('foreign')
+    if (next) copyFileSync(file, join(next, name), constants.COPYFILE_EXCL)
+  }
 }
 
 export function prepare(copy: Portable, file: string, release: Release, unpacked = () => {}) {
@@ -137,7 +143,7 @@ export function putInPlace(stage: Staged, swap = exchange, move = renameSync) {
   if (!complete(stage)) throw new Refusal('incomplete')
   // The user can have moved Jetto away, or Jetto with another data folder can have put in a newer version meanwhile.
   if (identity(target) !== was) throw new Refusal('replaced')
-  if (kind === 'folder') checkFolder(target)
+  if (kind === 'folder') checkFolder(target, next)
   if (kind === 'appimage') return move(next, target)
   if (swap(next, target)) return
   const old = join(scratch, 'old')

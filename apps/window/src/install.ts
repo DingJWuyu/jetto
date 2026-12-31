@@ -3,7 +3,7 @@ import { closeSync, existsSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { type Copy, detect } from './copy.ts'
 import { WindowInUse, windowLock, working } from './locks.ts'
-import { start } from './process.ts'
+import { run, start } from './process.ts'
 import type { Release } from './release.ts'
 import { setup, type SetupFailure } from './setup.ts'
 import { program } from './swap.ts'
@@ -24,12 +24,36 @@ function launcher(copy: Copy) {
     return program({ kind: copy.kind, target: copy.target })
 }
 
-export function reopen(copy: Copy, tray: boolean) {
+export function reopenCommand(copy: Copy, tray: boolean, test?: NodeJS.ProcessEnv) {
+  if (copy.kind === 'bundle') {
+    // Launch Services gives the app its own identity, including for microphone permission.
+    const args = ['-n']
+    if (test) {
+      for (const key of ['JETTO_DATA', 'JETTO_POS', 'JETTO_TEST_LOG', 'JETTO_FAKE_SPEED', 'JETTO_UPDATES']) {
+        if (test[key]) args.push('--env', key + '=' + test[key])
+      }
+    }
+    args.push(copy.target)
+    if (tray || test) args.push('--args')
+    if (tray) args.push('--tray')
+    if (test) args.push('--fake')
+    return { file: '/usr/bin/open', args }
+  }
   const file = launcher(copy)
   if (!file) throw new Error('No program')
+  return { file, args: [...pretend(), ...tray ? ['--tray'] : []] }
+}
+
+export function reopen(copy: Copy, tray: boolean) {
   const env = { ...process.env }
   if (env.JETTO_DATA) env.JETTO_DATA = resolve(env.JETTO_DATA)
-  const child = start(file, [...pretend(), ...tray ? ['--tray'] : []], { detached: true, stdio: 'ignore', cwd: '/', env })
+  const { file, args } = reopenCommand(copy, tray, drive ? env : undefined)
+  if (copy.kind === 'bundle') {
+    // open reports the result of the request. The new window belongs to the system.
+    if (run(file, args).status !== 0) throw new Error('Could not reopen Jetto')
+    return
+  }
+  const child = start(file, args, { detached: true, stdio: 'ignore', cwd: '/', env })
   if (!child.pid) throw new Error('Could not reopen Jetto')
   child.unref()
 }
