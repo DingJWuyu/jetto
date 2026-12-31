@@ -25,7 +25,6 @@ switch ($What) {
   'entry' {
     $folder = [Environment]::GetFolderPath('Programs')
     $file = Join-Path $folder 'Jetto (unpacked).lnk'
-    # Windows PowerShell serialises a string returned by COM as an empty object. Read its value first.
     $target = ''
     if (Test-Path $file) {
       $shortcut = (New-Object -ComObject WScript.Shell).CreateShortcut($file)
@@ -33,7 +32,8 @@ switch ($What) {
     }
     $key = Get-ItemProperty -LiteralPath "HKCU:\Software\Classes\AppUserModelId\$id"
     $server = [Microsoft.Win32.Registry]::GetValue('HKEY_CURRENT_USER\Software\Classes\CLSID\{81E43EEC-9DF2-4CC6-ADA8-CC9182DF5E83}\LocalServer32', '', '')
-    [PSCustomObject]@{ name = $key.DisplayName; icon = $key.IconUri; target = $target; server = $server
+    $links = @(Get-ChildItem -LiteralPath $folder -Filter '*.lnk' | Where-Object { $_.Name -match '^(Jetto|Electron)' } | ForEach-Object { $_.Name })
+    [PSCustomObject]@{ name = $key.DisplayName; icon = $key.IconUri; target = $target; server = $server; links = $links
       installed = Test-Path (Join-Path $folder 'Jetto.lnk') } | ConvertTo-Json -Compress
   }
   'allow' {

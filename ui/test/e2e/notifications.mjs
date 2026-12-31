@@ -78,12 +78,12 @@ async function windowsDesktop(t) {
   await history(t, 'closed', ['Jetto', tray])
   const entry = await t.wait(() => {
     const item = toast('entry')
-    return item.target && item.server && item
+    return item.server && item
   }, 'the shortcut and its activator')
   assert.equal(entry.name, 'Jetto')
   assert.equal(entry.icon, join(t.data, 'icon.ico'))
   assert.ok(existsSync(entry.icon))
-  assert.equal(entry.target, join(t.w.bin, 'jetto.exe'))
+  assert.equal(entry.target, join(t.w.bin, 'jetto.exe'), 'Start menu shortcuts ' + str(entry.links))
   assert.equal(entry.server, entry.target)
   assert.equal(entry.installed, false)
   await reopen(t)
@@ -237,6 +237,8 @@ async function linuxDesktop(t) {
 
 export default [
   ...(process.platform === 'linux' ? [['Linux shows a question through dunst and takes Allow from it', linuxDesktop, { ...options, seed: recorder }]] : []),
-  ...(windows ? [['Windows shows a question in Action Center and removes it on answer and Quit', windowsDesktop, options]] : []),
+  // The shell resolves the Start menu through USERPROFILE. Use the same disposable account as PowerShell.
+  ...(windows ? [['Windows shows a question in Action Center and removes it on answer and Quit', windowsDesktop,
+    { env: { ...options.env, USERPROFILE: process.env.USERPROFILE } }]] : []),
   ...(mac ? [['A Mac asks the notification centre and only an unbundled copy uses osascript', macDesktop, { ...options, seed: recorder }]] : []),
 ]
