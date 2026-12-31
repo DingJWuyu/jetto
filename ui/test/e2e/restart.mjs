@@ -295,6 +295,7 @@ export default [
     assert.equal(failed.problem, `Jetto ${next} couldn’t be installed, because Jetto was still working. You still have ${current}, and nothing changed.`)
     assert.equal(state(t).tried.new.version, next)
     assert.ok(!existsSync(join(t.data, 'update/refused.txt')))
+    await t.wait(() => t.w.started().length === 2, 'the engine started again after the refusal')
     await running(t)
     await t.click('.nav.upd')
     await sees(t, 'Jetto was still working.', '.upd-why')
