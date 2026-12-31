@@ -1,5 +1,5 @@
 import type { BackingUp } from './backing-up'
-import { at, type Bridge, type Calls } from './bridge'
+import { at, type Bridge, type Calls, type Events } from './bridge'
 import { address, home } from './pics'
 import type { News } from './news'
 import type { Push, Request } from './protocol'
@@ -15,6 +15,8 @@ let typed = 0
 globalThis.addEventListener?.('input', () => { typed = Date.now() }, true)
 export const recentInput = () => Date.now() - typed < 60_000
 
+/// WebView2 sends just the list.
+export type Spelling = string[] | Events['jetto-spelling']
 export type Then = 'nothing' | 'open' | 'beside'
 export type WinDo = { do: 'list' } | { do: 'open'; task: string; mouse?: boolean } | { do: 'go'; task: string | null; go: object } | { do: 'leave'; task?: string; then: Then } | { do: 'blocked'; attempt: number } | { do: 'done'; attempt: number; draft: Record<string, string> } | { do: 'top' | 'narrow'; on: boolean } | { do: 'title'; text: string }
 export type WinSaid = { is: 'list'; all: Win[] } | { is: 'left'; task: string; draft: Record<string, string> | null; then: Then } | { is: 'close'; attempt: number } | { is: 'news'; news: News } | { is: 'go'; go: { task?: string; auto?: string; new?: boolean; search?: boolean; view?: View } }
@@ -42,7 +44,7 @@ export interface Link {
   see?: { bytes(task: string, path: string): Promise<ArrayBuffer>; page(task: string, path: string, scripts: boolean, net: boolean): Promise<string>; play(task: string, path: string): string; frame: string; alone: boolean; streams?: boolean }
   /// `onFullScreen` says whether the window is really full screen (F11), at once and after each change. It gives back
   /// what ends the listening.
-  window: { minimise(): void; maximise(): void; close(): void; fullScreen(): void; drag(): void; zoom(by: number): void; onFullScreen(f: (full: boolean) => void): () => void }
+  window: { minimise(): void; maximise(): void; close(): void; fullScreen(): void; paste?(): void; drag(): void; zoom(by: number): void; onFullScreen(f: (full: boolean) => void): () => void }
   /// Files that are dropped on the window. `over` is true while they hang above it.
   /// `folder`: only one folder was dropped, and this is its path.
   onDrop(f: (files: string[] | null, over: boolean, folder?: string, at?: [number, number]) => void): void
@@ -76,18 +78,20 @@ export interface Link {
   /// While the engine backs up the chats before a new version changes how they are saved. See backing-up.ts.
   onBackup?(f: (b: BackingUp) => void): void
   /// Speaking a message (dictation.rs). Not there: a desktop window from before it.
-  dictation?(what: DictationDo): Promise<Dictation>
+  dictation?(what: DictationDo, run?: number): Promise<Dictation>
   /// A model is on its way, came or went. Every window hears it.
   onDictation?(f: (d: Dictation) => void): void
   /// Starts the program that writes down one message. Refuses with a word for why. `speaks`: the language, as two or three letters.
-  listen?(id: string, speaks: string, hear: (h: Dictated) => void): Promise<void>
+  listen?(id: string, speaks: string, hear: (h: Dictated) => void, run: number): Promise<void>
   /// The next part of the sound: 16,000 samples a second, two bytes each. It stays in memory.
-  sound?(part: Uint8Array): Promise<void>
+  sound?(part: Uint8Array, run: number): Promise<void>
   /// What the spelling check would write instead, after a right click in a box that wasn't taken away from the browser.
-  onSpelling?(f: (words: string[]) => void): void
+  onSpelling?(f: (reply: Spelling) => void): void
 }
 
 function electron(b: Bridge): Link {
+  let listening: { run: number; hear: (h: Dictated) => void } | undefined
+  b.on('dictation-heard', ({ run, heard }) => { if (listening?.run === run) listening.hear(heard) })
   void b.call('data_folder').then(home)
   // Quit can arrive before the first screen has loaded the update controls.
   // A closing chat can still be writing a file. Check it while the restart can still be cancelled.
@@ -128,24 +132,35 @@ function electron(b: Bridge): Link {
       frame: at.files + 'pdf/frame.html', alone: b.can.scripts, streams: true,
     },
     window: {
-      minimise: () => action({ do: 'minimise' }), maximise: () => action({ do: 'maximise' }), close: () => action({ do: 'close' }),
+      minimise: () => action({ do: 'minimise' }), maximise: () => action({ do: 'maximise' }), close: () => action({ do: 'close' }), paste: () => action({ do: 'paste' }),
       fullScreen: () => action({ do: 'full_screen' }), zoom: to => action({ do: 'zoom', to }), drag: unavailable,
       onFullScreen: f => b.on('full_screen', f),
     },
     onDrop(f) { b.on('dropped', ({ files, folder }) => f(files, false, folder ?? undefined)) },
     appIcon: pixels => b.call('app_icon', pixels),
     clockHours: () => b.call('clock_hours'), cameBack: () => b.call('came_back'),
+    notificationSounds: edit => b.call('notification_sounds', { edit: edit ?? null }),
+    newsSound: kinds => void b.call('news_sound', { kinds }).catch(() => {}),
     startup: () => b.call('startup'), setStartup: on => b.call('set_startup', { on }),
     windows: what => b.call('windows', what),
     onWindows(f) {
       b.on('chats', all => f({ is: 'list', all }))
       b.on('chats-left', left => f({ ...left, is: 'left' }))
       b.on('jetto-close', attempt => f({ is: 'close', attempt }))
+      b.on('jetto-news', news => f({ is: 'news', news }))
       b.on('jetto-go', go => f({ is: 'go', go }))
     },
     updates: what => b.call('updates', what),
     onUpdates(f) { b.on('updates', u => f(u)) },
     onBackup(f) { b.on('backing-up', f) },
+    onSpelling: f => b.on('jetto-spelling', f),
+    onDictation: f => b.on('dictation', f),
+    dictation(what, run) {
+      if (what.do === 'cancel' && listening?.run === run) listening = undefined
+      return b.call('dictation', { what, run })
+    },
+    listen(id, speaks, hear, run) { listening = { run, hear }; return b.call('dictation_listen', { id, speaks, run }) },
+    sound: (part, run) => b.call('dictation_sound', { part, run }),
   }
 }
 

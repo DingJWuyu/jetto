@@ -1,11 +1,17 @@
-import { app, type BrowserWindow, dialog, Menu, powerMonitor, type WebContents } from 'electron'
+import { app, type BrowserWindow, dialog, Menu, Notification, powerMonitor, shell, type WebContents } from 'electron'
 import { setTimeout as wait } from 'node:timers/promises'
 import type { Events } from '../../../ui/src/bridge.ts'
 import { tell } from './bridge.ts'
 import { Drafts } from './drafts.ts'
 import type { Link } from './link.ts'
 import { macMenu } from './menus.ts'
+import { inside, News } from './news.ts'
+import { type Act, type Notifications, plainly, withdraw } from './notify.ts'
+import { linuxNotifications } from './notify-linux.ts'
+import { macNotifications } from './notify-mac.ts'
+import { register, windowsNotifications } from './notify-win.ts'
 import { outside } from './outside.ts'
+import { play } from './play.ts'
 import { type Question, quit } from './quitting.ts'
 import { commands, drive, trace } from './test.ts'
 import { tray } from './tray.ts'
@@ -15,15 +21,42 @@ import type { windows } from './windows.ts'
 
 const mac = process.platform === 'darwin', linux = process.platform === 'linux'
 
+function notifications(data: string, act: Act): Notifications {
+  if (process.platform === 'win32') return windowsNotifications(Notification, act, register(data, app.getAppPath()))
+  const sound = () => { void play(false, () => shell.beep()) }
+  const plain = plainly(sound)
+  if (linux) return linuxNotifications(act, plain, sound)
+  return macNotifications(Notification, act, () => powerMonitor.getSystemIdleState(1) === 'locked',
+    /\.app\/Contents\/MacOS\/[^/]+$/.test(process.execPath), plain)
+}
+
 export function lifetime(win: BrowserWindow, data: string, link: Link, chats: ReturnType<typeof windows>, offscreen: boolean, visible: boolean,
     firstShow: () => () => void, over: () => void) {
   const page = win.webContents, session = page.session
   const drafts = new Drafts(() => [...chats.all.values()].filter(w => !w.page.isDestroyed()).map(w => w.page))
   const updates = updatesFor(page, data, link, drafts, end)
-  const { note, firstClose } = outside(data, offscreen)
-  const icon = tray(() => [...chats.all.values()].map(w => w.win), where => chats.go(where?.task ?? null, where), () => app.quit(), offscreen)
-  link.observe = waiting(tasks => offscreen ? note('waiting ' + tasks.length) : icon.waiting(tasks))
   let painted = false, ending = false, change = 0
+  const desktop = offscreen ? undefined : notifications(data, what => {
+    if (!ending && !win.isDestroyed()) act(what)
+  })
+  const { note, firstClose, sounds, announce, actions } = outside(data, offscreen, desktop)
+  const act = actions(chats.go, (task, question, choice) => link.answer(task, question, choice))
+  const icon = tray(() => [...chats.all.values()].map(w => w.win), act, () => app.quit(), offscreen)
+  const count = waiting(tasks => offscreen ? note('waiting ' + tasks.length) : icon.waiting(tasks))
+  const news = new News()
+  link.observe = push => {
+    if (ending || win.isDestroyed()) return
+    for (const notice of news.announcements(push)) {
+      const looking = offscreen || notice.kind === 'over' ? 'away' : chats.looking(notice.task)
+      if (looking === 'away') announce(notice)
+      if (drive && looking === 'chat') trace('News already in the chat window.')
+      if (looking === 'main') {
+        const event = inside(notice)
+        if (event) tell(page, 'jetto-news', event)
+      }
+    }
+    count(push)
+  }
   let save: (() => void) | undefined, go: Events['jetto-go'] | undefined
   let answer: ((yes: boolean) => void) | undefined, deadline: NodeJS.Timeout | undefined
 
@@ -96,11 +129,14 @@ export function lifetime(win: BrowserWindow, data: string, link: Link, chats: Re
       // A hung page cannot be allowed to stop the choice to discard, or the end of a session.
       app.exit(0)
     }
+    const cleared = withdraw(desktop)
     if (!painted || now) return leave()
     session.flushStorageData()
     // The last word can still be in the composer's delayed save, also after the checks of Quit.
     // The answer of a page can overtake what it wrote just before: the two go to Chromium's store by different ways.
-    void drafts.ask(1000, true).then(() => setTimeout(leave, 250))
+    const saved = drafts.ask(1000, true).then(() => wait(250))
+    // Give the service at most one second, alongside the last save.
+    void Promise.allSettled([saved, cleared]).then(leave)
   }
 
   async function ask({ title, message, buttons, line }: Question) {
@@ -178,7 +214,7 @@ export function lifetime(win: BrowserWindow, data: string, link: Link, chats: Re
   })
   if (mac) app.on('activate', (_, any) => {
     trace('Dock reopen.')
-    if (!any || !win.isVisible() || win.isMinimized()) front()
+    if (!ending && !win.isDestroyed() && (!any || !win.isVisible() || win.isMinimized())) act('open|')
   })
   if (process.platform === 'win32') {
     win.on('query-session-end', () => {
@@ -212,9 +248,9 @@ export function lifetime(win: BrowserWindow, data: string, link: Link, chats: Re
     if (any === separate) return
     separate = any
     away()
-    const actions = any ? { front: chats.allFront, back: chats.allBack } : undefined
-    icon.windows(actions)
-    Menu.setApplicationMenu(mac ? Menu.buildFromTemplate(macMenu(front, () => app.quit(), actions)) : null)
+    const items = any ? { front: chats.allFront, back: chats.allBack } : undefined
+    icon.windows(items)
+    Menu.setApplicationMenu(mac ? Menu.buildFromTemplate(macMenu(act, () => app.quit(), items)) : null)
   }
   menus()
   if (drive) {
@@ -225,6 +261,9 @@ export function lifetime(win: BrowserWindow, data: string, link: Link, chats: Re
       win.on('blur', () => trace('Window lost focus.'))
     }
     commands(command => {
+      if (command === 'hide' && !win.isDestroyed()) win.hide()
+      if (command === 'show') front()
+      if (command.startsWith('act ') && !ending) act(command.slice(4))
       if (command === 'quit') app.quit()
       if (command === 'end') end()
       if (command === 'shutdown') powerMonitor.emit('shutdown')
@@ -236,6 +275,8 @@ export function lifetime(win: BrowserWindow, data: string, link: Link, chats: Re
   void begin()
   return {
     front, menus, number: icon.number,
+    notification_sounds: (args: unknown) => sounds.notification_sounds(args),
+    news_sound: (args: unknown) => sounds.news_sound(args, () => { void play(offscreen, () => shell.beep()) }),
     colour: offscreen || mac ? undefined : icon.colour,
     ready() {
       painted = true

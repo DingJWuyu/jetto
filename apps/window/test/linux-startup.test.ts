@@ -91,6 +91,26 @@ describe('Linux sign-in', { skip: process.platform !== 'linux' }, () => {
     assert.ok(!existsSync(join(home, 'missing')))
   })
 
+  test('an unpacked archive starts at sign-in through the same script as its menu entry', t => {
+    const { home, exe: script, root, entry } = program(t)
+    const bin = join(dirname(script), 'app'), exe = join(bin, 'jetto')
+    mkdirSync(bin, { mode: 0o700 })
+    writeFileSync(exe, '', { mode: 0o700 })
+    const login = startup(home, { XDG_CONFIG_HOME: root }, exe)
+    login.set(true)
+    assert.equal(entry.read(), `"${script}" --tray`)
+    login.uninstall()
+    assert.equal(entry.read(), undefined)
+    for (const path of [script, exe, bin]) {
+      chmodSync(path, 0o777)
+      assert.throws(() => startup(home, { XDG_CONFIG_HOME: root }, exe).set(true))
+      chmodSync(path, 0o700)
+    }
+    rmSync(script)
+    startup(home, { XDG_CONFIG_HOME: root }, exe).set(true)
+    assert.equal(entry.read(), `"${exe}" --tray`, 'an ordinary program in a folder called app')
+  })
+
   test('an AppImage starts by its own file and is followed', t => {
     const { home, exe, root, entry } = program(t, true)
     const { uid, gid } = statSync(exe)

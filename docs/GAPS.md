@@ -670,7 +670,17 @@ The Windows Server 2025 runner has development tools. A clean Windows 10 install
 If someone replaces a file between an interruption and a retry, setup can remove the replacement without checking its contents when the new package omits that name.
 Retrying an interrupted upgrade with a smaller package can leave an empty folder in the installation.
 
-The notification CLSID needs M8b and the dictionaries need M9. The next setup handles an interruption. Starting that setup automatically and updating from a released copy belong to M15.
+The next setup handles an interruption. Starting that setup automatically and updating from a released copy belong to M15.
+
+### The Electron packages on Linux, 30 December 2026
+
+[Window packages](../packaging/linux/TESTING.md) uses Xvfb. A real desktop on Ubuntu 22.04 and 24.04, Debian 12 and 13 and Fedora still needs a trial, including Wayland, the desktop menu and a real sign-out and sign-in. The containers extract the AppImage. Only the Ubuntu host checks its FUSE mount during a turn. The Deb and archive tests start the command from a real XDG entry by hand. The AppImage uses the test entry. Removing a system package leaves the user's sign-in choice in place.
+
+Portable copies on a system that blocks user namespaces need the permission question in M13b. These builds precede the spelling dictionaries in M9. Check all four sizes and the AppImage start again once those files are present. Signed updates belong to M14 and M15.
+
+### The Electron downloads for Mac, 30 December 2026
+
+A Mac older than 13.3 still has to show the system message. The tests read the minimum in the installed app and check our three programs. They rely on Electron for the rest of its framework. The hosted Macs have developer tools. A Mac that has never seen Jetto, Gatekeeper after a browser download, and a real sign-out and sign-in still need trials. The downloads have ad hoc signatures and no notarization.
 
 ### Finding a new version in Electron, 30 December 2026
 
@@ -694,9 +704,9 @@ The first frame checks read colours across the desktop. A flash shorter than the
 
 Windows returned HTMAXBUTTON across the height of the maximise button. The Windows 11 snap menu itself needs a desktop that offers it. The native buttons follow the height of the bar. At higher page zoom their symbols keep the size Windows chooses. The tests read back the actual window icons on Windows and X11 and keep the image sent to the Dock. Windows also switched the taskbar colour on a disposable desktop and opened the window again with the new colour. The pinned taskbar item and the Dock's final rendering still need a check.
 
-The Linux tray tests use a private StatusNotifierWatcher and stalonetray on X11. If neither appears in the first half minute, Jetto looks again on Close. A real GNOME extension, Plasma and a native Wayland panel remain untested. Windows can put the tray icon in the overflow area. The test asks the shell for its rectangle, then sends the click to the registered owner. The first close writes the marker and the line for tests. The desktop alert belongs to M8.
+The Linux tray tests use a private StatusNotifierWatcher and stalonetray on X11. If neither appears in the first half minute, Jetto looks again on Close. A real GNOME extension, Plasma and a native Wayland panel remain untested. Windows can put the tray icon in the overflow area. The test asks the shell for its rectangle, then sends the click to the registered owner. The notification flow checks the reminder on the first close and the same marker on the second.
 
-The sign-in tests read the actual entry with a system tool and start its command by hand with the pretend agent. A fresh home on Mac and Linux keeps the runner's normal files out of the test. An actual sign-out and sign-in, Windows policies, approval of background items in System Settings on a Mac and the installed copies in M12 and M13 still need checks. The Linux AppImage tests use a file and mount path in a private folder.
+The sign-in tests read the actual entry with a system tool and start its command by hand with the pretend agent. A fresh home on Mac and Linux keeps the runner's normal files out of the test. An actual sign-out and sign-in, Windows policies and approval of background items in System Settings on a Mac still need checks. The unpacked Linux tests use a file and mount path in a private folder. See the package checks above for installed copies.
 
 The tray tests keep the images sent to the shell and the text given to the tooltip. They use real menus. A trial on the Windows runner showed that the taskbar takes a number at the moment a window shows, and lets go of it when every window is cleared. How Jetto's own overlay and tray icon look in Explorer, and on a Mac the Dock badge and a tooltip on hover, still need a check on the desktop. The Linux panel receives the icon and the Unity launcher count on a private bus. It clears the count when its sender leaves, as Dash to Dock does. The test checks the count after two seconds and after each answer. The display of the badge on a real dock still needs a check.
 
@@ -710,4 +720,18 @@ The Electron preview flows cover PDF replacement, web pages with each permission
 
 The chat tests simulate a missing display with an unreachable saved corner. They use the real pointer on Windows and X11. Dragging a sidebar chat onto a different display or out of a Mac window still needs a check. A failed save and a paused chat exercise the choice to keep the window open. The native discard button and a real full disk remain untested. The Mac Window menu has a unit test. The tray commands run on the desktop. Moving a live browser tab with its chat belongs to M10.
 
-Notifications, speech, the browser, packages and updates have later milestones. The [ledger](ledger.tsv) lists them. The Linux trial used X11 and software rendering with a new folder. In a 30-second sample with a focused message box, the window, engine and helpers used 0.83% of a core with Electron and 0.93% with Tauri. Both exceed the 0.5% goal there. M16 still needs the same tests with 5 and 5,000 tasks, on all three systems.
+On every system, speaking still needs a real microphone, both real models, the download from their host and a check of the words with the packaged recogniser. The test microphone bypasses the Mac's system question. Check its wording, refusal, a later change in System Settings and what a signed update asks. The local server tests use small files and simulate a disk without enough room.
+
+The file clipboard test holds a file on the X11 clipboard, once as a file alone and once with its path as text, like GNOME Files. It is pasted by key and from the menu. Ordinary files on the clipboard still need a check on Windows, Mac and native Wayland.
+
+The input method tests use Chromium's composition commands for Chinese, Japanese and Korean. On Linux, fcitx5 Pinyin also worked on a private X11 display and under nested niri on Wayland. The list opened just below the caret and choosing 你好 put it in the draft once. Native Japanese and Korean input, other Linux input methods and native input on Windows and Mac remain untested. The Mac spelling test exercises system suggestions. The proxy counts connections only on Windows and Linux.
+
+The Electron notification flow runs on a disposable desktop. On X11 it presses Allow through dunst, opens the answer and stops the service to check what `notify-send` receives. The unpacked build has no installed `dev.jetto` icon there. GNOME, KDE and bringing Jetto forward from a Wayland notification still need checking. The plain commands on Linux and Mac have no way to withdraw their notifications.
+
+On Windows the test reads the toast history, shortcut and registry. UI Automation found no visible Allow button in the Windows shell. A real press there still needs checking. One Intel Mac runner refused notifications for the ad hoc signed bundle. Another accepted both requests. Acceptance alone says nothing about whether a banner appeared. The test checks that only a copy outside the bundle calls `osascript`. A click on a real Mac notification and Allow on a locked Mac remain untested. The tests simulate the lock and delayed button presses.
+
+An automation pause without a new run has no event id. If a reconnect repeats that transition it can sound again, as in the Tauri window.
+
+The sound tests check the saved choices, the options passed to each service and what Jetto would play. The Windows toast sound, a changed or empty Windows sound, system mute and actual player fallback on Linux remain untested.
+
+The browser, packages and updates have later milestones. The [ledger](ledger.tsv) lists them. The Linux trial used X11 and software rendering with a new folder. In a 30-second sample with a focused message box, the window, engine and helpers used 0.83% of a core with Electron and 0.93% with Tauri. Both exceed the 0.5% goal there. M16 still needs the same tests with 5 and 5,000 tasks, on all three systems.

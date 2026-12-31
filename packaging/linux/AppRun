@@ -11,6 +11,11 @@ case ${1:-} in
     if [ "$1" = --add-to-menu ]; then set --; else set -- --remove; fi
     JETTO_MENU_PROGRAM=$APPIMAGE JETTO_MENU_ICON="$here/dev.jetto.png" exec sh "$lib/add-to-menu" "$@" ;;
 esac
+if [ -f "$lib/portable.sh" ]; then
+  # shellcheck disable=SC1091 # Only the Electron AppImage includes this file.
+  . "$lib/portable.sh"
+  check_libraries "$lib/jetto"
+fi
 "$lib/jetto" "$@"
 status=$?
 engine="$lib/jetto-engine"

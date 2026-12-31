@@ -9,8 +9,10 @@
     "build": "npm run check && npm --prefix ../../ui run build && cargo build --release --locked -j 4 -p engine && npm run pack"
   },
   "devDependencies": {
+    "@electron-internal/extract-zip": "1.0.11",
     "@electron/asar": "4.3.4",
     "@electron/fuses": "2.1.3",
+    "@electron/get": "5.1.1",
     "electron": "45.8.2",
     "esbuild": "0.28.2",
     "resedit": "3.1.1",

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { address, greeting } from '../src/bus.ts'
+import { address, conversation, type Packet } from '../src/bus.ts'
 
 test('the session bus can have a path, an abstract name or the default socket in the runtime folder', () => {
   const dir = { XDG_RUNTIME_DIR: '/run/user/1000' }
@@ -22,12 +23,54 @@ test('a recorded exchange with dbus-daemon can break at every byte of AUTH or th
   const all = Buffer.concat([ok, response])
   for (let cut = 1; cut < all.length; cut++) {
     const sent: Buffer[] = []
-    const hear = greeting(data => sent.push(data), 1000)
-    assert.equal(hear(all.subarray(0, cut)), undefined)
+    const received: Packet[] = []
+    const hear = conversation(data => sent.push(data), 1000, p => received.push(p))
+    hear(all.subarray(0, cut))
+    assert.equal(received.length, 0)
     assert.equal(sent.length, cut < ok.length ? 1 : 2)
-    assert.equal(hear(all.subarray(cut)), true)
+    hear(all.subarray(cut))
+    assert.equal(received.length, 1)
+    assert.deepEqual(received[0].values, [':1.0'])
     assert.deepEqual(sent, [Buffer.from('\0AUTH EXTERNAL 31303030\r\n'), hello])
   }
-  const refused = greeting(() => {}, 1000)
-  assert.equal(refused(Buffer.from('REJECTED EXTERNAL\r\n')), false)
+  const refused = conversation(() => {}, 1000, () => assert.fail())
+  assert.throws(() => refused(Buffer.from('REJECTED EXTERNAL\r\n')))
+})
+
+// Recorded from a private dbus-daemon and dunst, with the bus GUID replaced.
+test('a split anywhere in the replies and signals from dunst keeps their order', () => {
+  const bytes = readFileSync(new URL('./dunst.bin', import.meta.url))
+  const expected = [
+    [1, undefined, [':1.4']], [0, 'NameAcquired', [':1.4']], [2, undefined, []], [3, undefined, [':1.1']],
+    [4, undefined, [['actions', 'body', 'body-hyperlinks', 'icon-static', 'synchronous', 'private-synchronous',
+      'x-canonical-private-synchronous', 'x-dunst-stack-tag', 'body-markup']]],
+    [5, undefined, [2]], [0, 'ActionInvoked', [2, 'allow|task|quest']], [0, 'NotificationClosed', [2, 2]],
+  ]
+  for (let cut = 0; cut < bytes.length; cut++) {
+    const received: Packet[] = []
+    const hear = conversation(() => {}, 1000, p => received.push(p))
+    if (!cut) for (const byte of bytes) hear(Buffer.of(byte))
+    else { hear(bytes.subarray(0, cut)); hear(bytes.subarray(cut)) }
+    assert.deepEqual(received.map(p => [p.reply, p.member, p.values]), expected)
+    assert.equal(received[6].sender, ':1.1')
+    assert.equal(received[6].path, '/org/freedesktop/Notifications')
+    assert.equal(received[6].iface, 'org.freedesktop.Notifications')
+  }
+})
+
+test('an invalid header, signature, length, character or terminator ends the conversation', () => {
+  const bytes = readFileSync(new URL('./dunst.bin', import.meta.url))
+  const prefix = bytes.subarray(0, bytes.indexOf('\r\n') + 2)
+  const hello = bytes.subarray(prefix.length), wrong = Buffer.from('not a binary reply')
+  for (const offset of [0, 3, 12, 18, hello.indexOf(':1.4'), hello.indexOf(':1.4') + 4]) {
+    const hear = conversation(() => {}, 1000, () => assert.fail())
+    const bad = Buffer.from(hello)
+    if (offset === 12) bad.writeUInt32LE(0xffffffff, offset)
+    else bad[offset] = 0xff
+    hear(prefix)
+    assert.throws(() => hear(bad), /Invalid session bus message|encoded data/)
+  }
+  const hear = conversation(() => {}, 1000, () => assert.fail())
+  hear(prefix)
+  assert.throws(() => hear(wrong), /Invalid session bus message/)
 })

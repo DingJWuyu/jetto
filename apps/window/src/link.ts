@@ -63,7 +63,8 @@ export class Link {
   private readonly problem: (text: string) => void
   private controller = new AbortController()
   private ready: Promise<Pipe | undefined>
-  private attached = false
+  private listening = false
+  private hear?: (text: string) => void
   // Nothing looks for the engine anymore, whatever the page does while the reason is on the screen.
   over = false
   private met = false
@@ -113,23 +114,32 @@ export class Link {
     }
   }
 
-  attach(hear: (text: string) => void, show?: (state: BackingUp) => void) {
+  attach(hear?: (text: string) => void, show?: (state: BackingUp) => void) {
     if (this.over) return
-    if (this.attached || this.controller.signal.aborted) {
+    if (this.listening || this.controller.signal.aborted) {
       this.close()
       this.controller = new AbortController()
       this.ready = this.connect(this.controller.signal)
     }
-    this.attached = true
+    this.listening = true
+    this.hear = hear
     this.show = show
     if (this.backup) show?.(this.backup)
     const { signal } = this.controller
-    void this.listen(signal, hear).catch(() => {
+    void this.listen(signal).catch(() => {
       if (!signal.aborted) this.problem("Jetto lost its connection to the engine.")
     })
   }
 
-  private async listen(signal: AbortSignal, hear: (text: string) => void) {
+  // The plain page has no script. Keep the stream, including a turn ending between the crash and its first paint.
+  withoutPage() {
+    if (!this.listening || this.controller.signal.aborted) return this.attach()
+    this.hear = undefined
+    this.show = undefined
+    this.unsent.length = 0
+  }
+
+  private async listen(signal: AbortSignal) {
     while (!signal.aborted) {
       const pipe = await this.ready
       if (!pipe || signal.aborted) return
@@ -165,18 +175,20 @@ export class Link {
             }
             waiting.delete(id)
           }
-          // Read each list once for the folders and the tray. Most changes are pieces of an answer.
+          // Read a list once, even when folders, the tray and notifications all need it.
+          // Most other changes are pieces of an answer and pass through unread.
           const snapshot = json.startsWith('{"t":"snapshot",')
           const changes = json.startsWith('{"t":"changes",')
-          const tasks = snapshot || (changes && json.includes('{"is":"task'))
-          const read = tasks || (changes && json.includes('{"is":"project'))
-          const push: Push | undefined = read ? JSON.parse(json) : undefined
-          if (push) this.folders.learn(push)
-          hear(json)
-          if (tasks && push && this.observe) {
+          const folders = snapshot || (changes && (json.includes('{"is":"task') || json.includes('{"is":"project')))
+          const news = this.observe && changes && (json.includes('{"is":"auto') || json.includes('{"is":"agents"') ||
+            json.includes('"type":"turn.done"'))
+          const push: Push | undefined = folders || news ? JSON.parse(json) : undefined
+          if (folders && push) this.folders.learn(push)
+          this.hear?.(json)
+          if (push && this.observe) {
             // A desktop that refuses an icon must not interrupt the conversation.
             try { this.observe(push) }
-            catch { trace('Could not update waiting tasks.') }
+            catch { trace('Could not update waiting tasks or notifications.') }
           }
         }
       } finally {
@@ -185,19 +197,29 @@ export class Link {
           for (const finish of this.questions.values()) finish()
         }
         pipe.socket.destroy()
-        if (!signal.aborted) for (const id of waiting) hear(restarted(id))
+        if (!signal.aborted) for (const id of waiting) this.hear?.(restarted(id))
       }
       if (!signal.aborted) this.ready = this.connect(signal)
     }
   }
 
   send(text: unknown) {
-    if (!this.attached || this.controller.signal.aborted) return
+    if (!this.hear || this.controller.signal.aborted) return
     const request = fromPage(text)
     if (!request) return
     if (drive && request.cmd === 'task.start') trace('Start a task.')
     if (this.write) this.write(request)
     else this.unsent.push(request)
+  }
+
+  // The engine checks the question id again. A reply to our own number stays off the page.
+  answer(task: string, question: string, choice: 'allow' | 'deny') {
+    if (this.controller.signal.aborted || this.over) return
+    if (drive) trace('Answer from a notification.')
+    const request: Request = { id: this.next++, cmd: 'task.answer', args: { task, question, given: [{ answers: [choice], text: null }] } }
+    const call = { id: request.id, cmd: request.cmd, text: JSON.stringify(request) }
+    if (this.write) this.write(call)
+    else this.unsent.push(call)
   }
 
   // A background check must not block Quit. Neither question goes to the next engine.
@@ -233,6 +255,7 @@ export class Link {
 
   close() {
     this.controller.abort()
+    this.hear = undefined
     for (const finish of this.questions.values()) finish()
     this.show = undefined
     this.backup = undefined

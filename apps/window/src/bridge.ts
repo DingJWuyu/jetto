@@ -2,7 +2,7 @@ import type { BrowserWindow, IpcMainEvent, IpcMainInvokeEvent, WebContents, WebF
 import { isAbsolute } from 'node:path'
 import type { Answer, Calls, Events } from '../../../ui/src/bridge.ts'
 import type { Problem } from '../../../ui/src/protocol.ts'
-import { allowed, isCall, isEvent, origin, Refusal, type Role, unavailable } from './contract.ts'
+import { allowed, isCall, isEvent, origin, PlainRefusal, Refusal, type Role, unavailable } from './contract.ts'
 import type { Link } from './link.ts'
 import { dropped } from './pictures.ts'
 
@@ -27,7 +27,6 @@ export function tell<K extends keyof Events>(page: WebContents, name: K, value: 
 
 // The types describe what the interface sends. At this end the arguments are untrusted.
 type Handlers = { [K in keyof Calls]?: (args: unknown) => Calls[K]['gives'] | Promise<Calls[K]['gives']> }
-const object = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object'
 
 type Desktop = Pick<Required<Handlers>, 'came_back' | 'clock_hours' | 'app_icon' | 'window' | 'title_bar' | 'startup' | 'set_startup'> & Handlers
 
@@ -41,16 +40,8 @@ export function bridge(win: BrowserWindow, data: string, link: Link, role: Role,
     },
     data_folder: () => data,
     ...desktop,
-    notification_sounds: args => {
-      if (object(args) && args.edit === null) return null
-      throw unavailable
-    },
-    dictation: args => {
-      if (!object(args) || !object(args.what) || args.what.do !== 'state') throw unavailable
-      return { can: false, settings: false, models: [], mic: false, getting: null, trouble: null }
-    },
   }
-  const refused = (e: unknown) => ({ no: e instanceof Refusal ? e.problem : unavailable })
+  const refused = (e: unknown) => ({ no: e instanceof Refusal ? e.problem : e instanceof PlainRefusal ? e.message : unavailable })
   const missing: Problem = { kind: 'other', text: unavailable, detail: null }
   win.on('enter-full-screen', () => { if (!win.isDestroyed()) tell(page, 'full_screen', true) })
   win.on('leave-full-screen', () => { if (!win.isDestroyed()) tell(page, 'full_screen', false) })
@@ -62,7 +53,10 @@ export function bridge(win: BrowserWindow, data: string, link: Link, role: Role,
     try {
       const result = handler(args)
       return result instanceof Promise ? result.then(yes => ({ yes }), refused) : { yes: result }
-    } catch (e) { return refused(e) }
+    } catch (e) {
+      if (name === 'dictation_listen' && (e === 'model' || e === 'broken')) return { no: e }
+      return refused(e)
+    }
   })
   page.ipc.on('arrived', event => { event.returnValue = true })
   // No page call takes paths for a drop. Only the isolated preload can use this channel.
