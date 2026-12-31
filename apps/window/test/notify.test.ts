@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
 import { test } from 'node:test'
 import { withdraw } from '../src/notify.ts'
-import { macNotifications } from '../src/notify-mac.ts'
+import { consoleLocked, macNotifications } from '../src/notify-mac.ts'
 import { windowsNotifications } from '../src/notify-win.ts'
 import { card, stillHere, words } from '../src/words.ts'
 import { asking } from './news-data.ts'
@@ -29,7 +29,8 @@ function system() {
   const act = (what: string) => { actions.push(what) }
   return {
     actions, shown, plain, clears: () => clears, lock: (on: boolean) => { locked = on },
-    mac: (bundle = true) => macNotifications(native, act, () => locked, bundle, c => plain.push(c.title)),
+    mac: (bundle = true, check: () => Promise<boolean | undefined> = async () => false) =>
+      macNotifications(native, act, () => locked, bundle, c => plain.push(c.title), check),
     win: () => windowsNotifications(native, act, Promise.resolve()),
     activate: (args: string, actionIndex: number) => activate({ type: 'action', arguments: args, actionIndex }),
   }
@@ -67,7 +68,41 @@ test('a no on macOS is not the same as no notification centre', () => {
   assert.equal(s.shown.length, 2)
 })
 
-test('a locked Mac keeps the question and a late press cannot answer a replacement', () => {
+const checked = () => new Promise(resolve => setImmediate(resolve))
+
+test('a Mac locked before Jetto started has sent no lock event, but Allow still leaves the question up', async () => {
+  const s = system(), desktop = s.mac(true, () => consoleLocked(async () => '<key>IOConsoleLocked</key>\n\t<true/>'))
+  desktop.show(question('waiting'), true)
+  s.shown[0].emit('action', { actionIndex: 0 })
+  await checked()
+  assert.deepEqual(s.actions, [])
+  assert.equal(s.shown[1].options.id, 'task|waiting')
+  assert.equal(s.shown[1].options.silent, true)
+})
+
+test('an unknown lock state opens the question instead of granting permission', async () => {
+  const s = system(), desktop = s.mac(true, () => consoleLocked(async () => ''))
+  desktop.show(question('unknown'), true)
+  s.shown[0].emit('action', { actionIndex: 0 })
+  await checked()
+  assert.deepEqual(s.actions, ['open|task'])
+  assert.equal(s.shown[1].options.id, 'task|unknown')
+  assert.equal(s.shown[1].options.silent, true)
+})
+
+test('a question taken back while the Mac checks the lock stays withdrawn', async () => {
+  const check = Promise.withResolvers<boolean>()
+  const s = system(), desktop = s.mac(true, () => check.promise)
+  desktop.show(question('old'), false)
+  s.shown[0].emit('action', { actionIndex: 0 })
+  desktop.take('task')
+  check.resolve(false)
+  await checked()
+  assert.deepEqual(s.actions, [])
+  assert.equal(s.shown.length, 1)
+})
+
+test('a locked Mac keeps the question and a late press cannot answer a replacement', async () => {
   const s = system(), desktop = s.mac()
   desktop.show(question('one'), true)
   const allow = { actionIndex: 0 }, decline = { actionIndex: 1 }
@@ -83,6 +118,7 @@ test('a locked Mac keeps the question and a late press cannot answer a replaceme
   first.emit('action', allow)
   s.shown[1].emit('action', { actionIndex: 2 })
   s.shown[1].emit('action', allow)
+  await checked()
   s.shown[1].emit('action', decline)
   desktop.show(question('two'), false)
   desktop.show(question('three'), false)

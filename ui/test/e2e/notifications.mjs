@@ -3,6 +3,7 @@ import { spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
+import { consoleLocked } from '../../../apps/window/src/notify-mac.ts'
 import { desktop, mac } from '../window/desktop.mjs'
 import { assert, fact, hosted, str, windows } from './lib.mjs'
 import { card, sees, still } from './things.mjs'
@@ -132,6 +133,10 @@ async function recorded(t, command = line) {
 
 async function macDesktop(t) {
   assert.ok(hosted)
+  const at = performance.now()
+  const locked = await consoleLocked()
+  fact(`ioreg reported IOConsoleLocked = ${locked} in ${(performance.now() - at).toFixed(1)} ms.`)
+  assert.equal(locked, false, 'the Mac session running the desktop is unlocked')
   const result = async index => {
     const line = await t.wait(() => t.w.outside().match(/^Mac notification (?:accepted|failed).*$/gm)?.[index], 'the answer of Notification Center')
     fact(line)
