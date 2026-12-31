@@ -33,7 +33,7 @@ export function profile(data: string, project: string) {
   const ses = session.fromPath(join(data, 'browser', 'chromium', project))
   if (ready.has(ses)) return ses
   ready.add(ses)
-  ses.setUserAgent(ses.getUserAgent().replace(/ (jetto|electron)\/\S+/gi, ''))
+  ses.setUserAgent(ses.getUserAgent().replace(/ (jetto|electron)[^\s/]*\/\S+/gi, ''))
   if (process.platform !== 'darwin') {
     ses.setSpellCheckerDictionaryDownloadURL('http://127.0.0.1:9/')
     ses.setSpellCheckerLanguages(session.defaultSession.getSpellCheckerLanguages())
