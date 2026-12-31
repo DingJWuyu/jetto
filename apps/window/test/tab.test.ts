@@ -10,7 +10,27 @@ import { unavailable } from '../src/contract.ts'
 import { Folders } from '../src/folders.ts'
 import { known, lineOf, placeOf, site } from '../src/site.ts'
 import { historyButtons } from '../src/tab/history.ts'
-import { address, fileOf, local, mayGo, PageFolder, PageUses, request } from '../src/tab/rules.ts'
+import { address, fileOf, local, mayGo, PageFolder, PageUses, recentTabInput, request } from '../src/tab/rules.ts'
+import { clocks } from './clocks.ts'
+
+test('only a user key in a tab starts a fresh minute for a restart', async t => {
+  const { advance } = clocks(t), a = new PageUses(), b = new PageUses()
+  assert.equal(a.press('mouseDown'), 0)
+  assert.equal(recentTabInput(), false)
+  a.press('keyDown')
+  await advance(59_999)
+  assert.ok(recentTabInput())
+  b.press('rawKeyDown')
+  await advance(59_999)
+  assert.ok(recentTabInput())
+  b.begin('agent')
+  assert.equal(b.press('keyDown'), undefined)
+  b.finish('agent')
+  a.press('mouseDown')
+  a.press('keyUp')
+  await advance(1)
+  assert.equal(recentTabInput(), false)
+})
 
 test('the first image takes its folder from the committed page even before the navigation notice', () => {
   const folder = new PageFolder('T'), one = address('T', 'first/page.html'), two = address('T', 'second/index.html')

@@ -17,7 +17,7 @@ export function navigation({ task, place, page, uses, seen, ask }: Options) {
   let input = -Infinity
   page.on('input-event', (_event, event) => {
     // A release belongs to the same gesture, even if the page opened a site on the press.
-    if (!uses.active && ['mouseDown', 'keyDown', 'rawKeyDown'].includes(event.type)) input = performance.now()
+    input = uses.press(event.type) ?? input
   })
   // One press can open at most one site. A redirect is a choice by the server.
   function clicked() {

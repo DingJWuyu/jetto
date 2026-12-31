@@ -7,6 +7,7 @@ import { engineLives } from '../../../apps/window/src/locks.ts'
 import { win32 } from '../window/desktop.mjs'
 import { assert, shop, str, windows } from './lib.mjs'
 import { current, next, releases } from './test-release.mjs'
+import { openTab, press, shop as cart, visit } from './tab.mjs'
 import { busy, kept, rename, write } from './texts.mjs'
 import { chat, sees } from './things.mjs'
 import { box, close, closed, detach, own, row, start } from './windows.mjs'
@@ -41,7 +42,8 @@ function offer(name, body, { site = false, helper = true } = {}) {
     assert.equal((await call(t)).ready.version, next)
     await body(t, release)
   }, { busy: true, every: 200, recent: true })
-  const options = flow[2], seed = options.seed
+  const options = flow[2], seed = options.seed, web = options.web
+  options.web = (url, ...rest) => url.pathname === '/cart' ? cart : web(url, ...rest)
   options.seed = args => {
     const env = seed(args)
     env.JETTO_TEST_ASK = '1'
@@ -362,6 +364,31 @@ export default [
     await sees(t, answer, '[data-chat] .md p')
     await t.until(`${box} === ${str(draft)}`, 'the complete unsent draft')
     assert.equal(t.events().filter(e => e.type === 'message.user').length, 1)
+  }),
+
+  offer('Typing into the browser tab gives a postponed restart another minute', async (t, release) => {
+    await t.folder(shop(join(t.top, 'shop')), 'shop')
+    await work(t)
+    await openTab(t)
+    const page = await visit(t)
+    await click(t)
+    await waiting(t)
+    await press(page, '#box')
+    await page.until('document.activeElement.id === "box"', 'the form in the tab')
+    await page.type('Pear')
+    await page.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 's', code: 'KeyS', text: 's' })
+    await page.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 's', code: 'KeyS' })
+    await page.until('document.querySelector("#box").value === "Pears"', 'the last letter')
+    // The minute after typing the address is over. The minute after typing into the page has just begun.
+    await minuteLater(t)
+    await watchChecks(t)
+    rmSync(gate(t))
+    await t.wait(async () => asked(t).length || await t.run('checks.length >= 2'), 'the next check after the agent finished')
+    assert.deepEqual(asked(t), [])
+    assert.equal(await page.run('document.querySelector("#box").value'), 'Pears')
+    await t.wait(() => asked(t).length, 'the minute after the last key in the tab', 80_000)
+    await ended(t, release)
+    page.close()
   }),
 
   offer('Cancelling a waiting restart leaves the chat working and a new click works', async (t, release) => {
