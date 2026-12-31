@@ -15,7 +15,8 @@ async function settings(t) {
   await t.until('!!document.querySelector(".start textarea")', 'the first message box')
   await t.key(',', { ctrl: true })
   await t.click('button.nav', 'General')
-  await t.until('!!document.querySelector(".set-general")', 'General in Settings')
+  // The search for editors ends later. Its line then moves the switches below it.
+  await t.until('document.querySelector(".set-general")?.innerText.includes("Open files in")', 'General in Settings')
 }
 
 const sound = (t, kinds) => t.run(kinds => window.jetto.call('news_sound', { kinds }), kinds)
