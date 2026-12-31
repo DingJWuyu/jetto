@@ -156,10 +156,13 @@ export function Examples({ project }: { project: string | null }) {
   const [empty, setEmpty] = useState(true), [there, setThere] = useState(true), list = examplesFor(project)
   useEffect(() => { if (empty) { setThere(true); return } const t = setTimeout(() => setThere(false), 300); return () => clearTimeout(t) }, [empty])
   useEffect(() => {
-    const box = () => document.querySelector<HTMLTextAreaElement>('.start .box textarea')
-    const f = () => setEmpty(!box()?.value.trim())
-    f(); const t = setTimeout(f, 200)
-    document.addEventListener('input', f, true); return () => { clearTimeout(t); document.removeEventListener('input', f, true) }
+    const read = (event?: Event) => {
+      const box = document.querySelector<HTMLTextAreaElement>('.start .box textarea')
+      // Updating the examples during capture can redraw Search before it reads the first letters.
+      if (!event || event.target === box) setEmpty(!box?.value.trim())
+    }
+    read(); const t = setTimeout(read, 200)
+    document.addEventListener('input', read, true); return () => { clearTimeout(t); document.removeEventListener('input', read, true) }
   }, [])
   if (!empty && !there) return null
   return <div className={empty ? 'fr-ex' : 'fr-ex away'} inert={!empty} role="group" aria-label="Examples for a first message">
