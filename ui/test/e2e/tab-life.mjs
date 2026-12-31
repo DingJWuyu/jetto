@@ -2,7 +2,8 @@ import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { crash } from './crash.mjs'
 import { assert, fact, str } from './lib.mjs'
-import { loaded, openTab, press, tab, visit, web } from './tab.mjs'
+import { go, loaded, openTab, press, shop, tab, visit, web } from './tab.mjs'
+import { signIn, store } from './tab-asks.mjs'
 import { chord } from './tab-keys.mjs'
 import { sees } from './things.mjs'
 import { choice, detach, row, windows } from './windows.mjs'
@@ -107,6 +108,30 @@ async function move(t) {
   page.close()
 }
 
+let waiting
+async function firstVisit(t, login) {
+  const { task } = await tab(t), path = login ? '/members' : '/first'
+  await go(t, t.w.at + path)
+  if (login) await sees(t, 'Sign in to', '.web-q')
+  else await t.wait(() => waiting, 'the server received the first visit')
+  const own = await detach(t, task)
+  await openTab(own)
+  await own.until(`document.querySelector('.web-a[aria-busy=true] input')?.value === ${str(t.w.at.slice(7) + path)}`, 'the pending address in the new window')
+  if (login) {
+    await sees(own, 'Sign in to', '.web-q')
+    await signIn(own, 'pears')
+  } else waiting.writeHead(200, { 'content-type': 'text/html' }).end(shop)
+  const page = await t.w.page(x => x.url === t.w.at + path)
+  await loaded(own, page, path)
+  await t.wait(() => t.w.outside().slice(t.w.outside().lastIndexOf('Browser out of sight.')).includes('Browser bounds '), 'the view in the new window')
+  assert.equal(t.w.heard.filter(s => s === 'GET ' + path).length, login ? 2 : 1)
+  assert.equal(await page.run('document.querySelector("h1").innerText'), login ? 'Members only' : 'Your cart')
+  await own.until('!document.querySelector(".web-q,.web-i,.web-n")', 'the first page came into view')
+  noErrors(t)
+  page.close()
+  own.main.close()
+}
+
 function site(url, req, res, body) {
   if (url.pathname === '/began') { res.writeHead(204).end(); return }
   return web(url, req, res, body) + '<button id="loop" onclick="navigator.sendBeacon(\'/began\'); for (;;) {}">Keep going</button>'
@@ -115,5 +140,10 @@ function site(url, req, res, body) {
 export default [
   ['A crashed tab leaves the interface and the draft alone', t => trouble(t, false), { web: site }],
   ['A looping tab can be started again from the working interface', t => trouble(t, true), { web: site }],
+  ['A first visit goes to another window while the server waits', t => firstVisit(t, false), { web(url, req, res, body) {
+    if (url.pathname === '/first') { waiting = res; return }
+    return web(url, req, res, body)
+  } }],
+  ['A first visit goes to another window while the site asks for a name', t => firstVisit(t, true), { web: store }],
   ['A live page goes with its chat and survives a crash of the interface', move, { web }],
 ]

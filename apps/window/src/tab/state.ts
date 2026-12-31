@@ -17,11 +17,14 @@ function reason(code: number) {
 }
 
 export function state(page: WebContents, task: string, project: PageFolder, send: Send, questions: { pending: boolean }) {
-  let zoom = 1, scheme = '', loading = false, ready = false, left = false, started = false
+  let zoom = 1, scheme = '', loading = false, ready = false, left = false, visit = ''
   let soon: NodeJS.Timeout | undefined
   let error: string | null = null, failed = '', scroll: [number, number] | undefined
   function now() {
-    const url = failed || page.getURL(), address = URL.parse(url), history = page.navigationHistory
+    // A new window can take over the first visit before Chromium commits a document.
+    const committed = page.getURL()
+    const url = failed || (loading && visit && (!committed || committed === 'about:blank') ? visit : committed)
+    const address = URL.parse(url), history = page.navigationHistory
     return {
       is: 'page' as const, url, file: address && fileOf(task, address), title: page.getTitle(), loading, ready, error,
       back: history.canGoBack(), forward: history.canGoForward(), asks: questions.pending, left,
@@ -29,7 +32,7 @@ export function state(page: WebContents, task: string, project: PageFolder, send
   }
   function show() {
     // Only the blank document left by a cancelled visit matters to the address bar.
-    if (started && !page.isDestroyed()) send(now())
+    if (visit && !page.isDestroyed()) send(now())
   }
   function colour(value: string) {
     scheme = value
@@ -38,7 +41,7 @@ export function state(page: WebContents, task: string, project: PageFolder, send
   }
   page.on('did-start-navigation', event => {
     if (!event.isMainFrame || event.isSameDocument) return
-    if (event.url !== 'about:blank') started = true
+    if (event.url !== 'about:blank') visit = event.url
     clearTimeout(soon)
     loading = true
     ready = false

@@ -105,7 +105,7 @@ async function permissions(t) {
 
 const bill = 'apples 4\npears 6\n'
 let transfer, broken
-function store(url, req, res, body) {
+export function store(url, req, res, body) {
   const path = url.pathname
   if (path.startsWith('/members')) {
     const realm = path === '/members/other' ? 'Other' : 'Shop'
@@ -270,7 +270,7 @@ async function quitting(t) {
   } })
 }
 
-async function signIn(t, password) {
+export async function signIn(t, password) {
   await t.click('.web-q input[aria-label="Name"]')
   await t.main.type('buyer')
   await t.click('.web-q input[type=password]')
