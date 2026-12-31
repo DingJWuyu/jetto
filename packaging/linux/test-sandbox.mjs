@@ -47,7 +47,9 @@ async function without(t) {
     const why = await t.run((name, args) => window.jetto.call(name, args).then(() => null, e => e.text ?? e), call, args)
     assert.equal(why, unavailable, call)
   }
-  console.log('Not now: the agent answered, the file opened, both controls were absent and both calls were refused.')
+  await t.say('page: ' + JSON.stringify({ do: 'open', at: filename }))
+  await sees(t, unavailable, '[data-chat] .md p')
+  console.log('Not now: the agent answered, the file opened, both controls were absent, both calls were refused, and an agent that asked for the tab heard so.')
   return task
 }
 
