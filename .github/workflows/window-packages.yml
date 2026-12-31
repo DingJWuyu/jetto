@@ -524,3 +524,36 @@ jobs:
           done
           exit "$failed"
       - *update-pictures
+
+  update-windows:
+    name: Update an installed copy on Windows
+    runs-on: windows-2025
+    timeout-minutes: 50
+    steps:
+      - *checkout
+      - *node
+      - *nsis
+      - name: Rust and the interface
+        run: |
+          rustup toolchain install "$(grep '^channel =' rust-toolchain.toml | cut -d '"' -f 2)" --profile minimal
+          npm --prefix ui ci --no-audit --no-fund
+          npm --prefix apps/window ci --no-audit --no-fund
+      - *electron
+      - name: Find the two versions of the engine and the program for speech
+        id: pair
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: &windows-pair |
+            target/windows-before
+            target/windows-after
+          key: update-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('crates/**', 'Cargo.lock', 'Cargo.toml', 'rust-toolchain.toml', '.cargo/config.toml', 'fixtures/**', 'catalogue/**', 'packaging/windows-rust.mjs', 'packaging/build-privacy.mjs', 'packaging/speech.mjs') }}
+      - name: Build both installers with a test key
+        run: bash packaging/pack-for-test.sh
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: steps.pair.outputs.cache-hit != 'true'
+        with:
+          path: *windows-pair
+          key: ${{ steps.pair.outputs.cache-primary-key }}
+      - name: Check the installed update and each refusal in the window
+        run: node packaging/test-update.mjs windows "$RUNNER_TEMP/before/downloads" "$RUNNER_TEMP/after/downloads" --electron
+      - *update-pictures

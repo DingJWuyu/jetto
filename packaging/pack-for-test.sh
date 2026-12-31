@@ -19,6 +19,27 @@ for side in before after; do
   mkdir -p "$dir/downloads"
   if [[ $side == after ]]; then node packaging/test-self-update.mjs number; fi
   npm --prefix ui run build
+  if [[ $RUNNER_OS == Windows ]]; then
+    programs="target/windows-$side"
+    mkdir -p target/release
+    if [[ -f "$programs/jetto-engine.exe" && -f "$programs/jetto-dictation.exe" ]]; then
+      cp "$programs"/*.exe target/release/
+    else
+      node packaging/windows-rust.mjs
+      mkdir -p "$programs"
+      cp target/release/jetto-{engine,dictation}.exe "$programs/"
+    fi
+    node apps/window/build.ts --test --setup
+    cp target/release/jetto-dictation.exe target/window-test/
+    # One file that belongs only to the old installation must go too.
+    if [[ $side == before ]]; then echo test > target/window-test/resources/retired.pak; fi
+    node packaging/build.mjs --electron --with target/window-test --try "$RUNNER_TEMP/jetto-trial/data" --runonce
+    for file in target/packaging/Jetto-*-setup-try.exe; do
+      name=${file##*/}
+      mv "$file" "$dir/downloads/${name/-try/}"
+    done
+    continue
+  fi
   if [[ $side == after || ! -f target/release/jetto-engine ]]; then
     cargo build --release --locked -j 4 -p engine
   fi

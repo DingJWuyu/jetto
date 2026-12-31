@@ -1,4 +1,11 @@
-// A whole update with the real programs: node packaging/test-update.mjs [folder with the three programs] [the same, with a new key]
+// Electron: node packaging/test-update.mjs windows <first downloads> <next downloads> --electron
+// It shares the signing, server, window driver and checks of the installed copy with Mac and Linux.
+if (process.argv.includes('--electron')) {
+  await import('./test-self-update.mjs')
+  process.exit(process.exitCode ?? 0)
+}
+
+// Tauri: node packaging/test-update.mjs [folder with the three programs] [the same, with a new key]
 // The second folder is for a change of the update key: a build of this checkout after `release.mjs trust`, which reads the other
 // list. An old copy then goes to it, and that one to the next. Put source.rs back before this test starts.
 // On GitHub it needs windows-2022: on windows-2025 WebView2 never opens its debugging port (actions/runner-images#14738).

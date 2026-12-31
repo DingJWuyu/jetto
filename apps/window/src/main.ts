@@ -215,7 +215,10 @@ function begin() {
     closeSync(lock)
     throw new StartupError("Jetto can't open its window profile. Check that its lock file can be created.")
   }
-  if (drive) app.commandLine.appendSwitch('remote-debugging-port', '0')
+  if (drive) {
+    trace('Started window ' + process.pid + '.')
+    app.commandLine.appendSwitch('remote-debugging-port', '0')
+  }
   const microphone = drive && process.env.JETTO_TEST_MICROPHONE === '1'
   if (microphone || fakeMedia) app.commandLine.appendSwitch('use-fake-device-for-media-stream')
   if (microphone) app.commandLine.appendSwitch('mute-audio')
