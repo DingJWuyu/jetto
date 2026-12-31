@@ -7,7 +7,7 @@ import { engineLives } from '../../../apps/window/src/locks.ts'
 import { win32 } from '../window/desktop.mjs'
 import { assert, shop, str, windows } from './lib.mjs'
 import { current, next, releases } from './test-release.mjs'
-import { busy, kept, write } from './texts.mjs'
+import { busy, kept, rename, write } from './texts.mjs'
 import { chat, sees } from './things.mjs'
 import { box, close, closed, detach, own, row, start } from './windows.mjs'
 
@@ -155,6 +155,42 @@ async function holdHelper(t) {
   return () => rmSync(hold)
 }
 
+const watchChecks = t => t.run(() => {
+  window.checks = []
+  for (const name of ['updates-typed', 'updates-last']) window.jetto.on(name, () => window.checks.push(document.documentElement.inert))
+})
+
+// After the first check, put a file write behind a busy transaction. The main window answers first.
+async function slowFile(t, release, quit) {
+  await chat(t, { 'notes.txt': 'First line\n' })
+  const other = await detach(t, await t.task())
+  await write(other, 'notes.txt', 'Pears. ')
+  await t.wait(async () => (await kept(t)).length === 1, 'the first edit in the store')
+  await t.say(draft, { send: false })
+  await watchChecks(t)
+  await busy(t, Infinity)
+  const [engine] = t.w.engines()
+  if (quit) t.w.pause(engine)
+  const resume = quit ? () => t.w.pause(engine, 'resume') : await holdHelper(t)
+  try {
+    if (quit) {
+      t.w.control('quit')
+      await t.wait(() => t.w.outside().includes('Quit asks the engine to stop.'), 'both pages answered the first check')
+    }
+    await other.main.type('Plums. ')
+    await sees(other, 'Plums.', '.ed .cm-line')
+  } finally { resume() }
+  await t.until('checks.length === 2', 'the check while the chat is still saving')
+  await blockSave(t)
+  await t.main.type(' Lost.')
+  const text = await t.run('document.querySelector(".start textarea").value')
+  await t.run('freeStore()')
+  await ended(t, release, quit ? [] : ['--open'])
+  await t.until(`${t.find('textarea')}?.value === ${str(draft)}`, 'the draft after leaving')
+  assert.equal(text, draft, 'the main window took no more letters while the other one was saving')
+  assert.deepEqual(await kept(t), ['notes.txt: Pears. Plums. First line\n'])
+}
+
 async function failedWrite(t) {
   const dir = await chat(t, { 'notes.txt': 'First line\n' })
   await t.run(() => {
@@ -215,6 +251,58 @@ async function website(t) {
 }
 
 export default [
+  ...['Restart', 'Quit'].map(way => offer(way + ' keeps the first window safe during the last check of a slow file', (t, release) => slowFile(t, release, way === 'Quit'))),
+
+  offer('A failed last check gives back the cursor in a half typed file name', async t => {
+    const dir = await chat(t, { 'notes.txt': 'First line\n' })
+    const other = await detach(t, await t.task())
+    await rename(other)
+    await other.run('document.activeElement.setSelectionRange(4, 4)')
+    await watchChecks(other)
+    const resume = await holdHelper(t)
+    await blockSave(t)
+    await t.say(draft, { send: false })
+    resume()
+    await waitFor(t, s => s.kind === 'drafts', 'the late failure')
+    await other.until('!document.documentElement.inert && document.activeElement.matches(".tr.naming input")', 'the name box has focus again')
+    assert.deepEqual(await other.run('checks'), [false, true])
+    assert.equal(await other.run('document.activeElement.selectionStart'), 4)
+    await other.main.type('way')
+    assert.equal(await other.run('document.activeElement.value'), 'halfway a na.txt')
+    assert.equal(readFileSync(join(dir, 'notes.txt'), 'utf8'), 'First line\n')
+    await t.run('restoreSaving()')
+    await running(t)
+    // A real blur after cancellation still accepts the name.
+    await other.run('document.activeElement.blur()')
+    await t.wait(() => existsSync(join(dir, 'halfway a na.txt')), 'the name was accepted on leaving the box')
+  }),
+
+  offer('Quit lets the first window type again when the last check times out', async t => {
+    const other = await detach(t, await start(t, 'One apple.'))
+    await t.say(draft, { send: false })
+    await watchChecks(t)
+    await watchChecks(other)
+    await other.main.send('Debugger.enable')
+    // Stop the page inside the freeze, before it has a chance to reply.
+    await other.run(() => { addEventListener('pagehide', () => { debugger }, { once: true }) })
+    t.w.control('quit')
+    try {
+      await t.wait(() => t.w.exitCode === 0 || t.w.outside().includes('quit blocked by draft'), 'the missing answer')
+      assert.equal(t.w.exitCode, null)
+      await t.until('!document.documentElement.inert', 'the main window accepts input')
+      assert.deepEqual(await t.run('checks'), [false, true])
+      t.w.control('no')
+      await t.wait(() => t.w.outside().includes('Quit cancelled.'), 'the choice to stay')
+      await t.main.type(' More.')
+      assert.equal(await t.run('document.activeElement.value'), draft + ' More.')
+    } finally { if (t.w.exitCode === null) await other.main.send('Debugger.resume') }
+    await t.wait(() => t.w.started().length === 2, 'the engine came back')
+    await other.until('checks.length === 2 && !document.documentElement.inert', 'the late page accepts input too')
+    await other.say('More.', { send: false })
+    assert.equal(await other.run(box), 'More.')
+    await running(other)
+  }),
+
   ...['Restart', 'Quit'].map(way => offer(way + ' accepts a saved file after a failed draft write', async (t, release) => {
     const file = await failedWrite(t)
     await t.key('s', { ctrl: true })

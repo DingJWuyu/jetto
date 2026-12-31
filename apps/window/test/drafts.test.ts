@@ -86,6 +86,22 @@ test('a missing saving flag means false, and only booleans can confirm a save', 
 test('a page that has just crashed leaves the question to the others', async () => {
   const { web, names } = page()
   const crashed = { isDestroyed: () => false, isCrashed: () => false, get mainFrame() { throw new Error('No frame') } } as unknown as WebContents
-  assert.equal(await new Drafts(() => [crashed, web]).ask(1, true), undefined)
-  assert.deepEqual(names, ['updates-last'])
+  const drafts = new Drafts(() => [crashed, web])
+  assert.equal(await drafts.ask(1, true), undefined)
+  drafts.thaw()
+  assert.deepEqual(names, ['updates-last', 'updates-thaw'])
+})
+
+test('a closed page or a failed send during thaw cannot leave another page frozen', async () => {
+  const main = page(), chat = page(), gone = page()
+  const pages = [chat.web, gone.web, main.web], drafts = new Drafts(() => pages)
+  const last = drafts.check(true)
+  drafts.reply(chat.web, typed(1))
+  drafts.reply(gone.web, typed(1))
+  pages.splice(1, 1)
+  drafts.reply(main.web, typed(1))
+  assert.equal(await last, 'unknown')
+  chat.web.send = () => { throw new Error('Page closed') }
+  drafts.thaw()
+  assert.deepEqual(main.names, ['updates-last', 'updates-thaw'])
 })

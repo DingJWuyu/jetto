@@ -170,7 +170,10 @@ export function lifetime(win: BrowserWindow, data: string, link: Link, chats: Re
     }
     try {
       if (stopped) await stopped
-      const result = await quit({ check: () => drafts.check(), stop: () => link.stopEngine(), ask }, signingOut)
+      const result = await quit({
+        check: last => drafts.check(last), thaw: () => { if (!ending) drafts.thaw() },
+        stop: () => { trace('Quit asks the engine to stop.'); return link.stopEngine() }, ask,
+      }, signingOut)
       if (result !== 'cancel') {
         if (result === 'stopped' && !ending && !deadline && !page.isDestroyed()) {
           trace('Engine confirmed stop.')

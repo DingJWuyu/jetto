@@ -88,8 +88,9 @@ export interface Events {
   'jetto-go': { task?: string; auto?: string; new?: boolean; search?: boolean; view?: View }
   updates: Updates
   'updates-typed': number
-  /// The same question for the last time, because Jetto ends now.
+  /// Stop taking input before answering. Start again if Jetto stays open.
   'updates-last': number
+  'updates-thaw': null
   'backing-up': BackingUp
   dictation: Dictation
   'dictation-heard': { run: number; heard: Dictated }

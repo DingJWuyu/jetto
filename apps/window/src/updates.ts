@@ -22,7 +22,8 @@ type Window = {
   calm: () => Promise<Calm | undefined>
   tell: (state: Updates) => void
   quitting: Pending
-  drafts: () => Promise<Saved | undefined>
+  drafts: (last?: boolean) => Promise<Saved | undefined>
+  thaw: () => void
   stop: (cmd: Stop) => Promise<Outcome | undefined>
   end: () => void
   begin?: typeof begin
@@ -269,7 +270,8 @@ export class Updater {
         this.say({ doing: null, ...refused(this.folder, this.kept.tried!.new.version, this.state.version) })
         return
       }
-      const last = !blocked && !cancelled() ? await this.window.drafts().catch(() => undefined) : undefined
+      const checking = !blocked && !cancelled()
+      const last = checking ? await this.window.drafts(true).catch(() => undefined) : undefined
       if (this.ended) return
       if (canExit(request, last) && !cancelled()) {
         this.helper = undefined
@@ -277,6 +279,7 @@ export class Updater {
         this.window.end()
         return
       }
+      if (checking) this.window.thaw()
       await this.callOff()
       this.say(cancelled() ? { doing: null, calm: null } : blocked ?? lastDraft(request))
     } finally {

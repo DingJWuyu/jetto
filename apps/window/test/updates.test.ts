@@ -20,7 +20,7 @@ const quiet: Calm = { works: [], runs: [], waits: [], soon: false }
 const state = { do: 'state' }, off = { do: 'on', on: false }
 const window = {
   get: async () => { throw new Miss('offline') }, calm: async () => quiet, tell() {},
-  quitting: new Pending(), drafts: async () => undefined, stop: async () => assert.fail(), end: assert.fail,
+  quitting: new Pending(), thaw: assert.fail, drafts: async () => undefined, stop: async () => assert.fail(), end: assert.fail,
 }
 
 function data(t: TestContext) {

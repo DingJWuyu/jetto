@@ -24,14 +24,16 @@ export class Pending {
 
 export type Question = { line: string; title: string; message: string; buttons: string[] }
 type Steps = {
-  check: () => Promise<'saved' | 'saving' | 'unknown'>
+  check: (last?: boolean) => Promise<'saved' | 'saving' | 'unknown'>
+  thaw: () => void
   stop: () => Promise<Outcome | undefined>
   ask: (question: Question) => Promise<boolean>
 }
 
-async function drafts({ check, ask }: Steps) {
-  const state = await check()
+async function drafts({ check, thaw, ask }: Steps, last = false) {
+  const state = await check(last)
   if (state === 'saved') return
+  if (last) thaw()
   if (state === 'saving') {
     await ask({
       line: 'quit blocked by draft', title: 'Jetto is still open', buttons: ['OK'],
@@ -69,5 +71,5 @@ export async function quit(steps: Steps, signingOut = false) {
   }
   if (signingOut) return 'leave'
   // A paste or another edit can arrive while we wait for the engine or the user.
-  return await drafts(steps) ?? (reply && 'ok' in reply && reply.ok.is === 'done' ? 'stopped' : 'leave')
+  return await drafts(steps, true) ?? (reply && 'ok' in reply && reply.ok.is === 'done' ? 'stopped' : 'leave')
 }

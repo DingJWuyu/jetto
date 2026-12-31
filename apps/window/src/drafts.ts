@@ -16,9 +16,16 @@ export class Drafts {
     this.windows = windows
   }
 
-  async check() {
-    const saved = await this.ask()
+  async check(last = false) {
+    const saved = await this.ask(undefined, last)
     return !saved ? 'unknown' : saved.saving ? 'saving' : 'saved'
+  }
+
+  thaw() {
+    for (const page of this.windows()) {
+      try { tell(page, 'updates-thaw', null) }
+      catch { /* A page going away must leave the others free to take input. */ }
+    }
   }
 
   // `last`: the page takes no more input, so nothing can be typed after its answer.

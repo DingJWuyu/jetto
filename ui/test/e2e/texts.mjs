@@ -37,7 +37,7 @@ export const busy = (t, ms = 1000) => t.run(`new Promise(yes => {
 })`)
 const names = dir => readdirSync(dir).filter(name => name.endsWith('.txt') || name.startsWith('half'))
 /// Half a new name for this file, in a window that is too narrow for the list and the file together.
-async function rename(t, path = 'notes.txt') {
+export async function rename(t, path = 'notes.txt') {
   const row = `!!document.querySelector('.tr[data-path="${path}"]')`
   if (!await t.run(row)) await t.key('p', { ctrl: true })
   await t.until(row, 'the files')
