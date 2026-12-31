@@ -22,6 +22,8 @@ import { response } from './response.ts'
 import { address, mayGo, PageUses, puttingAway, request } from './rules.ts'
 import { type Send, state } from './state.ts'
 
+export { quitDownloads } from './download.ts'
+
 const tabs = new Map<string, ReturnType<typeof make>>()
 const rest = /^\d+$/.test(process.env.JETTO_BROWSER_REST ?? '') ? Number(process.env.JETTO_BROWSER_REST) : 300_000
 const goesOn = 20_000
@@ -43,21 +45,26 @@ function make(win: BrowserWindow, folders: Folders, offscreen: boolean, task: st
     if (!owner.isDestroyed() && !owner.isCrashed()) tell(owner, 'browser', { task, ...what })
   }
   const files = new ProjectFiles(location, folders.data, task, page)
-  const asks = questions(page, folders.data, send)
+  let hidden = false, saving = false
+  const asks = questions(page, folders.data, send, active => {
+    if (saving === active) return
+    saving = active
+    scheduleRest()
+  })
   const current = state(page, task, files.folder, send, asks)
-  function putAway(out: boolean) {
+  const place = display(win, view, initial, out => { hidden = out; scheduleRest() })
+  function scheduleRest() {
     clearTimeout(timer)
     timer = undefined
-    if (!out || uses.active) return
+    if (closed || !hidden || saving || uses.active) return
     const still = () => !closed && timer === turn && !uses.active
     const turn = timer = setTimeout(() => { if (still()) close() }, rest)
     void remember(folders.data, task, page, current, still).catch(() => {})
   }
-  const place = display(win, view, initial, putAway)
   const keys = input(place, page, files, send, seen)
   const go = navigation({ place, page, task, uses, seen, ask: current.leave })
   menu(place, page, files, keys, go, seen)
-  const answers = response(page, send)
+  const answers = response(page, send, place.visible)
   const agent = { page, now: current.now, send, ...inspect(page) }
 
   function close() { end('rests') }
@@ -112,7 +119,7 @@ function make(win: BrowserWindow, folders: Folders, offscreen: boolean, task: st
     location.folder ??= folder
     if (folder !== location.folder) return no("This task isn't there.")
     if (uses.begin(id)) {
-      putAway(false)
+      scheduleRest()
       current.begin()
       place.draw()
     }
@@ -128,7 +135,7 @@ function make(win: BrowserWindow, folders: Folders, offscreen: boolean, task: st
       signal.throwIfAborted()
       throw error
     } finally {
-      if (uses.finish(id) && !closed && place.parked) timer = setTimeout(() => putAway(true), goesOn)
+      if (uses.finish(id) && !closed && hidden) timer = setTimeout(scheduleRest, goesOn)
     }
   }
 
@@ -155,6 +162,7 @@ function make(win: BrowserWindow, folders: Folders, offscreen: boolean, task: st
       case 'forward': if (keys.step(false)) go.told(); break
       case 'stop':
         files.stop()
+        asks.stopLogin()
         // A visit that hadn't begun yet ends without an event.
         send(current.now())
         break
@@ -169,7 +177,7 @@ function make(win: BrowserWindow, folders: Folders, offscreen: boolean, task: st
       case 'picture': return picture(page)
       case 'marks': return point(page)
       case 'where': return point(page, files.top, what)
-      case 'clear': await page.session.clearData(); break
+      case 'clear': await Promise.all([page.session.clearAuthCache(), page.session.clearData()]); break
       case 'close': close(); break
       default: throw unavailable
     }

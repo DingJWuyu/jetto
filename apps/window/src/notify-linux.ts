@@ -1,4 +1,4 @@
-import { dbus, type Packet, session } from './bus.ts'
+import { dbus, Late, type Packet, session } from './bus.ts'
 import type { Act, Notifications } from './notify.ts'
 import { sound } from './play.ts'
 import { type Card, Cards, withoutButtons } from './words.ts'
@@ -44,7 +44,10 @@ export function linuxNotifications(act: Act, plain: Notifications['show'], play:
   async function service() {
     if (!bus || bus.socket.destroyed) {
       forget()
-      const current = bus = await session(signal)
+      const current = bus = await session(signal, reply => {
+        // Only Notify returns a number. A late card has already been sent the plain way.
+        if (reply.kind === 2 && reply.signature === 'u') work = work.then(() => close(reply.sender, reply.values[0] as number))
+      })
       current.socket.once('close', () => { if (bus === current) forget() })
       const listen = (rule: string) => current.call(dbus, dbus, 'AddMatch', '', 's', ["type='signal'," + rule])
       await listen(`interface='${name}',path='${path}'`)
@@ -79,7 +82,9 @@ export function linuxNotifications(act: Act, plain: Notifications['show'], play:
     work = work.then(async () => {
       if (ending) return
       try { await send(c, loud) }
-      catch {
+      catch (e) {
+        // The late answer withdraws this number, so the next question of the chat needs a new one.
+        if (e instanceof Late) cards.takeBack(c.tag)
         // One refused Notify must not lose the cards the same service is still showing.
         if (!owner) bus?.socket.destroy()
         if (!ending) plain(c, loud)

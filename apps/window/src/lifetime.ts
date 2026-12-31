@@ -9,7 +9,7 @@ import { inside, News } from './news.ts'
 import { type Act, type Notifications, plainly, withdraw } from './notify.ts'
 import { linuxNotifications } from './notify-linux.ts'
 import { macNotifications } from './notify-mac.ts'
-import { register, windowsNotifications } from './notify-win.ts'
+import { group, register, windowsNotifications } from './notify-win.ts'
 import { outside } from './outside.ts'
 import { play } from './play.ts'
 import { type Question, quit } from './quitting.ts'
@@ -21,7 +21,7 @@ import type { windows } from './windows.ts'
 const mac = process.platform === 'darwin', linux = process.platform === 'linux'
 
 function notifications(data: string, act: Act): Notifications {
-  if (process.platform === 'win32') return windowsNotifications(Notification, act, register(data, app.getAppPath()))
+  if (process.platform === 'win32') return windowsNotifications(Notification, act, group(data), register(data, app.getAppPath()))
   const sound = () => { void play(false, () => shell.beep()) }
   const plain = plainly(sound)
   if (linux) return linuxNotifications(act, plain, sound)
@@ -30,7 +30,7 @@ function notifications(data: string, act: Act): Notifications {
 }
 
 export function lifetime(win: BrowserWindow, data: string, link: Link, chats: ReturnType<typeof windows>, offscreen: boolean, visible: boolean,
-    firstShow: () => () => void, over: () => void) {
+    firstShow: () => () => void, over: () => Promise<void> | undefined) {
   const page = win.webContents, session = page.session
   const drafts = new Drafts(() => [...chats.all.values()].filter(w => !w.page.isDestroyed()).map(w => w.page))
   let painted = false, ending = false, change = 0
@@ -111,7 +111,7 @@ export function lifetime(win: BrowserWindow, data: string, link: Link, chats: Re
   function end(now = false) {
     if (ending) return
     ending = true
-    over()
+    const downloads = over()
     chats.end()
     save?.()
     const leave = () => {
@@ -129,7 +129,7 @@ export function lifetime(win: BrowserWindow, data: string, link: Link, chats: Re
     // The answer of a page can overtake what it wrote just before: the two go to Chromium's store by different ways.
     const saved = drafts.ask(1000, true).then(() => wait(250))
     // Give the service at most one second, alongside the last save.
-    void Promise.allSettled([saved, cleared]).then(leave)
+    void Promise.allSettled([saved, cleared, downloads]).then(leave)
   }
 
   async function ask({ title, message, buttons, line }: Question) {

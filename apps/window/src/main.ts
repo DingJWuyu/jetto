@@ -14,7 +14,7 @@ import { lifetime } from './lifetime.ts'
 import { Link } from './link.ts'
 import { WindowInUse, windowLock } from './locks.ts'
 import { logError } from './log.ts'
-import { activator, appId } from './notify-win.ts'
+import { appId, setActivator } from './notify-win.ts'
 import { recover } from './recover.ts'
 import { picked } from './picked.ts'
 import { read, replace } from './save.ts'
@@ -127,6 +127,7 @@ function show(data: string, link: Link, theme: ReturnType<typeof appearance>, lo
     ending = true
     speaking.quit()
     if (drive && process.env.JETTO_TEST_ERROR === 'end') process.nextTick(() => { throw new Error('Test while ending') })
+    return tabs?.quitDownloads()
   })
   const icon = icons(win, data, pale, () => [...chats.all.values()].map(w => w.win), life.colour)
 
@@ -201,8 +202,7 @@ function begin() {
   app.setPath('sessionData', here)
   app.setAppUserModelId(appId)
   if (process.platform === 'win32') {
-    app.setToastActivatorCLSID(activator)
-    if (!existsSync(join(dirname(process.execPath), 'uninstall.exe'))) app.name = 'Jetto (unpacked)'
+    setActivator(app, existsSync(join(dirname(process.execPath), 'uninstall.exe')))
   }
   if (process.platform === 'linux') app.setDesktopName(appId)
   // Chromium also says no when it cannot create its own lock. A running Jetto holds both.

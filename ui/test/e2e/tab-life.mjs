@@ -2,7 +2,8 @@ import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { crash } from './crash.mjs'
 import { assert, fact, str } from './lib.mjs'
-import { loaded, openTab, press, tab, visit, web } from './tab.mjs'
+import { go, loaded, openTab, press, shop, tab, visit, web } from './tab.mjs'
+import { signIn, store } from './tab-asks.mjs'
 import { chord } from './tab-keys.mjs'
 import { sees } from './things.mjs'
 import { choice, detach, row, windows } from './windows.mjs'
@@ -107,13 +108,99 @@ async function move(t) {
   page.close()
 }
 
+let waiting
+async function firstVisit(t, login) {
+  const { task } = await tab(t), path = login ? '/members' : '/first'
+  await go(t, t.w.at + path)
+  if (login) await sees(t, 'Sign in to', '.web-q')
+  else await t.wait(() => waiting, 'the server received the first visit')
+  const own = await detach(t, task)
+  await openTab(own)
+  await own.until(`document.querySelector('.web-a[aria-busy=true] input')?.value === ${str(t.w.at.slice(7) + path)}`, 'the pending address in the new window')
+  if (login) {
+    await sees(own, 'Sign in to', '.web-q')
+    await signIn(own, 'pears')
+  } else waiting.writeHead(200, { 'content-type': 'text/html' }).end(shop)
+  const page = await t.w.page(x => x.url === t.w.at + path)
+  await loaded(own, page, path)
+  await t.wait(() => t.w.outside().slice(t.w.outside().lastIndexOf('Browser out of sight.')).includes('Browser bounds '), 'the view in the new window')
+  assert.equal(t.w.heard.filter(s => s === 'GET ' + path).length, login ? 2 : 1)
+  assert.equal(await page.run('document.querySelector("h1").innerText'), login ? 'Members only' : 'Your cart')
+  await own.until('!document.querySelector(".web-q,.web-i,.web-n")', 'the first page came into view')
+  noErrors(t)
+  page.close()
+  own.main.close()
+}
+
 function site(url, req, res, body) {
-  if (url.pathname === '/began') { res.writeHead(204).end(); return }
-  return web(url, req, res, body) + '<button id="loop" onclick="navigator.sendBeacon(\'/began\'); for (;;) {}">Keep going</button>'
+  if (url.pathname === '/compile') return
+  if (url.pathname === '/members') return store(url, req, res, body)
+  if (url.pathname === '/began' || url.pathname === '/tick') { res.writeHead(204).end(); return }
+  return web(url, req, res, body) + '<a id="compile" href="/compile">Build</a><button id="loop" onclick="navigator.sendBeacon(\'/began\'); for (;;) {}">Keep going</button>'
+}
+
+async function slowVisit(t, login) {
+  await tab(t)
+  const page = await visit(t)
+  await press(page, '#box')
+  await page.type('Four pears')
+  await page.run(() => {
+    window.ticks = 0
+    setInterval(() => { window.ticks++; navigator.sendBeacon('/tick') }, 1000)
+  })
+  if (login) {
+    await go(t, t.w.at + '/members')
+    await sees(t, 'Sign in to', '.web-q')
+    await t.click('.web-login input[aria-label="Name"]')
+    await t.main.type('buyer')
+  } else {
+    await press(page, '#compile')
+    await t.wait(() => t.w.heard.includes('GET /compile'), 'the server received the click')
+  }
+  await t.until('document.querySelector(".web-a[aria-busy=true]")', 'the next document is pending')
+  // Count in the old document, past the five seconds allowed for an answer from the renderer.
+  const ticks = () => t.w.heard.filter(s => s === 'POST /tick').length
+  const before = ticks()
+  await t.wait(() => ticks() >= before + 7, 'the old document kept running during the visit')
+  assert.ok(await t.run('!!document.querySelector(".web-a[aria-busy=true]")'))
+  assert.doesNotMatch(await t.run('document.querySelector(".web-qs").innerText'), /doesn’t react/)
+  if (login) assert.equal(await t.run('document.querySelector(".web-login input").value'), 'buyer')
+  await t.click('.web-h .b', 'Stop loading')
+  await loaded(t, page, '/cart')
+  assert.ok(await page.run('window.ticks') >= before + 7)
+  assert.equal(await page.run('document.querySelector("#box").value'), 'Four pears')
+  page.close()
+}
+
+async function loopDuringVisit(t) {
+  await tab(t)
+  const page = await visit(t)
+  // DevTools can hold back the script that finds the button while navigation is pending.
+  const at = await page.run(() => {
+    const r = document.querySelector('#loop').getBoundingClientRect()
+    return [r.x + r.width / 2, r.y + r.height / 2]
+  })
+  await press(page, '#compile')
+  await t.wait(() => t.w.heard.includes('GET /compile'), 'the next visit began')
+  void page.mouse(...at).catch(() => {})
+  await t.wait(() => t.w.heard.includes('POST /began'), 'the old document began to loop')
+  await sees(t, 'The page doesn’t react.', '.web-q')
+  assert.ok(await t.run('!!document.querySelector(".web-a[aria-busy=true]")'))
+  await t.click('.web-q .b', 'Start it again')
+  await t.wait(() => ids(t).length === 2, 'the old address opened again')
+  page.close()
 }
 
 export default [
+  ['The old page keeps working while a clicked link waits for the server', t => slowVisit(t, false), { web: site }],
+  ['The old page keeps working while the user signs in', t => slowVisit(t, true), { web: site }],
+  ['The old page can still get stuck while the next visit waits', loopDuringVisit, { web: site }],
   ['A crashed tab leaves the interface and the draft alone', t => trouble(t, false), { web: site }],
   ['A looping tab can be started again from the working interface', t => trouble(t, true), { web: site }],
+  ['A first visit goes to another window while the server waits', t => firstVisit(t, false), { web(url, req, res, body) {
+    if (url.pathname === '/first') { waiting = res; return }
+    return web(url, req, res, body)
+  } }],
+  ['A first visit goes to another window while the site asks for a name', t => firstVisit(t, true), { web: store }],
   ['A live page goes with its chat and survives a crash of the interface', move, { web }],
 ]

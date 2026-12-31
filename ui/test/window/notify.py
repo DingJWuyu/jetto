@@ -8,6 +8,7 @@ name = 'org.freedesktop.Notifications'
 path = '/org/freedesktop/Notifications'
 dbus = 'org.freedesktop.DBus'
 bus = Gio.bus_get_sync(Gio.BusType.SESSION)
+held = []
 info = Gio.DBusNodeInfo.new_for_xml(f'''
 <node><interface name="{name}">
   <method name="GetCapabilities"><arg type="as" direction="out"/></method>
@@ -27,7 +28,12 @@ def call(conn, sender, obj, interface, method, args, reply):
         if args[3] == 'Refuse':
             reply.return_dbus_error('org.freedesktop.DBus.Error.Failed', 'Refused this notification')
             return
-        reply.return_value(GLib.Variant('(u)', (7,)))
+        if args[3] == 'Slow':
+            held.append(reply)
+        else:
+            reply.return_value(GLib.Variant('(u)', (7,)))
+            # The test can stop this service as soon as it reads the request below.
+            conn.flush_sync(None)
     else:
         reply.return_value(None)
     print(json.dumps(args.unpack()), flush=True)
@@ -38,6 +44,13 @@ def press(stream, condition):
     if not action:
         loop.quit()
         return False
+    if held:
+        # The late reply and the click on the first question go over the same connection in that order.
+        reply = held.pop()
+        alive = bus.call_sync(dbus, '/org/freedesktop/DBus', dbus, 'NameHasOwner',
+                              GLib.Variant('(s)', (reply.get_sender(),)), None, Gio.DBusCallFlags.NONE, 3000)
+        print(json.dumps(alive.unpack()[0]), flush=True)
+        reply.return_value(GLib.Variant('(u)', (8,)))
     if action == 'closed':
         bus.emit_signal(None, path, name, 'NotificationClosed', GLib.Variant('(uu)', (7, 2)))
     else:

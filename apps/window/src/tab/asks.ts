@@ -1,4 +1,4 @@
-// A session belongs to a project. An answer belongs to just one document of one tab.
+// A session belongs to a project. A permission belongs to one document of one tab.
 import { systemPreferences, type DownloadItem, type Session, type WebContents } from 'electron'
 import type { Do, Line } from '../../../../ui/src/webpage.ts'
 import { fakeMedia } from '../test.ts'
@@ -17,10 +17,6 @@ let next = 0
 export const requests = new WeakMap<WebContents, ReturnType<typeof questions>>()
 
 export function permissions(ses: Session) {
-  // Authentication for a request made by a script need not be followed by a navigation.
-  ses.webRequest.onResponseStarted(({ webContents, url }) => {
-    if (webContents) requests.get(webContents)?.answered(url)
-  })
   ses.setDevicePermissionHandler(() => false)
   ses.setDisplayMediaRequestHandler((_request, done) => done(null))
   ses.setPermissionCheckHandler((page, permission, origin, details) => {
@@ -36,10 +32,10 @@ export function permissions(ses: Session) {
   })
 }
 
-export function questions(page: WebContents, data: string, send: Send) {
+export function questions(page: WebContents, data: string, send: Send, downloading: (active: boolean) => void) {
   const waiting = new Map<number, { ask: Ask; reply: Reply; choosing?: boolean }>()
-  const session = page.session
-  let grants = new Set<string>(), signedIn: string | undefined
+  let grants = new Set<string>()
+  let login: { key: string; replies: Reply[] } | undefined
   let saving: ReturnType<typeof download> | undefined
 
   function over(id: number, answer?: Answer) {
@@ -94,34 +90,40 @@ export function questions(page: WebContents, data: string, send: Send) {
     event.preventDefault()
     const url = URL.parse(details.url)
     if (!url || !local(url) || auth.isProxy) return done()
-    ask({ what: 'login', from: url.origin }, a => {
-      if (!a?.yes || a.name === undefined || a.password === undefined) return done()
-      signedIn = details.url
-      done(a.name, a.password)
+    // One page can ask for its style sheet and several scripts before the user has answered.
+    const key = JSON.stringify([url.origin, auth.scheme, auth.realm])
+    const reply: Reply = a => {
+      if (a?.yes && a.name !== undefined && a.password !== undefined) done(a.name, a.password)
+      else done()
+    }
+    if (login) {
+      if (login.key === key) login.replies.push(reply)
+      else done()
+      return
+    }
+    const replies = [reply]
+    login = { key, replies }
+    ask({ what: 'login', from: url.origin }, answer => {
+      login = undefined
+      for (const reply of replies) reply(answer)
     })
   })
-  function forget() {
-    if (!signedIn) return
-    signedIn = undefined
-    void session.clearAuthCache().catch(() => {})
-  }
   function reset() {
     grants = new Set()
     for (const id of [...waiting.keys()]) over(id)
     saving?.cancel()
-    forget()
+  }
+  function stopLogin() {
+    for (const [id, { ask }] of waiting) if (ask.what === 'login') over(id)
   }
   // An address can turn into a download. Only a committed document replaces the old one.
   page.on('did-navigate', reset)
   page.on('did-start-navigation', event => {
-    if (event.isMainFrame && !event.isSameDocument) {
-      for (const [id, { ask }] of waiting) if (ask.what === 'login') over(id)
-    }
+    if (event.isMainFrame && !event.isSameDocument) stopLogin()
   })
 
   const tab = {
-    permission, allowed,
-    answered(url: string) { if (url === signedIn) forget() },
+    permission, allowed, stopLogin,
     get pending() { return !!waiting.size },
     repeat() { for (const [id, { ask }] of waiting) send({ is: 'asks', id, ...ask }) },
     download(item: DownloadItem) {
@@ -130,15 +132,15 @@ export function questions(page: WebContents, data: string, send: Send) {
       const from = URL.parse(item.getURL())?.origin
       const source = from && from !== 'null' ? from : URL.parse(page.getURL())?.origin ?? ''
       let id: number | undefined
-      saving = download(data, item, ok => {
+      saving = download(data, item, saved => {
         saving = undefined
+        downloading(false)
         if (id) over(id)
-        if (ok !== undefined) send({ is: 'saved', name, ok })
+        if (saved !== undefined) send({ is: 'saved', name: saved || name, ok: !!saved })
       })
       if (!saving) { send({ is: 'saved', name, ok: false }); return false }
       id = ask({ what: 'save', name, size, from: source }, a => {
-        if (a?.yes && a.path) saving?.save(a.path)
-        else saving?.cancel()
+        if (!a?.yes) saving?.cancel()
       })
       return true
     },
@@ -148,8 +150,12 @@ export function questions(page: WebContents, data: string, send: Send) {
       if (a.yes && pending.ask.what === 'save') {
         pending.choosing = true
         const path = await choose({ name: pending.ask.name! }).catch(() => null)
+        if (path && waiting.has(a.id)) {
+          downloading(true)
+          await saving?.save(path)
+          over(a.id, a)
+        }
         pending.choosing = false
-        if (path) over(a.id, { ...a, path })
       } else over(a.id, a)
     },
     close() { requests.delete(page); reset() },
