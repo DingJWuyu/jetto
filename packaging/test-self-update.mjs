@@ -376,6 +376,21 @@ async function closedPipe({ t, env, paused, open, check, restart, pid }) {
   assert.deepEqual(inventory(target), original)
 }
 
+async function silentQuit({ t, env, paused, open, check, command, pid, windows, quit }) {
+  env.JETTO_TEST_HALT = 'before reply'
+  const old = await open(), original = inventory(target)
+  delete env.JETTO_TEST_HALT
+  await check()
+  command('quit')
+  const helper = await until(paused, 'the silent helper at Quit')
+  assert.ok(live(pid()) && !engineLives(t.data))
+  await until(() => !live(helper) && !live(pid()), 'Quit to give up on the silent helper', 20_000)
+  assert.equal(windows(), 1)
+  assert.deepEqual(inventory(target), original)
+  assert.equal((await open()).version, old.version)
+  await quit()
+}
+
 async function failedQuit({ t, open, check, windows, quit }) {
   const old = await open(), before = inventory(target)
   await check()
@@ -571,6 +586,7 @@ try {
     assert.deepEqual(readdirSync(target).sort(), archiveTop, 'the updater knows every name shipped at the top of the archive')
     await trial('kept a file that shared the folder with Jetto.', refused('foreign', /other files in Jetto’s folder/))
     await test('kept the download without a refusal when the window closed before the helper replied.', closedPipe)
+    await test('gave up on a silent helper at Quit and opened the original copy again.', silentQuit)
     install()
     await trial('protected a data folder inside the installation.', nested, true)
   }

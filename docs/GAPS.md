@@ -694,7 +694,7 @@ The restart tests use a stand-in that records permission and can refuse. On Wind
 
 The package trials use a local server, temporary signing key, test builds, a pretend agent and a simulated available tray. The Mac update starts in a writable application folder. Updating directly on a mounted disk image, App Translocation, Gatekeeper on a browser download and a Mac older than the minimum remain untried. The Debian trial lets polkit refuse and then allow the request. A person entering or cancelling a password in the desktop's own dialog remains untried. The Ubuntu runner starts with the AppArmor permission for that exact path already granted. Asking for that permission belongs to M13b.
 
-The interruptions stop the helper at five boundaries around preparation, replacement and reopening. They do not simulate a power cut, a stop between the two fallback renames on a file system without exchange, or interruption inside dpkg. A failed second rename restores the old name. If the disk also refuses that restore, the old files stay in the private working folder and need manual recovery.
+The interruptions stop the helper at five boundaries around preparation, replacement and reopening. A separate test stops it before its first reply at Quit. A unit test withholds the exit notification after a stop. A real disk that stops answering remains untried. They do not simulate a power cut, a stop between the two fallback renames on a file system without exchange, or interruption inside dpkg. A failed second rename restores the old name. If the disk also refuses that restore, the old files stay in the private working folder and need manual recovery.
 
 ### The unpacked Electron window, 30 December 2026
 

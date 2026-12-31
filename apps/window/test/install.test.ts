@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test, type TestContext } from 'node:test'
 import { setImmediate as turn } from 'node:timers/promises'
 import type { Calm, Outcome } from '../../../ui/src/protocol.ts'
 import type { Saved } from '../src/drafts.ts'
+import { begin, type How } from '../src/install.ts'
 import { Pending } from '../src/quitting.ts'
 import { day, load } from '../src/update-state.ts'
 import { Updater } from '../src/updates.ts'
@@ -22,6 +23,70 @@ const calm: Calm = { works: [], runs: [], waits: [], soon: false }
 const work = { ...calm, works: ['Apples'] }, website = { ...calm, runs: ['The shop'] }
 const saved = { any: false, now: false, saving: false }
 const click = { do: 'install', anyway: false }, cancel = { do: 'cancel' }, state = { do: 'state' }
+
+const unix = { skip: process.platform === 'win32' }
+
+// The process gives us its group but stays silent on the reply pipe. Hold back even its exit notification.
+async function stuck(t: TestContext, how: How, reply = false) {
+  const target = mkdtempSync(join(tmpdir(), 'jetto-helper-')), program = join(target, 'jetto')
+  const kill = process.kill.bind(process), wait = setTimeout
+  writeFileSync(program, '#!/bin/sh\necho $$ > "$0.pid"\n' + (reply ? 'echo waiting\n' : '') + 'exec sleep 60\n', { mode: 0o755 })
+  const { advance } = clocks(t)
+  const helper = begin('download', how, release, { kind: 'folder', target })!
+  let pid = 0
+  for (let n = 0; n < 200 && !pid; n++) {
+    if (existsSync(program + '.pid')) pid = Number(readFileSync(program + '.pid', 'utf8'))
+    if (!pid) await new Promise(done => wait(done, 10))
+  }
+  assert.ok(pid > 1)
+  t.after(() => {
+    try { kill(-pid, 'SIGKILL') } catch { /* The helper already left. */ }
+    rmSync(target, { recursive: true, force: true })
+  })
+  const signals = t.mock.method(process, 'kill', () => true)
+  return { helper, advance, pid, sent: () => signals.mock.calls.map(call => call.arguments) }
+}
+
+for (const [how, limit] of [['quit', 10_000], ['open', 300_000], ['tray', 300_000]] as const) {
+  test('a silent helper gives up on ' + how + ' and stops its whole group', unix, async t => {
+    const { helper, advance, pid, sent } = await stuck(t, how)
+    let ready
+    void helper.prepared!.then(value => { ready = value })
+    await advance(limit - 1)
+    assert.equal(ready, undefined)
+    assert.deepEqual(sent(), [])
+    await advance(1)
+    assert.equal(ready, false)
+    assert.deepEqual(sent(), [[-pid, 'SIGKILL']])
+    assert.equal(await helper.refused(), true)
+  })
+}
+
+test('Cancel gives the helper two seconds to leave and two more after stopping its group', unix, async t => {
+  const { helper, advance, pid, sent } = await stuck(t, 'open')
+  let done = false
+  void helper.callOff().then(() => { done = true })
+  await advance(1999)
+  assert.deepEqual(sent(), [])
+  await advance(1)
+  assert.deepEqual(sent(), [[-pid, 'SIGKILL']])
+  await advance(1999)
+  assert.equal(done, false)
+  await advance(1)
+  assert.ok(done)
+  assert.equal(await helper.prepared, false)
+  await advance(300_000)
+  assert.equal(sent().length, 1)
+})
+
+test('after permission neither the timer nor a late Cancel ends the helper', unix, async t => {
+  const { helper, advance, sent } = await stuck(t, 'quit', true)
+  assert.ok(await helper.prepared)
+  helper.commit!()
+  void helper.callOff()
+  await advance(300_000)
+  assert.deepEqual(sent(), [])
+})
 
 // Start at the saved offer and record what the window, engine and helper hear, in order.
 async function offer(t: TestContext, options: { admin?: boolean; tried?: number } = {}) {
