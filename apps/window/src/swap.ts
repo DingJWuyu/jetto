@@ -65,8 +65,20 @@ function checkBundle(app: string) {
   if (run('/usr/bin/codesign', ['--verify', '--deep', '--strict', app]).status !== 0) throw new Refusal('signature')
 }
 
+// The download lives in the data folder. An archive can have been unpacked around that folder.
+// Check directory identities so that a difference in case on a Mac cannot hide the same directory.
+function protectData(target: string, file: string) {
+  const app = lstatSync(target, { bigint: true })
+  for (let dir = dirname(file); ; dir = dirname(dir)) {
+    const here = lstatSync(dir, { bigint: true })
+    if (here.dev === app.dev && here.ino === app.ino) throw new Refusal('data')
+    if (dir === dirname(dir)) return
+  }
+}
+
 export function prepare(copy: Portable, file: string, release: Release, unpacked = () => {}) {
   const { target, kind } = copy
+  if (kind !== 'appimage') protectData(target, file)
   const scratch = mkdtempSync(join(dirname(target), name(target)))
   const next = join(scratch, kind === 'bundle' ? 'Jetto.app' : kind === 'folder' ? 'Jetto' : 'Jetto.AppImage')
   const stage = { ...copy, scratch, next }

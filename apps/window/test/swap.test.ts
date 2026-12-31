@@ -78,6 +78,16 @@ test('either rename can fail. The original folder returns and a later try works'
   discard(staged)
 })
 
+test('a data folder inside a bundle or archive stays where it is', unix, t => {
+  const { target, signed, write } = folder(t)
+  const saved = join(target, 'data/update/download')
+  write(saved, 'keep')
+  for (const kind of ['folder', 'bundle'] as const) {
+    assert.throws(() => prepare({ kind, target }, saved, signed()), /data/)
+  }
+  assert.equal(readFileSync(saved, 'utf8'), 'keep')
+})
+
 test('when even the rollback fails the previous copy stays on disk', unix, t => {
   const { stage } = folder(t), staged = stage()
   let n = 0
