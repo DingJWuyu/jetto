@@ -17,6 +17,8 @@ import { response } from './response.ts'
 import { address, mayGo, PageUses, puttingAway, request } from './rules.ts'
 import { type Send, state } from './state.ts'
 
+export { quitDownloads } from './download.ts'
+
 const tabs = new Map<string, ReturnType<typeof make>>()
 const rest = /^\d+$/.test(process.env.JETTO_BROWSER_REST ?? '') ? Number(process.env.JETTO_BROWSER_REST) : 300_000
 
@@ -116,6 +118,7 @@ function make(win: BrowserWindow, folders: Folders, offscreen: boolean, task: st
       case 'forward': if (keys.step(false)) go.told(); break
       case 'stop':
         files.stop()
+        asks.stopLogin()
         // A visit that hadn't begun yet ends without an event.
         send(current.now())
         break

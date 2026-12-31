@@ -21,7 +21,8 @@ function dialogs(page: NodeJS.EventEmitter, visible: () => boolean, showing: (op
 
 export function response(page: WebContents, send: Send, visible: () => boolean) {
   let open = 0
-  let pending = false, again = false, stuck = false, closed = false
+  let pending: (() => void) | undefined
+  let again = false, stuck = false, closed = false
   let timer: NodeJS.Timeout | undefined, lastInput: NodeJS.Timeout | undefined
   function repeat() { if (stuck) send({ is: 'stuck', id: 0 }) }
   function deadline() {
@@ -31,23 +32,29 @@ export function response(page: WebContents, send: Send, visible: () => boolean) 
     if (stuck) send({ is: 'over', id: 0 })
     stuck = false
   }
-  function answered() {
+  function reset() {
     clearTimeout(timer)
     timer = undefined
     if (closed) return
     clearWarning()
-    pending = false
-    if (again) check()
+    pending = undefined
   }
   function check() {
     if (closed || open) return
     if (pending) { again = true; return }
-    pending = true
+    function answered() {
+      if (pending !== answered) return
+      reset()
+      if (again) check()
+    }
+    pending = answered
     setImmediate(() => {
+      if (pending !== answered) return
       again = false
-      if (closed || open || page.isDestroyed() || !page.debugger.isAttached()) { pending = false; return }
+      if (closed || open || page.isDestroyed() || page.isCrashed()) { pending = undefined; return }
       deadline()
-      void page.debugger.sendCommand('Runtime.evaluate', { expression: '1' }).then(answered, answered)
+      // DevTools can wait for the next document. The current frame can still answer while the server is busy.
+      void page.mainFrame.executeJavaScript('1').then(answered, answered)
     })
   }
   dialogs(page, visible, showing => {
@@ -70,7 +77,8 @@ export function response(page: WebContents, send: Send, visible: () => boolean) 
     clearTimeout(lastInput)
     lastInput = setTimeout(check, 100)
   })
-  page.on('did-navigate', check)
+  // The outgoing frame can disappear without answering. A late answer belongs to that frame alone.
+  page.on('did-navigate', () => { reset(); check() })
   return {
     check, repeat,
     close() {
