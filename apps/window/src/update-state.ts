@@ -3,6 +3,7 @@ import { lstatSync, unlinkSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Kind, New } from '../../../ui/src/updates.ts'
 import { read } from './save.ts'
+import type { SetupFailure } from './setup.ts'
 import { version } from './version.ts'
 
 export const day = 86_400_000, hour = 3_600_000
@@ -79,13 +80,16 @@ export function checked(kept: Kept, result: Result, asked: boolean, stopped: boo
 }
 
 // Only known words from setup or the helper reach the page.
-export function refused(folder: string, tried: string, current: string): Problem {
+export function refused(folder: string, tried: string, current: string, failure?: SetupFailure): Problem {
+  if (failure === 'start') return { kind: 'start', problem: "The new version couldn't be started" }
+  if (failure === 'uninstalled') return { kind: 'uninstalled', problem: 'This copy of Jetto wasn’t installed, so it can’t be updated.' }
   const reasons: Record<string, string> = {
     permission: 'Jetto can’t write in its folder',
     data: 'its data folder is inside the app folder',
     archive: 'the download couldn’t be unpacked',
     incomplete: 'the download doesn’t hold all files of Jetto',
     start: "it doesn't start on this computer",
+    starts: "it doesn't start on this computer",
     mac: 'it needs a newer version of macOS',
     quarantine: 'this Mac couldn’t remove the quarantine flag from the new version',
     signature: 'the new app’s code signature is broken',
@@ -100,7 +104,7 @@ export function refused(folder: string, tried: string, current: string): Problem
     folder: 'Jetto’s folder has something in it that setup doesn’t know or that another program is using',
   }
   const path = join(folder, 'refused.txt')
-  const word = read(path)?.toString().trim()
+  const word = failure ?? read(path)?.toString().trim()
   try { unlinkSync(path) } catch { /* Setup need not leave a reason. */ }
   if (word === 'changed') return {
     kind: 'changed', problem: 'The new version on this disk was changed, so it was thrown away. Nothing of it ran.',

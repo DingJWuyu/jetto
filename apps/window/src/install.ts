@@ -5,13 +5,14 @@ import { type Copy, detect } from './copy.ts'
 import { WindowInUse, windowLock, working } from './locks.ts'
 import { start } from './process.ts'
 import type { Release } from './release.ts'
+import { setup, type SetupFailure } from './setup.ts'
 import { program } from './swap.ts'
 import { drive, testHelper, trace } from './test.ts'
 import { load } from './update-state.ts'
 
 export type How = 'open' | 'tray' | 'quit'
 export type Helper = {
-  prepared?: Promise<boolean>
+  prepared?: Promise<boolean | SetupFailure>
   refused: () => Promise<boolean>
   callOff: () => Promise<void>
   commit?: () => void
@@ -61,7 +62,9 @@ export function begin(file: string, how: How, release: Release, copy: Copy): Hel
   const flags = how === 'quit' ? [] : how === 'tray' ? ['--open', '--tray'] : ['--open']
   const standIn = testHelper(file, flags)
   // A test that names an imaginary installation may only use the stand-in.
-  const exe = !standIn && !(drive && process.env.JETTO_TEST_PROGRAM) && launcher(copy)
+  if (!standIn && drive && process.env.JETTO_TEST_PROGRAM) return
+  if (!standIn && copy.kind === 'windows') return setup({ file, release }, copy.target, how)
+  const exe = !standIn && launcher(copy)
   const child = standIn || (exe && start(exe, ['--finish-update', release.version, release.sha256, ...flags, ...pretend()], {
     detached: true, stdio: ['pipe', 'pipe', 'ignore'],
   }))

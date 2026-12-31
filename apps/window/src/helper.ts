@@ -66,6 +66,11 @@ function finish(mine: string) {
   return done ? 0 : 1
 }
 
+if (process.argv[1] === '--version') {
+  writeSync(1, app.getVersion() + '\n')
+  process.exit(0)
+}
+
 if (process.platform !== 'win32') {
   const mode = process.argv[1]
   if (mode === '--install-deb') {
@@ -74,10 +79,6 @@ if (process.platform !== 'win32') {
     process.noAsar = true
     try { process.exit(asRoot(mine)) }
     catch { process.exit(1) }
-  }
-  if (mode === '--version') {
-    writeSync(1, app.getVersion() + '\n')
-    process.exit(0)
   }
   if (mode === '--finish-update') {
     const mine = app.getVersion()
