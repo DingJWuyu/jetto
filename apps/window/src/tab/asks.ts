@@ -1,6 +1,8 @@
 // A session belongs to a project. A permission belongs to one document of one tab.
 import { systemPreferences, type DownloadItem, type Session, type WebContents } from 'electron'
+import { basename } from 'node:path'
 import type { Do, Line } from '../../../../ui/src/webpage.ts'
+import { statSync } from '../disk.ts'
 import { fakeMedia } from '../test.ts'
 import { download } from './download.ts'
 import { local } from './rules.ts'
@@ -14,15 +16,15 @@ type Details = Electron.MediaAccessPermissionRequest & Electron.FilesystemPermis
 export type Choose = (args: { name: string }) => Promise<string | null>
 
 let next = 0
-export const requests = new WeakMap<WebContents, ReturnType<typeof questions>>()
+export const requests = new Map<WebContents, ReturnType<typeof questions>>()
 
 export function permissions(ses: Session) {
   ses.setDevicePermissionHandler(() => false)
   ses.setDisplayMediaRequestHandler((_request, done) => done(null))
   ses.setPermissionCheckHandler((page, permission, origin, details) => {
     if (permission === 'fullscreen') return true
-    const what = wish(permission, details.mediaType)
-    return !!page && !!what && !!requests.get(page)?.allowed(what, origin, details)
+    if (permission === 'fileSystem') return file(ses, origin, details)
+    return !!page && !!requests.get(page)?.allowed(permission, origin, details)
   })
   ses.setPermissionRequestHandler((page, permission, done, details) => {
     if (permission === 'fullscreen') return done(true)
@@ -32,10 +34,43 @@ export function permissions(ses: Session) {
   })
 }
 
-export function questions(page: WebContents, data: string, send: Send, downloading: (active: boolean) => void) {
+type File = Electron.PermissionCheckHandlerHandlerDetails
+function empty(path: string) {
+  try { return statSync(path).size === 0 } catch { return false }
+}
+
+// Electron leaves out the page when it checks a file, and gives the same check after Save and after Open.
+// The user has chosen every file in a dialog or dropped it on the site.
+function file(ses: Session, origin: string, details: File) {
+  const from = URL.parse(origin)
+  if (!from || !local(from) || !details.filePath) return false
+  const tabs = [...requests].filter(([page]) => !page.isDestroyed() && page.session === ses &&
+    URL.parse(page.getURL())?.origin === from.origin)
+  if (tabs.some(([, tab]) => tab.granted(details))) return true
+  const tab = (tabs.find(([page]) => page.isFocused()) ?? tabs[0])?.[1]
+  if (!tab) return false
+  if (!details.isDirectory && details.fileAccessType === 'readable') return true
+  // Save empties the file before this check. An empty file has nothing to lose.
+  if (!details.isDirectory && empty(details.filePath)) {
+    tab.grant(details)
+    return true
+  }
+  // Chromium cannot wait for the user here. It refuses this time, and the file keeps its contents.
+  tab.wants(from.origin, details)
+  return false
+}
+
+function needsPress(kind: string) {
+  return kind === 'clipboard-sanitized-write' || kind === 'pointerLock'
+}
+
+export function questions(page: WebContents, data: string, send: Send, pressed: () => boolean,
+    downloading: (active: boolean) => void, asking: () => void) {
   const waiting = new Map<number, { ask: Ask; reply: Reply; choosing?: boolean }>()
-  let grants = new Set<string>()
+  let grants = new Set<string>(), refused = new Set<string>()
+  const folders = new Map<string, Promise<boolean>>()
   let login: { key: string; replies: Reply[] } | undefined
+  let untilLogin = new AbortController()
   let saving: ReturnType<typeof download> | undefined
 
   function over(id: number, answer?: Answer) {
@@ -49,13 +84,43 @@ export function questions(page: WebContents, data: string, send: Send, downloadi
     for (const other of waiting.values()) if (other.ask.what === ask.what) { reply(); return }
     const id = ++next
     waiting.set(id, { ask, reply })
+    asking()
     send({ is: 'asks', id, ...ask })
     return id
   }
 
-  // File access is specific to the chosen file and mode, even in the same document.
-  function key(what: string, details: Electron.PermissionCheckHandlerHandlerDetails) {
-    return what === 'files' ? JSON.stringify([what, details.filePath, details.fileAccessType, details.isDirectory]) : what
+  // File access is specific to the chosen file or folder, even in the same document. Changing includes reading.
+  const fileKey = ({ filePath, isDirectory }: File, access: string) => JSON.stringify([filePath, isDirectory, access])
+  const granted = (details: File) =>
+    grants.has(fileKey(details, 'writable')) || grants.has(fileKey(details, details.fileAccessType!))
+  const grant = (details: File) => { grants.add(fileKey(details, details.fileAccessType!)) }
+  function aboutFile(from: string, details: File): Ask {
+    const what = !details.isDirectory ? 'file' : details.fileAccessType === 'writable' ? 'files' : 'folder'
+    return { what, from, name: basename(details.filePath!) }
+  }
+  function wants(from: string, details: File) {
+    const question = aboutFile(from, details), key = fileKey(details, details.fileAccessType!), document = grants
+    if (refused.has(key) || [...waiting.values()].some(other => other.ask.what === question.what)) return
+    ask(question, a => {
+      if (document !== grants) return
+      if (a?.yes) grant(details)
+      else refused.add(key)
+    })
+  }
+  // After its dialog Chromium asks for reading and changing a folder at once. One answer serves both.
+  async function folder(from: string, details: File) {
+    if (!details.filePath) return false
+    if (granted(details)) return true
+    const { filePath, fileAccessType } = details, document = grants
+    const asked = folders.get(filePath)
+    if (asked) return asked
+    const answer = new Promise<boolean>(resolve =>
+      ask(aboutFile(from, details), a => resolve(!!a?.yes && document === grants)))
+    if (fileAccessType === 'writable') folders.set(filePath, answer)
+    const yes = await answer
+    if (folders.get(filePath) === answer) folders.delete(filePath)
+    if (yes) grant(details)
+    return yes
   }
   function here(origin: string, details: Electron.PermissionCheckHandlerHandlerDetails) {
     if (!details.isMainFrame || page.isDestroyed()) return false
@@ -63,24 +128,29 @@ export function questions(page: WebContents, data: string, send: Send, downloadi
     return !!url && local(url) && url.origin === URL.parse(page.getURL())?.origin &&
       (!details.securityOrigin || URL.parse(details.securityOrigin)?.origin === url.origin)
   }
-  function allowed(what: string, origin: string, details: Electron.PermissionCheckHandlerHandlerDetails) {
-    return here(origin, details) && grants.has(key(what, details))
+  function allowed(kind: string, origin: string, details: Electron.PermissionCheckHandlerHandlerDetails) {
+    if (!here(origin, details)) return false
+    if (needsPress(kind)) return pressed()
+    const what = wish(kind, details.mediaType)
+    return !!what && grants.has(what)
   }
   async function permission(kind: string, details: Details) {
     const from = URL.parse(details.requestingUrl)?.origin, document = grants
     if (!from || !here(from, details)) return false
+    if (needsPress(kind)) return pressed()
+    if (kind === 'fileSystem') return folder(from, details)
     const types = kind === 'media' ? details.mediaTypes : [undefined]
     if (!types?.length) return false
     for (const type of types) {
       const what = wish(kind, type)
       if (!what) return false
-      if (allowed(what, from, details)) continue
+      if (grants.has(what)) continue
       const yes = await new Promise<boolean>(resolve => ask({ what, from }, a => resolve(!!a?.yes)))
       if (!yes || document !== grants) return false
       if (process.platform === 'darwin' && !fakeMedia && (what === 'camera' || what === 'microphone')) {
         if (!await systemPreferences.askForMediaAccess(what) || document !== grants) return false
       }
-      document.add(key(what, details))
+      document.add(what)
     }
     return true
   }
@@ -103,27 +173,34 @@ export function questions(page: WebContents, data: string, send: Send, downloadi
     }
     const replies = [reply]
     login = { key, replies }
+    // A sign-in can hold a debugger command that was already sent to the previous document.
+    untilLogin.abort()
     ask({ what: 'login', from: url.origin }, answer => {
       login = undefined
+      untilLogin = new AbortController()
       for (const reply of replies) reply(answer)
     })
   })
   function reset() {
     grants = new Set()
+    refused = new Set()
     for (const id of [...waiting.keys()]) over(id)
     saving?.cancel()
+  }
+  function stopLogin() {
+    for (const [id, { ask }] of waiting) if (ask.what === 'login') over(id)
   }
   // An address can turn into a download. Only a committed document replaces the old one.
   page.on('did-navigate', reset)
   page.on('did-start-navigation', event => {
-    if (event.isMainFrame && !event.isSameDocument) {
-      for (const [id, { ask }] of waiting) if (ask.what === 'login') over(id)
-    }
+    if (event.isMainFrame && !event.isSameDocument) stopLogin()
   })
 
   const tab = {
-    permission, allowed,
+    permission, allowed, granted, grant, wants, stopLogin,
     get pending() { return !!waiting.size },
+    get login() { return !!login },
+    get untilLogin() { return untilLogin.signal },
     repeat() { for (const [id, { ask }] of waiting) send({ is: 'asks', id, ...ask }) },
     download(item: DownloadItem) {
       if (saving || page.isDestroyed()) return false

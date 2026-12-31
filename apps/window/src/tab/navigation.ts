@@ -14,14 +14,18 @@ type Options = {
 
 export function navigation({ task, place, page, uses, seen, ask }: Options) {
   const { visible } = place
-  let input = -Infinity
+  let input = -Infinity, told = false
   page.on('input-event', (_event, event) => {
-    // A release belongs to the same gesture, even if the page opened a site on the press.
-    if (!uses.active && ['mouseDown', 'keyDown', 'rawKeyDown'].includes(event.type)) input = performance.now()
+    // The agent's script dispatches DOM events. Only a press in the view counts here.
+    if (['mouseDown', 'keyDown', 'rawKeyDown'].includes(event.type)) input = performance.now()
   })
+  page.on('did-navigate', () => { input = -Infinity })
+  function pressed() {
+    return input >= uses.since && performance.now() - input < 1000 && visible()
+  }
   // One press can open at most one site. A redirect is a choice by the server.
   function clicked() {
-    const yes = !uses.active && input >= uses.since && performance.now() - input < 1000 && place.visible()
+    const yes = pressed()
     input = -Infinity
     return yes
   }
@@ -31,14 +35,18 @@ export function navigation({ task, place, page, uses, seen, ask }: Options) {
     if (!click || uses.active || !from || !local(from) || files(from)) ask(url.href)
     else void openLink(url.href, seen).catch(() => {})
   }
-  function link(address: string, click: boolean) {
+  function link(address: string, fromMenu = false) {
+    // A choice from the context menu also uses up the press that opened it.
+    const click = clicked() || fromMenu
     const url = URL.parse(address)
     if (!url || page.isDestroyed()) return
     if (!mayGo(task, url)) return leave(url, click)
-    if (click && !uses.active) void page.loadURL(url.href).catch(() => {})
+    if (!click) return
+    told = true
+    void page.loadURL(url.href).catch(() => {})
   }
   page.setWindowOpenHandler(({ url }) => {
-    link(url, clicked())
+    link(url)
     return { action: 'deny' }
   })
   page.on('will-navigate', event => {
@@ -73,9 +81,13 @@ export function navigation({ task, place, page, uses, seen, ask }: Options) {
   page.on('will-attach-webview', event => event.preventDefault())
   page.on('content-bounds-updated', event => event.preventDefault())
   // The menu of Jetto covers the page with its picture, and its commands still come from the user.
-  let told = false
   page.on('did-start-navigation', event => { if (event.isMainFrame) told = false })
   page.on('will-prevent-unload', event => {
+    // Chromium asks before will-navigate. Only a command or a press from the user can discard a form.
+    if (uses.active && !told && !clicked()) {
+      uses.stayed = true
+      return
+    }
     if (!visible() && !told) return
     told = false
     if (seen('Leave this page?') || dialog.showMessageBoxSync(place.win, {
@@ -83,5 +95,5 @@ export function navigation({ task, place, page, uses, seen, ask }: Options) {
       buttons: ['Leave', 'Stay'], defaultId: 0, cancelId: 1,
     }) === 0) event.preventDefault()
   })
-  return { link, told() { told = true } }
+  return { link, pressed, told() { told = true } }
 }

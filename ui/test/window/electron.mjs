@@ -43,7 +43,11 @@ export async function withElectron(web, use, env, seed, { programs, lost }) {
     })
   })
   const logs = { 'window.log': log }, outside = () => read(join(data, 'outside.txt')) + read(log)
-  const started = () => [...read(log).matchAll(/^Started engine (\d+)\.$/gm)].map(m => Number(m[1]))
+  let early
+  const started = () => [
+    ...(early?.pid && early.exitCode === null && !early.signalCode ? [early.pid] : []),
+    ...[...read(log).matchAll(/^Started engine (\d+)\.$/gm)].map(m => Number(m[1])),
+  ]
   const engines = () => started().filter(alive)
   let child, all, port
   const pages = async () => (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).filter(t => t.type === 'page')
@@ -83,7 +87,7 @@ export async function withElectron(web, use, env, seed, { programs, lost }) {
   try {
     mkdirSync(home, { mode: 0o700 })
     mkdirSync(data, { mode: 0o700 })
-    const extra = await seed?.({ top, data, bin })
+    const { engineEnv, ...extra } = await seed?.({ top, data, bin }) ?? {}
     all = {
       ...process.env, HOME: home, USERPROFILE: home, XDG_CONFIG_HOME: join(home, 'config'), XDG_CACHE_HOME: join(home, 'cache'),
       GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: join(top, 'none'), JETTO_POS: hosted ? '20,40' : '-6000,60',
@@ -92,6 +96,14 @@ export async function withElectron(web, use, env, seed, { programs, lost }) {
     }
     if (!hosted && !all.JETTO_POS) throw new Error('The test needs its own display')
     process.once('exit', stop)
+    // A normal engine finds the stand-ins on its own PATH. The test window connects to it as usual.
+    if (engineEnv) {
+      early = spawn(engine, [], { cwd: data, env: { ...engineEnv, JETTO_DATA: data }, windowsHide: true, stdio: 'ignore' })
+      await once(early, 'spawn')
+      for (const start = Date.now(); !existsSync(join(data, 'engine.address')); await sleep(25)) {
+        if (early.exitCode !== null || early.signalCode || Date.now() - start > 20_000) throw new Error('The engine did not start')
+      }
+    }
     server.listen(0, '127.0.0.1')
     await once(server, 'listening')
     let main

@@ -20,8 +20,9 @@ function dialogs(page: NodeJS.EventEmitter, visible: () => boolean, showing: (op
 }
 
 export function response(page: WebContents, send: Send, visible: () => boolean) {
-  let open = 0
-  let pending = false, again = false, stuck = false, closed = false
+  let open = 0, printOpen = false
+  let pending: (() => void) | undefined
+  let again = false, stuck = false, closed = false
   let timer: NodeJS.Timeout | undefined, lastInput: NodeJS.Timeout | undefined
   function repeat() { if (stuck) send({ is: 'stuck', id: 0 }) }
   function deadline() {
@@ -31,26 +32,32 @@ export function response(page: WebContents, send: Send, visible: () => boolean) 
     if (stuck) send({ is: 'over', id: 0 })
     stuck = false
   }
-  function answered() {
+  function reset() {
     clearTimeout(timer)
     timer = undefined
     if (closed) return
     clearWarning()
-    pending = false
-    if (again) check()
+    pending = undefined
   }
   function check() {
     if (closed || open) return
     if (pending) { again = true; return }
-    pending = true
+    function answered() {
+      if (pending !== answered) return
+      reset()
+      if (again) check()
+    }
+    pending = answered
     setImmediate(() => {
+      if (pending !== answered) return
       again = false
-      if (closed || open || page.isDestroyed() || !page.debugger.isAttached()) { pending = false; return }
+      if (closed || open || page.isDestroyed() || page.isCrashed()) { pending = undefined; return }
       deadline()
-      void page.debugger.sendCommand('Runtime.evaluate', { expression: '1' }).then(answered, answered)
+      // DevTools can wait for the next document. The current frame can still answer while the server is busy.
+      void page.mainFrame.executeJavaScript('1').then(answered, answered)
     })
   }
-  dialogs(page, visible, showing => {
+  function dialog(showing: boolean) {
     if (closed) return
     if (showing) {
       open++
@@ -62,17 +69,32 @@ export function response(page: WebContents, send: Send, visible: () => boolean) 
       if (timer) deadline()
       check()
     }
-  })
-  page.on('input-event', () => {
+  }
+  function printing(showing: boolean) {
+    if (printOpen === showing) return
+    printOpen = showing
+    dialog(showing)
+  }
+  dialogs(page, visible, dialog)
+  function input(pressed = false) {
     if (closed || open) return
+    // Close hides the warning until the next press. Moving the pointer can follow Close itself.
+    if (pressed) repeat()
     check()
     // Chromium can answer before it delivers the click. Check once more after the gesture settles.
     clearTimeout(lastInput)
     lastInput = setTimeout(check, 100)
+  }
+  page.on('input-event', (_event, event) => input(['mouseDown', 'keyDown', 'rawKeyDown'].includes(event.type)))
+  page.on('did-start-navigation', event => { if (event.isMainFrame) repeat() })
+  // The outgoing frame can disappear without answering. A late answer belongs to that frame alone.
+  page.on('did-navigate', () => {
+    reset()
+    if (printOpen) printing(false)
+    else check()
   })
-  page.on('did-navigate', check)
   return {
-    check, repeat,
+    check, input, repeat, printing,
     close() {
       closed = true
       clearTimeout(timer)
