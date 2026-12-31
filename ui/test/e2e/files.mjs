@@ -153,7 +153,19 @@ export default [
       // Attach DevTools to subframes only after the busy page is gone. A debugger can keep a renderer alive.
       if (electron) await busy(t)
       for (const name of ['leaves.html', 'plain.html', 'safe.html']) {
-        await open(t, name); await there(t); await sleep(4000); assert.equal(all(), none, `${name} connected to somewhere with everything off`)
+        await open(t, name); await there(t)
+        if (electron) {
+          // Scripts are off. Wait for the document, its fonts and a paint.
+          // The same counters keep listening across all three pages and the scripted one.
+          const text = await t.main.frame('/page/', async () => {
+            if (document.readyState !== 'complete') await new Promise(done => addEventListener('load', done, { once: true }))
+            await document.fonts.ready
+            await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))
+            return document.body.innerText
+          })
+          if (name === 'leaves.html') assert.equal(text.trim(), 'Bye', 'the refresh stayed on the page')
+        } else await sleep(4000)
+        assert.equal(all(), none, `${name} connected to somewhere with everything off`)
         if (name !== 'leaves.html') { await sees(t, 'Scripts and the internet are off', '.see-l'); await drawn(t, '.fp .see-f', [BARS[0]], 'the page', 0.05); assert.equal(await t.main.frame('/page/', `document.querySelector('#o').textContent`), 'As it stands in the file', 'no script of it ran') }
       }
       // A link asks first, with the whole address.
@@ -162,12 +174,14 @@ export default [
         // Its scripts run when you say so. No browser stops a script from connecting, and the window says that first. But nothing
         // may be asked or told there.
         await open(t, 'plain.html'); await there(t); await sees(t, 'Once scripts run, the page can let a website know that you opened it.', '.see-l')
+        // Keep an observation interval for asynchronous attempts made by the script, including WebRTC.
         await t.click('.see-l .b', 'Run scripts'); await t.until(`!document.querySelector('.see-l')?.innerText.includes('Scripts')`, 'only the internet is left'); await there(t); await sleep(4000)
         assert.equal(await t.main.frame('/page/', `document.querySelector('#o').textContent`), 'Its script ran'); assert.deepEqual(http.asked(), [], 'with scripts it asked for something')
         if (electron) assert.equal(all(), none, 'a page with scripts connected without permission')
         fact(`A web page with scripts and without the internet connected ${all() - none} times, and asked for nothing`); await open(t, 'safe.html'); await there(t)
       } else assert.ok(await t.run(`!!${t.find('.see-l .b', 'Open in your browser')} && !${t.find('.see-l .b', 'Run scripts')}`), 'scripts are only for the browser here')
       // Only with the internet on it arrives, so the counter would have seen it before.
+      if (electron) assert.equal(all(), none, 'no late connection before allowing the internet')
       const before = https.count(); await t.click('.see-l .b', 'Allow internet'); await t.wait(() => https.count() > before, 'now it may', 20_000)
       if (windows || electron) {
         await open(t, 'goes.html'); await t.click('.see-l .b', 'Run scripts'); await sees(t, 'wanted to go to another address', '.fp', 20_000)
