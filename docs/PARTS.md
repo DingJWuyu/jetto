@@ -184,6 +184,14 @@ The helper reopens the installed version after success or failure, in the tray f
 
 ### Light and fast
 
+The [Window comparison](../.github/workflows/window-compare.yml) runs on request. It builds Tauri at `c2d56bd0` in its own worktree and Cargo target directory, including the interface and engine of that revision. Both builds use the release window and the pretend agent. Immediately after each Vite build, `node ui/test/window/compare.mjs --prepare <ui/dist>` adds the same small measuring script to that copy of the interface. This keeps the debugging port closed. Use a fresh Vite build for distribution.
+
+With Python 3 and psutil installed, run `node ui/test/window/compare.mjs <Tauri release> <Electron folder>`. The table and `compare.tsv` give five starts of each program in turn and their medians. On a private Linux display, set `JETTO_COMPARE_DISPLAY=1` and use a session bus. X11 also needs xdotool. A final `5` or `5000` selects one history. Add `--once` for a single pair, `--times` for five pairs without the idle measurements, or `--focus` on Xvfb for one pair with a blinking cursor. Each option writes its own file.
+
+Each window gets a copy of the same chats and opens it once to finish indexing. The larger history has 20 projects and 5,000 tasks. Each has 12 to 60 events except one with 2,000. Start ends two frames after the editor takes an `x`. A switch ends two frames after the chosen chat's final answer appears. The script checks that the letter and answer are visible. It discards the first round of five chats and takes the median of the next 20 clicks.
+
+Memory includes the window, renderer, engine and helpers 30 seconds after launch. The counters are proportional set size on Linux, private working set on Windows and physical footprint on macOS. Processor use is the percentage of one core over 60 seconds after 30 seconds at rest, first without focus, then hidden in the tray. The test uses the window's ordinary hide action with its offscreen stand-in for the tray icon.
+
 The main process reads the engine's list for folders, notifications and the tray, and sends the same JSON to the interface. With 5,000 chats on Linux, `performance.now()` around those steps gave a median of 10.16 ms in five starts. Parsing took 6.21 ms. A task absent from the previous list now supplies just its starting state to `News`. Only a task seen before needs the comparison that can produce a notification. The five starts then gave 9.60 ms for the whole list, including 6.20 ms for parsing.
 
 On X11, hiding the main window during a long script can leave Chromium waiting for a frame that the compositor has stopped drawing. The window asks the page to evaluate `void 0` on Hide. With no answer in half a second, it lets the compositor draw in the background for 100 ms. The window stays hidden. There is no check while the window sits idle.
