@@ -585,7 +585,7 @@ try {
   await once(server, 'listening')
   const expected = join(work, 'expected')
   mkdirSync(expected)
-  if (win) copies = windowsCopies({ first, next, expected, target, work, inventory })
+  if (win) copies = await windowsCopies({ first, next, expected, target, work, inventory })
   else unpack(next, expected)
   want = inventory(join(expected, kind === 'deb' ? 'opt/jetto' : basename(target)))
   if (hosted && (kind === 'appimage' || kind === 'folder')) {

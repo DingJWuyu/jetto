@@ -128,7 +128,7 @@ async function interrupted(point, how, want) {
 assert.equal(runOnce(), undefined, 'leave any existing RunOnce entry alone')
 assert.ok(!existsSync(top))
 try {
-  const { old, current, install } = windowsCopies({ first, next, expected: join(work, 'expected'), work, target, inventory })
+  const { old, current, install } = await windowsCopies({ first, next, expected: join(work, 'expected'), work, target, inventory })
   for (const [point, how, want] of [
     ['writing', 'start', old], ['record', 'start', old], ['unpacked', 'start', old],
     ['backup:jetto.exe', 'start', old], ['before', 'marked', old], ['jetto-engine.exe', 'missing', old],

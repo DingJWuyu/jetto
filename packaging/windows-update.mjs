@@ -1,25 +1,15 @@
 // The two references come from clean installations, including the uninstaller that NSIS writes on the machine.
 import assert from 'node:assert/strict'
 import { execFileSync, spawnSync } from 'node:child_process'
-import { chmodSync, closeSync, copyFileSync, existsSync, mkdirSync, openSync, readFileSync, readdirSync, rmSync, unlinkSync, writeFileSync } from 'node:fs'
+import { chmodSync, closeSync, copyFileSync, existsSync, openSync, readFileSync, readdirSync, unlinkSync, writeFileSync } from 'node:fs'
+import { cp, rm } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
-import { renameWhenFree } from '../apps/window/src/save.ts'
 
 export function options(file) {
   return { windowsHide: true, windowsVerbatimArguments: true, argv0: '"' + file + '"', timeout: 120_000 }
 }
 
-// Node 24.11 on Windows exits during cpSync when the name has an accent.
-function copy(from, into) {
-  mkdirSync(into)
-  for (const entry of readdirSync(from, { withFileTypes: true })) {
-    const a = join(from, entry.name), b = join(into, entry.name)
-    if (entry.isDirectory()) copy(a, b)
-    else copyFileSync(a, b)
-  }
-}
-
-export function windowsCopies({ first, next, expected, target, work, inventory }) {
+export async function windowsCopies({ first, next, expected, target, work, inventory }) {
   const before = join(work, 'before'), after = join(expected, basename(target))
   for (const [file, into] of [[first, target], [next, after]]) {
     execFileSync(file, ['/S', '/D=' + into], options(file))
@@ -28,7 +18,8 @@ export function windowsCopies({ first, next, expected, target, work, inventory }
     })
     assert.equal(basename(file), 'Jetto-' + reply.trim() + '-setup.exe')
   }
-  copy(target, before)
+  // The synchronous recursive copy exits on Windows with Node 24.11 and an accent in this path.
+  await cp(target, before, { recursive: true })
   const old = inventory(before), current = inventory(after)
   for (const name of ['jetto.exe', 'uninstall.exe', 'jetto-engine.exe', 'resources\\app.asar']) {
     const sum = tree => tree.find(([path]) => path === name)[2]
@@ -41,11 +32,9 @@ export function windowsCopies({ first, next, expected, target, work, inventory }
     old, current,
     async install() {
       if (!fresh) {
-        const previous = join(work, 'previous')
         // Chromium can hold the folder briefly after the main process has left.
-        await renameWhenFree(target, previous, new AbortController().signal)
-        rmSync(previous, { recursive: true, maxRetries: 10 })
-        copy(before, target)
+        await rm(target, { recursive: true, maxRetries: 20 })
+        await cp(before, target, { recursive: true })
       }
       fresh = false
       assert.deepEqual(inventory(target), old)
