@@ -12,7 +12,7 @@ One screen-size run reported overlapping subagent rows in the chat at 1280 × 72
 
 The headless editor test covers an invalid file entry alongside a good one and a malformed list. It checks confirmation and reopening. It does not cover broken JSON or a missing file on disk.
 
-Draft recovery tests simulate overlapping additions, edits and removals, failed storage and slow window discovery. Browser tests reopen an incomplete list and restore a storage snapshot taken before a first reply. They check a changed account and edited text. On Windows, a headless Edge test crashes the renderer before confirmation and again after refusing a text or attachment write. It checks two reopens with no automatic resend. The browser stays running. This does not cover a full native crash, loss of power or a failed rollback. If storage fills or the app stops between writes, the two messages can still appear together or more than once. Simultaneous native window writes and crashes during a save still need testing. Another window may need to reopen to see a change. The compatibility list stores a second copy, so storage can fill sooner. Older versions can show stale text after a conflict. Older drafts without revision keys still rely on the shared list. Test native window handoff and recovery on disposable data before upgrading. Keep copies of externally attached files and project folders alongside your backup.
+Draft recovery tests simulate overlapping additions, edits and removals, failed storage and slow window discovery. Browser tests reopen an incomplete list and restore a storage snapshot taken before a first reply. They check a changed account and edited text. The headless test in `ui/test/first-crash.mjs` crashes the renderer before confirmation and again after refusing a text or attachment write. It checks two reopens with no automatic resend. The browser stays running. This does not cover a full native crash, loss of power or a failed rollback. If storage fills or the app stops between writes, the two messages can still appear together or more than once. Simultaneous native window writes and crashes during a save still need testing. Another window may need to reopen to see a change. The compatibility list stores a second copy, so storage can fill sooner. Older versions can show stale text after a conflict. Older drafts without revision keys still rely on the shared list. Test native window handoff and recovery on disposable data before upgrading. Keep copies of externally attached files and project folders alongside your backup.
 
 The first start shows one line above the box for the agent of the box when it needs you (install, sign in, check again), with every other agent behind Other agents, and examples under the box. A first message sent before that agent is ready stands in a chat of its own and goes by itself once it is ready. Only the window keeps it until then, on this computer: after a restart that chat is there again and goes on waiting, but the message doesn't go while Jetto is closed, and it has no window of its own. Headless demo tests cover it, but not a real window with real agents. The install links and the sign-in and payment facts per agent were not checked against the providers' current pages. The line about being offline comes from Windows' own network state, and whether a message waits from the engine (see below).
 
@@ -22,7 +22,7 @@ The first start shows one line above the box for the agent of the box when it ne
 
 Overview checks cover keyboard navigation, pointer targeting and the browser accessibility tree with simulated helpers. Spoken output with Windows Narrator and updates from real providers still need a manual check.
 
-`ui/test/a11y.mjs` checks every screen of the demo with axe (dark, light, 200% text) and walks each with Tab alone. Windows high contrast was only emulated in Edge. Overview rows are still read with the status before the title, and a toast with Retry goes after 10 seconds with no key of its own.
+`ui/test/a11y.mjs` checks every screen of the demo with axe (dark, light, 200% text) and walks each with Tab alone. The test emulates high contrast in Chromium. Overview rows are still read with the status before the title, and a toast with Retry goes after 10 seconds with no key of its own.
 
 See [what changed since the Windows beta](guide/what-changed.md) for the steps to try and precautions before upgrading.
 
@@ -49,7 +49,7 @@ See [what changed since the Windows beta](guide/what-changed.md) for the steps t
 - Save as writes the complete file before replacement. If another program edits that destination during the save, its changes may still be lost.
 
 ## Motion
-`ui/test/motion.mjs` checks the shooting star, sparks, rolling count, sunrise and pointer animation. Touch, graphics performance and the full range of window sizes need checks in the desktop app. The first sunrise animation can drop a frame in headless Edge.
+`ui/test/motion.mjs` checks the shooting star, sparks, rolling count, sunrise and pointer animation. Touch, graphics performance and the full range of window sizes need checks in the desktop app. The first sunrise animation once dropped a frame in a headless browser.
 
 ## Waiting for Codex
 1. Tests with Codex 0.144.4 and a simulated model cover a delayed answer after more than ten minutes and a cancelled question. Whether a live model waits for a long-running script is unverified. The integration uses experimental calls that can change between versions.
@@ -132,14 +132,14 @@ Built from the official types of the Claude Agent SDK, the schema of codex.exe a
 ## Working in your own folder, and chats without one
 
 A disk failure or concurrent change during a move can leave some files at the destination. Check both folders before retrying.
-The screens work in the demo, in Edge (test/folder.mjs, test/sizes.mjs), and with the real engine and its test agent (a script in Edge, not the app itself). Still open:
+The demo tests cover the folder screens and their layout. The `attachments` flow drops a folder into the real window and checks the new project with a pretend agent.
 - The line in a chat after bringing files back says "Brought back" only in the window where you did it: `files.undone` doesn't say which moment it went to. With a `from` in that event it would be right everywhere.
 - When Git doesn't know your name, the Commit window asks for it (`git.name`). A merge that stops on the same problem still only says so.
-- Not yet with a real Claude or Codex, and not seen in the real window: dropping a folder on it, the window of Save as, and a page that opens in the browser. The rules for what may open are tested.
-- Copying a picture and Save as for one are tested in Edge with the answers that the window gives, not in the real window. Copying a picture on macOS and Linux is untested.
+- The `attachments` flow supplies the answers to the file and folder dialogs. It checks the saved picture and chat on disk. Choosing a name in the native Save as dialog and using a real Claude or Codex still need a manual check.
+- The demo checks Copy in the picture viewer. The `writing` flow pastes a picture from the system clipboard. Copying from the viewer to another program still needs a check.
 - A file that Git ignores gets no card with Open and Save as in a project.
 - A copy can't be turned into "in the folder itself" from its menu: that would go around Review and Merge.
-- Review's Run it and the new Overview buttons are tried in the demo in Edge (test/review-keys.mjs), not with the real engine. Run it can't start a program the task did not start itself: there is no command for that yet.
+- Review's Run it and the new Overview buttons are covered by the demo test in `ui/test/review-keys.mjs`. They still need a check with the real engine. Run it can't start a program the task did not start itself: there is no command for that yet.
 - The lines for `keeping` and `step.unkept`, and the Undo window for files that can be yours, are only tried in the demo, not with the real engine. A file outside the folder can't be opened from Review in an editor.
 - "Use its own copy" on a task that already runs stops the agent for a moment, moves the task and goes on (`inplace.tsx`). If the window closes in between, the task stays stopped, and Continue goes on.
 
@@ -191,7 +191,7 @@ Tested with a Git that is hidden by a test (`JETTO_NO_GIT`), files held open by 
 
 ## Project setup, checks and settings
 1. From GitHub, Start from nothing, held messages, Move and the plan parts are in the window and tested with the fake agent; not yet seen with a real GitHub clone or a real Claude plan.
-2. Review, checks: what the agent ran itself comes as `task.checks`, and the engine runs the user's own checks in the copy on their click (`project.checks`, `project.checks.set`, `task.checks.run`, `task.checks.stop`, tested with the fake agent). The window has the list (Set up checks in Review, Checks before merging on the page of the project), Run checks and Stop in Review and next to Merge, and the checks as quiet steps in the chat; tested in Edge with the demo (test/chat.mjs, test/sizes.mjs). Still waiting: a run with the real engine in the real window.
+2. Review, checks: what the agent ran itself comes as `task.checks`, and the engine runs the user's own checks in the copy on their click (`project.checks`, `project.checks.set`, `task.checks.run`, `task.checks.stop`, tested with the fake agent). The window has the list (Set up checks in Review, Checks before merging on the page of the project), Run checks and Stop in Review and next to Merge, and the checks as quiet steps in the chat. The demo checks these controls in chat.mjs and sizes.mjs. Running the checks in the real window with the engine remains untested.
    Getting a new copy ready: built, tested with real small projects and the fake agent, not with a real agent. Open:
    - Commands run without a sandbox, with the user's rights. There is no trial run before the first task.
    - Secret detection is incomplete. Keep credentials out of the copy where possible and review all changes before sharing.
@@ -202,19 +202,19 @@ Tested with a Git that is hidden by a test (`JETTO_NO_GIT`), files held open by 
 3. Questions, a picture per answer: the engine fills `answer.picture` (only a picture really inside the copy) and `answer.preview` (Claude's text preview); Codex gives neither. Not yet seen with a real Claude question in the real window.
 4. Open in editor: the editors are found in the usual places too (tested with made-up folders) and chosen in Settings, General. Not yet seen with a real editor. Only the known ones can be chosen, not a program of your own. Visual Studio and JetBrains don't get project files.
 5. Some settings are unavailable, including language, device management, agent version selection and theme sharing. The existing settings have these limitations.
-   - Under **Settings → General → Notification sounds**, you can choose which alerts may play the Windows sound. Tests check the saved choices and notification instructions silently. Real playback, system mute and changes across open windows still need checking. That also goes for the sound of a message inside the window, which plays by itself and doesn't know about Do not disturb.
+   - Under **Settings, General, Notification sounds**, you can choose which alerts may play a sound. The `news-sound` flow checks the saved choices and sound requests on all three systems. Real playback, system mute and changes across open windows still need checking. The sound of a message inside the window plays independently of Do not disturb.
    - The page with help in Settings offers GitHub and feedback buttons when a repository is configured.
    - Saved resets: Codex tells them to Jetto (its count from 0.141, each one from 0.143), so they show and can be used here. Tested with a pretend Codex only: no real reset was ever used, so what OpenAI really answers, how fast its new numbers come and which limits one reset starts again still need a real account. Someone who gets one while Jetto is open sees it after a restart, Check again, a chat that reaches its limit, or opening the question.
      Claude Code gives other programs no way to see or use a saved reset ([Anthropic's help page](https://support.claude.com/en/articles/17007452-what-is-a-limit-reset)), so for Claude there is only a button to claude.ai. Jetto can't say whether you have one there. When you come back from that page it asks Claude Code for its limits once; not tested with a real Claude account.
    - Usage: no API prices. Use outside Jetto is only in the plan's own percentage. The numbers come from the chats: before the first change of model in a chat, its model isn't known.
    - Models: no public tests. A task that moved to another agent counts for the last one. Passed checks are from the last run, not the first.
-   - Storage and memory: no limits, sleep is always after 5 minutes, and copies of merged tasks can't be removed there. Memory and processor on a Mac and Linux are new and haven't run there yet. On a Mac the parts of WebKit that draw the window are found with a function that Apple doesn't document; without it they aren't counted.
+   - The **Storage and memory** page has no controls for setting limits or removing copies of merged tasks. Idle agents go to sleep after five minutes.
    - Privacy: no connection log, no offline switch and no amounts per connection. Chats can't be exported or all deleted at once.
    - Rules: an agent gets them as text in front of a message, so it can miss one. Jetto doesn't count how often one was broken and suggests none. Automations get them too. Not tested with the real Claude and Codex.
    - A project: its name, main branch, env files, account and the place of its copies are only shown or not there. What its new tasks start with is kept in the window, so a task that starts elsewhere (an automation) doesn't use it.
    - Glass effects were tested in a headless browser. Battery behaviour needs hardware testing.
-   - Windows may cache shortcut icons. Changes to the taskbar, tray and pinned icons still need testing on Windows, including changes in scaling and system colours.
-   The sidebar on the right is built and tested in Edge (test/sizes.mjs, test/motion.mjs); not yet seen in the real window: the snap menu over the maximise button in the sidebar, and dragging the window by the sidebar's top.
+   - Windows may cache shortcut icons. The pinned icon and changes in display scaling still need a manual check.
+   The demo checks the layout and motion of the right sidebar. The snap menu over its maximise button and dragging by its top still need checks in the real window.
 6. The title-bar clock now asks the window whether it is really full screen (`window.onFullScreen`). Not yet seen in the real window with a maximised window and a hidden taskbar.
 
 ## How much an agent may decide
@@ -278,7 +278,7 @@ Agents can't change Jetto's own files, such as the list of what may run without 
 - The list of models of an added agent is asked once for each start of the engine, with an empty chat that some agents may keep in their own list.
 
 ## Message box
-Works in the demo, in Edge (test/box.mjs) and with the fake agent. Still open:
+The demo in `ui/test/box.mjs` and the pretend agent cover the message box. These cases remain open.
 - Live handling of quoted paths, unusual characters, skill selection and input methods remains unverified.
 - Skills and commands are known once an agent has started in the project. Before that the list has none. Codex's app-server has no list of commands, so for Codex only its skills and Jetto's own items are there, and the names of its other commands are written in `prompt.tsx`, taken from `codex-rs/tui/src/slash_command.rs` in December 2026: `does` has the ones that Jetto does itself (such as `/rename`, `/archive`, `/fork`, `/usage`), `CODEX_ELSE` says where to find it, and `CODEX_ONLY` says that only Codex's own apps have it. With words behind it only `/rename` is taken; other names with words go to the agent as a message, and Codex reads that as plain words. `/review` finds **Read the changes** and, once files changed, **Get a second opinion**; Codex's own review isn't used.
 - `/goal` doesn't work. Claude Code refuses it while `disableAllHooks` is set, which Jetto sets so that no hook of the user answers a question before the user does. Claude only sends `active_goal` with `CLAUDE_CODE_REMOTE`. Codex has `thread/goal/*` and `thread/goal/updated`, but its `goals` feature is off (`OFF` in `codex.rs`) because a goal starts turns by itself. Both show one line instead.
@@ -394,10 +394,10 @@ Tests use a simulated `gh` and local repositories. Live device sign-in, lists, c
 - In languages without spaces between words (Chinese, Japanese, Thai) search finds only the beginning of a run of letters.
 - "Until CI is done" looks at GitHub while the engine runs. When a pull request has no CI at all, the task comes back after ten looks.
 - Chats that are brought over while the same chat is busy in the other program: it gets what was saved at that moment.
-- Seen in a headless Edge with made-up chats and with the engine in tests, not in the real window.
+- The demo uses made-up chats. The engine has separate tests. The two still need a check together in the real window.
 - Importing large histories runs in the background. Search omits conversations until they have been copied.
 - Search can't run a project command directly: the engine has no call for one script, so a prompt or a skill goes into a new task's box, and checks only run all together. "Find in this chat" isn't offered from Search. A file found without an open task can only be mentioned in a new task, because the editor opens files of a task.
-- Older, nested clashes and Search's new groups are tested in headless Edge with the demo (`test/search-sidebar.mjs`), not in the real window with 5,000 real tasks. A clash with one task under Earlier stays on top instead of in the list.
+- Older, nested clashes and Search's new groups are covered by `ui/test/search-sidebar.mjs` in the demo. They still need a check in the real window with 5,000 real tasks. A clash with one task under Earlier stays on top instead of in the list.
 
 ## What an agent started goes on
 - A background program without a listening port or visible window normally ends with the turn. This includes many watchers and queue workers.
@@ -487,15 +487,15 @@ Local previews filter known sensitive filenames. Keep private data outside the p
 ## Settings: Support, Models and usage meters
 - Support links to GitHub Discussions, the guide in `docs/guide/start.md` and Releases of the project. Whether Discussions is switched on for the repository wasn't checked.
 - Models compares only your own decided tasks. Prices and public test results aren't there, because Jetto has no such numbers.
-- The meters were checked in the demo in headless Edge, not yet in the real window with a real plan running out.
-- The usage graph (Settings, Usage) was checked with demo numbers in headless Edge only. With real plans the hourly numbers come from the chats (`usage.read`), so use in a terminal outside Jetto only shows up as the jump to the next number Jetto sees. Which account takes over assumes the same pace on every account; a bigger plan lasts longer than drawn. No graph for a plan without a reset time, or for limits other than 5 hours and Week. A small version in the sidebar or the model menu was left out: the ring and "out around" already say it, and a few points at 16 pixels can't be read.
+- The demo checks the meters. A real plan running out in the window still needs a check.
+- The usage graph (Settings, Usage) was checked with demo numbers. With real plans the hourly numbers come from the chats (`usage.read`), so use in a terminal outside Jetto only shows up as the jump to the next number Jetto sees. Which account takes over assumes the same pace on every account; a bigger plan lasts longer than drawn. No graph for a plan without a reset time, or for limits other than 5 hours and Week. A small version in the sidebar or the model menu was left out: the ring and "out around" already say it, and a few points at 16 pixels can't be read.
 
 ## Settings: Models, Rules and a project (redone 20 December 2026)
 - Models, per agent: the model and effort for new tasks are kept in the window (`agent-models`, `agent-efforts`), like the rest of the agent choices. A pick in the box where you write still wins for the next task with that agent, and the page says so. New task, Overview and GitHub starts now use that model too (before, a fresh New task box ignored it and took the agent's default); automations use it when they have no model of their own. The box's own model menu wasn't changed (another branch redesigns it).
 - Models: the turn time per effort is only there once the engine has enough turns of one effort (`estimates`). Which models an extra account has isn't shown per account. Subagent models only show when the engine sends `subagent_models`.
 - Rules: the CLAUDE.md and AGENTS.md of a project come from the file names the engine knows (`files.find`), so a file Git ignores isn't listed. Their text isn't shown, and they can't be opened in the editor from here: the window can only open a file of a task's copy (`openEditor` needs a task), so the page offers Show in folder. Rules in an agent's own settings (`~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`) aren't read, so they aren't shown; only an extra account says whether it has them (`AccountHas.rules`). How often a rule was broken isn't counted, and no rule is suggested.
 - A project: there is no command to rename it, so the name can't be changed here. Env files, the commit name (`git.name` only sets it) and the remote of a folder that isn't on GitHub aren't read. GitHub shows only what Jetto already knew (`github.read` with `kept`); it isn't asked for this page. Copies go where the engine keeps its data (`storage.read`, then `copies`); that place can't be chosen.
-- Checked in the demo in headless Edge (test/models-shots.mjs, test/settings-click.mjs, test/model-pages.mjs), not yet in the real window with real agents and real project files.
+- The demo covers model pages and settings. They still need a check in the window with real agents and project files.
 
 ## Plugins: skills, tool servers and plugins of the agents
 - Signing in to an online server from Jetto was tried on 22 December 2026 with Claude Code 2.1.206 and Codex 0.144.4 on a pretend service on this computer: yes, no and out again, without an account or a message to a model. `crates/agents/tests/plug_sign_in.rs` does the same and is for a GitHub machine. No real service was tried, and the services were only read about.
@@ -525,13 +525,13 @@ Local previews filter known sensitive filenames. Keep private data outside the p
 - Tool servers may inherit sensitive environment variables, especially through Claude. Review each server and limit the credentials available to it.
 - Newer versions of Codex than 0.144.4 weren't tried. The order in which rules of a company or of the user's own `deniedMcpServers` count together with ours isn't proved.
 - A switch counts from the next message. While subagents work, the agent that runs keeps what it had.
-- Seen in a headless Edge with made-up lists and with the engine in tests, not in the real window.
+- The demo uses made-up lists. The engine has separate tests. The two still need a check together in the real window.
 
 ## Files beside the chat
 - The [preview flows](../ui/test/e2e/README.md) exercise PDF, web pages and media inside the real window. Playback depends on the codecs Chromium and the system supply. A video can have playable sound and an unsupported picture.
 
 - A web page that is shown can't keep anything (`localStorage` forgets), can't start a download, and its forms do nothing. Files next to it count only for the kinds a web page needs, as in the browser tab.
-- With scripts and the internet both allowed, a page can send what it has to any `https:` site. With scripts alone every request is refused and it can't read other files, but no rule stops a browser from connecting to a site when a script asks for it. So a site can then learn that the page was opened, and the line above the page says so. Without scripts nothing goes out: measured in Edge with ten ways to try it (hints, refresh, frames).
+- With scripts and the internet both allowed, a page can send what it has to any `https:` site. With scripts alone every request is refused and it can't read other files, but no rule stops a browser from connecting to a site when a script asks for it. So a site can then learn that the page was opened, and the line above the page says so. With scripts off, ten checks in the browser found no outgoing requests, including hints, refresh and frames.
 - A PDF that names Helvetica or Arial without bringing them is drawn with the letters of the computer. A Linux without such letters shows others.
 - A PDF over 150 MB and a web page over 20 MB don't show. Forms in a PDF show and can't be filled in. Its attachments and signatures aren't named.
 - Word and PowerPoint show their text, lists and tables: no pictures, charts, comments or layout. Sheets show 60,000 cells at most and no colours or merged cells. Old Office files, OpenDocument, and files with a password only get a sentence.
