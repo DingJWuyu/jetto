@@ -43,5 +43,7 @@ const lines = [
   ['makensis', makensis ? output(makensis, ['-VERSION']) : 'not found'],
   ['Cargo.lock sha256', hash('Cargo.lock')],
   ['ui/package-lock.json sha256', hash('ui/package-lock.json')],
+  ['electron', JSON.parse(readFileSync(join(root, 'apps/window/package.json'), 'utf8')).devDependencies.electron],
+  ['apps/window lock sha256', hash('apps/window/package-lock.json')],
 ]
 for (const [name, value] of lines) console.log(`${name.padEnd(28)} ${value}`)
