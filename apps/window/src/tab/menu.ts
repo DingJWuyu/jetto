@@ -2,10 +2,10 @@ import { type BrowserWindow, clipboard, Menu, type MenuItemConstructorOptions as
 import { drive } from '../test.ts'
 import type { input } from './input.ts'
 import type { navigation } from './navigation.ts'
-import { savePicture } from './project.ts'
+import { type ProjectFiles, savePicture } from './project.ts'
 
-export function menu(win: BrowserWindow, page: WebContents, keys: ReturnType<typeof input>, go: ReturnType<typeof navigation>,
-    visible: () => boolean, seen: (line: string) => boolean) {
+export function menu(win: BrowserWindow, page: WebContents, files: ProjectFiles, keys: ReturnType<typeof input>,
+    go: ReturnType<typeof navigation>, visible: () => boolean, seen: (line: string) => boolean) {
   page.on('context-menu', (event, p) => {
     event.preventDefault()
     if (!visible()) return
@@ -35,7 +35,7 @@ export function menu(win: BrowserWindow, page: WebContents, keys: ReturnType<typ
     line()
     add('Back', () => keys.step(true), history.canGoBack())
     add('Forward', () => keys.step(false), history.canGoForward())
-    add('Reload', () => page.reload())
+    add('Reload', () => void files.reload().catch(() => {}))
     add('Print', keys.print)
     line()
     add('Inspect', () => keys.tools(p.x, p.y))

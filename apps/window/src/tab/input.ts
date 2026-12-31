@@ -3,7 +3,7 @@ import type { BrowserWindow, WebContents } from 'electron'
 import type { Do } from '../../../../ui/src/webpage.ts'
 import { drive, driveKeys } from '../test.ts'
 import { historyButtons } from './history.ts'
-import { openTools } from './project.ts'
+import { openTools, type ProjectFiles } from './project.ts'
 import type { Send } from './state.ts'
 
 const mac = process.platform === 'darwin'
@@ -36,7 +36,8 @@ function ours(key: string, ctrl: boolean, alt: boolean, shift: boolean) {
   return alt ? key === 'b' : !shift && /^[bfjklnw]$/.test(key)
 }
 
-export function input(win: BrowserWindow, page: WebContents, send: Send, seen: (line: string) => boolean, visible: () => boolean) {
+export function input(win: BrowserWindow, page: WebContents, files: ProjectFiles, send: Send, seen: (line: string) => boolean,
+    visible: () => boolean) {
   const owner = win.webContents
   const step = historyButtons(win, page, visible)
   function tools(x?: number, y?: number) {
@@ -68,10 +69,8 @@ export function input(win: BrowserWindow, page: WebContents, send: Send, seen: (
     if (ours(key, ctrl, alt, shift)) {
       owner.focus()
       send({ is: 'key', key, ctrl, alt, shift })
-    } else if (!alt && (key === 'F5' || (ctrl && key === 'r'))) {
-      if (shift) page.reloadIgnoringCache()
-      else page.reload()
-    } else if (alt && !ctrl && !shift && (key === 'ArrowLeft' || key === 'ArrowRight')) step(key === 'ArrowLeft')
+    } else if (!alt && (key === 'F5' || (ctrl && key === 'r'))) void files.reload(shift).catch(() => {})
+    else if (alt && !ctrl && !shift && (key === 'ArrowLeft' || key === 'ArrowRight')) step(key === 'ArrowLeft')
     else if (mac && ctrl && !alt && !shift && (key === '[' || key === ']')) step(key === '[')
     else if (ctrl && !alt && ['+', '=', '-', '0'].includes(key)) zoom(key === '=' ? '+' : key)
     else if (!alt && (key === 'F12' || (ctrl && shift && key === 'i'))) tools()

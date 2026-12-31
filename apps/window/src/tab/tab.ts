@@ -40,9 +40,9 @@ function make(win: BrowserWindow, folders: Folders, offscreen: boolean, task: st
     const turn = timer = setTimeout(() => { if (still()) close() }, rest)
     void remember(folders.data, task, page, current, still).catch(() => {})
   })
-  const keys = input(win, page, send, seen, place.visible)
+  const keys = input(win, page, files, send, seen, place.visible)
   const go = navigation({ win, page, task, uses, seen, ask: current.leave, visible: place.visible })
-  menu(win, page, keys, go, place.visible, seen)
+  menu(win, page, files, keys, go, place.visible, seen)
 
   function close() {
     if (closed) return
@@ -72,6 +72,8 @@ function make(win: BrowserWindow, folders: Folders, offscreen: boolean, task: st
       case 'open':
         // A restored page stays behind its picture until the interface uncovers it.
         if (what.at && !what.scroll) place.place(what.at)
+        await files.before(url!.href)
+        if (closed || page.isDestroyed()) return null
         go.told()
         current.open(url!, what.scroll)
         break
@@ -81,7 +83,7 @@ function make(win: BrowserWindow, folders: Folders, offscreen: boolean, task: st
       case 'back': if (keys.step(true)) go.told(); break
       case 'forward': if (keys.step(false)) go.told(); break
       case 'stop': page.stop(); break
-      case 'reload': go.told(); if (what.fresh) page.reloadIgnoringCache(); else page.reload(); break
+      case 'reload': go.told(); await files.reload(what.fresh); break
       case 'scheme': await current.colour(what.scheme); break
       case 'zoom': current.zoom(what.to); break
       case 'scroll':

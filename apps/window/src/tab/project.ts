@@ -83,7 +83,7 @@ export class ProjectFiles {
   private readonly folders: Folders
   private readonly task: string
   private readonly page: WebContents
-  private going = ''
+  private watching = false
   readonly folder: PageFolder
 
   constructor(folders: Folders, task: string, page: WebContents) {
@@ -99,8 +99,39 @@ export class ProjectFiles {
     page.on('did-start-navigation', event => {
       if (!event.isMainFrame || event.isSameDocument) return
       pictures.delete(page)
-      this.going = event.url.split('#')[0]
+      if (this.own(event.url)) this.watch(true)
     })
+    // A visit that ends without a new document leaves the page that was there.
+    const here = () => { if (!page.isDestroyed()) this.watch(this.own(page.getURL())) }
+    page.on('did-navigate', here)
+    page.on('did-stop-loading', here)
+  }
+
+  private own(url: string) { return URL.parse(url)?.origin === ownSite(this.task) }
+
+  // Workers of project files wait at their start until the debugger answers for them. It has to know plain workers too:
+  // they would wait forever, although the page's own session answers for them. On a website nothing may wait: its service
+  // worker also belongs to the tabs of other chats.
+  private watch(on: boolean) {
+    if (on === this.watching) return
+    this.watching = on
+    void this.page.debugger.sendCommand('Target.setAutoAttach', { autoAttach: on, waitForDebuggerOnStart: on, flatten: true,
+      filter: [{ type: 'worker' }, { type: 'service_worker' }, { exclude: true }] }).catch(() => {})
+    if (!on) void this.forget().catch(() => {})
+  }
+
+  // Chromium looks for a newer service worker past the debugger and gets nothing, so an old one would go on showing old files.
+  // Every visit that the user asks for starts without one, and the page registers it again.
+  private forget() {
+    return this.page.session.clearStorageData({ origin: ownSite(this.task), storages: ['serviceworkers'] })
+  }
+  async before(url: string) { if (this.own(url)) await this.forget() }
+  async reload(fresh = false) {
+    const page = this.page
+    await this.before(page.getURL())
+    if (page.isDestroyed()) return
+    if (fresh) page.reloadIgnoringCache()
+    else page.reload()
   }
 
   close() {
@@ -113,14 +144,11 @@ export class ProjectFiles {
     // The debugger has no target until the first document has loaded.
     await page.loadURL('about:blank')
     if (page.isDestroyed() || !addresses.has(page)) return
-    // One left from an earlier view would answer the first visit before the debugger knows it. The page registers it again.
-    await page.session.clearStorageData({ origin: ownSite(this.task), storages: ['serviceworkers'] })
+    await this.forget()
     if (page.isDestroyed() || !addresses.has(page)) return
     page.debugger.attach('1.3')
     const intercept = (worker?: string) =>
       page.debugger.sendCommand('Fetch.enable', { patterns: [{ urlPattern: ownSite(this.task) + '/*' }] }, worker)
-    // Shared and service workers have a debugger session of their own. The page's session answers for a plain worker, which has
-    // no Fetch of its own but has to be attached as well: it would wait forever.
     page.debugger.on('message', (_event, method, params, worker) => {
       if (method === 'Fetch.requestPaused') void this.serve(params, worker || undefined).catch(() => {
         // A navigation can cancel the request while its file is being read.
@@ -129,12 +157,13 @@ export class ProjectFiles {
       })
       else if (method === 'Target.targetCreated' && URL.parse(params.targetInfo.url)?.origin === ownSite(this.task))
         void page.debugger.sendCommand('Target.attachToTarget', { targetId: params.targetInfo.targetId, flatten: true }).catch(() => {})
+      // A shared worker that starts again under the same session would wait for a debugger that thinks it runs.
+      else if (method === 'Inspector.targetCrashed' && worker)
+        void page.debugger.sendCommand('Target.detachFromTarget', { sessionId: worker }).catch(() => {})
       else if (method === 'Target.attachedToTarget') void intercept(params.sessionId).catch(() => {}).then(() =>
         params.waitingForDebugger && page.debugger.sendCommand('Runtime.runIfWaitingForDebugger', {}, params.sessionId)).catch(() => {})
     })
     await intercept()
-    await page.debugger.sendCommand('Target.setAutoAttach', { autoAttach: true, waitForDebuggerOnStart: true, flatten: true,
-      filter: [{ type: 'worker' }, { type: 'service_worker' }, { exclude: true }] })
     // A shared worker belongs to no page. The page's session answers for its script.
     await page.debugger.sendCommand('Target.setDiscoverTargets', { discover: true, filter: [{ type: 'shared_worker' }, { exclude: true }] })
   }
@@ -142,8 +171,7 @@ export class ProjectFiles {
   private async serve({ requestId, resourceType, request }: Paused, worker?: string) {
     const page = this.page
     if (page.isDestroyed() || !addresses.has(page)) return
-    // A service worker that answers for a page asks for its document like for any other file.
-    const url = new URL(request.url), document = resourceType === 'Document' || (!!worker && request.url === this.going)
+    const url = new URL(request.url), document = resourceType === 'Document'
     // A first image can need its folder before the navigation notice. getURL reports the committed document.
     const base = this.folder.forPage(document ? request.url : page.getURL())
     const top = this.folders.task(this.task)
