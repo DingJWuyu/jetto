@@ -130,15 +130,14 @@ export function questions(page: WebContents, data: string, send: Send) {
       const from = URL.parse(item.getURL())?.origin
       const source = from && from !== 'null' ? from : URL.parse(page.getURL())?.origin ?? ''
       let id: number | undefined
-      saving = download(data, item, ok => {
+      saving = download(data, item, saved => {
         saving = undefined
         if (id) over(id)
-        if (ok !== undefined) send({ is: 'saved', name, ok })
+        if (saved !== undefined) send({ is: 'saved', name: saved || name, ok: !!saved })
       })
       if (!saving) { send({ is: 'saved', name, ok: false }); return false }
       id = ask({ what: 'save', name, size, from: source }, a => {
-        if (a?.yes && a.path) saving?.save(a.path)
-        else saving?.cancel()
+        if (!a?.yes) saving?.cancel()
       })
       return true
     },
@@ -148,8 +147,11 @@ export function questions(page: WebContents, data: string, send: Send) {
       if (a.yes && pending.ask.what === 'save') {
         pending.choosing = true
         const path = await choose({ name: pending.ask.name! }).catch(() => null)
+        if (path && waiting.has(a.id)) {
+          await saving?.save(path)
+          over(a.id, a)
+        }
         pending.choosing = false
-        if (path) over(a.id, { ...a, path })
       } else over(a.id, a)
     },
     close() { requests.delete(page); reset() },

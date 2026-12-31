@@ -2,8 +2,9 @@
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { assert, hosted, str } from './lib.mjs'
-import { go, loaded, press, tab, visit, web } from './tab.mjs'
+import { go, loaded, openTab, press, tab, visit, web } from './tab.mjs'
 import { sees } from './things.mjs'
+import { start } from './windows.mjs'
 
 const question = (t, words) => sees(t, words, '.web-q')
 const empty = t => t.until('!document.querySelector(".web-q")', 'no question left')
@@ -145,16 +146,17 @@ async function downloads(t) {
   await answer(t, 'No')
   await clean()
   assert.ok(!existsSync(injected) && !existsSync(chosen))
+  writeFileSync(chosen, 'the old one')
   await download('bill')
   await t.click('.web-q .b', 'Save as')
-  await question(t, 'Saved bill.txt')
+  await question(t, 'Saved chosen.txt')
   assert.equal(readFileSync(chosen, 'utf8'), bill)
   await clean()
   await answer(t, 'Close')
   await download('slow')
   await answer(t, 'Save as')
   transfer.end(Buffer.alloc(1000000 - bill.length, 42))
-  await question(t, 'Saved bill.txt')
+  await question(t, 'Saved whole.txt')
   assert.deepEqual(readFileSync(join(t.top, 'whole.txt')), Buffer.concat([Buffer.from(bill), Buffer.alloc(1000000 - bill.length, 42)]))
   await answer(t, 'Close')
   await download('broken')
@@ -178,6 +180,33 @@ async function downloads(t) {
   await clean()
   assert.ok(!existsSync(join(t.top, 'deleted.txt')))
   page.close()
+}
+
+async function collision(t) {
+  const report = join(t.top, 'report.txt')
+  async function begin(path) {
+    const page = await visit(t, path)
+    await press(page, '#slow')
+    await question(t, 'wants to save bill.txt')
+    await answer(t, 'Save as')
+    page.close()
+    return transfer
+  }
+  await tab(t)
+  const first = await begin('/first')
+  await start(t, 'A second chat.')
+  await openTab(t)
+  const second = await begin('/second')
+  assert.ok(!existsSync(report))
+  first.end(Buffer.alloc(1000000 - bill.length, 1))
+  await t.wait(() => existsSync(report), 'the first report arrived')
+  writeFileSync(join(t.top, 'report (1).txt'), 'another program')
+  second.end(Buffer.alloc(1000000 - bill.length, 2))
+  await question(t, 'Saved ')
+  assert.equal(readFileSync(report).at(-1), 1)
+  assert.equal(readFileSync(join(t.top, 'report (1).txt'), 'utf8'), 'another program')
+  assert.equal(readFileSync(join(t.top, 'report (2).txt')).at(-1), 2)
+  await question(t, 'Saved report (2).txt')
 }
 
 // Xvfb has a second disk in memory. The final rename must replace the older file there, too.
@@ -240,6 +269,10 @@ export default [
     writeFileSync(join(data, 'browser', 'part', 'old'), 'left by a crash')
     const save = ['chosen.txt', 'whole.txt', 'broken.txt', 'deleted.txt'].map(name => join(top, name))
     return { JETTO_TEST_DIALOGS: str({ save: [null, ...save] }) }
+  } }],
+  ['Two chats choose the same destination before either download ends', collision, { web: store, seed({ top }) {
+    const report = join(top, 'report.txt')
+    return { JETTO_TEST_DIALOGS: str({ save: [report, report] }) }
   } }],
   ...(process.platform === 'linux' && hosted ? [
     ['The chosen download can replace a file on another disk', across, { web: store, seed() {
