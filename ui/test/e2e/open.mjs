@@ -243,7 +243,7 @@ export default [
     assert.equal(await t.run('window.jetto.call("startup")'), false)
     const refused = await t.run(async () => {
       const b = window.jetto, no = []
-      for (const f of [() => b.call('constructor'), () => b.call('pick_files'), () => b.on('other', () => {}),
+      for (const f of [() => b.call('constructor'), () => b.call('save_text', { name: null }), () => b.on('other', () => {}),
         () => b.send(JSON.stringify({ id: 2 ** 50, cmd: 'git.check', args: {} }))]) {
         try { await f(); no.push(false) } catch (e) { no.push(e?.text ?? String(e)) }
       }

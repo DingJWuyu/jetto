@@ -1,24 +1,31 @@
 import { app, BrowserWindow, dialog, nativeTheme, protocol, screen, session, shell, systemPreferences } from 'electron'
-import { once } from 'node:events'
-import { closeSync, writeSync } from 'node:fs'
-import { join } from 'node:path'
-import { setTimeout as wait } from 'node:timers/promises'
+import { closeSync, existsSync, writeSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 import { appearance } from './appearance.ts'
 import { FolderError } from './backup.ts'
-import { bridge, ours } from './bridge.ts'
+import { bridge } from './bridge.ts'
 import { clock } from './clock.ts'
 import { controls } from './controls.ts'
 import { dataFolder, noAccess, profile, StartupError } from './data.ts'
+import { dialogs } from './dialogs.ts'
+import { fileActions } from './file-actions.ts'
 import { icons, lightTaskbar } from './icons.ts'
 import { lifetime } from './lifetime.ts'
 import { Link } from './link.ts'
 import { WindowInUse, windowLock } from './locks.ts'
 import { logError } from './log.ts'
-import { serve } from './page.ts'
+import { activator, appId } from './notify-win.ts'
 import { recover } from './recover.ts'
-import { place, smallest } from './screen.ts'
+import { picked } from './picked.ts'
+import { read, replace } from './save.ts'
+import { placement } from './screen.ts'
+import { shared, spelling } from './session.ts'
+import { dictionaries } from './spelling.ts'
+import { speech } from './speech.ts'
 import { startup } from './startup.ts'
 import { drive, trace } from './test.ts'
+import { firstScreen, make } from './window.ts'
+import { type One, type Own, windows } from './windows.ts'
 
 const position = /^(-?\d+),(-?\d+)$/.exec(process.env.JETTO_POS ?? '')
 
@@ -31,8 +38,15 @@ if (process.argv.includes('--uninstall')) {
 
 // Only a test archive can ask Chromium for a debugging port, even if someone supplies the switches at launch.
 for (const name of ['remote-debugging-port', 'remote-debugging-pipe', 'remote-debugging-address']) app.commandLine.removeSwitch(name)
+// Chromium writes local storage at most once a minute when it changes often. A Wayland session, the power or this program
+// can end without a word, and then the last sentences of a draft are gone. With this it writes a second after a change.
+app.commandLine.appendSwitch('enable-aggressive-domstorage-flushing')
 app.enableSandbox()
-protocol.registerSchemesAsPrivileged([{ scheme: 'jetto', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } }])
+const privileges = { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true }
+protocol.registerSchemesAsPrivileged([
+  { scheme: 'jetto', privileges },
+  ...['pic', 'doc', 'run'].map(scheme => ({ scheme, privileges: { ...privileges, stream: true } })),
+])
 
 function report(text: string) {
   // An unsafe folder cannot even be used for outside.txt.
@@ -81,106 +95,73 @@ async function offerFolder(data: string, text: string) {
 }
 
 function unexpected() {
+  if (ending) return
   if (!shown) return failed("The window can't open. Close Jetto and try again.")
   if (log) logError(log)
 }
 
 function show(data: string, link: Link, theme: ReturnType<typeof appearance>, login: ReturnType<typeof startup>, pale: boolean, visible: boolean) {
   if (drive && (process.env.JETTO_TEST_THEME === 'dark' || process.env.JETTO_TEST_THEME === 'light')) nativeTheme.themeSource = process.env.JETTO_TEST_THEME
-  const ses = session.defaultSession
-  ses.setPermissionRequestHandler((_, _permission, answer) => answer(false))
-  ses.setPermissionCheckHandler(() => false)
-  ses.setSpellCheckerEnabled(false)
-  ses.on('will-download', event => event.preventDefault())
-  ses.webRequest.onBeforeRequest({ urls: ['http://*/*', 'https://*/*', 'ws://*/*', 'wss://*/*'] }, (_, done) => done({ cancel: true }))
-  const root = join(app.getAppPath(), 'ui')
-  ses.protocol.handle('jetto', request => {
-    if (drive) {
-      // Chromium leaves local protocol requests out of the page's resource timing entries.
-      const part = /^jetto:\/\/app\/assets\/(overview|pulls|issues|task-title)-[a-z0-9_-]+\.js$/i.exec(request.url)
-      if (part) trace('Read ' + part[1] + '.')
-    }
-    return serve(root, request)
-  })
   const wayland = process.platform === 'linux' && app.commandLine.getSwitchValue('ozone-platform') === 'wayland'
-  const atStart = place(data, screen, wayland, position ? { x: +position[1], y: +position[2] } : undefined)
-  const win = new BrowserWindow({
-    title: 'Jetto', ...atStart.bounds, ...smallest, skipTaskbar: !!position,
-    icon: join(app.getAppPath(), process.platform === 'win32' ? 'icon.ico' : 'icon.png'),
-    show: false, backgroundColor: theme.dark(nativeTheme.shouldUseDarkColors) ? '#131416' : '#ffffff', titleBarStyle: 'hidden',
-    ...(process.platform === 'darwin' ? { trafficLightPosition: { x: 13, y: 12 } } : { frame: false }),
-    ...(process.platform === 'win32' && { titleBarOverlay: { color: '#00000000', symbolColor: '#cdd0d6', height: 40 } }),
-    webPreferences: {
-      preload: join(app.getAppPath(), 'preload.js'), sandbox: true, contextIsolation: true,
-      nodeIntegration: false, spellcheck: false, devTools: drive,
-    },
+  const test = position ? { x: +position[1], y: +position[2] } : undefined
+  const file = join(data, 'window.json'), last = picked(data)
+  const dark = () => theme.dark(nativeTheme.shouldUseDarkColors)
+  const main = make(link, placement(read(file)), wayland, test, dark())
+  const { win, start } = main
+  const chats = windows({
+    data, wayland, offscreen: !!test, main,
+    make: chat => make(link, chat.saved.kept ?? undefined, wayland, test, dark(), chat),
+    load, front: where => life.front(where), changed: () => life.menus(),
   })
-  // The native frame is measured during creation. At a fractional display scale, centring it
-  // and then moving it can add a few pixels. Apply the corner and size together once it exists.
-  if (!wayland && process.platform !== 'darwin') {
-    const bounds = win.getBounds(), wanted = atStart.bounds
-    if (drive) trace('Requested ' + JSON.stringify(wanted) + ', created ' + JSON.stringify(bounds) + '.')
-    if (bounds.width !== wanted.width || bounds.height !== wanted.height) win.setBounds(wanted)
-  }
-  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
-  win.webContents.on('will-attach-webview', event => event.preventDefault())
-  const life = lifetime(win, data, link, !!position, visible, () => {
-    const save = atStart.remember(win)
-    if (atStart.large) win.maximize()
+  const speaking = speech(data, () => chats.all.values())
+  const { protect, see } = shared(link.folders, page => chats.all.get(page.id)?.page === page, speaking.pressed)
+  const life = lifetime(win, data, link, chats, !!test, visible, () => {
+    const save = start.remember(win, kept => replace(file, JSON.stringify(kept)))
+    if (start.large) win.maximize()
     return save
+  }, () => {
+    // A last word from a page must not hold an application that has no window left.
+    ending = true
+    speaking.quit()
+    if (drive && process.env.JETTO_TEST_ERROR === 'end') process.nextTick(() => { throw new Error('Test while ending') })
   })
-  const page = recover(win, link, present, failed, !!position)
+  const icon = icons(win, data, pale, () => [...chats.all.values()].map(w => w.win), life.colour)
+
   function remember(choice: Parameters<typeof theme.remember>[0]) {
     const system = theme.remember(choice)
     if (system && nativeTheme.shouldUseDarkColors !== (system === 'dark')) nativeTheme.themeSource = system
   }
-  bridge(win, data, link, {
-    came_back: page.came_back, updates: life.updates, startup: login.on,
-    set_startup(args) {
-      if (!args || typeof args !== 'object' || !('on' in args) || typeof args.on !== 'boolean') throw new Error()
-      return login.set(args.on)
-    },
-    ...controls(win, remember, () => screen.getCursorScreenPoint(), atStart.size),
-    clock_hours: () => clock(systemPreferences), app_icon: icons(win, data, pale, life.colour),
-  })
-  const firstPaint = once(win, 'ready-to-show').then(() => trace('First paint.'))
-  win.webContents.ipc.on('screen', async (event, composer: unknown, corner: unknown) => {
-    if (shown || !ours(win.webContents, event)) return
-    if (drive && typeof composer === 'number') trace('Composer ready at ' + composer + ' ms.')
-    atStart.align(win, corner)
-    if (drive && corner) trace('Outer corner ' + JSON.stringify(corner) + ', aligned ' + JSON.stringify(win.getBounds()) + '.')
-    await present()
-  })
-  let crashed = false
-  appear = present
-  async function present() {
-    if (shown || ending || win.isDestroyed()) return
-    // Ask the compositor for a frame after the first screen has arrived. Animation frames can take
-    // a second each in a hidden window. One pixel is enough and nothing from the picture is kept.
-    // On Wayland there is no surface to capture until the compositor configures the shown window.
-    if (!wayland) {
-      await firstPaint
-      const page = win.webContents, pid = page.getOSProcessId()
-      try {
-        // Chromium rejects the picture of a page that stops only now and then, so the test does both.
-        if (drive && process.env.JETTO_TEST_CRASH === 'paint' && !crashed) {
-          crashed = true
-          process.kill(pid, 'SIGKILL')
-          throw new Error('The page stopped.')
-        }
-        await page.capturePage({ x: 0, y: 0, width: 1, height: 1 })
-      } catch {
-        // The page can stop while it is drawn. Then the next one shows the window, and it needs a moment to be heard of.
-        await wait(1000)
-        if (win.isDestroyed() || page.isCrashed() || page.getOSProcessId() !== pid) return
-      }
-    }
-    if (shown || ending || win.isDestroyed()) return
-    trace(wayland ? 'Page ready for Wayland.' : 'Page painted.')
-    shown = true
-    life.ready()
+  function load(one: One | Own) {
+    const { win, page, link, start } = one
+    const own = 'chat' in one ? one : undefined
+    if (own) icon.dress(win)
+    life.number(win)
+    protect(page)
+    const fail = own ? () => chats.failed(own) : failed
+    const present = firstScreen(one, wayland, !!own, () => ending, () => {
+      if (own) chats.ready(own)
+      else { shown = true; life.ready() }
+    })
+    if (!own) appear = present
+    const recovery = recover(win, link, present, fail, !!test, own?.chat.saved.task)
+    bridge(win, data, link, own ? 'chat' : 'main', {
+      came_back: recovery.came_back, updates: args => life.updates(page, args),
+      windows: args => chats.handle(one, args), startup: login.on,
+      notification_sounds: life.notification_sounds, news_sound: life.news_sound,
+      set_startup(args) {
+        if (!args || typeof args !== 'object' || !('on' in args) || typeof args.on !== 'boolean') throw new Error()
+        return login.set(args.on)
+      },
+      ...speaking.attach(page),
+      ...dialogs(win, link.folders, !!test, last),
+      ...fileActions(page, link.folders, !!test),
+      see_file: args => see.see_file(args, link.folders), see_page: args => see.see_page(args, link.folders),
+      ...controls(win, remember, () => screen.getCursorScreenPoint(), start.size),
+      clock_hours: () => clock(systemPreferences), app_icon: icon.app_icon,
+    })
+    page.on('preload-error', () => { if (!win.isDestroyed()) fail("Jetto can't open its page.") })
+    void recovery.start().catch(unexpected)
   }
-  win.webContents.on('preload-error', () => failed("Jetto can't open its page."))
   if (drive) {
     win.on('minimize', () => trace('Minimised.'))
     win.on('restore', () => trace('Restored.'))
@@ -194,7 +175,7 @@ function show(data: string, link: Link, theme: ReturnType<typeof appearance>, lo
     trace('Window shown.')
     if (process.env.JETTO_TEST_ERROR === '1') setImmediate(() => { throw new Error('Test after show') })
   })
-  void page.start()
+  load(main)
   return life.front
 }
 
@@ -204,8 +185,12 @@ function begin() {
   const here = profile(data)
   app.setPath('userData', here)
   app.setPath('sessionData', here)
-  app.setAppUserModelId('dev.jetto.desktop')
-  if (process.platform === 'linux') app.setDesktopName('dev.jetto.desktop')
+  app.setAppUserModelId(appId)
+  if (process.platform === 'win32') {
+    app.setToastActivatorCLSID(activator)
+    if (!existsSync(join(dirname(process.execPath), 'uninstall.exe'))) app.name = 'Jetto (unpacked)'
+  }
+  if (process.platform === 'linux') app.setDesktopName(appId)
   // Chromium also says no when it cannot create its own lock. A running Jetto holds both.
   const primary = app.requestSingleInstanceLock()
   let lock: number
@@ -219,6 +204,11 @@ function begin() {
     throw new StartupError("Jetto can't open its window profile. Check that its lock file can be created.")
   }
   if (drive) app.commandLine.appendSwitch('remote-debugging-port', '0')
+  if (drive && process.env.JETTO_TEST_MICROPHONE === '1') {
+    app.commandLine.appendSwitch('use-fake-device-for-media-stream')
+    app.commandLine.appendSwitch('mute-audio')
+  }
+  const words = process.platform === 'darwin' || dictionaries(here, process.resourcesPath)
   log = join(data, 'webview', 'window.log')
   const theme = appearance(here)
   // The user can choose X11 in a Wayland session too.
@@ -244,7 +234,9 @@ function begin() {
   app.on('window-all-closed', () => app.quit())
   // Windows needs its taskbar colour for the saved icon. Ask while Electron is starting.
   void Promise.all([app.whenReady(), lightTaskbar()]).then(([, pale]) => {
-    if (!ending) front = show(data, link, theme, login, pale, visible)
+    if (ending) return
+    spelling(words)
+    front = show(data, link, theme, login, pale, visible)
   }).catch(unexpected)
 }
 

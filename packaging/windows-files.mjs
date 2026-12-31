@@ -1,6 +1,9 @@
-// NSIS and the installed files.txt come from the same list. The uninstaller carries its own copy.
+// NSIS and the installed jetto-files.txt come from the same list. The uninstaller carries its own copy.
 import { readdirSync } from 'node:fs'
 import { join, win32 } from 'node:path'
+
+export const inventoryName = 'jetto-files.txt'
+const heading = 'Jetto files 1'
 
 // The Tauri window can put these back on its own. Keep their order in step with update/mend.rs.
 const original = ['jetto-engine.exe', 'uninstall.exe', 'LICENSE.txt', 'third-party.txt', 'jetto-dictation.exe']
@@ -26,7 +29,7 @@ export function payload(files, electron) {
   for (const name of [...original, 'jetto.exe']) {
     if (name !== 'uninstall.exe' && !rest.delete(name)) throw Error('Missing setup file: ' + name)
   }
-  if (rest.has('uninstall.exe') || rest.has('files.txt') || rest.has('installing') || rest.has('copy'))
+  if (rest.has('uninstall.exe') || rest.has(inventoryName) || rest.has('installing') || rest.has('copy'))
     throw Error('The build folder contains a name reserved for setup.')
   if (!electron && rest.size) throw Error('Unexpected files in the Tauri setup.')
   if (electron) {
@@ -34,14 +37,18 @@ export function payload(files, electron) {
       if (!rest.has(name)) throw Error('Missing Electron file: ' + name)
     }
   }
-  const names = [...original, ...rest, ...(electron ? ['files.txt'] : []), 'jetto.exe']
+  const names = [...original, ...rest, ...(electron ? [inventoryName] : []), 'jetto.exe']
   const folders = new Set()
   for (const file of names) {
     for (let dir = win32.dirname(file); dir !== '.'; dir = win32.dirname(dir)) folders.add(dir)
   }
 
+  // Keep the list available if opening a later file interrupts extraction.
+  const unpack = names.filter(name => name !== 'jetto.exe' && name !== 'uninstall.exe' && name !== inventoryName)
+  if (electron) unpack.unshift(inventoryName)
   // One character per destination, independent of the length of its name.
   const header = [
+    ...(electron ? ['!define INVENTORY "' + inventoryName + '"', '!define HEADING "' + heading + '"'] : []),
     `!if ${names.length} >= \${NSIS_MAX_STRLEN}`,
     '  !error "Too many files for the list of checked destinations."',
     '!endif',
@@ -60,14 +67,15 @@ export function payload(files, electron) {
     ...[...folders].sort().reverse().map(dir => `  !insertmacro \${how} "${dir}"`),
     '!macroend',
     '!macro UnpackFiles',
-    ...names.filter(name => name !== 'jetto.exe' && name !== 'uninstall.exe').map(name => {
+    ...unpack.map(name => {
       const dir = win32.dirname(name)
       return `  SetOutPath "$Base${dir === '.' ? '' : '\\' + dir}"\n  File "\${FILES}\\${name}"`
     }),
     '  SetOutPath "$Base"',
     '!macroend',
   ].join('\n') + '\n'
-  return { header, names }
+  const inventory = electron ? [heading, ...names, ''].join('\r\n') : undefined
+  return { header, names, inventory }
 }
 
 // These imports would prevent a start on a computer without the Visual C++ runtime.

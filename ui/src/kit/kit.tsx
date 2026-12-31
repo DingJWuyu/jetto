@@ -90,7 +90,7 @@ export type MenuItem = null | { t: ReactNode; sub?: ReactNode; icon?: IconName; 
 export const Menu = piece(() => import('./menu').then((m) => m.Menu))
 
 /// Keyboard, outside click and place for anything that pops up. Gives the focus back when it closes.
-export function usePop(close: () => void) {
+export function usePop(close: () => void, owner?: HTMLElement) {
   const box = useRef<HTMLDivElement>(null), first = useRef(true)
   useLayer(close); useUi()
   // Keep it inside the window, whatever opened it and however the window changes.
@@ -106,8 +106,25 @@ export function usePop(close: () => void) {
   })
   useLayoutEffect(() => {
     const el = box.current!, back = document.activeElement as HTMLElement | null
+    // Moving between a box and its own menu is still one edit. A real blur saves a name.
+    const within = (e: FocusEvent) => { if (el.contains(e.relatedTarget as Node | null)) e.stopPropagation() }
+    owner?.addEventListener('focusout', within)
+    owner?.addEventListener('focusin', within)
+    // Out of both, such as with F6, is a real blur. Another program in front changes nothing.
+    const left = (e: FocusEvent) => {
+      const to = e.relatedTarget as Node | null
+      if (!owner || to === owner || el.contains(to) || !document.hasFocus()) return
+      close()
+      owner.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: to }))
+    }
+    el.addEventListener('focusout', left)
     ;(el.querySelector<HTMLElement>('[aria-checked=true],[aria-selected=true],[data-first]') ?? el.querySelector<HTMLElement>('button,input') ?? el).focus({ preventScroll: true })
-    return () => { if (!document.activeElement || document.activeElement === document.body || el.contains(document.activeElement)) back?.focus({ preventScroll: true }) }
+    return () => {
+      if (!document.activeElement || document.activeElement === document.body || el.contains(document.activeElement)) back?.focus({ preventScroll: true })
+      owner?.removeEventListener('focusout', within)
+      owner?.removeEventListener('focusin', within)
+      el.removeEventListener('focusout', left)
+    }
   }, [])
   useEffect(() => {
     const el = box.current!

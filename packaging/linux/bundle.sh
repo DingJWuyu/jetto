@@ -157,7 +157,8 @@ depends=$(cd "$work/shlibs" && dpkg-shlibdeps -O "${libs[@]}" "${programs[@]/#/$
 [ -n "$depends" ] || stop "dpkg-shlibdeps found no libraries"
 if $electron; then
   [[ $depends == *libgtk-3-0* ]] || depends+=', libgtk-3-0'
-  depends+=', xdg-utils, util-linux'
+  # The tray and the dark mode of the desktop are read with gdbus.
+  depends+=', xdg-utils, util-linux, libglib2.0-bin'
 fi
 size=$(du -sk --exclude=DEBIAN "$deb" | cut -f1)
 cat > "$deb/DEBIAN/control" <<EOF

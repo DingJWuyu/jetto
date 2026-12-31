@@ -2,9 +2,8 @@
 // Each attack is played four times: without any protection, to see that it works at all; in the frame alone; in the frame with
 // the policy of the real window; and the way an answer is really drawn. One layer has to hold when the others wouldn't.
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
 import { createServer } from 'node:http'
-import { join } from 'node:path'
+import { policy as app } from '../../apps/window/src/page.ts'
 import { until, wait, withEdge } from './edge.mjs'
 
 // Another website. Every request and every connection counts, also one that only looks up or opens the way (preconnect).
@@ -36,7 +35,7 @@ const attacks = {
   'a button that sends another form': [`<form id="f"></form><button form="f" formaction="${E}/formaction" ${full}>x</button>`, 'asked'],
   'another base address': [`<base href="${E}/"><img src="base">`, 'asked'],
 }
-const app = JSON.parse(readFileSync(join(import.meta.dirname, '../../apps/desktop/tauri.conf.json'), 'utf8')).app.security.csp, only = process.argv[2]
+const only = process.argv[2]
 
 const pages = async (p) => (await p.cdp('Target.getTargets')).targetInfos.filter((t) => t.type === 'page')
 const click = async (p, x, y) => { for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased']) await p.cdp('Input.dispatchMouseEvent', { type, x, y, button: type === 'mouseMoved' ? 'none' : 'left', clickCount: type === 'mouseMoved' ? 0 : 1 }) }

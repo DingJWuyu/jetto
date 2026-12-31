@@ -118,18 +118,80 @@ def menu(keys):
         time.sleep(.06)
 
 
+def escape_dialog(hwnd):
+    user.FindWindowExW.restype = user.GetWindow.restype = user.GetDlgItem.restype = w.HWND
+    # A shell popup can become active while the file chooser is open. Find it by owner.
+    child, state = w.HWND(), 'no owned dialog'
+    while True:
+        child = w.HWND(user.FindWindowExW(None, child, '#32770', None))
+        if not child.value:
+            return state
+        if user.GetWindow(child, 4) != hwnd.value:
+            continue
+        if not user.IsWindowVisible(child) or user.IsWindowEnabled(hwnd):
+            state = 'dialog hidden or owner still enabled'
+            continue
+        cancel = w.HWND(user.GetDlgItem(child, 2))
+        if not cancel.value or not user.IsWindowVisible(cancel) or not user.IsWindowEnabled(cancel):
+            state = 'Cancel not ready'
+            continue
+        if not user.SendMessageTimeoutW(child, 0, 0, 0, 3, 250, None):
+            state = 'dialog not answering'
+            continue
+        # Put Escape in the queue of this dialog alone. The dialog manager handles the key.
+        assert user.PostMessageW(child, 0x100, 0x1b, 0x00010001)
+        user.PostMessageW(child, 0x101, 0x1b, 0xc0010001)
+        return 'sent'
+
+
+def program(name, file):
+    # Its process and whether Windows shows a window of it. Otherwise what the others of this name have open.
+    import psutil
+    others = []
+    for p in psutil.process_iter(['pid', 'name', 'cmdline']):
+        if (p.info['name'] or '').lower() == name:
+            words = ' '.join(p.info['cmdline'] or [])
+            if file.lower() in words.lower():
+                return {'pid': p.info['pid'], 'shown': windows(p.info['pid'])}
+            others.append(words)
+    return {'others': others}
+
+
+def windows(pid, kind=None):
+    found = []
+
+    @c.WINFUNCTYPE(w.BOOL, w.HWND, w.LPARAM)
+    def look(hwnd, _):
+        owner, name = w.DWORD(), c.create_unicode_buffer(32)
+        user.GetWindowThreadProcessId(w.HWND(hwnd), c.byref(owner))
+        user.GetClassNameW(w.HWND(hwnd), name, 32)
+        if owner.value == pid and kind in (None, name.value) and user.IsWindowVisible(w.HWND(hwnd)):
+            found.append(hwnd)
+        return True
+
+    assert user.EnumWindows(look, 0)
+    return bool(found)
+
+
 if __name__ == '__main__':
     command, pid, handle, *args = sys.argv[1:]
     hwnd = w.HWND(int(handle))
     owner = w.DWORD()
     assert user.GetWindowThreadProcessId(hwnd, c.byref(owner)) and owner.value == int(pid), 'the window belongs to this launch'
-    if command not in ('tray', 'menu'):
+    if command not in ('tray', 'menu', 'dialog', 'session'):
         assert user.IsWindowVisible(hwnd), 'Windows shows the test window'
     if command == 'tray':
         print(json.dumps(tray(int(pid), *args)))
     elif command == 'menu':
         menu(args)
         print('true')
+    elif command == 'escape-dialog':
+        print(json.dumps(escape_dialog(hwnd)))
+    elif command == 'dialog':
+        # Electron gives a question a thread and a window of its own.
+        print(json.dumps(windows(int(pid), '#32770')))
+    elif command == 'program':
+        print(json.dumps(program(*args)))
     elif command == 'session':
         # WM_QUERYENDSESSION, WM_ENDSESSION. Address only this test window.
         assert user.SendMessageW(hwnd, 0x11, 0, 0x80000000), 'Jetto allowed Windows to sign out'

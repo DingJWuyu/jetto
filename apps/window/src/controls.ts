@@ -22,7 +22,7 @@ export function controls(win: BrowserWindow, remember: (theme: Bar['theme']) => 
     }
     if (drive) trace(`Bar ${height} ${bar.back} ${bar.sign}.`)
   }
-  win.on('leave-full-screen', draw)
+  win.on('leave-full-screen', () => { if (!win.isDestroyed()) draw() })
 
   return {
     title_bar(value: unknown) {
@@ -39,6 +39,7 @@ export function controls(win: BrowserWindow, remember: (theme: Bar['theme']) => 
       switch (what.do) {
         case 'close': return win.close()
         case 'minimise': return win.minimize()
+        case 'paste': return page.paste()
         // In full screen maximising shows nothing, so there the button leads back to the window.
         case 'maximise': return win.isFullScreen() ? win.setFullScreen(false) : win.isMaximized() ? win.unmaximize() : win.maximize()
         case 'full_screen': return win.setFullScreen(!win.isFullScreen())
