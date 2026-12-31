@@ -170,6 +170,16 @@ await withEdge(async (p) => {
     // A headless browser sometimes stops for a moment by itself. The one but slowest frame says more.
     console.log(`  frames while scrolling 5,000 tasks: half under ${Math.round(all[20])} ms, the one but slowest ${Math.round(all[38])} ms`); assert.ok(all[38] < 100)
     const deep = await p.run(() => document.querySelector('.side-l').scrollTop); assert.ok(deep > 10_000); await p.run(() => document.querySelectorAll('.nav.task')[20].focus()); for (let i = 0; i < 30; i++) await p.key('ArrowDown'); await wait(100); const f = await p.run(() => { const e = document.activeElement, r = e.getBoundingClientRect(); return [e.closest('.side-l') ? 'nav task' : e.className, e.title, Math.round(r.top), Math.round(r.bottom), innerHeight] }); assert.ok(f[0].includes('nav task') && f[2] > 0 && f[3] < f[4], 'the arrows keep the focus in view: ' + f)
+    // Opening another chat doesn't ask the list where it stands: the browser would lay out the whole chat you leave for the answer.
+    const near = () => p.run(() => { const b = document.querySelector('.side-l').getBoundingClientRect(); return [...document.querySelectorAll('.nav.task:not(.on)')].findIndex((e) => e.getBoundingClientRect().top > b.top + 60) })
+    await click('.nav.task', await near()); await wait(300)
+    await p.run(() => { const b = document.querySelector('.side-l'), own = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollTop'); window.reads = 0; Object.defineProperty(b, 'scrollTop', { configurable: true, get() { window.reads++; return own.get.call(this) }, set(y) { own.set.call(this, y) } }) })
+    const old = await title(), reads = await p.run((i) => { const b = [...document.querySelectorAll('.nav.task:not(.on)')][i]; b.focus({ preventScroll: true }); b.click(); return window.reads }, await near())
+    assert.equal(reads, 0, 'the list was asked for its place'); await until(p, `document.querySelector('.title h1')?.innerText !== ${str(old)}`, 'the other chat'); await wait(200)
+    // It keeps its place when you put the sidebar away.
+    const place = await p.run(() => { const b = document.querySelector('.side-l'); delete b.scrollTop; return b.scrollTop }); assert.ok(place > 100)
+    await p.key('b', { ctrl: true }); await not('.side-l'); await p.key('b', { ctrl: true }); await there('.side-l .nav.task'); await wait(200)
+    assert.equal(await p.run(() => document.querySelector('.side-l').scrollTop), place, 'the list stands where it was')
   })
 
   await part('delete', async () => {
