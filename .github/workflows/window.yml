@@ -8,7 +8,7 @@ on:
       flows:
         description: Flow files in ui/test/e2e, separated by commas
         required: true
-        default: open,place,controls,icon,drag,keys,paint,bars,recovery,backup,tauri,crash,return,stays,lifetime,tray,startup,waiting,attachments,dialogs,file-actions,files,edits,texts,visuals,frames,windows,chat-desktop,tab,tab-guard,tab-rest,tab-keys,tab-workers,tab-place
+        default: open,place,controls,icon,drag,keys,paint,bars,recovery,backup,tauri,crash,return,stays,lifetime,tray,startup,waiting,attachments,dialogs,file-actions,files,edits,texts,visuals,frames,windows,chat-desktop,asks,autos,news,news-sound,notifications,speak,spelling,writing,tab,tab-guard,tab-rest,tab-keys,tab-workers,tab-place
 
 permissions:
   contents: read
@@ -44,7 +44,7 @@ jobs:
       - name: Check the ledger against the Tauri sources on every system
         run: |
           git fetch --no-tags --depth=1 origin c2d56bd0d28440b67ece840a04eb07231da2ff84
-          node apps/window/ledger.ts 7
+          node apps/window/ledger.ts 9
       - name: Check types and build the interface
         run: |
           npm --prefix ui ci --no-audit --no-fund
@@ -74,6 +74,16 @@ jobs:
         with:
           path: *programs
           key: ${{ steps.rust.outputs.cache-primary-key }}
+      - name: Prepare the private Linux desktop and session bus
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends openbox weston xdotool gir1.2-gtk-3.0 gdb libglib2.0-bin gsettings-desktop-schemas python3-gi stalonetray x11-utils desktop-file-utils dbus-bin libxss1 libxinerama1
+          # The test stops dunst to exercise notify-send. Installing the D-Bus service would start it again.
+          cd "$RUNNER_TEMP"
+          apt-get download dunst
+          dpkg-deb --extract dunst_*.deb dunst
+          echo "$RUNNER_TEMP/dunst/usr/bin" >> "$GITHUB_PATH"
       - name: Unit tests of the window and the interface
         run: |
           npm --prefix apps/window test
@@ -106,15 +116,13 @@ jobs:
           "$bin/python" -m pip install --disable-pip-version-check --quiet Pillow==13.0.0
       - name: Run the real window with a fresh data folder for each flow
         env:
-          FLOWS: ${{ inputs.flows || 'open,place,controls,icon,drag,keys,paint,bars,recovery,backup,tauri,crash,return,stays,lifetime,tray,startup,waiting,attachments,dialogs,file-actions,files,edits,texts,visuals,frames,windows,chat-desktop,tab,tab-guard,tab-rest,tab-keys,tab-workers,tab-place' }}
+          FLOWS: ${{ inputs.flows || 'open,place,controls,icon,drag,keys,paint,bars,recovery,backup,tauri,crash,return,stays,lifetime,tray,startup,waiting,attachments,dialogs,file-actions,files,edits,texts,visuals,frames,windows,chat-desktop,asks,autos,news,news-sound,notifications,speak,spelling,writing,tab,tab-guard,tab-rest,tab-keys,tab-workers,tab-place' }}
           E2E_KEEP: '1'
           E2E_OUT: window-results
         run: |
           if [[ "$RUNNER_OS" == Linux ]]; then
             sudo chown root:root target/window-test/chrome-sandbox
             sudo chmod 4755 target/window-test/chrome-sandbox
-            sudo apt-get update
-            sudo apt-get install -y --no-install-recommends openbox weston xdotool gdb libglib2.0-bin gsettings-desktop-schemas python3-gi stalonetray x11-utils desktop-file-utils
             bash ui/test/window/linux.sh target/window-test "$FLOWS"
           else
             node ui/test/e2e/run.mjs target/window-test --electron --only "$FLOWS"

@@ -47,11 +47,7 @@ export function recover(win: BrowserWindow, link: Link, present: () => Promise<v
       if (finished !== current) return stop ? ask() : failed("Jetto can't open its page.")
     }
     if (current !== attempt || win.isDestroyed() || page.isDestroyed()) return
-    if (stop) {
-      // Agents go on behind the plain page, and the tray has to say when one of them waits.
-      link.attach(() => {})
-      await present()
-    }
+    if (stop) await present()
     if (drive && !win.isDestroyed() && !page.isDestroyed()) {
       const name = chat ? 'Chat ' + chat : 'Interface'
       trace(stop ? 'Plain page loaded.' : `${name} loaded in ${page.getOSProcessId()}.`)
@@ -64,8 +60,10 @@ export function recover(win: BrowserWindow, link: Link, present: () => Promise<v
     ++attempt
     // The last word is on the screen, and the window ends with it.
     if (link.over || win.isDestroyed() || page.isDestroyed()) return
-    link.close()
     const pause = crashes.next(performance.now())
+    // The main connection also hears the news and answers its buttons, so it goes on without a page.
+    if (chat) link.close()
+    else link.withoutPage()
     if (plain) { void ask(); return }
     trace(pause === undefined ? 'Page stopped.' : `Page stopped. Trying again after ${pause} ms.`)
     if (chat && pause === undefined) return failed('The chat window keeps stopping.')

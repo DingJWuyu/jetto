@@ -19,7 +19,7 @@ export function make(link: Link, old: Kept | undefined, wayland: boolean, positi
     ...(process.platform === 'win32' && { titleBarOverlay: { color: '#00000000', symbolColor: '#cdd0d6', height: 40 } }),
     webPreferences: {
       preload: join(app.getAppPath(), 'preload.js'), sandbox: true, contextIsolation: true,
-      nodeIntegration: false, spellcheck: false, devTools: drive,
+      nodeIntegration: false, devTools: drive,
     },
   })
   // The native frame is measured during creation. At a fractional display scale, centring it

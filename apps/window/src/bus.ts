@@ -1,4 +1,4 @@
-// The dock forgets a count as soon as its sender leaves the session bus.
+// The Linux session bus for launcher counts and notifications. Each has its own connection.
 import { connect } from 'node:net'
 import { posix } from 'node:path'
 
@@ -17,110 +17,211 @@ export function address(env: NodeJS.ProcessEnv) {
   }
 }
 
-const dbus = 'org.freedesktop.DBus'
+export const dbus = 'org.freedesktop.DBus'
 const align = (n: number, by: number) => Math.ceil(n / by) * by
+type Hints = Record<string, string | boolean | bigint>
+type Value = string | number | string[] | Hints
 
-// Both messages have a fixed layout. Header fields and dictionary entries start on an eight-byte boundary.
-function message(serial: number, count?: number) {
-  const bytes = Buffer.alloc(256), hello = count === undefined
-  let at = 16
-  function signature(s: string) {
-    bytes[at++] = s.length
-    at += bytes.write(s, at) + 1
+// We send method calls and one signal. Strings have byte lengths. Array lengths leave out the first alignment gap.
+function message(serial: number, to: string, iface: string, member: string, signature = '', values: Value[] = []) {
+  let bytes = Buffer.alloc(256), at = 16
+  function space(size: number, by = 1) {
+    const start = align(at, by)
+    at = start + size
+    if (at > bytes.length) {
+      const more = Buffer.alloc(Math.max(2 * bytes.length, at))
+      bytes.copy(more)
+      bytes = more
+    }
+    return start
   }
-  function string(s: string) {
-    at = bytes.writeUInt32LE(Buffer.byteLength(s), align(at, 4))
-    at += bytes.write(s, at) + 1
+  function number(n: number) {
+    const pos = space(4, 4)
+    bytes.writeUInt32LE(n >>> 0, pos)
+    return pos
+  }
+  function string(text: string, short = false) {
+    const size = Buffer.byteLength(text)
+    if (short) { const pos = space(1); bytes[pos] = size }
+    else number(size)
+    const pos = space(size + 1)
+    bytes.write(text, pos)
   }
   function field(id: number, type: string, text: string) {
-    at = align(at, 8)
-    bytes[at++] = id
-    signature(type)
-    if (type === 'g') signature(text)
-    else string(text)
+    const pos = space(1, 8)
+    bytes[pos] = id
+    string(type, true)
+    string(text, type === 'g')
   }
-  bytes.set([0x6c, hello ? 1 : 4, hello ? 0 : 1, 1]) // Little-endian, method call or signal, flags, version.
+  bytes.set([0x6c, to ? 1 : 4, to ? 0 : 1, 1])
   bytes.writeUInt32LE(serial, 8)
-  field(1, 'o', hello ? '/org/freedesktop/DBus' : '/dev/jetto/desktop')
-  field(2, 's', hello ? dbus : 'com.canonical.Unity.LauncherEntry')
-  field(3, 's', hello ? 'Hello' : 'Update')
-  if (hello) field(6, 's', dbus)
-  else field(8, 'g', 'sa{sv}')
+  field(1, 'o', to ? '/' + iface.replaceAll('.', '/') : '/dev/jetto/desktop')
+  field(2, 's', iface)
+  field(3, 's', member)
+  if (to) field(6, 's', to)
+  if (signature) field(8, 'g', signature)
   bytes.writeUInt32LE(at - 16, 12)
-  const body = at = align(at, 8)
-  if (!hello) {
-    string('application://dev.jetto.desktop')
-    const length = align(at, 4)
-    const entries = at = align(length + 4, 8)
-    string('count')
-    signature('x')
-    at = bytes.writeBigInt64LE(BigInt(count), align(at, 8))
-    string('count-visible')
-    signature('b')
-    at = bytes.writeUInt32LE(Number(count > 0), align(at, 4))
-    bytes.writeUInt32LE(at - entries, length)
+  const body = space(0, 8)
+  for (const v of values) {
+    if (typeof v === 'string') string(v)
+    else if (typeof v === 'number') number(v)
+    else {
+      const length = number(0), start = space(0, Array.isArray(v) ? 4 : 8)
+      if (Array.isArray(v)) for (const text of v) string(text)
+      else for (const [key, val] of Object.entries(v)) {
+        space(0, 8)
+        string(key)
+        if (typeof val === 'string') { string('s', true); string(val) }
+        else if (typeof val === 'boolean') { string('b', true); number(+val) }
+        else {
+          string('x', true)
+          const pos = space(8, 8)
+          bytes.writeBigInt64LE(val, pos)
+        }
+      }
+      bytes.writeUInt32LE(at - start, length)
+    }
   }
   bytes.writeUInt32LE(at - body, 4)
   return bytes.subarray(0, at)
 }
 
-// The bus first answers AUTH in text, then Hello in binary. Either reply can arrive a byte at a time.
-export function greeting(write: (data: Buffer) => void, uid: number) {
+const utf8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true })
+function check(ok: unknown): asserts ok {
+  if (!ok) throw new Error('Invalid session bus message.')
+}
+
+function packet(bytes: Buffer) {
+  let at = 16
+  function number() {
+    at = align(at, 4) + 4
+    return bytes.readUInt32LE(at - 4)
+  }
+  function string(short = false) {
+    const size = short ? bytes.readUInt8(at++) : number()
+    const start = at
+    at += size + 1
+    check(bytes[at - 1] === 0)
+    const text = utf8.decode(bytes.subarray(start, at - 1))
+    check(!text.includes('\0'))
+    return text
+  }
+  const end = 16 + bytes.readUInt32LE(12), fields = new Map<number, string>()
+  let reply = 0
+  while (at < end) {
+    at = align(at, 8)
+    const id = bytes.readUInt8(at++), type = string(true)
+    check(id && !fields.has(id))
+    if (id === 5 && type === 'u') { check(!reply); reply = number() }
+    else if (id === 9 && type === 'u') check(number() === 0)
+    else {
+      check(type === (id === 1 ? 'o' : id === 8 ? 'g' : 's'))
+      fields.set(id, string(type === 'g'))
+    }
+  }
+  check(at === end && fields.get(7))
+  const kind = bytes[1], signature = fields.get(8) ?? ''
+  check(kind === 4 ? !reply && fields.get(1) && fields.get(2) && fields.get(3) : reply && (kind === 2 || fields.get(4)))
+  at = align(end, 8)
+  const values: (string | number | string[])[] = []
+  if (signature === 'as') {
+    const size = number(), stop = at + size, strings: string[] = []
+    check(stop === bytes.length)
+    while (at < stop) strings.push(string())
+    values.push(strings)
+  } else {
+    check(/^[us]*$/.test(signature))
+    for (const type of signature) values.push(type === 's' ? string() : number())
+  }
+  check(at === bytes.length)
+  return { kind, reply, sender: fields.get(7)!, path: fields.get(1), iface: fields.get(2), member: fields.get(3), signature, values }
+}
+export type Packet = ReturnType<typeof packet>
+
+// AUTH is text. From BEGIN on, one read can hold a fraction of a reply or several replies and signals.
+export function conversation(write: (data: Buffer) => void, uid: number, receive: (p: Packet) => void) {
   let auth = true, data = Buffer.alloc(0)
   write(Buffer.from('\0AUTH EXTERNAL ' + Buffer.from(String(uid)).toString('hex') + '\r\n'))
   return (part: Buffer) => {
     data = Buffer.concat([data, part])
     if (auth) {
       const end = data.indexOf('\r\n')
-      if (end < 0) return data.length > 8192 ? false : undefined
-      if (!data.toString('ascii', 0, end).startsWith('OK ')) return false
+      if (end < 0) { check(data.length <= 8192); return }
+      check(/^OK [0-9a-f]{32}$/i.test(data.toString('latin1', 0, end)))
       auth = false
       data = data.subarray(end + 2)
-      write(Buffer.concat([Buffer.from('BEGIN\r\n'), message(1)]))
+      write(Buffer.concat([Buffer.from('BEGIN\r\n'), message(1, dbus, dbus, 'Hello')]))
     }
-    if (data.length < 16) return
-    if (data[0] !== 0x6c || data[1] !== 2 || data[3] !== 1) return false
-    const size = 16 + align(data.readUInt32LE(12), 8) + data.readUInt32LE(4)
-    if (size > 8192) return false
-    if (data.length >= size) return true
+    while (data.length >= 16) {
+      check(data[0] === 0x6c && data[1] >= 2 && data[1] <= 4 && data[3] === 1 && data.readUInt32LE(8))
+      const size = 16 + align(data.readUInt32LE(12), 8) + data.readUInt32LE(4)
+      check(size <= 128 * 1024 * 1024) // The D-Bus message limit.
+      if (data.length < size) return
+      receive(packet(data.subarray(0, size)))
+      data = data.subarray(size)
+    }
   }
 }
 
-function open(path: string) {
+export async function session(signal: (p: Packet) => void, path = address(process.env)) {
+  if (!path) throw new Error('No session bus.')
   const socket = connect({ path })
   socket.unref()
+  let serial = 1, pending: ((p?: Packet) => void) | undefined
+  function expect(to: string, result: string) {
+    check(!pending && !socket.destroyed)
+    return new Promise<Packet>((resolve, reject) => {
+      const timer = setTimeout(() => socket.destroy(), 5000)
+      pending = p => {
+        clearTimeout(timer)
+        pending = undefined
+        if (!p || p.kind === 3) return reject(new Error('Session bus call failed.'))
+        if (p.signature !== result || ((to === dbus || to.startsWith(':')) && p.sender !== to)) {
+          socket.destroy()
+          reject(new Error('Unexpected session bus reply.'))
+        } else resolve(p)
+      }
+    })
+  }
   socket.on('error', () => socket.destroy())
-  socket.setTimeout(2000, () => socket.destroy())
-  const read = greeting(data => socket.write(data), process.getuid!())
-  let serial = 1, pending: Buffer[] | undefined = []
-  socket.on('data', function receive(part) {
-    const ok = read(part)
-    if (ok === undefined) return
-    if (!ok) return socket.destroy()
-    socket.setTimeout(0)
-    socket.off('data', receive)
-    for (const data of pending!) socket.write(data)
-    pending = undefined
+  socket.on('close', () => pending?.())
+  const hello = expect(dbus, 's')
+  const read = conversation(bytes => socket.write(bytes), process.getuid!(), p => {
+    // A signal in the same read as a reply must follow the caller that is waiting for that reply.
+    if (p.kind === 4) return queueMicrotask(() => signal(p))
+    check(pending && p.reply === serial)
+    pending(p)
   })
+  socket.on('data', part => {
+    try { read(part) } catch { socket.destroy() }
+  })
+  try { await hello }
+  catch (e) { socket.destroy(); throw e }
   return {
     socket,
+    call(to: string, iface: string, member: string, result = '', signature = '', values: Value[] = []) {
+      const data = message(++serial, to, iface, member, signature, values)
+      const response = expect(to, result)
+      socket.write(data)
+      return response
+    },
     count(n: number) {
-      const data = message(++serial, n)
-      if (pending) pending.push(data)
-      else socket.write(data)
+      socket.write(message(++serial, '', 'com.canonical.Unity.LauncherEntry', 'Update', 'sa{sv}',
+        ['application://dev.jetto.desktop', { count: BigInt(n), 'count-visible': n > 0 }]))
     },
   }
 }
 
+// The dock forgets a count as soon as its sender leaves the bus, so keep this connection even at zero.
 export function launcher() {
-  let bus: ReturnType<typeof open> | undefined
+  let bus: ReturnType<typeof session> | undefined
   return (n: number) => {
     if (!bus && !n) return
-    if (!bus || bus.socket.destroyed) {
-      const path = address(process.env)
-      if (!path) return
-      bus = open(path)
+    if (!bus) {
+      const opening = bus = session(() => {})
+      function disconnected() { if (bus === opening) bus = undefined }
+      void opening.then(conn => conn.socket.once('close', disconnected), disconnected)
     }
-    bus.count(n)
+    void bus.then(connection => connection.count(n), () => {})
   }
 }
