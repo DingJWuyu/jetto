@@ -45,9 +45,10 @@ export function response(page: WebContents, send: Send, visible: () => boolean) 
     pending = true
     setImmediate(() => {
       again = false
-      if (closed || open || page.isDestroyed() || !page.debugger.isAttached()) { pending = false; return }
+      if (closed || open || page.isDestroyed() || page.isCrashed()) { pending = false; return }
       deadline()
-      void page.debugger.sendCommand('Runtime.evaluate', { expression: '1' }).then(answered, answered)
+      // DevTools can wait for the next document. The current frame can still answer while the server is busy.
+      void page.mainFrame.executeJavaScript('1').then(answered, answered)
     })
   }
   dialogs(page, visible, showing => {

@@ -9,10 +9,8 @@ function renderer() {
   const lines: string[] = [], replies: (() => void)[] = []
   const page = Object.assign(new EventEmitter(), {
     isDestroyed: () => false,
-    debugger: {
-      isAttached: () => true,
-      sendCommand: () => new Promise<void>(resolve => replies.push(resolve)),
-    },
+    isCrashed: () => false,
+    mainFrame: { executeJavaScript: () => new Promise<void>(resolve => replies.push(resolve)) },
   })
   const dialog = Promise.withResolvers<void>()
   page.on('-run-dialog', () => dialog.promise)
