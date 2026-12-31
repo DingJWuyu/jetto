@@ -31,6 +31,8 @@ const type = (el: Box, what: 'insertText' | 'delete', text = '') => { if (active
 /// Goes the same way as Ctrl V, so that a picture or a long text becomes a file here too.
 async function paste(el: Box) {
   if (!active(el)) return
+  const keys = shell()?.window.paste
+  if (keys) return keys()
   const was = el.value
   try {
     const d = new DataTransfer()

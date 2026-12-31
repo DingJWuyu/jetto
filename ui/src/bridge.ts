@@ -42,7 +42,8 @@ export interface Calls {
 
   // The window
   /// `drag`: the pointer holds the name of a chat, and the window follows it. `first` is the press, which moves nothing.
-  window: Call<{ do: 'minimise' | 'maximise' | 'close' | 'full_screen' } | { do: 'zoom'; to: number } | { do: 'drag'; first: boolean }>
+  /// `paste`: what the keys would paste, into the box with the focus. The page itself sees a copied file only as its path, or not at all.
+  window: Call<{ do: 'minimise' | 'maximise' | 'close' | 'full_screen' | 'paste' } | { do: 'zoom'; to: number } | { do: 'drag'; first: boolean }>
   /// How high our title bar is now, in pixels of the page, and its colours: the buttons that the system draws follow it.
   title_bar: Call<{ height: number; back: string; sign: string; theme: 'system' | 'light' | 'dark' }>
   /// The pixels of the icon in the user's colour, both sets (`appicon.ts`).

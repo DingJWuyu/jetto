@@ -695,7 +695,7 @@ The chat tests simulate a missing display with an unreachable saved corner. They
 
 On every system, speaking still needs a real microphone, both real models, the download from their host and a check of the words with the packaged recogniser. The test microphone bypasses the Mac's system question. Check its wording, refusal, a later change in System Settings and what a signed update asks. The local server tests use small files and simulate a disk without enough room.
 
-The file clipboard test uses a real `text/uri-list` on X11. Ctrl V attaches the file and the menu points to that key. Ordinary files on the clipboard still need a check on Windows, Mac and native Wayland, both by key and from the menu.
+The file clipboard test holds a file on the X11 clipboard, once as a file alone and once with its path as text, like GNOME Files. It is pasted by key and from the menu. Ordinary files on the clipboard still need a check on Windows, Mac and native Wayland.
 
 The input method tests use Chromium's composition commands for Chinese, Japanese and Korean. On Linux, fcitx5 Pinyin also worked on a private X11 display and under nested niri on Wayland. The list opened just below the caret and choosing 你好 put it in the draft once. Native Japanese and Korean input, other Linux input methods and native input on Windows and Mac remain untested. The Mac spelling test exercises system suggestions. The proxy counts connections only on Windows and Linux.
 

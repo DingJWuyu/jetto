@@ -1,9 +1,8 @@
 // The disposable desktop has a clipboard of its own.
-import { spawn, spawnSync } from 'node:child_process'
+import { spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { pathToFileURL } from 'node:url'
 import { chord, mac } from '../window/desktop.mjs'
 import { correct } from './spelling.mjs'
 import { assert, str } from './lib.mjs'
@@ -88,40 +87,45 @@ export default [
     await t.until('window.answered', 'the late spelling answer')
     await t.run(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true)))))
     assert.equal(await t.run('document.querySelectorAll(".menu").length'), 0, 'a late spelling answer cannot reopen a menu')
+    // No answer fits this click. The menu comes all the same, without better words.
+    await t.run(at => document.querySelector('.start textarea').dispatchEvent(new MouseEvent('contextmenu', { clientX: at[0], clientY: at[1], bubbles: true, cancelable: true })), again)
+    await t.until(`document.querySelector('.menu .mi')?.innerText.startsWith('Paste')`, 'the menu without an answer')
+    await t.key('Escape')
     assert.equal(t.events().length, 0)
     assert.doesNotMatch(t.w.outside(), /Dictionary (ready|missing):/, 'no matching spelling language')
   }, { env: { ...visible.env, JETTO_TEST_LANGUAGES: 'zz-ZZ' } }],
 
-  ...process.platform !== 'linux' || process.env.WAYLAND_DISPLAY ? [] : [['On X11 a file on the clipboard needs Ctrl V and the menu keeps the draft', async t => {
+  ...process.platform !== 'linux' || process.env.WAYLAND_DISPLAY ? [] : [['On X11 a copied file pastes from the menu like with Ctrl V', async t => {
     await ready(t)
     const file = join(t.top, 'Blue lake.txt'), contents = 'Here is the lake.', draft = 'Keep these words'
     writeFileSync(file, contents)
     await t.main.type(draft)
-    await t.run(`${box}.select()`)
-    const type = ['-selection', 'clipboard', '-target', 'text/uri-list'], uri = pathToFileURL(file).href
-    // Stay in the foreground so that this test alone owns the selection and can release it.
-    const owner = spawn('xclip', [...type, '-quiet', '-i'], { stdio: ['pipe', 'ignore', 'ignore'], windowsHide: true })
-    await once(owner, 'spawn')
-    try {
-      owner.stdin.end(uri + '\r\n')
-      await t.wait(() => spawnSync('xclip', [...type, '-o'], { encoding: 'utf8', windowsHide: true }).stdout?.trim() === uri, 'the file on the clipboard')
-      await menu(t, 'Paste')
-      await t.until(`!!document.querySelector('.toast') || ${box}.value !== ${str(draft)}`, 'the result of Paste')
-      assert.equal(await t.run(`${box}.value`), draft)
-      assert.deepEqual(await t.run(`[${box}.selectionStart, ${box}.selectionEnd]`), [0, draft.length])
-      assert.equal(await t.run('document.querySelectorAll(".box .chip").length'), 0)
-      await sees(t, 'Press Ctrl V to paste files', '.toast')
-      await t.shot('The menu keeps the selection and gives the key for files')
-      chord(t, 'v')
-      await sees(t, 'Blue lake.txt', '.box .chip')
-      await has(t, draft)
-      await t.key('Enter')
-      await t.wait(() => t.events().some(e => e.type === 'message.user'), 'the message with the file')
-      const { text, files } = t.events().find(e => e.type === 'message.user').data
-      assert.equal(text, draft)
-      assert.equal(files.length, 1)
-      assert.equal(readFileSync(files[0], 'utf8'), contents)
-    } finally { owner.kill() }
+    // A file manager offers the path as text too, and that is all the page itself can read.
+    for (const formats of [['text/uri-list'], ['text/uri-list', 'UTF8_STRING', 'text/plain;charset=utf-8']]) {
+      await t.run(`${box}.select()`)
+      const owner = spawn('python3', [join(import.meta.dirname, '../window/clip.py'), file, ...formats], { stdio: ['pipe', 'pipe', 'inherit'] })
+      try {
+        await Promise.race([once(owner.stdout, 'data'), once(owner, 'exit').then(() => assert.fail('nothing holds the clipboard'))])
+        await menu(t, 'Paste')
+        await sees(t, 'Blue lake.txt', '.box .chip')
+        await has(t, draft)
+        await t.shot('A copied file from the menu, as ' + formats.length)
+        await t.click('.box .chip button')
+        await t.until('!document.querySelector(".box .chip")', 'the file is gone again')
+        await t.run(`${box}.select()`)
+        chord(t, 'v')
+        await sees(t, 'Blue lake.txt', '.box .chip')
+        await has(t, draft)
+        if (formats.length === 1) await t.click('.box .chip button')
+      } finally { owner.kill() }
+    }
+    await t.run(`${box}.focus()`)
+    await t.key('Enter')
+    await t.wait(() => t.events().some(e => e.type === 'message.user'), 'the message with the file')
+    const { text, files } = t.events().find(e => e.type === 'message.user').data
+    assert.equal(text, draft)
+    assert.equal(files.length, 1)
+    assert.equal(readFileSync(files[0], 'utf8'), contents)
   }, visible]],
 
   ['Editing the title leaves the selected draft alone', async t => {
@@ -156,32 +160,14 @@ export default [
     await t.until(`document.querySelector('.title h1')?.innerText === ${str(better)}`, 'the corrected title saved')
     await kept()
 
-    // The same editor opens from the sidebar. Leave it while the clipboard is answering.
+    // The same editor opens from the sidebar. F6 leaves it and its menu for another part of the window, and that saves the name.
     await menu(t, 'Rename', '.nav.task.on')
     await t.until(`document.activeElement.matches('${title}')`, 'the name from the sidebar')
-    await t.run(() => {
-      navigator.clipboard.read = () => new Promise(resolve => {
-        window.answer = () => resolve([{ types: ['text/plain'], getType: () => ({ text: () => 'Late text' }) }])
-      })
-    })
-    const waiting = async field => {
-      await t.run('window.answer = null')
-      await menu(t, 'Paste', field)
-      await t.until('!!window.answer', 'waiting for the clipboard')
-    }
-    await waiting(title)
-    await t.run('document.querySelector(".box textarea").select()')
-    await t.until(`!document.querySelector('${title}')`, 'leaving the title saved it')
-    await t.run('window.answer()')
-    await kept()
-
-    // A hidden window can still list the same box as its active element.
-    await waiting('.box textarea')
-    t.w.control('hide')
-    await t.until('document.hidden && !document.hasFocus()', 'the window lost focus')
-    await t.run('window.answer()')
-    t.w.control('show')
-    await t.until('!document.hidden', 'the window came back')
+    await t.main.type('Pear trees')
+    await menu(t, null, title)
+    await t.key('F6')
+    await t.until(`!document.querySelector('${title}') && !document.querySelector('.menu')`, 'F6 left the title and its menu')
+    await t.until(`document.querySelector('.title h1')?.innerText === 'Pear trees'`, 'the name is saved')
     await kept()
   }, { env: { ...visible.env, JETTO_TEST_LANGUAGES: 'en-US' } }],
 

@@ -44,7 +44,7 @@ export interface Link {
   see?: { bytes(task: string, path: string): Promise<ArrayBuffer>; page(task: string, path: string, scripts: boolean, net: boolean): Promise<string>; play(task: string, path: string): string; frame: string; alone: boolean; streams?: boolean }
   /// `onFullScreen` says whether the window is really full screen (F11), at once and after each change. It gives back
   /// what ends the listening.
-  window: { minimise(): void; maximise(): void; close(): void; fullScreen(): void; drag(): void; zoom(by: number): void; onFullScreen(f: (full: boolean) => void): () => void }
+  window: { minimise(): void; maximise(): void; close(): void; fullScreen(): void; paste?(): void; drag(): void; zoom(by: number): void; onFullScreen(f: (full: boolean) => void): () => void }
   /// Files that are dropped on the window. `over` is true while they hang above it.
   /// `folder`: only one folder was dropped, and this is its path.
   onDrop(f: (files: string[] | null, over: boolean, folder?: string, at?: [number, number]) => void): void
@@ -130,7 +130,7 @@ function electron(b: Bridge): Link {
       frame: at.files + 'pdf/frame.html', alone: b.can.scripts, streams: true,
     },
     window: {
-      minimise: () => action({ do: 'minimise' }), maximise: () => action({ do: 'maximise' }), close: () => action({ do: 'close' }),
+      minimise: () => action({ do: 'minimise' }), maximise: () => action({ do: 'maximise' }), close: () => action({ do: 'close' }), paste: () => action({ do: 'paste' }),
       fullScreen: () => action({ do: 'full_screen' }), zoom: to => action({ do: 'zoom', to }), drag: unavailable,
       onFullScreen: f => b.on('full_screen', f),
     },
