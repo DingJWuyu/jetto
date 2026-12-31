@@ -1,4 +1,4 @@
-//! Where the engine and the window find each other. `apps/desktop` uses this file too.
+//! Where the engine and the window find each other.
 
 use std::path::{Path, PathBuf};
 

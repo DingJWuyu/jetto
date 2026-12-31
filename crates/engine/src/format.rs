@@ -1,4 +1,4 @@
-//! Which version of Jetto kept this data last, and whether this one understands it. `apps/desktop` uses this file too.
+//! Which version of Jetto kept this data last, and whether this one understands it.
 //!
 //! **Raise `FORMAT`** when an older Jetto would lose or break something in the files that a newer one wrote: another meaning,
 //! or a new field in a file that is written as a whole. A new kind of line in a chat needs nothing: an older Jetto leaves it

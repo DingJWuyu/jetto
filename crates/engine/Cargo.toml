@@ -46,7 +46,7 @@ libc = "0.2"
 tokio = { workspace = true, features = ["signal"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
-# The Trash. Already in the Mac build through Tauri.
+# The Trash on a Mac.
 objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSError", "NSFileManager", "NSString", "NSURL"] }
 
 [dev-dependencies]

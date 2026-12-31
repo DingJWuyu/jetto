@@ -1,4 +1,4 @@
-//! One message on the pipe: its length, then that many bytes of JSON. `apps/desktop` uses this file too.
+//! One message on the pipe: its length, then that many bytes of JSON.
 
 use std::io;
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
