@@ -1,5 +1,5 @@
 // After each Vite build, before cargo build or pack: node ui/test/window/compare.mjs --prepare <ui/dist>
-// Then: node ui/test/window/compare.mjs <Tauri release> <Electron folder> [5|5000]
+// Then: node ui/test/window/compare.mjs <Tauri release> <Electron folder> [5|5000] [--once|--times|--focus]
 import { strict as assert } from 'node:assert'
 import { execFileSync, spawn, spawnSync } from 'node:child_process'
 import { once } from 'node:events'
@@ -101,11 +101,14 @@ if (process.argv[2] === '--prepare') {
   process.exit(0)
 }
 
-const [old, current, which] = process.argv.slice(2)
-if (!old || !current || (which && !['5', '5000'].includes(which)))
-  throw Error('Use compare.mjs <Tauri release> <Electron folder> [5|5000]')
+const args = process.argv.slice(2)
+const mode = args.at(-1)?.startsWith('--') ? args.pop() : ''
+const [old, current, which] = args
+if (!old || !current || args.length > 3 || (which && !['5', '5000'].includes(which)) || !['', '--once', '--times', '--focus'].includes(mode))
+  throw Error('Use compare.mjs <Tauri release> <Electron folder> [5|5000] [--once|--times|--focus]')
 const mac = process.platform === 'darwin', windows = process.platform === 'win32', end = windows ? '.exe' : ''
-const quick = process.env.JETTO_COMPARE_QUICK === '1'
+const quick = mode === '--times', focus = mode === '--focus', turns = focus || mode === '--once' ? 1 : 5
+if (focus && (process.platform !== 'linux' || process.env.WAYLAND_DISPLAY)) throw Error('--focus needs a private X server')
 const hosted = process.env.GITHUB_ACTIONS === 'true' && process.env.RUNNER_ENVIRONMENT === 'github-hosted'
 if (!hosted && process.env.JETTO_COMPARE_DISPLAY !== '1') throw Error('Use a private display and set JETTO_COMPARE_DISPLAY=1')
 const bins = { Tauri: resolve(old), Electron: resolve(current, mac ? 'Jetto.app/Contents/MacOS' : '.') }
@@ -189,19 +192,21 @@ async function turn(top, name, count, warm) {
     }
     let memory, open, tray
     if (!quick) {
-      if (typed[2] === '1') away(child.pid)
+      if (focus) execFileSync('xdotool', ['search', '--onlyvisible', '--pid', String(child.pid), '--name', 'Jetto', 'windowfocus'], { timeout: 5000 })
+      else if (typed[2] === '1') away(child.pid)
       const state = await until('an open window', log => /save compare idle (\d)/.exec(log))
-      assert.equal(state[1], '0', name + ' still has focus')
+      assert.equal(state[1], focus ? '1' : '0', name + ' has the wrong focus')
       await wait(start + 30000 - Date.now())
       const used = sample('memory')
       memory = Object.values(used.processes).reduce((n, p) => n + p.bytes, 0) / 1048576
       console.log(name, 'memory', memory.toFixed(2), 'MiB', Object.values(used.processes).map(p => p.name + '=' + (p.bytes / 1048576).toFixed(1)).join(' '))
-      await wait(+typed[1] + 30000 - Date.now())
+      await wait(Math.max(0, +typed[1] + 30000 - Date.now()))
       const before = sample('cpu')
       await wait(60000)
       open = cpu(before, sample('cpu'))
       assert(!read().includes('save compare round'), 'A switch fell inside the open sample')
       assert(!read().includes('save compare changed focus'), 'Focus changed during the sample')
+      if (focus) return { first, memory, open, switches: [], load }
     }
     await until('the hidden window', () => existsSync(join(data, 'closed.once')))
     const rounds = [...read().matchAll(/^save compare round (\d) ([0-9. ]+)\r?$/gm)]
@@ -229,16 +234,16 @@ async function turn(top, name, count, warm) {
   }
 }
 
-const output = resolve(quick ? 'compare-quick.tsv' : 'compare.tsv')
+const output = resolve('compare' + mode.slice(1) + '.tsv')
 const columns = ['first', 'change', 'memory', 'open', 'tray']
-writeFileSync(output, 'tasks\twindow\tturn\tstart_ms\tswitch_ms\tMiB\topen_pct\ttray_pct\tload\tswitches_ms\n')
+writeFileSync(output, `tasks\twindow\tturn\tstart_ms\tswitch_ms\tMiB\t${focus ? 'focus' : 'open'}_pct\ttray_pct\tload\tswitches_ms\n`)
 const result = []
-for (const count of which ? [+which] : [5, 5000]) {
+for (const count of which ? [+which] : focus ? [5] : [5, 5000]) {
   const top = mkdtempSync(join(realpathSync(mac ? '/tmp' : tmpdir()), quick ? 'jetto-compare-quick' : 'jetto-compare-'))
   try {
     helper('make', join(top, 'seed'), count)
     const all = { Tauri: [], Electron: [] }
-    for (let round = 0; round <= (quick ? 1 : 5); round++) {
+    for (let round = 0; round <= turns; round++) {
       for (const name of Object.keys(bins)) {
         const row = await turn(top, name, count, !round)
         if (!row) continue
@@ -251,7 +256,7 @@ for (const count of which ? [+which] : [5, 5000]) {
     for (const [name, rows] of Object.entries(all)) {
       const values = columns.map(key => rows[0][key] == null ? null : +median(rows.map(r => r[key])).toFixed(3))
       result.push({ count, name, ...Object.fromEntries(columns.map((key, i) => [key, values[i]])) })
-      appendFileSync(output, [count, name, quick ? 'trial' : 'median', ...values, '', ''].join('\t') + '\n')
+      appendFileSync(output, [count, name, turns === 1 ? 'trial' : 'median', ...values, '', ''].join('\t') + '\n')
     }
   } finally { rmSync(top, { recursive: true, force: true, maxRetries: 12, retryDelay: 200 }) }
 }
