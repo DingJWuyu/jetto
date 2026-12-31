@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { EventEmitter } from 'node:events'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, sep } from 'node:path'
@@ -100,6 +101,26 @@ test('actions wait for the user instead of asking the debugger for a document he
     assert.equal(answer.url, url)
     assert.match(answer.line, /Only the user can answer that\./)
     assert.equal(answer.picture, null)
+  }
+})
+
+test('a download that Chromium announces after the visit has ended still belongs to that visit', async t => {
+  // The deadline of the visit alone does not keep Node running.
+  const hold = setInterval(() => {}, 1000)
+  t.after(() => clearInterval(hold))
+  for (const comes of [true, false]) {
+    const session = new EventEmitter()
+    let asks = false
+    const view = {
+      asks: { untilLogin: new AbortController().signal }, uses: { stayed: false }, page: { session },
+      now: () => ({ url: 'about:blank', loading: false, error: null, asks }),
+    } as unknown as Parameters<typeof act>[1]
+    const answer = act({ do: 'open', at: 'http://localhost/bill' }, view, new AbortController().signal)
+    if (comes) setTimeout(() => { asks = true; session.emit('will-download') }, 700)
+    const { ok, line } = await answer
+    assert.equal(ok, comes)
+    assert.match(line, comes ? /download is waiting for the user/ : /visit stopped/)
+    assert.equal(session.listenerCount('will-download'), 0)
   }
 })
 
