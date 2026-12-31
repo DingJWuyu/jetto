@@ -50,12 +50,16 @@ function standIn(top, version) {
   }
   return d
 }
-// The first installations predate the inventory. Seed just the six files they owned.
-function sixFiles(from, folder) {
-  mkdirSync(folder)
-  for (const name of [...programs, 'third-party.txt']) copyFileSync(join(from, name), join(folder, name))
-  copyFileSync(join(from, 'jetto.exe'), join(folder, 'uninstall.exe'))
-  copyFileSync(join(root, 'LICENSE'), join(folder, 'LICENSE.txt'))
+// Setup identifies an earlier installation by the product name in the NSIS uninstaller.
+// Take the six files owned before the inventory from a real installation of the stand-ins.
+async function sixFiles(top, setup) {
+  const from = join(top, 'source for six files')
+  assert.equal(await start(setup, ['/S', '/D=' + from]).end, 0)
+  return folder => {
+    mkdirSync(folder)
+    for (const name of [...programs, 'third-party.txt', 'LICENSE.txt', 'uninstall.exe'])
+      copyFileSync(join(from, name), join(folder, name))
+  }
 }
 function build(from, number, data) {
   execFileSync(process.execPath, [join(here, 'build.mjs'), '--with', from, '--try', data, '--version', number],
@@ -139,7 +143,8 @@ try {
   })
   writeFileSync(join(project, 'mine.txt'), 'mine'); makeData()
 
-  const previous = folder => sixFiles(before, folder)
+  const earlier = build(before, '0.0.1', data)
+  const previous = await sixFiles(top, earlier)
   await recovery({ top, setup, smaller, previous, contents, start, step, order, running, until, install: installIn })
   await step('a six-file installation can be upgraded and the installer refuses a downgrade', async () => {
     const folder = join(top, 'six files')
@@ -154,7 +159,7 @@ try {
     unlinkSync(other)
     assert.equal(await putHere(setup), 0)
     assert.deepEqual(contents(folder), all)
-    assert.equal(await putHere(build(before, '0.0.1', data)), 4)
+    assert.equal(await putHere(earlier), 4)
     for (const name of all) assert(same(join(top, 'Programs', 'Jetto', name), join(folder, name)), name)
   })
   await step('only earlier files absent from the new list go, and only after a successful swap', async () => {
@@ -341,7 +346,6 @@ try {
   })
   await step('a different setup leaves an interrupted first install intact and can update it once complete', async () => {
     const folder = join(top, 'earlier setup')
-    const earlier = build(before, '0.0.1', data)
     assert.equal(await installIn(earlier, folder, 'jetto-engine.exe'), 88)
     const snapshot = () => contents(folder).map(name => {
       const file = join(folder, name)
@@ -663,13 +667,14 @@ async function openTest(setup) {
   const top = mkdtempSync(join(tmpdir(), 'jetto-open-')), dir = join(top, 'Jetto')
   try {
     const before = standIn(top, '0.0.1.0')
-    const previous = build(before, '0.0.1', join(top, 'data'))
+    const earlier = build(before, '0.0.1', join(top, 'data'))
+    const previous = await sixFiles(top, earlier)
     const install = file => start(file, ['/S', '/UPDATE', '/D=' + dir]).end
     await step('upgrade a six-file installation, refuse the older setup and keep the installed test build', async () => {
-      sixFiles(before, dir)
+      previous(dir)
       assert.deepEqual(contents(dir), ['LICENSE.txt', ...programs, 'third-party.txt', 'uninstall.exe'].sort())
       assert.equal(await install(setup), 0)
-      assert.equal(await install(previous), 4)
+      assert.equal(await install(earlier), 4)
       assert(existsSync(join(dir, 'resources/app.asar')))
     })
     execFileSync(process.execPath, [join(root, 'ui/test/e2e/run.mjs'), dir, '--only', 'open'],
