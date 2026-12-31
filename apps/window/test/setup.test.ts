@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test, type TestContext } from 'node:test'
 import { begin } from '../src/install.ts'
+import { windowLock } from '../src/locks.ts'
 import { Pending } from '../src/quitting.ts'
 import { finishSetup } from '../src/setup.ts'
 import { load } from '../src/update-state.ts'
@@ -143,6 +144,22 @@ test('startup leaves a foreign staging file alone only with a complete installat
   }
   assert.throws(() => finishSetup(data, target), /finish restoring/)
   assert.ok(existsSync(marker))
+})
+
+test('only a finished swap can wait for the engine of this profile', { skip: process.platform !== 'win32' }, t => {
+  const target = mkdtempSync(join(tmpdir(), 'jetto cleanup ')), stage = join(target, '.jetto-new')
+  t.after(() => rmSync(target, { recursive: true, force: true }))
+  const data = join(target, 'data'), profile = join(target, 'other')
+  mkdirSync(stage)
+  mkdirSync(profile)
+  writeFileSync(join(stage, 'installing'), 'Jetto setup')
+  const lock = windowLock(profile, 'engine.lock')
+  try {
+    assert.equal(finishSetup(data, target, profile), false)
+    assert.throws(() => finishSetup(data, target), /finish restoring/)
+    writeFileSync(join(stage, '.window'), 'waiting to move')
+    assert.throws(() => finishSetup(data, target, profile), /finish restoring/)
+  } finally { closeSync(lock) }
 })
 
 test('startup refuses a linked staging folder or a linked recovery program', t => {

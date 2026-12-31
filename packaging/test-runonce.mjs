@@ -4,7 +4,8 @@ import { execFileSync, spawn, spawnSync } from 'node:child_process'
 import { once } from 'node:events'
 import { appendFileSync, closeSync, constants, existsSync, lstatSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
-import { gone, hosted, sleep } from '../ui/test/window/kit.mjs'
+import { helpers } from '../ui/test/e2e/lib.mjs'
+import { cdp, gone, hosted, sleep } from '../ui/test/window/kit.mjs'
 import { digest } from './release-file.mjs'
 import { options, windowsCopies } from './windows-update.mjs'
 
@@ -100,6 +101,55 @@ async function startAndRepair({ environment = env, quiet = false, click = false 
   assert.equal((await once(child, 'exit'))[0], 0, trace())
   assert.match(trace(), /Started setup /)
   await checkWindow({ quiet, click })
+}
+
+// Quit only the window. A pending cleanup must not keep the user from answering the same agent.
+async function returnToQuestion() {
+  const command = word => appendFileSync(log + '.commands', word + '\n')
+  const w = { data: join(top, 'agent profile'), top }, t = helpers(w)
+  const environment = { ...env, JETTO_DATA: w.data, JETTO_TEST_ASK: '1', JETTO_FAKE_SPEED: '20' }
+  async function connect() {
+    const port = +readFileSync(join(w.data, 'webview/chromium/DevToolsActivePort'), 'utf8').split('\n')[0]
+    w.main = await cdp(port, page => page.url === 'jetto://app/')
+    await w.main.send('Emulation.setFocusEmulationEnabled', { enabled: true })
+  }
+  writeFileSync(log, '')
+  startAgain(environment)
+  await wait(() => trace().includes('Window shown.') && trace().includes('Started engine '), 'cleanup to open Jetto')
+  const pid = +/^Started window (\d+)/m.exec(trace())[1], engine = +/^Started engine (\d+)/m.exec(trace())[1]
+  await connect()
+  await t.say('A question please')
+  const q = await t.wait(() => t.events().find(e => e.type === 'question.asked'), 'the agent to ask')
+  command('quit')
+  await wait(() => trace().includes('Quit the window'), 'the choice to leave the agent working')
+  command('yes')
+  await wait(() => !live(pid), 'only the window to quit')
+  assert.ok(live(engine))
+  w.main.close()
+  const again = spawn(program, ['--fake'], { env: environment, windowsHide: true, stdio: 'ignore' })
+  const end = once(again, 'exit')
+  try {
+    await wait(() => {
+      assert.equal(trace().match(/^Started setup /gm)?.length, 1, 'cleanup tried to stop the working engine')
+      assert.equal(again.exitCode, null, trace())
+      return trace().match(/^Window shown\./gm)?.length === 2
+    }, 'the window to return to the working agent')
+    await connect()
+    await t.click('.nav.task')
+    await t.until('!!document.querySelector("section.card")', 'the same question on screen')
+    const { id, parts } = q.data.question
+    await t.engine('task.answer', { task: q.task, question: id, given: parts.map(p => ({ answers: [p.answers[0].id], text: null })) })
+    await t.wait(() => t.events().some(e => e.type === 'question.answered' && e.data.question === id), 'the answer')
+    await t.calm()
+    assert.ok(live(engine))
+    assert.equal(trace().match(/^Started engine /gm)?.length, 1)
+    command('quit')
+    assert.equal((await end)[0], 0)
+    await wait(() => !live(engine), 'the engine to quit')
+  } finally {
+    w.main.close()
+    if (again.exitCode === null && !again.signalCode) again.kill()
+  }
 }
 
 // A click can hand off to /MEND just before RunOnce takes the lock or finishes the repair.
@@ -198,6 +248,7 @@ async function interrupted(point, how, want) {
           assert.ok(!existsSync(join(update, 'obsolete')))
           assert.ok(existsSync(backup) && existsSync(mend))
         }
+        await returnToQuestion()
       } finally { closeSync(held) }
       await startAndRepair()
       assert.ok(!existsSync(join(target, '.jetto-old')) && !existsSync(stage))

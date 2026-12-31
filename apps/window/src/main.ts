@@ -8,7 +8,7 @@ import { FolderError } from './backup.ts'
 import { bridge } from './bridge.ts'
 import { clock } from './clock.ts'
 import { controls } from './controls.ts'
-import { dataFolder, noAccess, profile, StartupError } from './data.ts'
+import { dataFolder, noAccess, profile, StartupError, windowsData } from './data.ts'
 import { dialogs } from './dialogs.ts'
 import { fileActions } from './file-actions.ts'
 import { icons, lightTaskbar } from './icons.ts'
@@ -207,7 +207,7 @@ function show(data: string, link: Link, theme: ReturnType<typeof appearance>, lo
 
 function begin() {
   const data = dataFolder(process.env)
-  const pending = process.platform === 'win32' ? finishSetup() : waitForUpdate(data)
+  const pending = process.platform === 'win32' ? finishSetup(windowsData(process.env), dirname(process.execPath), data) : waitForUpdate(data)
   if (pending === true) process.exit(0)
   const login = startup(data)
   login.follow()
