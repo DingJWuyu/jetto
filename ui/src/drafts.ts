@@ -49,16 +49,18 @@ export const loadDrafts = () => (read ??= (async () => {
   } catch { drafts.bad = true; sDrafts.fire() }
 })())
 
-/// This chat comes back from a window of its own, and what was written there is newer than what this one knows.
-export async function newer(task: Id) {
-  if (!read) return
-  await read
-  try {
-    const got = await kept()
-    for (const d of draftsIn(task)) all.delete(key(task, d.path))
-    for (const d of got) if (d.task === task) all.set(key(task, d.path), d)
-  } catch { drafts.bad = true }
-  sDrafts.fire()
+/// This chat comes back from a window of its own, and what was written there is newer than what this one knows. From now on
+/// `loadDrafts` waits for it too, so no file of the chat opens with the older text.
+export function newer(task: Id) {
+  read &&= read.then(async () => {
+    try {
+      const old = new Map([...all].filter(([, d]) => d.task === task)), got = new Map((await kept()).filter((d) => d.task === task).map((d) => [key(task, d.path), d]))
+      // What changed here in the meantime is newer still.
+      for (const k of new Set([...old.keys(), ...got.keys()])) if (all.get(k) === old.get(k)) { const d = got.get(k); if (d) all.set(k, d); else all.delete(k) }
+    } catch { drafts.bad = true }
+    sDrafts.fire()
+  })
+  return read
 }
 
 export const draftOf = (task: Id, path: string) => all.get(key(task, path))
