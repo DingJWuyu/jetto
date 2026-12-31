@@ -54,7 +54,7 @@ function make(win: BrowserWindow, folders: Folders, offscreen: boolean, task: st
   const keys = input(place, page, files, send, seen)
   const go = navigation({ place, page, task, uses, seen, ask: current.leave })
   menu(place, page, files, keys, go, seen)
-  const answers = response(page, send)
+  const answers = response(page, send, place.visible)
 
   function close() { end('rests') }
   function end(is: 'rests' | 'crashed') {

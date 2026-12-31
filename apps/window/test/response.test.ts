@@ -14,9 +14,12 @@ function renderer() {
       sendCommand: () => new Promise<void>(resolve => replies.push(resolve)),
     },
   })
-  const answers = response(page as unknown as WebContents, message => lines.push(message.is))
+  const dialog = Promise.withResolvers<void>()
+  page.on('-run-dialog', () => dialog.promise)
+  const answers = response(page as unknown as WebContents, message => lines.push(message.is), () => true)
+  const open = () => page.emit('-run-dialog', {}, () => {})
   const input = (type: string) => page.emit('input-event', {}, { type })
-  return { answers, input, replies, lines }
+  return { answers, input, replies, lines, open, dismiss: dialog.resolve }
 }
 
 test('the last click gets a check even when Chromium answers before delivering it', async t => {
@@ -50,3 +53,35 @@ test('the last click gets a check even when Chromium answers before delivering i
   assert.deepEqual(lines, ['stuck', 'over'])
   answers.close()
 })
+
+for (const early of [true, false]) {
+  test('a dialog suspends the deadline when the page answers ' + (early ? 'during it' : 'afterwards'), async t => {
+    t.mock.timers.enable({ apis: ['setTimeout'] })
+    const { answers, input, replies, lines, open, dismiss } = renderer()
+    input('mouseUp')
+    await turn()
+    assert.equal(replies.length, 1)
+    t.mock.timers.tick(4000)
+    open()
+    if (early) replies.shift()!()
+    await turn()
+    input('keyUp')
+    await turn()
+    t.mock.timers.tick(60_000)
+    await turn()
+    assert.deepEqual(lines, [])
+    assert.equal(replies.length, early ? 0 : 1)
+    dismiss()
+    await turn()
+    await turn()
+    assert.equal(replies.length, 1)
+    t.mock.timers.tick(4999)
+    assert.deepEqual(lines, [])
+    t.mock.timers.tick(1)
+    assert.deepEqual(lines, ['stuck'])
+    replies.shift()!()
+    await turn()
+    assert.deepEqual(lines, ['stuck', 'over'])
+    answers.close()
+  })
+}

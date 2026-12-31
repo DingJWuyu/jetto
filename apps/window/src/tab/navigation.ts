@@ -12,19 +12,8 @@ type Options = {
   ask: (url: string) => void
 }
 
-// Electron 45 offers disableDialogs only at creation. Keep its own safeDialogs
-// handler for visible pages and answer hidden ones before a native dialog opens.
-type ShowDialog = (info: unknown, done: (yes: boolean, text: string) => void) => void
-function dialogs(page: NodeJS.EventEmitter, visible: () => boolean) {
-  const [show] = page.listeners('-run-dialog') as ShowDialog[]
-  if (!show) return
-  page.off('-run-dialog', show)
-  page.on('-run-dialog', (info, done) => visible() ? show.call(page, info, done) : done(false, ''))
-}
-
 export function navigation({ task, place, page, uses, seen, ask }: Options) {
   const { visible } = place
-  dialogs(page, visible)
   let input = -Infinity
   page.on('input-event', (_event, event) => {
     // A release belongs to the same gesture, even if the page opened a site on the press.

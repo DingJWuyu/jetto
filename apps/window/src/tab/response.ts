@@ -3,29 +3,68 @@
 import type { WebContents } from 'electron'
 import type { Send } from './state.ts'
 
-export function response(page: WebContents, send: Send) {
+// Electron 45 offers disableDialogs only at creation. Keep its own safeDialogs
+// handler for visible pages and answer hidden ones before a native dialog opens.
+type ShowDialog = (info: unknown, done: (yes: boolean, text: string) => void) => Promise<void>
+function dialogs(page: NodeJS.EventEmitter, visible: () => boolean, showing: (open: boolean) => void) {
+  const [show] = page.listeners('-run-dialog') as ShowDialog[]
+  if (!show) return
+  page.off('-run-dialog', show)
+  page.on('-run-dialog', async (info, done) => {
+    if (!visible()) return done(false, '')
+    showing(true)
+    // A cancelled dialog settles without calling done.
+    try { await show.call(page, info, done) }
+    finally { showing(false) }
+  })
+}
+
+export function response(page: WebContents, send: Send, visible: () => boolean) {
+  let open = 0
   let pending = false, again = false, stuck = false, closed = false
   let timer: NodeJS.Timeout | undefined, lastInput: NodeJS.Timeout | undefined
   function repeat() { if (stuck) send({ is: 'stuck', id: 0 }) }
+  function deadline() {
+    timer = setTimeout(() => { stuck = true; repeat() }, 5000)
+  }
+  function clearWarning() {
+    if (stuck) send({ is: 'over', id: 0 })
+    stuck = false
+  }
   function answered() {
     clearTimeout(timer)
+    timer = undefined
     if (closed) return
-    if (stuck) send({ is: 'over', id: 0 })
-    pending = stuck = false
+    clearWarning()
+    pending = false
     if (again) check()
   }
   function check() {
+    if (closed || open) return
     if (pending) { again = true; return }
     pending = true
     setImmediate(() => {
       again = false
-      if (closed || page.isDestroyed() || !page.debugger.isAttached()) { pending = false; return }
-      timer = setTimeout(() => { stuck = true; repeat() }, 5000)
+      if (closed || open || page.isDestroyed() || !page.debugger.isAttached()) { pending = false; return }
+      deadline()
       void page.debugger.sendCommand('Runtime.evaluate', { expression: '1' }).then(answered, answered)
     })
   }
-  page.on('input-event', () => {
+  dialogs(page, visible, showing => {
     if (closed) return
+    if (showing) {
+      open++
+      clearTimeout(timer)
+      clearTimeout(lastInput)
+      clearWarning()
+    } else if (--open === 0) {
+      // A check sent before the dialog may still be waiting for the renderer.
+      if (timer) deadline()
+      check()
+    }
+  })
+  page.on('input-event', () => {
+    if (closed || open) return
     check()
     // Chromium can answer before it delivers the click. Check once more after the gesture settles.
     clearTimeout(lastInput)
