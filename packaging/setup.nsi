@@ -323,6 +323,7 @@ Function TellWhy
     ${If} $Mending = 1
       Call DropSetupLock
       ${If} $Restart = 1
+      ${AndIf} ${Silent}
         StrCpy $Restart 0
         !ifdef TESTUPDATE
           Push $0
@@ -1506,6 +1507,10 @@ FunctionEnd
 Function CheckRestored
   ${If} $Failed = 1
     Call Release
+    !ifdef RECOVERY
+      ; A failed rollback needs the same warning as a failed /MEND. Visible setup explains it below.
+      StrCpy $Mending 1
+    !endif
     !insertmacro Tell "files"
     MessageBox MB_ICONSTOP "Jetto couldn't finish putting the previous version back. Close programs using its files and run setup again. Keep both recovery folders until then." /SD IDOK
     SetErrorLevel 5

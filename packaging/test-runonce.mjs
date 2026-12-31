@@ -198,6 +198,28 @@ function requestWindow(quiet = false) {
   assert.ok(!existsSync(join(update, 'refused.txt')))
 }
 
+async function failedRestore(end, { rollback, dialog } = {}) {
+  startAgain()
+  assert.equal(trace().trim(), 'Waiting for the update.')
+  assert.ok(existsSync(join(update, 'open')))
+  const held = []
+  try {
+    // LICENSE.txt has moved. Block its return, and in an ordinary update also block the next replacement.
+    for (const name of rollback ? ['LICENSE.txt', 'third-party.txt'] : ['LICENSE.txt']) {
+      held.push(openSync(join(target, name), constants.O_RDWR | 0x10000000))
+    }
+    unlinkSync(pause)
+    if (dialog) assert.match(button(dialog, 'OK'), /Keep both recovery folders/)
+    assert.equal((await end)[0], 5)
+    if (!dialog) assert.equal(readFileSync(join(update, 'refused.txt'), 'utf8'), 'files')
+    assert.equal(existsSync(join(update, 'restore-failed')), !dialog, 'only silent setup needs a separate warning')
+    assert.ok(!existsSync(join(update, 'open')))
+    assert.doesNotMatch(trace(), /Started (engine|window)/)
+  } finally { held.forEach(fd => closeSync(fd)) }
+  writeFileSync(log, '')
+  signIn(runOnce())
+}
+
 async function duringSignIn(how) {
   const quiet = how === 'tray-race', fail = how === 'failed'
   const first = spawn(mend, ['/S', '/UPDATE', '/MEND', '/D=' + target], {
@@ -209,23 +231,7 @@ async function duringSignIn(how) {
       assert.equal(first.exitCode, null)
       return existsSync(pause)
     }, 'RunOnce to hold the setup lock')
-    if (fail) {
-      startAgain()
-      assert.equal(trace().trim(), 'Waiting for the update.')
-      assert.ok(existsSync(join(update, 'open')))
-      const held = openSync(join(target, 'LICENSE.txt'), constants.O_RDWR | 0x10000000)
-      try {
-        unlinkSync(pause)
-        assert.equal((await end)[0], 5)
-        assert.equal(readFileSync(join(update, 'refused.txt'), 'utf8'), 'files')
-        assert.ok(existsSync(join(update, 'restore-failed')), 'RunOnce left the waiting click without an explanation')
-        assert.ok(!existsSync(join(update, 'open')))
-        assert.doesNotMatch(trace(), /Started (engine|window)/)
-      } finally { closeSync(held) }
-      writeFileSync(log, '')
-      signIn(runOnce())
-      return
-    }
+    if (fail) return await failedRestore(end)
     requestWindow(quiet)
     assert.ok(existsSync(join(update, quiet ? 'open-tray' : 'open')))
     assert.equal(trace(), '')
@@ -246,17 +252,22 @@ async function interrupted(point, how, want) {
     mkdirSync(join(profile, 'update'), { recursive: true })
     writeFileSync(join(profile, 'update/state.json'), JSON.stringify({ off: true }))
   }
-  const child = spawn(next, ['/S', '/UPDATE', '/D=' + target], {
-    ...options(next), stdio: 'ignore', env: { ...environment, JETTO_TEST_PAUSE_AFTER: point },
+  const manual = how === 'manual-rollback'
+  const child = spawn(next, [...manual ? [] : ['/S', '/UPDATE'], '/D=' + target], {
+    ...options(next), windowsHide: !manual, stdio: 'ignore', env: { ...environment, JETTO_TEST_PAUSE_AFTER: point },
   })
   const end = once(child, 'exit')
   try {
+    if (manual) button(child, 'Next|Install')
     await wait(() => {
       assert.equal(child.exitCode, null, 'setup left before ' + point)
       return existsSync(pause)
     }, 'pause at ' + point)
     const line = runOnce()
-    if (how === 'refused') {
+    if (how === 'rollback' || manual) {
+      assert.equal(line, command)
+      await failedRestore(end, { rollback: true, dialog: manual ? child : undefined })
+    } else if (how === 'refused') {
       const staged = join(stage, 'third-party.txt')
       const held = openSync(staged, constants.O_RDWR | 0x10000000)
       try {
@@ -381,7 +392,7 @@ try {
   await gone(top)
 
   for (const [point, how, want] of [
-    ['unpacked', 'refused', old],
+    ['unpacked', 'refused', old], ['LICENSE.txt', 'rollback', old], ['LICENSE.txt', 'manual-rollback', old],
     ['record', 'tray', old], ['before', 'tray-race', old],
     ['before', 'wait-tray', current], ['before', 'wait-both', current],
     ['jetto.exe', 'held', current], ['third-party.txt', 'failed', old],
