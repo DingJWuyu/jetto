@@ -79,10 +79,10 @@ export function moveDrafts(task: Id, from: string, to: string) {
 }
 /// Everything that still waits a moment, at once.
 export const flushDrafts = () => Promise.all([...late.keys()].map(put))
-/// Waits until all of it is in the database, before this page goes. False: some text of this task is only here.
+/// False if text of this task (or any task when the whole app closes) is still only on this page.
 export async function settled(task?: Id) {
   while (busy.size || late.size) await Promise.allSettled([flushDrafts(), ...busy])
-  return !task || ![...lost].some((k) => k.startsWith(`${task} `))
+  return task === undefined ? !lost.size : ![...lost].some((k) => k.startsWith(`${task} `))
 }
 addEventListener('pagehide', () => void flushDrafts())
 document.addEventListener('visibilitychange', () => { if (document.hidden) void flushDrafts() })

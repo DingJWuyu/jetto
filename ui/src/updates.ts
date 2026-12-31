@@ -30,9 +30,9 @@ export const unsentText = (of: Pick<Storage, 'length' | 'key' | 'getItem'> = loc
   return !!v && v !== 'null' && v !== '[]' && v.replace(/\\[nt]|["\s]/g, '') !== ''
 })
 export const update = (what: UpdateDo) => new Promise<void>((y) => withShell((l) => void (l.updates?.(what) ?? Promise.reject()).then(hear).catch(() => {}).then(() => y())))
-export function typed(probe?: number): UpdateDo {
+export function typed(probe?: number, filesSaved = true): UpdateDo {
   // Flush debounced changes before checking storage. Files can still be arriving without a keystroke.
-  const saving = savingDraft() || !editing.saved()
+  const saving = savingDraft() || !editing.saved() || !filesSaved
   return { do: 'typed', probe, any: unsentText(), now: recentInput(), saving: saving || undefined }
 }
 export function begin() {

@@ -7,7 +7,7 @@ import { close, closed, detach } from './windows.mjs'
 
 const was = 'First line\n'
 const editor = `[...document.querySelectorAll('.ed .cm-line')].map(e => e.innerText.replace(/\\n$/, '')).join('\\n')`
-async function write(t, name, text) {
+export async function write(t, name, text) {
   await open(t, name)
   // A file with text that isn't saved opens in the editor.
   await t.until(`!!document.querySelector('.ed .cm-content') || !!${t.find('.fp .b', 'Change this file')}`, 'the file')
@@ -17,7 +17,7 @@ async function write(t, name, text) {
   await t.key('Home')
   await t.main.type(text)
 }
-const kept = t => t.run(`new Promise(yes => {
+export const kept = t => t.run(`new Promise(yes => {
   const file = indexedDB.open('unsaved', 1)
   file.onsuccess = () => {
     const all = file.result.transaction('drafts').objectStore('drafts').getAll()
@@ -25,10 +25,12 @@ const kept = t => t.run(`new Promise(yes => {
   }
 })`)
 /// Keeps the store busy: a window that goes without waiting for its text loses it, and one that comes back reads it late.
-const busy = (t, ms = 1000) => t.run(`new Promise(yes => {
+export const busy = (t, ms = 1000) => t.run(`new Promise(yes => {
   const file = indexedDB.open('unsaved', 1)
   file.onsuccess = () => {
-    const db = file.result, all = db.transaction('drafts', 'readwrite').objectStore('drafts'), end = Date.now() + ${ms}
+    const db = file.result, all = db.transaction('drafts', 'readwrite').objectStore('drafts')
+    let end = Date.now() + ${ms}
+    window.freeStore = () => { end = 0 }
     const next = () => { yes(); if (Date.now() < end) all.count().onsuccess = next; else db.close() }
     all.count().onsuccess = next
   }

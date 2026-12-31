@@ -7,8 +7,9 @@ import { engineLives } from '../../../apps/window/src/locks.ts'
 import { win32 } from '../window/desktop.mjs'
 import { assert, shop, str, windows } from './lib.mjs'
 import { current, next, releases } from './test-release.mjs'
-import { sees } from './things.mjs'
-import { box, detach, own, row, start } from './windows.mjs'
+import { busy, kept, write } from './texts.mjs'
+import { chat, sees } from './things.mjs'
+import { box, close, closed, detach, own, row, start } from './windows.mjs'
 
 const standIn = join(import.meta.dirname, 'update-helper.mjs')
 const answer = 'The last apple is green.'
@@ -126,6 +127,21 @@ async function hide(t) {
   await t.main.send('Emulation.setFocusEmulationEnabled', { enabled: false })
   await t.run('window.jetto.call("window", { do: "close" })')
   await t.until('document.hidden', 'the hidden page')
+}
+
+async function quietChecks(t) {
+  await minuteLater(t)
+  await t.run(() => {
+    window.draftChecks = 0
+    window.jetto.on('updates-typed', () => window.draftChecks++)
+  })
+  await hide(t)
+  await t.until('window.draftChecks >= 2', 'two quiet checks while a draft is there')
+  assert.deepEqual(asked(t), [])
+  await running(t)
+  assert.equal(t.w.tryStart(), 0)
+  await t.until('!document.hidden', 'the page is back')
+  await t.main.send('Emulation.setFocusEmulationEnabled', { enabled: true })
 }
 
 async function holdHelper(t) {
@@ -334,20 +350,42 @@ export default [
     await running(t)
   }, { helper: false }),
 
+  offer('A restart waits for the text of a file in a closing chat', async (t, release) => {
+    await chat(t, { 'notes.txt': 'First line\n' })
+    const id = await t.task(), other = await detach(t, id)
+    await write(other, 'notes.txt', 'Pears. ')
+    await t.wait(async () => (await kept(t)).length === 1, 'the first edit in the store')
+    await busy(t, Infinity)
+    await other.main.type('Plums. ')
+    await close(other)
+    assert.equal((await click(t)).kind, 'drafts')
+    assert.deepEqual(asked(t), [])
+    await t.run('freeStore()')
+    await closed(t, other, id)
+    await click(t)
+    await ended(t, release)
+    assert.deepEqual(await kept(t), ['notes.txt: Pears. Plums. First line\n'])
+  }),
+
+  offer('A failed write of a file draft holds a tray restart', async t => {
+    await chat(t, { 'notes.txt': 'First line\n' })
+    await t.run(() => {
+      const put = IDBObjectStore.prototype.put
+      IDBObjectStore.prototype.put = function (...args) {
+        if (this.name === 'drafts') throw new DOMException('Full', 'QuotaExceededError')
+        return put.apply(this, args)
+      }
+    })
+    await write(t, 'notes.txt', 'Pears. ')
+    await sees(t, 'There’s no room', '.ed-w')
+    await quietChecks(t)
+    assert.deepEqual(await kept(t), [])
+    await sees(t, 'Pears. First line', '.ed .cm-line')
+  }),
+
   offer('A saved draft holds a tray restart until it is cleared, then Jetto asks to reopen in the tray', async (t, release) => {
     await t.say(draft, { send: false })
-    await minuteLater(t)
-    await t.run(() => {
-      window.draftChecks = 0
-      window.jetto.on('updates-typed', () => window.draftChecks++)
-    })
-    await hide(t)
-    await t.until('window.draftChecks >= 2', 'two quiet checks while a saved draft is there')
-    assert.deepEqual(asked(t), [])
-    await running(t)
-    assert.equal(t.w.tryStart(), 0)
-    await t.until('!document.hidden', 'the page is back')
-    await t.main.send('Emulation.setFocusEmulationEnabled', { enabled: true })
+    await quietChecks(t)
     await t.run('document.querySelector(".start textarea").select()')
     await t.key('Backspace')
     await t.until('document.querySelector(".start textarea").value === ""', 'the draft was cleared')
