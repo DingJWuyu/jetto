@@ -68,25 +68,32 @@ def indexed(folder, count):
 
 
 def unfocus(pid):
-    # Windows can refuse a foreground change from an unrelated thread. Join the
-    # input queue of our own window just long enough to give the taskbar focus.
+    # The taskbar may already be active while WebView2 still has the keyboard.
+    # Give it to a separate window that stays open throughout the sample.
     from ctypes import wintypes as w
     user = ctypes.windll.user32
-    user.GetForegroundWindow.restype = user.FindWindowW.restype = w.HWND
-    taskbar = user.FindWindowW('Shell_TrayWnd', None)
-    caller = ctypes.windll.kernel32.GetCurrentThreadId()
+    user.GetForegroundWindow.restype = user.CreateWindowExW.restype = w.HWND
     owner = w.DWORD()
-    current = user.GetWindowThreadProcessId(w.HWND(user.GetForegroundWindow()), ctypes.byref(owner))
-    if owner.value != pid:
-        return
-    attached = user.AttachThreadInput(caller, current, True)
+    active = user.GetWindowThreadProcessId(w.HWND(user.GetForegroundWindow()), ctypes.byref(owner))
+    # A small topmost tool window above the measured window's corner at (20, 40).
+    other = w.HWND(user.CreateWindowExW(0x88, 'STATIC', 'Comparison', 0x90000000,
+                                       0, 0, 12, 12, None, None, None, None))
+    if not other:
+        raise ctypes.WinError()
+    caller = ctypes.windll.kernel32.GetCurrentThreadId()
+    attached = owner.value == pid and user.AttachThreadInput(caller, active, True)
     try:
-        if not (taskbar and user.SetForegroundWindow(w.HWND(taskbar))) and attached:
-            user.SetActiveWindow(None)
-            user.SetFocus(None)
+        user.SetForegroundWindow(other)
+        user.SetFocus(other)
     finally:
         if attached:
-            user.AttachThreadInput(caller, current, False)
+            user.AttachThreadInput(caller, active, False)
+    if user.GetForegroundWindow() != other.value:
+        raise RuntimeError('Windows did not activate the comparison window')
+    message = w.MSG()
+    while user.GetMessageW(ctypes.byref(message), None, 0, 0) > 0:
+        user.TranslateMessage(ctypes.byref(message))
+        user.DispatchMessageW(ctypes.byref(message))
 
 
 def programs(pid):

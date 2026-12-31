@@ -115,8 +115,9 @@ if (focus && (process.platform !== 'linux' || process.env.WAYLAND_DISPLAY)) thro
 const hosted = process.env.GITHUB_ACTIONS === 'true' && process.env.RUNNER_ENVIRONMENT === 'github-hosted'
 if (!hosted && process.env.JETTO_COMPARE_DISPLAY !== '1') throw Error('Use a private display and set JETTO_COMPARE_DISPLAY=1')
 const bins = { Tauri: resolve(old), Electron: resolve(current, mac ? 'Jetto.app/Contents/MacOS' : '.') }
+const python = windows ? 'python' : 'python3', counter = join(import.meta.dirname, 'compare-data.py')
 const helper = (action, arg, value) => {
-  const text = execFileSync(windows ? 'python' : 'python3', ['-I', join(import.meta.dirname, 'compare-data.py'), action, String(arg), String(value)],
+  const text = execFileSync(python, ['-I', counter, action, String(arg), String(value)],
     { encoding: 'utf8', windowsHide: true, timeout: 120000 })
   return text && JSON.parse(text)
 }
@@ -132,8 +133,7 @@ const niri = process.platform === 'linux' && process.env.WAYLAND_DISPLAY && proc
 // A bare X server gives the first window under the pointer the keyboard. Wayland lets
 // the compositor decide. Where a desktop activated Jetto, return the focus before sampling.
 function away(pid) {
-  if (windows) helper('unfocus', pid)
-  else if (mac) run('open', '-a', 'Finder')
+  if (mac) run('open', '-a', 'Finder')
   else if (!process.env.WAYLAND_DISPLAY) run('xdotool', 'windowfocus', '0')
   else if (niri && JSON.parse(run('niri', 'msg', '-j', 'focused-window'))?.pid === pid)
     run('niri', 'msg', 'action', 'focus-window-previous')
@@ -176,6 +176,7 @@ async function turn(top, name, count, warm) {
   const load = loadavg()[0], start = Date.now()
   const child = spawn(file, args, { env, stdio: 'ignore' })
   const exit = once(child, 'exit')
+  let other
   let failed = false
   function read() {
     if (child.exitCode !== null || child.signalCode) throw Error(name + ' ended early')
@@ -208,9 +209,13 @@ async function turn(top, name, count, warm) {
     if (!quick) {
       if (focus) run('xdotool', 'search', '--onlyvisible', '--pid', String(child.pid), '--name', 'Jetto', 'windowfocus')
       // The desktop can activate the window after the editor has taken the letter.
-      else if (niri || windows) { await wait(1000); away(child.pid) }
+      else if (windows) {
+        await wait(1000)
+        other = spawn(python, ['-I', counter, 'unfocus', String(child.pid), ''], { windowsHide: true, stdio: 'inherit' })
+      } else if (niri) { await wait(1000); away(child.pid) }
       else if (typed[2] === '1') away(child.pid)
       const state = await until('an open window', log => /save compare idle (\d)/.exec(log))
+      if (other && other.exitCode !== null) throw Error('The comparison window closed')
       assert.equal(state[1], focus ? '1' : '0', name + ' has the wrong focus')
       await wait(start + 30000 - Date.now())
       const used = sample('memory')
@@ -223,6 +228,7 @@ async function turn(top, name, count, warm) {
       assert(!read().includes('save compare round'), 'A switch fell inside the open sample')
       assert(!read().includes('save compare changed focus'), 'Focus changed during the sample')
       if (focus) return { first, memory, open, switches: [], load }
+      other?.kill()
       showForSwitches(child.pid)
     }
     await until('the hidden window', () => existsSync(join(data, 'closed.once')))
@@ -244,6 +250,7 @@ async function turn(top, name, count, warm) {
     failed = true
     throw error
   } finally {
+    other?.kill()
     child.kill('SIGKILL')
     await exit
     const stopped = spawnSync(engine, ['--stop'], { env, timeout: 25000, windowsHide: true, stdio: 'ignore' })
