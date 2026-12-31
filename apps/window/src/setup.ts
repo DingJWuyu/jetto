@@ -11,6 +11,8 @@ import { trace } from './test.ts'
 
 export type SetupFailure = 'changed' | 'uninstalled' | 'start'
 
+const reopen = (tray: boolean) => tray ? ['/R', '/TRAY'] : ['/R']
+
 function launch(file: string, target: string, flags: string[]) {
   // NSIS reads /D= through the end of the command line, including spaces but without quotes.
   const env = { ...process.env }
@@ -33,7 +35,7 @@ export function setup(ready: Ready, target: string, how: How): Helper {
     if (!good) return 'changed'
     if (detect(join(target, 'jetto.exe'), 'win32').kind !== 'windows') return 'uninstalled'
     try {
-      child = launch(ready.file, target, how === 'quit' ? [] : how === 'tray' ? ['/R', '/TRAY'] : ['/R'])
+      child = launch(ready.file, target, how === 'quit' ? [] : reopen(how === 'tray'))
     } catch { return 'start' }
     if (!child) return 'start'
     until = performance.now() + 2000
@@ -90,8 +92,8 @@ function installing(folder: string) {
   catch (error) { return (error as NodeJS.ErrnoException).code === 'EBUSY' }
 }
 
-function askToOpen(folder: string) {
-  const request = join(folder, 'open')
+function askToOpen(folder: string, tray: boolean) {
+  const request = join(folder, tray ? 'open-tray' : 'open')
   try { closeSync(openSync(request, 'wx')) }
   catch (error) {
     if ((error as NodeJS.ErrnoException).code !== 'EEXIST' || !entry(request)?.isFile()) throw error
@@ -109,13 +111,13 @@ function askToOpen(folder: string) {
 // This has to run before the window takes its lock or the updater clears unneeded downloads.
 export function finishSetup(data = windowsData(process.env), target = dirname(process.execPath)) {
   try {
-    const folder = join(data, 'update')
-    if (entry(folder)?.isDirectory() && installing(folder) && askToOpen(folder)) return true
+    const folder = join(data, 'update'), tray = process.argv.includes('--tray')
+    if (entry(folder)?.isDirectory() && installing(folder) && askToOpen(folder, tray)) return true
     if (!needsRepair(target) || process.argv.includes('--cleanup-pending')) return false
     const file = join(folder, 'mend.exe')
     if (entry(folder)?.isDirectory()) {
       const copy = entry(file)
-      if (copy?.isFile() && copy.nlink === 1 && launch(file, target, ['/MEND', '/R'])) return true
+      if (copy?.isFile() && copy.nlink === 1 && launch(file, target, ['/MEND', ...reopen(tray)])) return true
     }
   } catch { /* Setup or the data folder may no longer be accessible. */ }
   throw new StartupError("Jetto couldn't finish restoring the previous version. Close any programs using its files and open Jetto again.")

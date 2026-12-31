@@ -61,37 +61,45 @@ function signIn(line) {
   assert.equal(trace(), '', 'RunOnce opened no window')
 }
 
-async function checkWindow(start) {
+async function checkWindow({ start, quiet = false } = {}) {
+  const opened = quiet ? 'Quiet start.' : 'Window shown.'
+  const unexpected = quiet ? 'Window shown.' : 'Quiet start.'
   await wait(() => {
-    if (start) assert.equal(start.exitCode, null, trace())
-    assert.ok((trace().match(/^Started setup /gm) ?? []).length <= 1, 'a single start asked for repair twice')
-    return trace().includes('Window shown.') && trace().includes('Started engine ')
+    const text = trace()
+    if (start) assert.equal(start.exitCode, null, text)
+    assert.ok((text.match(/^Started setup /gm) ?? []).length <= 1, 'a single start asked for repair twice')
+    assert.ok(!text.includes(unexpected), text)
+    return text.includes(opened) && text.includes('Started engine ')
   }, 'one window')
   const line = trace(), pid = Number(/^Started window (\d+)\./m.exec(line)?.[1])
   assert.ok(pid > 1 && live(pid))
   appendFileSync(log + '.commands', 'quit\n')
   await wait(() => !live(pid), 'the window to quit')
-  for (const prefix of ['Started window ', 'Started engine ', 'Window shown.']) assert.equal(trace().split(prefix).length, 2, trace())
+  const end = trace()
+  assert.ok(!end.includes(unexpected), end)
+  for (const prefix of ['Started window ', 'Started engine ', opened]) assert.equal(end.split(prefix).length, 2, end)
 }
 
-async function startAndRepair(environment = env) {
+const startArgs = quiet => quiet ? ['--fake', '--tray'] : ['--fake']
+
+async function startAndRepair(environment = env, quiet = false) {
   writeFileSync(log, '')
-  const child = spawn(program, ['--fake'], { env: environment, stdio: 'ignore', windowsHide: true })
+  const child = spawn(program, startArgs(quiet), { env: environment, stdio: 'ignore', windowsHide: true })
   assert.equal((await once(child, 'exit'))[0], 0, trace())
   assert.match(trace(), /Started setup /)
-  await checkWindow()
+  await checkWindow({ quiet })
 }
 
 // A click can hand off to /MEND just before RunOnce takes the lock or finishes the repair.
-function requestWindow() {
-  const result = spawnSync(mend, ['/S', '/UPDATE', '/MEND', '/R', '/D=' + target], {
+function requestWindow(quiet = false) {
+  const result = spawnSync(mend, ['/S', '/UPDATE', '/MEND', '/R', ...quiet ? ['/TRAY'] : [], '/D=' + target], {
     ...options(mend), env, stdio: 'ignore',
   })
   assert.equal(result.status, 0, 'a second repair must pass the start on')
   assert.ok(!existsSync(join(update, 'refused.txt')))
 }
 
-async function duringSignIn() {
+async function duringSignIn(quiet) {
   const first = spawn(mend, ['/S', '/UPDATE', '/MEND', '/D=' + target], {
     ...options(mend), env: { ...env, JETTO_TEST_PAUSE_AFTER: 'clean:old' }, stdio: 'ignore',
   })
@@ -101,13 +109,12 @@ async function duringSignIn() {
       assert.equal(first.exitCode, null)
       return existsSync(pause)
     }, 'RunOnce to hold the setup lock')
-    requestWindow()
-    assert.ok(existsSync(join(update, 'open')))
+    requestWindow(quiet)
+    assert.ok(existsSync(join(update, quiet ? 'open-tray' : 'open')))
     assert.equal(trace(), '')
     unlinkSync(pause)
     assert.equal((await end)[0], 0)
-    await checkWindow()
-    assert.ok(!existsSync(join(update, 'open')))
+    await checkWindow({ quiet })
   } finally {
     if (first.exitCode === null && !first.signalCode) first.kill()
   }
@@ -150,23 +157,26 @@ async function interrupted(point, how, want) {
       } finally { closeSync(held) }
       await startAndRepair()
       assert.ok(!existsSync(join(target, '.jetto-old')) && !existsSync(stage))
-    } else if (how === 'wait') {
+    } else if (how.startsWith('wait')) {
       assert.equal(line, command)
-      const start = spawnSync(program, ['--fake'], { env: environment, windowsHide: true, stdio: 'ignore', timeout: 20_000 })
-      assert.equal(start.status, 0)
-      assert.match(trace(), /Waiting for the update\./)
+      const requests = how === 'wait-both' ? [true, false, true] : [how === 'wait-tray']
+      for (const quiet of requests) {
+        const start = spawnSync(program, startArgs(quiet), { env: environment, windowsHide: true, stdio: 'ignore', timeout: 20_000 })
+        assert.equal(start.status, 0)
+      }
+      assert.equal(trace().match(/Waiting for the update\./g)?.length, requests.length)
       assert.doesNotMatch(trace(), /Started (engine|window)/)
       unlinkSync(pause)
       assert.equal((await end)[0], 0)
-      await checkWindow()
+      await checkWindow({ quiet: how === 'wait-tray' })
     } else {
       execFileSync('taskkill.exe', ['/PID', String(child.pid), '/F'], { windowsHide: true, stdio: 'ignore' })
       await end
       unlinkSync(pause)
       assert.equal(runOnce(), line)
-      if (how === 'race') {
+      if (how === 'race' || how === 'tray-race') {
         assert.equal(line, command)
-        await duringSignIn()
+        await duringSignIn(how === 'tray-race')
       } else if (how === 'login' || how === 'missing') {
         assert.equal(line, command)
         if (how === 'missing') {
@@ -184,7 +194,7 @@ async function interrupted(point, how, want) {
         }
       } else {
         assert.equal(line, how === 'marked' ? command : undefined)
-        await startAndRepair(environment)
+        await startAndRepair(environment, how === 'tray')
       }
     }
     if (profile !== data) {
@@ -194,6 +204,7 @@ async function interrupted(point, how, want) {
     assert.deepEqual(inventory(target), want, point)
     assert.equal(runOnce(), undefined)
     assert.equal(existsSync(join(update, 'working.lock')), false)
+    assert.ok(!existsSync(join(update, 'open')) && !existsSync(join(update, 'open-tray')))
     assert.equal(readFileSync(join(data, 'keep'), 'utf8'), 'mine')
     report('At ' + point + ', ' + how + ' left a complete installation.')
   } finally {
@@ -221,6 +232,8 @@ try {
   await gone(top)
 
   for (const [point, how, want] of [
+    ['record', 'tray', old], ['before', 'tray-race', old],
+    ['before', 'wait-tray', current], ['before', 'wait-both', current],
     ['jetto.exe', 'held', current],
     ['writing', 'profile', old], ['before', 'race', old], ['record', 'start', old], ['unpacked', 'start', old],
     ['backup:jetto.exe', 'start', old], ['before', 'marked', old], ['jetto-engine.exe', 'missing', old],
@@ -251,7 +264,7 @@ try {
   const ended = once(start, 'exit')
   try {
     assert.throws(() => readFileSync(marker), { code: 'EBUSY' })
-    await checkWindow(start)
+    await checkWindow({ start })
     assert.equal((await ended)[0], 0)
     assert.doesNotMatch(trace(), /Started setup /)
   } finally {

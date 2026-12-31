@@ -350,6 +350,7 @@ FunctionEnd
 !ifdef RECOVERY
   !define WORKING "${DATA}\update\working.lock"
   !define OPEN "${DATA}\update\open"
+  !define OPEN_TRAY "${DATA}\update\open-tray"
   Var SetupLock
   Var SavedSetup
 
@@ -358,6 +359,13 @@ FunctionEnd
     ${If} $SetupLock > 0
       System::Call 'kernel32::CloseHandle(p $SetupLock)'
       StrCpy $SetupLock 0
+      ; Separate names let a click win even if a quiet start arrives last.
+      System::Call 'kernel32::DeleteFileW(w "${OPEN_TRAY}") i .r0'
+      ${If} $0 <> 0
+      ${AndIf} $Restart != 1
+        StrCpy $Restart 1
+        StrCpy $Tray " --tray"
+      ${EndIf}
       System::Call 'kernel32::DeleteFileW(w "${OPEN}") i .r0'
       ${If} $0 <> 0
         StrCpy $Restart 1
@@ -1151,13 +1159,16 @@ FunctionEnd
       StrCmp $Mending 1 0 conflict
       StrCmp $0 32 0 conflict
       ${If} $Restart = 1
+        StrCpy $1 "${OPEN}"
+        StrCmp $Tray "" +2
+        StrCpy $1 "${OPEN_TRAY}"
         ClearErrors
-        FileOpen $0 "${OPEN}" a
+        FileOpen $0 "$1" a
         IfErrors conflict
         FileClose $0
         ; As in askToOpen, whoever removes the request after the lock disappears owns the start.
         ${IfNot} ${FileExists} "${WORKING}"
-          System::Call 'kernel32::DeleteFileW(w "${OPEN}") i .r0'
+          System::Call 'kernel32::DeleteFileW(w "$1") i .r0'
           StrCmp $0 0 0 retry
         ${EndIf}
       ${EndIf}
