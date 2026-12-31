@@ -359,6 +359,35 @@ async function firstLogin(t) {
   page.close()
 }
 
+function entrance(url, req, res, body) {
+  if (url.pathname === '/entry') return `<h1>Club</h1><button onclick="enter()">Enter</button>
+    <input aria-label="Name" oninput="enter()"><script>
+      function enter() { location.href = '/members' }
+      onkeydown = e => { if (e.key === 'Enter') enter() }
+    </script>`
+  // The first document finishes. The next visit starts while the agent reads the console.
+  if (url.pathname === '/automatic') return '<h1>Club</h1><script>setTimeout(() => location.href = "/members", 450)</script>'
+  return store(url, req, res, body)
+}
+
+async function duringLogin(t) {
+  await tab(t)
+  const actions = [{ do: 'open', at: t.w.at + '/automatic' }, { do: 'press', text: 'Enter' },
+    { do: 'click', at: 'Enter' }, { do: 'type', at: 'Name', text: 'Lee' }]
+  for (const action of actions) {
+    if (action.do !== 'open') (await visit(t, '/entry')).close()
+    const reply = use(t, action)
+    await sees(t, 'Sign in to', '.web-q')
+    const [answer] = await reply
+    assert.equal(answer.ok, false)
+    assert.equal(answer.output, 'Now at ' + t.w.at + '/members\nThe page asks the user something. Only the user can answer that.', action.do + ' gave ' + answer.output)
+    assert.ok(answer.ms < 5000, 'the agent heard about the question during ' + action.do)
+    assert.equal(existsSync(answer.step.file), false, 'no picture of the old page')
+    await t.click('.web-h .b', 'Stop loading')
+    await t.until('!document.querySelector(".web-q")', 'the user cancelled sign-in')
+  }
+}
+
 async function userLinks(t) {
   await tab(t)
   const page = await visit(t, '/presses'), count = await t.w.pages()
@@ -484,6 +513,7 @@ export default [
   programs,
   ['Only the user can leave an unsaved form while the agent works', unsaved, { web }],
   ['The first visit by the agent shows the sign-in in a new browser tab', firstLogin, { web: members }],
+  ['The agent hears about a sign-in during its action', duringLogin, { web: entrance }],
   ['The user follows local links while the agent waits for a page', userLinks, { web, env: { JETTO_TEST_TAB_OPEN: '1' } }],
   ['A hidden page rests after the agent finishes reading a long page', rest, { web, env: { JETTO_BROWSER_REST: '2500' } }],
   ['The agent gets an answer even when the renderer stops answering', stuck, { web }],

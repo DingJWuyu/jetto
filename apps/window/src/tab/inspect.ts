@@ -11,9 +11,9 @@ import { capture } from './last.ts'
 let script: string | undefined
 
 // A dialog or a busy renderer can hold even the request for the frame tree indefinitely.
-export async function limited<T>(connection: AbortSignal | undefined, run: (signal: AbortSignal) => Promise<T>) {
+export async function limited<T>(connection: AbortSignal, run: (signal: AbortSignal) => Promise<T>) {
   const clock = new AbortController()
-  const signal = connection ? AbortSignal.any([connection, clock.signal]) : clock.signal
+  const signal = AbortSignal.any([connection, clock.signal])
   signal.throwIfAborted()
   const timer = setTimeout(() => clock.abort(new Refusal("The page doesn't answer.")), 20_000)
   const { promise, reject } = Promise.withResolvers<never>()
@@ -28,7 +28,7 @@ export async function limited<T>(connection: AbortSignal | undefined, run: (sign
 
 export function inspect(page: WebContents) {
   const debug = page.debugger
-  function tame(connection: AbortSignal | undefined, what: string, at = '', text = '') {
+  function tame(connection: AbortSignal, what: string, at = '', text = '') {
     return limited(connection, async (signal): Promise<Result> => {
       script ??= readFileSync(join(app.getAppPath(), 'tab', 'agent.js'), 'utf8')
       const expression = '(' + script + ')(' + [what, at, text].map(s => JSON.stringify(s)).join(',') + ')'

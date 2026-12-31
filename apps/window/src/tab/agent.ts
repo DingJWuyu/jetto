@@ -1,5 +1,6 @@
 // The engine names the task. Only the agent of that task can use these actions.
-import { type EventEmitter, once } from 'node:events'
+import type { WebContents } from 'electron'
+import { once } from 'node:events'
 import { setTimeout as wait } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import type { PageDo, PageSaid } from '../../../../ui/src/protocol.ts'
@@ -105,18 +106,18 @@ export function console(method: string, v: Message) {
 const settles = 400, loads = 20_000, keyTime = 70, keysAtOnce = 60, short = 4000
 const question = 'The page asks the user something. Only the user can answer that.'
 type Now = ReturnType<typeof state>['now']
-type View = ReturnType<typeof inspect> & { visit: EventEmitter; uses: PageUses; held: () => boolean; now: Now; send: Send }
+type View = ReturnType<typeof inspect> & { page: WebContents; uses: PageUses; asks: { untilLogin: AbortSignal }; now: Now; send: Send }
 
 // Wait for the document and its pictures, but still read a page with a picture that never comes.
-async function still({ visit, held, now }: View, signal: AbortSignal) {
+async function still({ page, now }: View, signal: AbortSignal) {
   const start = performance.now()
   await wait(settles, undefined, { signal })
-  while (now().loading && !held()) {
+  while (now().loading) {
     const left = loads - (performance.now() - start)
     if (left <= 0) break
     const clock = new AbortController()
     const timer = setTimeout(() => clock.abort(), left)
-    try { await once(visit, 'change', { signal: AbortSignal.any([clock.signal, signal]) }) }
+    try { await once(page, 'did-stop-loading', { signal: AbortSignal.any([clock.signal, signal]) }) }
     catch { signal.throwIfAborted(); break }
     finally { clearTimeout(timer) }
   }
@@ -124,21 +125,24 @@ async function still({ visit, held, now }: View, signal: AbortSignal) {
   return now()
 }
 
-// A sign-in holds debugger commands. The visit hasn't succeeded and has no picture for the chat.
-// A page that asks for the camera while its pictures load can be read.
-function waiting({ held }: View, { loading, url }: ReturnType<Now>): PageSaid | undefined {
-  if (loading && held()) return no('Now at ' + url + '\n' + question, '', url)
+export async function act(what: PageDo, view: View, connection: AbortSignal): Promise<PageSaid> {
+  const { untilLogin } = view.asks
+  try {
+    untilLogin.throwIfAborted()
+    return await run(what, view, AbortSignal.any([connection, untilLogin]), untilLogin)
+  } catch (error) {
+    connection.throwIfAborted()
+    if (!untilLogin.aborted) throw error
+    const { url } = view.now()
+    return no('Now at ' + url + '\n' + question, '', url)
+  }
 }
 
-export async function act(what: PageDo, view: View, signal: AbortSignal): Promise<PageSaid> {
-  const { now, send, tame, errors, small } = view
+async function run(what: PageDo, view: View, signal: AbortSignal, untilLogin: AbortSignal): Promise<PageSaid> {
+  const { send, tame, errors, small } = view
   const read = async () => (await tame(signal, 'read'))?.text ?? ''
   let line = what.do === 'open' ? 'Opened.' : ''
   const changes = what.do === 'click' || what.do === 'type' || what.do === 'press'
-  if (changes) {
-    const pending = waiting(view, now())
-    if (pending) return pending
-  }
   const before = changes ? await read() : ''
   if (what.do === 'click' || what.do === 'type') {
     const name = done(await tame(signal, what.do, what.at, what.do === 'type' ? what.text : ''))
@@ -148,12 +152,12 @@ export async function act(what: PageDo, view: View, signal: AbortSignal): Promis
     const keys = what.keys.trim().split(/\s+/)
     if (keys.length > keysAtOnce) return no("That's more than " + keysAtOnce + ' keys. Press fewer at once.')
     for (const key of keys) {
-      // A disconnect stops the sequence, but the key already down must still go up.
+      // A disconnect lets the current key go up. A sign-in can hold even that command.
       signal.throwIfAborted()
-      const down = done(await tame(undefined, 'press', key, 'down'))
+      const down = done(await tame(untilLogin, 'press', key, 'down'))
       if (typeof down !== 'string') return down
-      await wait(keyTime)
-      const up = done(await tame(undefined, 'press', key, 'up'))
+      await wait(keyTime, undefined, { signal: untilLogin })
+      const up = done(await tame(untilLogin, 'press', key, 'up'))
       if (typeof up !== 'string') return up
       await wait(keyTime, undefined, { signal })
     }
@@ -163,8 +167,6 @@ export async function act(what: PageDo, view: View, signal: AbortSignal): Promis
   const { url, file, error } = at
   if (view.uses.stayed) return no("The page has changes that aren't saved, so it stays open. Only the user can leave it.", '', url)
   if (error) return no(broken(error), '', url)
-  const pending = waiting(view, at)
-  if (pending) return pending
   const lines = await errors(signal)
   if (what.do === 'errors') {
     line = lines.length ? 'What the console has, the oldest first:' : 'The console has no errors.'
