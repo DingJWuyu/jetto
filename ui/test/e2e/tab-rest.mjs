@@ -204,7 +204,11 @@ export default [
     await t.until('!document.querySelector(".web-i")', 'the page before its last picture came')
     assert.equal(await t.run('!!document.querySelector(".web-a[aria-busy=true]")'), true)
     await page.until('scrollY === 730', 'the scroll position of a page that still loads')
+    await page.run('scrollTo(0, 340)')
+    await page.until('scrollY === 340', 'a new place in a page that still loads')
+    await t.click('[data-tab=changes]')
     page.close()
+    await rest(340)
   }, { env: { JETTO_BROWSER_REST: '3000' }, web(url, req, res, body) {
     if (url.pathname === '/cart') {
       if (hold) { waiting = res; return }

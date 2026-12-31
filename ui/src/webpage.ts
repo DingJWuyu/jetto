@@ -98,7 +98,7 @@ export class Page {
         if (h.loading && !h.ready) this.find = 0
         else this.restoring = false
         this.set({ url: h.url, file: h.file, title: h.title, loading: h.loading, error: h.error, back: h.back, forward: h.forward })
-        if (!h.error && !h.loading) setLast(this.task.id, h.file ? { path: h.file } : { url: h.url })
+        if (!h.error && (!h.loading || h.ready)) setLast(this.task.id, h.file ? { path: h.file } : { url: h.url })
         return
       // The agent made the page, or used it. It's the same one that you see.
       case 'agent': this.set({ alive: true, opening: false, url: h.url, file: h.file, error: this.error === 'crashed' ? null : this.error }); return

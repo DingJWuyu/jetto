@@ -35,10 +35,11 @@ export async function remember(data: string, task: string, page: WebContents,
     current: ReturnType<typeof state>, still: () => boolean) {
   const { url, file, title, error } = current.now()
   if (!url || url === 'about:blank' || error) return
-  const [scroll, shot] = await Promise.all([
-    page.executeJavaScriptInIsolatedWorld(1, [{ code: '[scrollX,scrollY]' }]), picture(page),
-  ])
+  // The same call of webContents waits for the last slow file of the page.
+  const [scroll, shot] = await Promise.all([page.mainFrame.executeJavaScript('[window.scrollX,window.scrollY]'), picture(page)])
   if (!shot || !still() || page.isDestroyed() || page.getURL() !== url) return
   await mkdir(folder(data), { recursive: true, mode: 0o700 })
-  if (still()) replace(name(data, task), JSON.stringify({ url, file, title, scroll, at: Date.now(), picture: shot }))
+  // The page itself answers here and can have names of its own.
+  const place = Array.isArray(scroll) && scroll.length === 2 && scroll.every(Number.isFinite) ? scroll : undefined
+  if (still()) replace(name(data, task), JSON.stringify({ url, file, title, scroll: place, at: Date.now(), picture: shot }))
 }

@@ -90,7 +90,7 @@ function make(win: BrowserWindow, folders: Folders, offscreen: boolean, task: st
       case 'scheme': await current.colour(what.scheme); break
       case 'zoom': current.zoom(what.to); break
       case 'scroll':
-        await page.executeJavaScriptInIsolatedWorld(1, [{ code: `scrollBy({left:${what.x},top:${what.y},behavior:'instant'})` }])
+        await page.mainFrame.executeJavaScript(`scrollBy({left:${what.x},top:${what.y},behavior:'instant'})`)
         break
       case 'find': keys.find(what); break
       case 'tools': keys.tools(); break
