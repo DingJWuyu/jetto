@@ -1,7 +1,8 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
+import { desktop } from '../window/desktop.mjs'
 import { crash } from './crash.mjs'
-import { assert, fact, str } from './lib.mjs'
+import { assert, fact, hosted, sleep, str } from './lib.mjs'
 import { go, loaded, openTab, press, shop, tab, visit, web } from './tab.mjs'
 import { signIn, store } from './tab-asks.mjs'
 import { chord } from './tab-keys.mjs'
@@ -14,6 +15,31 @@ const live = pid => { try { process.kill(pid, 0); return true } catch { return f
 const pageAt = t => t.w.page(x => x.url === t.w.at + '/cart')
 const noErrors = t => assert.ok(!existsSync(join(t.data, 'webview/window.log')), 'no error in the window')
 
+async function dismissWarning(t) {
+  await t.click('.web-q .b', 'Close')
+  await t.until('!document.querySelector(".web-q")', 'the warning closed')
+}
+
+async function stillStuck(t) {
+  const warning = () => sees(t, 'The page doesn’t react.', '.web-q')
+  await dismissWarning(t)
+  // The renderer cannot answer a question about its address before the key.
+  t.w.control('key ' + str({ url: t.w.at + '/cart', keyCode: 'X', modifiers: [] }))
+  await warning()
+  await dismissWarning(t)
+  const start = t.w.outside().length
+  await t.click('[data-tab=changes]')
+  await t.wait(() => t.w.outside().slice(start).includes('Browser out of sight.'), 'the stuck page went out of sight')
+  await openTab(t)
+  await warning()
+  await dismissWarning(t)
+  await t.click('.web-h .b', 'Load again')
+  await warning()
+  await dismissWarning(t)
+  await go(t, t.w.at + '/next')
+  await warning()
+}
+
 async function trouble(t, loop) {
   await tab(t)
   const page = await visit(t)
@@ -23,6 +49,10 @@ async function trouble(t, loop) {
   await t.say('This draft stays here', { send: false })
   const start = performance.now()
   if (loop) {
+    // A made-up event from the site must not hide the loop.
+    await page.run(() => document.querySelector('#loop').addEventListener('click', () => {
+      dispatchEvent(new Event('beforeprint'))
+    }, true))
     // The mouse release that begins the loop cannot answer DevTools.
     void press(page, '#loop').catch(() => {})
     await t.wait(() => t.w.heard.includes('POST /began'), 'the infinite loop began', 6000)
@@ -42,6 +72,7 @@ async function trouble(t, loop) {
   assert.ok(elapsed <= 6000, 'the tab explains the problem within six seconds')
   assert.equal(await t.run('document.querySelector(".box textarea").value'), 'This draft stays here')
   await t.shot(loop ? 'A page that does not answer' : 'A page that crashed')
+  if (loop) await stillStuck(t)
   await t.click(loop ? '.web-q .b' : '.web-n .b', loop ? 'Start it again' : 'Try again')
   await t.wait(() => !live(pid), 'the old renderer stopped')
   await t.wait(() => ids(t).length === 2, 'the page started again')
@@ -191,7 +222,45 @@ async function loopDuringVisit(t) {
   page.close()
 }
 
+async function printing(t, key) {
+  await tab(t)
+  const page = await visit(t)
+  await press(page, '#box')
+  await page.type('Four pears')
+  await page.run(() => {
+    for (const event of ['beforeprint', 'afterprint']) {
+      addEventListener(event, e => { if (e.isTrusted) navigator.sendBeacon('/' + event) })
+    }
+  })
+  // GTK can put the dialog in a desktop portal with its own process.
+  const dialog = () => {
+    try { return desktop('xdotool', 'search', '--onlyvisible', '--name', 'Print').split('\n')[0] }
+    catch { return null }
+  }
+  if (key) await chord(t, page, 'p', { ctrl: true })
+  else void press(page, '#print').catch(() => {})
+  const id = await t.wait(dialog, 'the system print dialog')
+  try {
+    await t.wait(() => t.w.heard.includes('POST /beforeprint'), 'the site heard beforeprint')
+    await sleep(6000) // Keep the dialog open past the five seconds allowed for a page to answer.
+    assert.equal(dialog(), id)
+    assert.doesNotMatch(await t.run('document.querySelector(".web-qs").innerText'), /doesn’t react/)
+  } finally {
+    desktop('xdotool', 'windowfocus', id)
+    desktop('xdotool', 'key', 'Escape')
+  }
+  await t.wait(() => t.w.heard.includes('POST /afterprint'), 'the site heard afterprint on cancellation')
+  assert.equal(await page.run('document.querySelector("#box").value'), 'Four pears')
+  page.close()
+}
+
 export default [
+  ...(hosted && process.platform === 'linux' && process.env.DISPLAY ? [
+    ['The print dialog from Ctrl P leaves the page alone', t => printing(t, true), { web, env: { JETTO_POS: undefined } }],
+    ['The print dialog from a website leaves the page alone', t => printing(t, false), {
+      web: () => shop + '<button id="print" onclick="window.print()">Print</button>', env: { JETTO_POS: undefined },
+    }],
+  ] : []),
   ['The old page keeps working while a clicked link waits for the server', t => slowVisit(t, false), { web: site }],
   ['The old page keeps working while the user signs in', t => slowVisit(t, true), { web: site }],
   ['The old page can still get stuck while the next visit waits', loopDuringVisit, { web: site }],
