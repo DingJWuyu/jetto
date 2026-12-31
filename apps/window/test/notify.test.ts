@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import { withdraw } from '../src/notify.ts'
 import { consoleLocked, macNotifications } from '../src/notify-mac.ts'
-import { register, windowsNotifications } from '../src/notify-win.ts'
+import { register, setActivator, windowsNotifications } from '../src/notify-win.ts'
 import { card, stillHere, words } from '../src/words.ts'
 import { asking } from './news-data.ts'
 
@@ -132,6 +132,20 @@ test('a locked Mac keeps the question and a late press cannot answer a replaceme
   desktop.take('task')
   s.shown[4].emit('action', decline)
   assert.deepEqual(s.actions, ['allow|task|one', 'deny|task|three'])
+})
+
+test('an unpacked Jetto leaves the installed notification server registered', () => {
+  const servers = new Map<string, string>()
+  function launch(exe: string, installed: boolean) {
+    const app = { name: 'Jetto', setToastActivatorCLSID(id: string) { servers.set(id, exe) } }
+    setActivator(app, installed)
+    return app.name
+  }
+  assert.equal(launch('installed.exe', true), 'Jetto')
+  assert.equal(launch('first.exe', false), 'Jetto (unpacked)')
+  assert.equal(launch('second.exe', false), 'Jetto (unpacked)')
+  assert.equal(servers.get('{81E43EEC-9DF2-4CC6-ADA8-CC9182DF5E83}'), 'installed.exe')
+  assert.deepEqual([...servers.values()], ['installed.exe', 'second.exe'])
 })
 
 test('Windows clears the history of a crashed window before showing a new toast', async t => {

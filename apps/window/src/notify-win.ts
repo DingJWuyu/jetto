@@ -8,6 +8,13 @@ import { type Card, Cards, toast } from './words.ts'
 
 export const appId = 'dev.jetto.desktop'
 export const activator = '{81E43EEC-9DF2-4CC6-ADA8-CC9182DF5E83}'
+const unpackedActivator = '{8266C016-9CA0-4F30-BD87-8D8B5C6C7D6D}'
+
+// Electron writes this program's path under the CLSID even if the shortcut already exists.
+export function setActivator(app: Pick<Electron.App, 'name' | 'setToastActivatorCLSID'>, installed: boolean) {
+  app.setToastActivatorCLSID(installed ? activator : unpackedActivator)
+  if (!installed) app.name = 'Jetto (unpacked)'
+}
 
 // The shell reads the icon from a real file, outside app.asar.
 export async function register(data: string, app: string, run = answer) {
