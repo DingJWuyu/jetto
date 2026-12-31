@@ -40,18 +40,21 @@ function empty(path: string) {
 }
 
 // Electron leaves out the page when it checks a file, and gives the same check after Save and after Open.
-// The user has chosen every file in a dialog or dropped it on the site.
+// The user has chosen every file in a dialog or dropped it on the site, but a site can also keep one in its storage.
+// A document that the user hasn't used yet gets none of them back.
 function file(ses: Session, origin: string, details: File) {
   const from = URL.parse(origin)
   if (!from || !local(from) || !details.filePath) return false
   const tabs = [...requests].filter(([page]) => !page.isDestroyed() && page.session === ses &&
     URL.parse(page.getURL())?.origin === from.origin)
   if (tabs.some(([, tab]) => tab.granted(details))) return true
-  const tab = (tabs.find(([page]) => page.isFocused()) ?? tabs[0])?.[1]
+  // During a drop and after a system dialog neither page has the focus.
+  const tab = (tabs.find(([page]) => page.isFocused()) ?? tabs.find(([, tab]) => tab.visible()) ?? tabs[0])?.[1]
   if (!tab) return false
-  if (!details.isDirectory && details.fileAccessType === 'readable') return true
+  const used = tabs.some(([, tab]) => tab.used)
+  if (!details.isDirectory && details.fileAccessType === 'readable') return used
   // Save empties the file before this check. An empty file has nothing to lose.
-  if (!details.isDirectory && empty(details.filePath)) {
+  if (!details.isDirectory && used && empty(details.filePath)) {
     tab.grant(details)
     return true
   }
@@ -64,10 +67,10 @@ function needsPress(kind: string) {
   return kind === 'clipboard-sanitized-write' || kind === 'pointerLock'
 }
 
-export function questions(page: WebContents, data: string, send: Send, pressed: () => boolean,
+export function questions(page: WebContents, data: string, send: Send, pressed: () => boolean, visible: () => boolean,
     downloading: (active: boolean) => void, asking: () => void) {
   const waiting = new Map<number, { ask: Ask; reply: Reply; choosing?: boolean }>()
-  let grants = new Set<string>(), refused = new Set<string>()
+  let grants = new Set<string>(), refused = new Set<string>(), used = false
   const folders = new Map<string, Promise<boolean>>()
   let login: { key: string; replies: Reply[] } | undefined
   let untilLogin = new AbortController()
@@ -184,12 +187,16 @@ export function questions(page: WebContents, data: string, send: Send, pressed: 
   function reset() {
     grants = new Set()
     refused = new Set()
+    used = false
     for (const id of [...waiting.keys()]) over(id)
     saving?.cancel()
   }
   function stopLogin() {
     for (const [id, { ask }] of waiting) if (ask.what === 'login') over(id)
   }
+  page.on('input-event', (_event, event) => {
+    if (['mouseDown', 'keyDown', 'rawKeyDown'].includes(event.type)) used = true
+  })
   // An address can turn into a download. Only a committed document replaces the old one.
   page.on('did-navigate', reset)
   page.on('did-start-navigation', event => {
@@ -197,7 +204,9 @@ export function questions(page: WebContents, data: string, send: Send, pressed: 
   })
 
   const tab = {
-    permission, allowed, granted, grant, wants, stopLogin,
+    permission, allowed, granted, grant, wants, stopLogin, visible,
+    get used() { return used },
+    use() { used = true },
     get pending() { return !!waiting.size },
     get login() { return !!login },
     get untilLogin() { return untilLogin.signal },
