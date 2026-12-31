@@ -1,13 +1,12 @@
 // Two installers share the same programs. Only one includes the German translation.
 import assert from 'node:assert/strict'
-import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 export async function recovery({ top, setup, smaller, previous, contents, start, step, order, running, until, install }) {
-  await step('upgrading Tauri leaves a directory listing and the notes it names alone', async () => {
+  await step('upgrading without an inventory leaves a directory listing and the notes it names alone', async () => {
     const folder = join(top, 'my inventory')
-    assert.equal(await install(previous, folder), 0)
+    previous(folder)
     const notes = join(folder, 'notes.txt'), file = join(folder, 'files.txt')
     writeFileSync(notes, 'keep')
     writeFileSync(file, '')
@@ -20,7 +19,7 @@ export async function recovery({ top, setup, smaller, previous, contents, start,
   })
   await step('a file with our list name but without its heading stops an upgrade', async () => {
     const folder = join(top, 'unmarked inventory')
-    assert.equal(await install(previous, folder), 0)
+    previous(folder)
     writeFileSync(join(folder, 'notes.txt'), 'keep')
     writeFileSync(join(folder, 'jetto-files.txt'), 'jetto-files.txt\r\nnotes.txt\r\n')
     const names = contents(folder), before = names.map(name => readFileSync(join(folder, name)))
@@ -74,7 +73,7 @@ export async function recovery({ top, setup, smaller, previous, contents, start,
   }
   await step('a junction on a path found only in the interrupted inventory blocks recovery', async () => {
     const folder = join(top, 'list moved'), target = join(top, 'another folder')
-    assert.equal(await install(previous, folder), 0)
+    previous(folder)
     assert.equal(await install(setup, folder, 'jetto-files.txt'), 88)
     const list = join(folder, 'jetto-files.txt')
     writeFileSync(list, readFileSync(list, 'utf8') + 'retired\\mine.txt\r\n')
@@ -88,8 +87,8 @@ export async function recovery({ top, setup, smaller, previous, contents, start,
     } finally { unlinkSync(link) }
   })
   await step('two cuts while upgrading the six files leave no orphaned LICENSE', async () => {
-    const folder = join(top, 'Tauri interrupted twice')
-    assert.equal(await install(previous, folder), 0)
+    const folder = join(top, 'upgrade interrupted twice')
+    previous(folder)
     assert.equal(await install(setup, folder, 'LICENSE'), 88)
     assert(existsSync(join(folder, 'LICENSE')))
     assert.equal(await install(setup, folder, 'before'), 88)
@@ -119,10 +118,8 @@ export async function recovery({ top, setup, smaller, previous, contents, start,
     })
   }
 
-  const mend = join(top, 'mend.exe')
-  execFileSync('rustc', ['+stable', '--edition=2024', join(import.meta.dirname, 'test-mend.rs'), '-o', mend], { windowsHide: true })
   const full = join(top, 'complete'), less = join(top, 'one less'), six = join(top, 'six')
-  assert.equal(await install(previous, six), 0)
+  previous(six)
   assert.equal(await install(setup, full), 0)
   assert.equal(await install(smaller, less), 0)
   const verify = (folder, reference, what, duringRecovery = false) => {
@@ -130,10 +127,6 @@ export async function recovery({ top, setup, smaller, previous, contents, start,
     if (!duringRecovery) assert.deepEqual(contents(folder), expected, what)
     for (const name of expected)
       assert(readFileSync(join(folder, name)).equals(readFileSync(join(reference, name))), what + ', ' + name)
-  }
-  const openTauri = (folder, what, committed = false) => {
-    execFileSync(mend, [folder], { windowsHide: true })
-    verify(folder, committed ? full : six, what + ', after mend', true)
   }
 
   const repair = (folder, cut = '') => start(setup, ['/S', '/UPDATE', '/MEND', '/D=' + folder],
@@ -212,14 +205,19 @@ export async function recovery({ top, setup, smaller, previous, contents, start,
 
   let n = 0
   for (const [initial, retry] of [[smaller, smaller], [previous, setup], [previous, smaller]]) {
-    const label = (initial === smaller ? 'a smaller Electron install' : 'Tauri followed by mend') +
+    const label = (initial === smaller ? 'a smaller installation' : 'six files followed by repair') +
       (retry === smaller ? ', retry with fewer files' : ', retry with the same files')
     await step('cut after every move from ' + label, async () => {
       for (const cut of order) {
         const folder = join(top, 'move ' + ++n), what = label + ', cut at ' + cut
-        assert.equal(await install(initial, folder), 0, what)
+        if (initial === previous) previous(folder)
+        else assert.equal(await install(initial, folder), 0, what)
         assert.equal(await install(setup, folder, cut), 88, what)
-        if (initial === previous) openTauri(folder, what, cut === 'jetto.exe')
+        if (initial === previous) {
+          assert.equal(await repair(folder), 0, what)
+          // Repair can leave empty directories that were created before the first move.
+          verify(folder, cut === 'jetto.exe' ? full : six, what + ', after repair', cut !== 'jetto.exe')
+        }
         assert.equal(await install(retry, folder), 0, what)
         verify(folder, retry === setup ? full : less, what)
       }
@@ -254,13 +252,16 @@ export async function recovery({ top, setup, smaller, previous, contents, start,
   const phases = ['writing', 'record', 'backup:uninstall.exe', 'undo:jetto-engine.exe', 'undo:LICENSE',
     'clean:old', 'clean:record', 'clean:marker']
   for (const open of [false, true]) {
-    await step('cut during preparation, undo and cleanup' + (open ? ', then run Tauri recovery' : ''), async () => {
+    await step('cut during preparation, undo and cleanup' + (open ? ', then run repair' : ''), async () => {
       for (const phase of phases) {
         const folder = join(top, 'phase ' + ++n)
-        assert.equal(await install(previous, folder), 0)
+        previous(folder)
         if (/^(undo|clean):/.test(phase)) assert.equal(await install(setup, folder, 'locales\\en-GB.pak'), 88)
         assert.equal(await install(setup, folder, phase), 88, phase)
-        if (open) openTauri(folder, phase)
+        if (open) {
+          assert.equal(await repair(folder), 0, phase)
+          verify(folder, six, phase + ', after repair', true)
+        }
         assert.equal(await install(smaller, folder), 0, phase)
         verify(folder, less, phase)
       }
@@ -314,7 +315,7 @@ export async function recovery({ top, setup, smaller, previous, contents, start,
       await step('every pair of cuts during ' + label, async () => {
         for (const first of cuts) for (const second of cuts) {
           const folder = join(top, 'pair ' + ++n), what = label + ', cuts at ' + first + ' and ' + second
-          if (upgrade) assert.equal(await install(previous, folder), 0, 'initial Tauri setup: ' + what)
+          if (upgrade) previous(folder)
           assert.equal(await install(setup, folder, first), 88, 'first cut: ' + what)
           assert.equal(await install(retry, folder, second), 88, 'second cut: ' + what)
           assert.equal(await install(retry, folder), 0, 'final setup: ' + what)

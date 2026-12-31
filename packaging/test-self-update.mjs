@@ -1,7 +1,7 @@
 // Two test builds of this checkout. Only the installed program may replace itself.
 //   trust <temporary folder>    Make a key outside the checkout and put its public half in the build.
 //   number                      Give the second build a higher number.
-//   <folder|appimage|deb|app|windows> <first downloads> <next downloads> --electron
+//   <folder|appimage|deb|app|windows> <first downloads> <next downloads>
 import assert from 'node:assert/strict'
 import { execFileSync, spawn } from 'node:child_process'
 import { once } from 'node:events'
@@ -46,7 +46,7 @@ if (kind === 'number') {
   process.exit(0)
 }
 
-assert.ok(process.argv.includes('--electron') && ['folder', 'appimage', 'deb', 'app', 'windows'].includes(kind))
+assert.ok(['folder', 'appimage', 'deb', 'app', 'windows'].includes(kind))
 assert.equal(kind === 'app', mac)
 const win = kind === 'windows'
 assert.equal(win, process.platform === 'win32')

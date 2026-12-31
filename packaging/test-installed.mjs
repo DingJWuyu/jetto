@@ -56,7 +56,7 @@ export function installedFiles(dir) {
   }
   const notices = readFileSync(join(dir, 'third-party.txt'), 'utf8')
   for (const part of ['transcribe-cpp-sys ', 'tokio ', 'react-dom ', 'LICENSES.chromium.html']) assert(notices.includes(part), part)
-  assert.doesNotMatch(notices, /WebView2 loader|\btauri \d+\./)
+  assert.doesNotMatch(notices, /\b(?:objc2|linux-raw-sys) \d+\./)
   if (names.some(name => name.endsWith('.bdic'))) assert.match(notices, /resources\/dictionaries \(COPYING, .*LICENSE\)/)
 
   const version = /^version = "([^"]+)"/m.exec(readFileSync(join(root, 'Cargo.toml'), 'utf8'))[1]
