@@ -184,6 +184,8 @@ The helper reopens the installed version after success or failure, in the tray f
 
 ### Light and fast
 
+The main process reads the engine's list for folders, notifications and the tray, and sends the same JSON to the interface. With 5,000 chats on Linux, `performance.now()` around those steps gave a median of 10.16 ms in five starts. Parsing took 6.21 ms. A task absent from the previous list now supplies just its starting state to `News`. Only a task seen before needs the comparison that can produce a notification. The five starts then gave 9.60 ms for the whole list, including 6.20 ms for parsing.
+
 On X11, hiding the main window during a long script can leave Chromium waiting for a frame that the compositor has stopped drawing. The window asks the page to evaluate `void 0` on Hide. With no answer in half a second, it lets the compositor draw in the background for 100 ms. The window stays hidden. There is no check while the window sits idle.
 
 On 31 December 2026 on Xvfb with software drawing, the test changed the page colour for six frames, then asked Jetto to close during a 300 ms script. It began with a fresh window for each first hide. Before the change, 19 of 20 pages answered only after Show. Taking a picture with `stayHidden`, asking for a repaint and changing the size each left 18 of 20 waiting. With the change, all 30 answered, including 29 that needed the extra frame. All 30 answered again and reported that they were hidden after background throttling came back on.
