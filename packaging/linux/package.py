@@ -280,7 +280,7 @@ def package(root, binaries, metadata, destination, electron=False):
     for one, other in itertools.combinations(programs, 2):
         if filecmp.cmp(one, other, shallow=False):
             raise ValueError(f'{one.name} and {other.name} are identical')
-    icon = regular(root / 'apps/desktop/icons/icon.png').read_bytes()
+    icon = regular(root / 'apps/window/icons/icon.png').read_bytes()
     if not valid_icon(icon):
         raise ValueError('Expected the complete 256 pixel RGBA Jetto PNG')
     license_file = regular(root / 'LICENSE')

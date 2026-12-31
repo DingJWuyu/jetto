@@ -61,7 +61,7 @@ function fixture(t) {
   t.after(() => rmSync(root, { recursive: true, force: true }))
   const bin = join(root, 'two programs é'), out = join(root, 'Jetto.app')
   const file = (name) => join(out, 'Contents', name)
-  const desktop = join(root, 'apps/desktop')
+  const desktop = join(root, 'apps/window')
   mkdirSync(join(desktop, 'icons'), { recursive: true })
   mkdirSync(join(root, 'packaging'))
   mkdirSync(bin)
@@ -260,7 +260,7 @@ for (const [label, change] of [
   ['empty notices', f => writeFileSync(join(f.root, 'packaging/notices.txt'), '  ')],
   ['missing licence', f => rmSync(join(f.root, 'LICENSE'))],
   ['invalid version', f => writeFileSync(join(f.root, 'Cargo.toml'), '[workspace.package]\nversion = "1.0&"')],
-  ['wrong icon size', f => { const b = png(); b.writeUInt32BE(64, 16); writeFileSync(join(f.root, 'apps/desktop/icons/icon.png'), b) }],
+  ['wrong icon size', f => { const b = png(); b.writeUInt32BE(64, 16); writeFileSync(join(f.root, 'apps/window/icons/icon.png'), b) }],
   ['Windows executable', f => writeFileSync(join(f.bin, 'jetto'), 'MZ')],
   ['mismatched architecture', f => writeFileSync(join(f.bin, 'jetto-engine'), thin(intel))],
   ['iOS executable', f => writeFileSync(join(f.bin, 'jetto-engine'), thin(arm, 0x0b0000, 2))],
@@ -314,8 +314,8 @@ test('requires a terminated dependency name inside its own load command', t => {
 
 test('the checked-in Mac icon source fits the packaged ICNS representation', t => {
   const f = fixture(t)
-  const asset = readFileSync(new URL('../../apps/desktop/icons/icon.png', import.meta.url))
-  writeFileSync(join(f.root, 'apps/desktop/icons/icon.png'), asset)
+  const asset = readFileSync(new URL('../../apps/window/icons/icon.png', import.meta.url))
+  writeFileSync(join(f.root, 'apps/window/icons/icon.png'), asset)
   mac.build(f)
   assert.deepEqual(readFileSync(f.file('Resources/Jetto.icns')).subarray(16), asset)
 })

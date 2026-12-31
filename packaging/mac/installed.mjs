@@ -30,7 +30,7 @@ async function check(app) {
   for (const place of ['Microphone', 'DocumentsFolder', 'DesktopFolder', 'DownloadsFolder', 'NetworkVolumes', 'RemovableVolumes'])
     assert.match(info['NS' + place + 'UsageDescription'], /^So .+\.$/)
   assert.equal(info.CFBundleIconFile, 'Jetto.icns')
-  assert(readFileSync(join(resources, info.CFBundleIconFile)).subarray(16).equals(readFileSync(join(root, 'apps/desktop/icons/icon.png'))))
+  assert(readFileSync(join(resources, info.CFBundleIconFile)).subarray(16).equals(readFileSync(join(root, 'apps/window/icons/icon.png'))))
   for (const name of ['LICENSE', 'LICENSES.chromium.html'])
     assert(readFileSync(join(resources, name)).equals(readFileSync(join(root, 'apps/window/node_modules/electron/dist', name))), name)
   const notices = readFileSync(join(resources, 'third-party.txt'), 'utf8')

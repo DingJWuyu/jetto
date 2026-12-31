@@ -73,7 +73,7 @@ export function installedFiles(dir) {
   const { NtExecutable, NtExecutableResource, Data, Resource } = createRequire(join(root, 'apps/window/package.json'))('resedit')
   const { entries } = NtExecutableResource.from(NtExecutable.from(readFileSync(program), { ignoreCert: true }))
   const [group] = Resource.IconGroupEntry.fromEntries(entries)
-  const icons = group.getIconItemsFromEntries(entries), wanted = Data.IconFile.from(readFileSync(join(root, 'apps/desktop/icons/icon.ico')))
+  const icons = group.getIconItemsFromEntries(entries), wanted = Data.IconFile.from(readFileSync(join(root, 'apps/window/icons/icon.ico')))
   assert.equal(icons.length, wanted.icons.length)
   for (const [i, icon] of icons.entries()) assert(Buffer.from(icon.bin).equals(Buffer.from(wanted.icons[i].data.bin)), 'icon ' + i)
 

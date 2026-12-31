@@ -97,7 +97,7 @@ export async function windowsTests({ test, target, program, want, inventory, liv
       if (reason === 'older') {
         // Setup checks the file version. The running window still reads its own version from app.asar.
         const { windowsProgram } = await import('../apps/window/windows.ts')
-        windowsProgram(program, 'apps/desktop/icons/icon.ico', '99.0.0', true)
+        windowsProgram(program, 'apps/window/icons/icon.ico', '99.0.0', true)
       }
       if (reason === 'starts') env.JETTO_TEST_PAUSE_AFTER = 'unpacked'
       const old = await open(), before = inventory(target)

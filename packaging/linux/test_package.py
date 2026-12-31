@@ -89,9 +89,9 @@ class DirectoryTests(unittest.TestCase):
         }}), encoding='utf8')
         (react / 'package.json').write_text('{"name":"react","version":"2.0.0"}', encoding='utf8')
         (react / 'LICENSE').write_text('interface component', encoding='utf8')
-        self.icon = root / 'apps/desktop/icons/icon.png'
+        self.icon = root / 'apps/window/icons/icon.png'
         self.icon.parent.mkdir(parents=True)
-        self.icon.write_bytes((Path(__file__).resolve().parents[2] / 'apps/desktop/icons/icon.png').read_bytes())
+        self.icon.write_bytes((Path(__file__).resolve().parents[2] / 'apps/window/icons/icon.png').read_bytes())
         for name in ('jetto', 'jetto-engine', 'jetto-dictation'):
             h = bytearray(64)
             h[:7] = b'\x7fELF\x02\x01\x01'

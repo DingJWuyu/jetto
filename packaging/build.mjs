@@ -106,7 +106,7 @@ if (epoch) {
 const setup = join(out, `Jetto-${version}-setup${trying ? '-try' : ''}.exe`)
 // Windows starts this server for a notification. The window registers it, and uninstall removes it again.
 const clsid = electron && /activator = '(\{[\dA-F-]{36}\})'/.exec(readFileSync(join(root, 'apps/window/src/notify-win.ts'), 'utf8'))[1]
-const set = { FILES: app, LIST: list, ...(electron && { ELECTRON: 1, CLSID: clsid }), VERSION: version, NUMBERS: `${numbers}.0`, ICON: join(root, 'apps/desktop/icons/icon.ico'), OUT: setup, ...(signer && { SIGN: signer }), ...(trying && { TRY: 1, TRYDATA: trying }) }
+const set = { FILES: app, LIST: list, ...(electron && { ELECTRON: 1, CLSID: clsid }), VERSION: version, NUMBERS: `${numbers}.0`, ICON: join(root, 'apps/window/icons/icon.ico'), OUT: setup, ...(signer && { SIGN: signer }), ...(trying && { TRY: 1, TRYDATA: trying }) }
 if (process.argv.includes('--runonce')) {
   if (!trying || !electron || process.env.GITHUB_ACTIONS !== 'true' || process.env.RUNNER_ENVIRONMENT !== 'github-hosted')
     stop('RunOnce tests need a disposable Windows runner and an Electron test installer.')

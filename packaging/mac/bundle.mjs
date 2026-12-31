@@ -96,7 +96,7 @@ export function prepare(bundle, electron, root = workspace) {
   copyFileSync(electron, join(contents, 'MacOS/jetto'))
   prepareFrameworks(resolve(dirname(electron), '../Frameworks'), join(contents, 'Frameworks'))
   writeFileSync(join(contents, 'Info.plist'), info(root, OLDEST_MAC, true))
-  writeFileSync(join(contents, 'Resources/Jetto.icns'), icon(read(join(root, 'apps/desktop/icons/icon.png'))))
+  writeFileSync(join(contents, 'Resources/Jetto.icns'), icon(read(join(root, 'apps/window/icons/icon.png'))))
 }
 
 function plan({ root = workspace, bin, out, notices, reviewed, electron = false }) {
@@ -121,7 +121,7 @@ function plan({ root = workspace, bin, out, notices, reviewed, electron = false 
   const files = {
     'Info.plist': info(root, target.minimum, electron),
     ...Object.fromEntries(programs.map((name, i) => ['MacOS/' + name, code[i]])),
-    'Resources/Jetto.icns': icon(read(join(root, 'apps/desktop/icons/icon.png'))),
+    'Resources/Jetto.icns': icon(read(join(root, 'apps/window/icons/icon.png'))),
     'Resources/LICENSE.txt': text(join(root, 'LICENSE')),
     'Resources/third-party.txt': extra ? Buffer.concat([credits, Buffer.from('\n\n'), extra]) : credits,
     ...(electron && {

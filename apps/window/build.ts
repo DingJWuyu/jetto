@@ -60,7 +60,7 @@ try {
   })
   writeFileSync(join(app, 'package.json'), JSON.stringify({ name: 'jetto', productName: 'Jetto', version, main: 'main.js' }))
   const icon = process.platform === 'win32' ? 'icon.ico' : 'icon.png'
-  copyFileSync(join(root, 'apps/desktop/icons', icon), join(app, icon))
+  copyFileSync(join(root, 'apps/window/icons', icon), join(app, icon))
   cpSync(join(import.meta.dirname, 'src/tab/page'), join(app, 'tab'), { recursive: true })
   cpSync(join(import.meta.dirname, 'src/see'), join(app, 'see'), { recursive: true })
   cpSync(join(root, 'ui/dist'), join(app, 'ui'), { recursive: true })
@@ -69,7 +69,7 @@ try {
 
 if (process.platform === 'win32') {
   const { windowsProgram } = await import('./windows.ts')
-  windowsProgram(program, join(root, 'apps/desktop/icons/icon.ico'), version, process.argv.includes('--setup'))
+  windowsProgram(program, join(root, 'apps/window/icons/icon.ico'), version, process.argv.includes('--setup'))
 }
 await flipFuses(program, {
   version: FuseVersion.V1, [Fuse.RunAsNode]: false, [Fuse.EnableNodeOptionsEnvironmentVariable]: false,
