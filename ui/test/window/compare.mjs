@@ -44,10 +44,18 @@ async function measure() {
     await twoFrames()
     if (box.value !== 'x' || !visible(box) || document.hidden) throw Error('the typed letter')
     const typed = Date.now()
+    await tell('typed ' + typed + ' ' + Number(document.hasFocus()))
+    // Offscreen, Show in folder checks the path without opening a file manager.
+    // The controller creates this file only after the system has shown the window.
+    while (!await call('show_in_folder', { project: 'P0', path: 'shown' }).then(() => true, () => false)) {
+      if (Date.now() - typed > 40000) throw Error('the window observer')
+      await new Promise(done => setTimeout(done, 25))
+    }
+    if (box.value !== 'x' || !visible(box) || document.hidden) throw Error('the letter in the open window')
     box.select()
     document.execCommand('delete')
     if (box.value) throw Error('clearing the draft')
-    await tell('typed ' + typed + ' ' + Number(document.hasFocus()))
+    await tell('cleared ' + Date.now())
     // Give the controller time to measure an idle window before the chat view and its scripts load.
     const quick = data.includes('jetto-compare-quick')
     if (!quick) {
@@ -164,7 +172,8 @@ async function turn(top, name, count, warm) {
     mkdirSync(data, { mode: 0o700 })
     cpSync(join(top, 'seed'), data, { recursive: true })
   }
-  for (const f of [outside, join(data, 'closed.once')]) rmSync(f, { force: true })
+  const marker = join(top, 'Project 1', 'shown')
+  for (const f of [outside, join(data, 'closed.once'), marker]) rmSync(f, { force: true })
   const env = {
     ...process.env, JETTO_POS: '20,40', JETTO_DATA: data, HOME: home, USERPROFILE: home,
     XDG_CONFIG_HOME: join(home, 'config'), XDG_CACHE_HOME: join(home, 'cache'),
@@ -206,7 +215,10 @@ async function turn(top, name, count, warm) {
     const drawn = +typed[1] - start, shown = Number((await messages.next()).value) - start
     assert(drawn > 0 && shown > 0, name + ' did not show its window')
     const first = Math.max(drawn, shown)
-    console.log(name, count, warm ? 'warm-up' : 'start', first, 'ms, drawn', drawn, 'shown', shown, 'load', load, 'focused', typed[2])
+    writeFileSync(marker, '')
+    const cleared = await until('the cleared draft', log => /save compare cleared (\d+)/.exec(log))
+    assert(+cleared[1] >= start + first, name + ' cleared the letter too soon')
+    console.log(name, count, warm ? 'warm-up' : 'start', first, 'ms, drawn', drawn, 'shown', shown, 'cleared', +cleared[1] - start, 'load', load, 'focused', typed[2])
     if (warm) {
       if (!quick) sample('memory')
       await until('the full chat index', () => helper('indexed', data, count), 500, 480000)
@@ -228,7 +240,7 @@ async function turn(top, name, count, warm) {
       const used = sample('memory')
       memory = Object.values(used.processes).reduce((n, p) => n + p.bytes, 0) / 1048576
       console.log(name, 'memory', memory.toFixed(2), 'MiB', Object.values(used.processes).map(p => p.name + '=' + (p.bytes / 1048576).toFixed(1)).join(' '))
-      await wait(Math.max(0, +typed[1] + 30000 - Date.now()))
+      await wait(Math.max(0, +cleared[1] + 30000 - Date.now()))
       const before = sample('cpu')
       await wait(60000)
       open = cpu(before, sample('cpu'))
