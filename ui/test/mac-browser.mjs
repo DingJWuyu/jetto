@@ -40,9 +40,19 @@ async function desktop(platform, reply = () => undefined, electron = false, scri
   return { link, calls, events, tabs, messages, ...routes }
 }
 
+test('Privacy can ask again for a blocked Linux copy and hears the result', async () => {
+  for (const granted of [false, true]) {
+    const { link, calls } = await desktop('Linux x86_64', () => granted, true, false)
+    assert.equal(await link.allowSandbox(), granted)
+    assert.deepEqual(calls, [['allow_sandbox', undefined]])
+  }
+  assert.equal((await desktop('Linux x86_64')).link.allowSandbox, undefined)
+})
+
 for (const platform of ['Linux x86_64', 'MacIntel', 'Win32']) {
   test(platform + ' in Electron routes local links to the sandboxed tab', async () => {
     const d = await desktop(platform, undefined, true)
+    assert.equal(d.link.allowSandbox, undefined)
     d.hearPages()
     assert.ok(d.events.some(([name]) => name === 'browser'))
     assert.ok(d.hasSite({ id: 't' }))

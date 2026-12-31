@@ -9,9 +9,10 @@ The [Window packages workflow](../../.github/workflows/window-packages.yml) buil
 | Ubuntu 22.04 and 24.04, Debian 12 and 13, latest Fedora | `test-start.sh` starts the AppImage, unpacked folder and installed program with `--fake` on Xvfb and saves a picture of each. It checks the engine lock, types a message, copies back the reply from the chat and saves the answer on screen. It checks the sandbox permissions, removes the package and checks that the installed files went away and the user's file stayed. |
 | Debian 12 and latest Fedora | Before installing anything, the test checks that both portable copies name the missing NSS and NSPR libraries in the terminal and in a simulated desktop dialog. With only the [documented dependencies](README.md#libraries-for-the-appimage-and-archive), both must load and remove a test sign-in entry without a display. The test then adds the Xvfb tools and checks both windows before installing the Deb or RPM. |
 | Ubuntu 24.04 host with restricted user namespaces | The ordinary Deb runs with the root-owned mode 4755 sandbox helper. The test checks for a renderer with `Seccomp: 2` and checks the process tree for `--no-sandbox`. A supplied Node script leaves no file with `ELECTRON_RUN_AS_NODE=1`. A connection to the requested debugging port is refused. |
+| Ubuntu 24.04 host, portable copies | [test-sandbox.mjs](test-sandbox.mjs) starts the mounted AppImage and the archive in a folder named `Café *{`. It checks **Not now**, **Allow** in Privacy, a cancelled Quit with a working agent, **Allow** at first start and a refusal by polkit. It checks the browser and script controls, the calls from the page and a working tab after restart with `Seccomp: 2`. Moving the AppImage asks again. Replacing either copy at its original path keeps permission. The desktop artifact includes the question and Privacy in both colours. |
 | Ubuntu 24.04 host, test build | The Deb, unpacked folder and mounted AppImage run the `open` flows, which look for the pretend agent's answer in the visible chat. The Deb and folder use the XDG entry from Settings. The AppImage test checks the path for sign-in, quits while a command waits, lets the command finish and checks that the mount goes away after the engine stops. |
 
-The containers use `APPIMAGE_EXTRACT_AND_RUN=1`. The workflow allows user namespaces on their disposable hosts and gives Docker the permissions Chromium needs to set up its own sandbox. The desktop job tests the Deb with Ubuntu's restriction in force before allowing user namespaces for portable copies. On the disposable runner, `/opt` starts with mode 777. The job restores the usual 755 so the sign-in entry points to a trusted directory. Leave your computer's settings alone.
+The containers use `APPIMAGE_EXTRACT_AND_RUN=1`. The workflow allows user namespaces on their disposable hosts and gives Docker the permissions Chromium needs to set up its own sandbox. The desktop job tests the Deb and both portable copies with Ubuntu's restriction in force. Only this disposable runner has a temporary polkit rule to grant or refuse the Jetto request without a password. It removes that rule before checking that both portable copies start without a question when the restriction is off. On the disposable runner, `/opt` starts with mode 777. The job restores the usual 755 so the sign-in entry points to a trusted directory. Leave your computer's settings alone.
 
 ## Get the ordinary downloads
 
@@ -57,7 +58,7 @@ desktop-file-validate /usr/share/applications/dev.jetto.desktop
 JETTO_DATA=$(mktemp -d) jetto --fake
 ```
 
-Expect `/opt/jetto/jetto`, `root:root 4755` and a valid desktop file. Check that Jetto appears with its icon in the app list. Run the desktop checks below. Keep the runtime libraries installed for the portable trials. On a system that blocks user namespaces, test the Deb now and record the portable launches as pending M13b.
+Expect `/opt/jetto/jetto`, `root:root 4755` and a valid desktop file. Check that Jetto appears with its icon in the app list. Run the desktop checks below. Keep the runtime libraries installed for the portable trials. On Ubuntu 24.04 the installed Deb should open without a question about protection.
 
 ## 2. Unpack the archive
 
@@ -85,6 +86,10 @@ JETTO_DATA=$(mktemp -d) ./Jetto-linux-x64.AppImage --fake
 Use a machine with FUSE to check the mount. Record any need for `--appimage-extract-and-run` separately. The menu and sign-in entry must point to the AppImage in its permanent location. Move it, open it again and check that the sign-in entry follows the move. Register the menu again after moving the file. Use `--remove-from-menu` at the end.
 
 Start a long task. Choose **Quit Jetto**, then **Quit the window**. Verify that Jetto's window ends, its engine keeps running and the mount stays. Check that the task finishes and that the mount goes away within about ten seconds of the engine ending. A successful start after extraction alone cannot show this.
+
+### Check permission on Ubuntu 24.04
+
+Use the same test data folder each time. Choose **Not now**, check that a file opens with scripts off and that the browser tab is absent. Quit and open the same copy again. It should go straight to the chat. In **Settings**, **Privacy**, choose **Allow**. Cancel the system password prompt and check the explanation. Try again, give permission and restart through Jetto. Check the browser tab and **Run scripts**. Repeat with the other portable copy, this time granting permission at the first start. See [how to remove the test rules](../../docs/PARTS.md#sandbox-permission-for-a-portable-linux-copy).
 
 ## 4. Check the desktop
 

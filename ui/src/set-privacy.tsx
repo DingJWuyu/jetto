@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { useAgentsNew } from './agents-new'
 import { facts } from './connect-facts'
 import { B } from './kit/kit'
@@ -6,7 +7,7 @@ import { bytes, useAsk } from './setdata'
 import { Block, Line } from './setkit'
 import { mic } from './mic'
 import { onWindows } from './startup-label'
-import { agentName, useSignal, useWorld } from './store'
+import { agentName, shell, useSignal, useWorld } from './store'
 import { useUpdates } from './updates'
 import './set-privacy.css'
 
@@ -14,9 +15,14 @@ import './set-privacy.css'
 
 export function Privacy() {
   useSignal(mic.s)
+  const allow = shell()?.allowSandbox, [allowed, setAllowed] = useState(false)
   const agentsNew = useAgentsNew(), u = useUpdates(), looks = !!u?.can && u.on, w = useWorld(), { data, problem, again } = useAsk({ cmd: 'storage.read', args: {} }, 'storage'), s = data?.storage, linked = useAsk({ cmd: 'connect.read', args: {} }, 'connections').data?.connections, own = linked?.list.filter((c) => c.since).map((c) => facts[c.service].name) ?? [], here = new Set(w.agents.filter((a) => a.version !== null).map((a) => a.kind))
   const size = (n: number | undefined) => <span className="val">{n === undefined ? (problem ? 'Not known' : '…') : bytes(n)}</span>
   return <div className="set-in set-privacy">
+    {allow && <Block t="Protection">
+      <Line r={{ t: 'Shield web pages and files', note: allowed ? 'Protection will turn on the next time Jetto starts.' : 'The browser tab and Run scripts are off until you allow this and restart Jetto.',
+        ui: <B onClick={() => void allow().then(setAllowed)}>{allowed ? 'Restart Jetto' : 'Allow'}</B> }} />
+    </Block>}
     <Block t="Leaves this computer" note="Agents send your messages, and the code and output they read, to the company of their model. When Jetto starts they may also contact it about your usage limits.">
       {here.has('claude') && <Line r={{ t: 'Claude', ui: <span className="val">to Anthropic</span> }} />}
       {here.has('codex') && <Line r={{ t: 'Codex', ui: <span className="val">to OpenAI</span> }} />}

@@ -287,6 +287,31 @@ Using 256 KiB blocks in the AppImage brought the median time to type and copy ba
 
 The Tauri packager reads the exact dependency versions and licences from the reviewed build graph. When the dlopen2, dlopen2_derive or libappindicator-sys archive lacks its workspace licence files, the packager checks the package name, version and licence before including the matching files from packaging/attribution. A missing file, changed text or unknown version stops packaging. Run `python3 -B -E -s -S packaging/linux/test_package.py` to exercise the notice output with temporary inputs.
 
+### Sandbox permission for a portable Linux copy
+
+On Ubuntu 24.04, Chromium needs permission to create a user namespace before the window can open. Both launchers use `portable.sh`. They pass `--no-sandbox` and `JETTO_SANDBOX=blocked` together only when the kernel restricts user namespaces, the copy lacks its AppArmor file and it has no root-owned mode 4755 helper. Electron can report a sandboxed preload even then. The main process also reports whether the browser is available when the preload first calls it. With protection off, `can.browser` and `can.scripts` are false and the main process refuses both the browser and a file with scripts.
+
+Electron rejects a line break in the path to `app.asar` before the window code runs. The launcher explains how to move that copy. A quotation mark or line break in the path for AppArmor also gets directions before Jetto asks for a password.
+
+After the first show, `sandbox.ts` asks once per path and keeps the answer in `webview/chromium/sandbox.json`. **Settings**, **Privacy** can ask again through `allow_sandbox`. After **Allow**, `pkexec` passes a rule for just the AppImage or `Jetto/app/jetto` to AppArmor. The script saves the rule only after the parser accepts it. **Restart now** goes through the usual Quit checks.
+
+Electron's own relauncher failed to reopen a mounted AppImage in the test. A system shell outside that mount now waits for its pipe from the old window to close, then runs the permanent launcher. Replacing a file or folder at the same path keeps permission. Moving it gives it a new name in AppArmor.
+
+Jetto leaves these rules in place. To remove one, quit Jetto and its engine. Set `path` to the original absolute path, including the file name. For the archive use the executable inside `app`. Check that the printed rule names that exact copy.
+
+```sh
+path='/absolute/path/to/Jetto.AppImage'
+hash=$(printf '%s' "$path" | sha256sum | cut -c1-8)
+file=/etc/apparmor.d/dev.jetto.$hash
+cat -- "$file"
+```
+
+When the path matches, unload that rule and remove its file.
+
+```sh
+sudo /usr/sbin/apparmor_parser -R "$file" && sudo rm -- "$file"
+```
+
 ## Windows beta builds
 
 Projects require Git 2.45.1 or newer, or an older one from 2.43 on that has the security update of May 2024, such as the updated Git of Ubuntu 24.04 (it still says 2.43.0). 2.43 is where `git merge-tree` learned `-X`. The update brought `GIT_NO_LAZY_FETCH`, which keeps Git in a partial clone from contacting a remote, and with it from starting a program that the folder names. The version doesn’t show it, so `stays_offline` in `crates/git/src/run.rs` asks Git itself, with a small partial clone of our own whose remote can’t be reached. A Git that fails this is refused as a whole; nothing is checked per project, so a folder can’t change the answer later. `packaging/linux/older-git.sh` tests all of this in containers with the distribution’s own Git. The first matching Git on the search path determines the result. Agent discovery skips clearly broken Windows executables and allows app execution aliases. The setup prompts link to Git and Codex CLI installation instructions. The desktop chat client alone does not confirm that the CLI is available.
