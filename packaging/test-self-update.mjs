@@ -12,6 +12,7 @@ import { basename, join, resolve } from 'node:path'
 import { attach, windowsCopies, windowsTests } from './windows-update.mjs'
 import { workspaceVersion } from './mac/manifest.mjs'
 import { digest } from './release-file.mjs'
+import { prepareUpdate, signUpdate } from './made-up-release.mjs'
 import { debIntact, installDeb, permission, rootRefusals, sandbox } from './linux/update-test.mjs'
 import { engineLives } from '../apps/window/src/locks.ts'
 import { KEYS, LIST } from '../apps/window/src/source.ts'
@@ -23,16 +24,11 @@ import { cdp, gone } from '../ui/test/window/kit.mjs'
 const root = resolve(import.meta.dirname, '..'), mac = process.platform === 'darwin'
 const [kind, from, to] = process.argv.slice(2)
 const run = (program, ...args) => execFileSync(program, args, { encoding: 'utf8', timeout: 120_000 }).trim()
-const tool = (...args) => execFileSync(process.execPath, [join(root, 'packaging/release.mjs'), ...args], {
-  env: { ...process.env, JETTO_KEY_PASSWORD: 'only for this test' }, stdio: 'pipe',
-})
 const read = file => existsSync(file) ? readFileSync(file, 'utf8') : ''
 const toml = join(root, 'Cargo.toml'), version = workspaceVersion(read(toml))
 
 if (kind === 'trust') {
-  mkdirSync(from, { recursive: true, mode: 0o700 })
-  tool('key', join(from, 'new.pem'))
-  tool('trust', read(join(from, 'new-public.txt')).trim())
+  prepareUpdate(root, from)
   process.exit(0)
 }
 if (kind === 'number') {
@@ -70,7 +66,7 @@ const list = platform + LIST, web = join(work, 'signed'), asked = []
 mkdirSync(out, { recursive: true })
 writeFileSync(join(work, 'news.txt'), news.join('\n'))
 function sign(input, folder) {
-  tool('sign-all', input, join(keys, 'new.pem'), join(work, 'news.txt'), '--out', folder)
+  signUpdate(root, keys, input, join(work, 'news.txt'), folder)
   assert.ok(existsSync(join(folder, list)))
 }
 let serving = web, fault

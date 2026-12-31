@@ -10,7 +10,7 @@ import { rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test, { after } from 'node:test'
-import { checkout as madeUp, commit, released, releaseFolder as builtFolder, serve } from './made-up-release.mjs'
+import { checkout as madeUp, commit, prepareUpdate, released, releaseFolder as builtFolder, serve, signUpdate } from './made-up-release.mjs'
 
 // With a space, a letter outside ASCII and a percent sign, as a real folder can have.
 const top = mkdtempSync(join(tmpdir(), 'jetto owner é 5% '))
@@ -106,6 +106,22 @@ function during(name, version) {
   return root
 }
 const both = `${old.file}|${fresh.file}`
+
+for (const stage of ['before release', 'with the first key', 'after a key change']) test(`the update test uses its own address and key ${stage}`, () => {
+  const root = stage === 'after a key change' ? during('update ' + stage, '0.2.1') : checkout('update ' + stage, '0.2.0', old.half)
+  const tool = join(root, 'packaging/release.mjs'), file = join(root, 'apps/window/src/source.ts')
+  if (stage !== 'after a key change') writeFileSync(tool, readFileSync(tool, 'utf8').replace(old.half, ''))
+  if (stage === 'before release') writeFileSync(file, source(root).replace(`'${old.half}'`, '').replace(server.at, ''))
+  const before = readFileSync(tool, 'utf8'), keys = join(top, stage + ' keys')
+  prepareUpdate(root, keys)
+  const key = readFileSync(join(keys, 'new-public.txt'), 'utf8').trim()
+  assert.equal(readFileSync(tool, 'utf8'), before)
+  assert.ok(source(root).includes("export const RELEASES = 'http://127.0.0.1:9/'"))
+  assert.ok(source(root).includes(`export const KEYS: readonly string[] = ['${key}']`))
+  const dir = releaseFolder(stage + ' builds', root)
+  signUpdate(root, keys, join(dir, 'sign-in'), join(dir, 'news.txt'), join(dir, 'signed'))
+  assert.ok(signedBy(dir, key, stage === 'after a key change' ? 'windows-x64.2.txt' : 'windows-x64.txt'))
+})
 
 test('a new key: locked with the password, and only its public half is shown', () => {
   const text = readFileSync(fresh.file, 'utf8')
