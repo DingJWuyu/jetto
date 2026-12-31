@@ -110,11 +110,20 @@ export function usePop(close: () => void, owner?: HTMLElement) {
     const within = (e: FocusEvent) => { if (el.contains(e.relatedTarget as Node | null)) e.stopPropagation() }
     owner?.addEventListener('focusout', within)
     owner?.addEventListener('focusin', within)
+    // Out of both, such as with F6, is a real blur. Another program in front changes nothing.
+    const left = (e: FocusEvent) => {
+      const to = e.relatedTarget as Node | null
+      if (!owner || to === owner || el.contains(to) || !document.hasFocus()) return
+      close()
+      owner.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: to }))
+    }
+    el.addEventListener('focusout', left)
     ;(el.querySelector<HTMLElement>('[aria-checked=true],[aria-selected=true],[data-first]') ?? el.querySelector<HTMLElement>('button,input') ?? el).focus({ preventScroll: true })
     return () => {
       if (!document.activeElement || document.activeElement === document.body || el.contains(document.activeElement)) back?.focus({ preventScroll: true })
       owner?.removeEventListener('focusout', within)
       owner?.removeEventListener('focusin', within)
+      el.removeEventListener('focusout', left)
     }
   }, [])
   useEffect(() => {
