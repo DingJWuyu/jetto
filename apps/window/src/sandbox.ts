@@ -24,12 +24,14 @@ profile ${name} "${literal}" flags=(unconfined) {
 const load = `set -C
 rule=$(/bin/cat) && printf '%s\\n' "$rule" | /usr/sbin/apparmor_parser -r && printf '%s\\n' "$rule" > "$1"`
 
+function executable(path: string) {
+  try { const info = statSync(path); return info.isFile() && (info.mode & 0o111) !== 0 }
+  catch { return false }
+}
+
 type Rule = NonNullable<ReturnType<typeof ruleFor>>
 async function install({ file, text }: Rule): Promise<string | undefined> {
-  const pkexec = ['/usr/bin/pkexec', '/bin/pkexec'].find(path => {
-    try { const info = statSync(path); return info.isFile() && (info.mode & 0o111) !== 0 }
-    catch { return false }
-  })
+  const pkexec = ['/usr/bin/pkexec', '/bin/pkexec'].find(executable)
   if (!pkexec) return 'This system needs pkexec to ask for your password. Install it and try again in Settings, Privacy.'
   const code = await new Promise<number | null>(done => {
     const child = start(pkexec, ['--disable-internal-agent', '/bin/sh', '-c', load, 'jetto', file], { stdio: ['pipe', 'ignore', 'ignore'] })
@@ -52,10 +54,12 @@ function answers(file: string): Record<string, boolean> {
 }
 
 export function sandbox(profile: string, copy: { path: string; launcher: string }, ask: (q: Question) => Promise<boolean | undefined>,
-    restart: (launcher: string) => Promise<void>, put = install) {
+    restart: (launcher: string) => Promise<void>, put = install, present = executable) {
   const file = join(profile, 'sandbox.json'), saved = answers(file)
   let pending: Promise<boolean> | undefined, allowed = false
   const question = (title: string, message: string, buttons: string[]) => ask({ title, message, buttons, line: message })
+  const here = () => present(copy.path) && present(copy.launcher)
+  const moved = () => question('Jetto has moved', 'Open Jetto from its new location.', ['OK'])
 
   async function decide() {
     if (!allowed) {
@@ -63,6 +67,7 @@ export function sandbox(profile: string, copy: { path: string; launcher: string 
         'Jetto can shield web pages and files that agents show you from the rest of your computer.\n\nLinux needs your permission once, with your password. Until then, the browser tab and Run scripts are off.',
         ['Allow', 'Not now'])
       if (yes === undefined) return false
+      if (yes && !here()) { await moved(); return false }
       const rule = ruleFor(copy.path)
       const error = !yes ? undefined : rule ? await put(rule) : 'Move Jetto to a path without quotation marks or line breaks and open it again.'
       allowed = yes && !error
@@ -72,7 +77,8 @@ export function sandbox(profile: string, copy: { path: string; launcher: string 
       if (!allowed) return false
     }
     if (await question('Restart Jetto?', 'Protection will turn on the next time Jetto starts.', ['Restart now', 'Later'])) {
-      await restart(copy.launcher)
+      if (here()) await restart(copy.launcher)
+      else await moved()
     }
     return true
   }
