@@ -194,16 +194,26 @@ A mouse press in Chromium gave the chat button focus before the click. Calling `
 
 Memory includes the window, renderer, engine and helpers 30 seconds after launch. The counters are proportional set size on Linux, private working set on Windows and physical footprint on macOS. Processor use is the percentage of one core over 60 seconds after 30 seconds at rest, first without focus, then hidden in the tray. The test uses the window's ordinary hide action with its offscreen stand-in for the tray icon.
 
-**31 December 2026, Linux.** The machine ran CachyOS with Linux 7.4.0-6-cachyos on an Intel Core Ultra 7 255HX with 20 logical processors and 14 GiB of memory. Xvfb drew in software at 1600 by 1000. The Wayland desktop used niri at 2560 by 1600, 165 Hz and 150% scale. Separate runs of `--times` began at one-minute loads of 1.77 and 1.46 respectively. Each time below is the median of five alternating starts or five sets of 20 clicks. On Wayland memory and processor use come from one pair per history.
+**31 December 2026, Linux.** The machine ran CachyOS with Linux 7.4.0-6-cachyos on an Intel Core Ultra 7 255HX with 20 logical processors and 14 GiB of memory. Xvfb drew in software at 1600 by 1000. The Wayland desktop used niri at 2560 by 1600, 165 Hz and 150% scale.
+
+The times in the table come from separate runs of `--times` that began at one-minute loads of 1.77 on Xvfb and 1.46 on Wayland. Each time is the median of five alternating starts or five sets of 20 clicks. The memory and processor readings on Xvfb come from five pairs per history on separate displays, with the two histories staggered by one launch. On Wayland they come from one pair per history.
 
 | Display | Tasks | Window | Start (ms) | Switch (ms) | Memory (MiB) | Open (%) | Tray (%) |
 | --- | ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| Xvfb | 5 | Tauri | 474 | 32.50 | 317.37 | 0.083 | 0.083 |
+| Xvfb | 5 | Electron | 310 | 33.05 | 343.46 | 0.216 | 0.116 |
+| Xvfb | 5,000 | Tauri | 523 | 39.00 | 490.20 | 0.183 | 0.200 |
+| Xvfb | 5,000 | Electron | 367 | 33.35 | 480.80 | 0.299 | 0.249 |
 | Wayland | 5 | Tauri | 453 | 32.50 | 307.99 | 0.083 | 0.100 |
 | Wayland | 5 | Electron | 414 | 36.50 | 375.21 | 0.183 | 0.100 |
 | Wayland | 5,000 | Tauri | 498 | 38.50 | 479.25 | 0.133 | 0.083 |
 | Wayland | 5,000 | Electron | 471 | 42.10 | 500.13 | 0.250 | 0.200 |
 
-On Wayland, Electron used 1.22 times Tauri's memory with five tasks and 1.04 times with 5,000. Switching took 4.0 and 3.6 ms longer respectively. In a separate Xvfb sample with five tasks and the cursor blinking in the focused editor, Tauri used 1.446% of one core and Electron 0.532%. The 0.5% limit applies with focus elsewhere and in the tray.
+On Xvfb, Electron used 1.08 times Tauri's memory with five tasks and 0.98 times with 5,000. Switching took 0.55 ms longer with five tasks and 5.65 ms less with 5,000. The longer runs that included the idle samples began at loads of 0.41 and 0.44. In those runs Tauri took 1,282 and 1,297 ms to start, and Electron took 334 and 351 ms. Switching took 32.00 and 39.00 ms in Tauri and 33.10 and 33.80 ms in Electron.
+
+On Wayland, Electron used 1.22 times Tauri's memory with five tasks and 1.04 times with 5,000. Switching took 4.0 and 3.6 ms longer respectively.
+
+In a separate Xvfb sample with five tasks and the cursor blinking in the focused editor, Tauri used 1.446% of one core and Electron 0.532%. The 0.5% limit applies with focus elsewhere and in the tray.
 
 The main process reads the engine's list for folders, notifications and the tray, and sends the same JSON to the interface. With 5,000 chats on Linux, `performance.now()` around those steps gave a median of 10.16 ms in five starts. Parsing took 6.21 ms. A task absent from the previous list now supplies just its starting state to `News`. Only a task seen before needs the comparison that can produce a notification. The five starts then gave 9.60 ms for the whole list, including 6.20 ms for parsing.
 
