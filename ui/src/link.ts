@@ -95,23 +95,24 @@ function electron(b: Bridge): Link {
   void b.call('data_folder').then(home)
   // Quit can arrive before the first screen has loaded the update controls.
   // A closing chat can still be writing a file. Check it while the restart can still be cancelled.
-  const typed = (probe: number) => void Promise.all([import('./updates'), import('./drafts').then(d => d.settled())])
-    .then(([m, files]) => b.call('updates', m.typed(probe, files))).catch(() => {})
+  const typed = (probe: number) => void Promise.all([import('./updates'), import('./drafts').then(d => d.unsavedFile())])
+    .then(([m, file]) => b.call('updates', m.typed(probe, file))).catch(() => {})
   b.on('updates-typed', typed)
   let thaw: (() => void) | undefined
   function freeze() {
     if (thaw) return
     const box = document.activeElement as HTMLElement | null
-    const left = ['blur', 'focusout'], hush = (e: Event) => e.stopImmediatePropagation()
+    const events = ['blur', 'focusout', 'focus', 'focusin'], hush = (e: Event) => e.stopImmediatePropagation()
     // A timeout can send the page back to work even inside a pagehide listener.
     thaw = () => {
       thaw = undefined
-      for (const event of left) removeEventListener(event, hush, true)
       document.documentElement.inert = false
+      // Focusing the address box normally selects all of it. Keep the user's selection instead.
       box?.focus({ preventScroll: true })
+      for (const event of events) removeEventListener(event, hush, true)
     }
     // Leaving the box ends a composition. Nothing else may hear it, or a half typed name would rename a file.
-    for (const event of left) addEventListener(event, hush, true)
+    for (const event of events) addEventListener(event, hush, true)
     document.documentElement.inert = true
     box?.blur()
     // Jetto ends without closing its pages. Write what the interface still holds back.
@@ -151,7 +152,8 @@ function electron(b: Bridge): Link {
       fullScreen: () => action({ do: 'full_screen' }), zoom: to => action({ do: 'zoom', to }), drag: unavailable,
       onFullScreen: f => b.on('full_screen', f),
     },
-    onDrop(f) { b.on('dropped', ({ files, folder }) => f(files, false, folder ?? undefined)) },
+    // A drop can still reach a frozen page. Clear the drag hint without accepting the files.
+    onDrop(f) { b.on('dropped', ({ files, folder }) => thaw ? f(null, false) : f(files, false, folder ?? undefined)) },
     appIcon: pixels => b.call('app_icon', pixels),
     clockHours: () => b.call('clock_hours'), cameBack: () => b.call('came_back'),
     notificationSounds: edit => b.call('notification_sounds', { edit: edit ?? null }),

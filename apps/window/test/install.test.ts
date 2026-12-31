@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { closeSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test, type TestContext } from 'node:test'
 import { setImmediate as turn } from 'node:timers/promises'
 import type { Calm, Outcome } from '../../../ui/src/protocol.ts'
 import type { Saved } from '../src/drafts.ts'
+import { begin, type How, waitForUpdate } from '../src/install.ts'
+import { windowLock, working } from '../src/locks.ts'
 import { Pending } from '../src/quitting.ts'
 import { day, load } from '../src/update-state.ts'
 import { Updater } from '../src/updates.ts'
@@ -22,6 +24,92 @@ const calm: Calm = { works: [], runs: [], waits: [], soon: false }
 const work = { ...calm, works: ['Apples'] }, website = { ...calm, runs: ['The shop'] }
 const saved = { any: false, now: false, saving: false }
 const click = { do: 'install', anyway: false }, cancel = { do: 'cancel' }, state = { do: 'state' }
+
+const unix = { skip: process.platform === 'win32' }
+
+test('a second start waits up to two minutes for the lock even after sleep or without a saved try', unix, t => {
+  const data = mkdtempSync(join(tmpdir(), 'jetto-second-')), folder = join(data, 'update')
+  t.after(() => rmSync(data, { recursive: true, force: true }))
+  mkdirSync(folder)
+  let elapsed = 0
+  t.mock.method(performance, 'now', () => elapsed)
+  t.mock.method(Atomics, 'wait', () => { elapsed += 60_000; return 'timed-out' })
+  const lock = windowLock(folder, working)
+  try {
+    const path = join(folder, 'state.json')
+    writeFileSync(path, JSON.stringify({ tried: { at: Date.now() - 10 * 60_000, new: release } }))
+    assert.equal(waitForUpdate(data), true)
+    assert.equal(elapsed, 120_000)
+    rmSync(path)
+    assert.equal(waitForUpdate(data), true)
+    assert.equal(elapsed, 240_000)
+  } finally { closeSync(lock) }
+  assert.ok(existsSync(join(folder, working)))
+  assert.equal(waitForUpdate(data), false)
+  assert.equal(elapsed, 240_000)
+})
+
+// The process gives us its group but stays silent on the reply pipe. Hold back even its exit notification.
+async function stuck(t: TestContext, how: How, reply = false) {
+  const target = mkdtempSync(join(tmpdir(), 'jetto-helper-')), program = join(target, 'jetto')
+  const kill = process.kill.bind(process), wait = setTimeout
+  writeFileSync(program, '#!/bin/sh\necho $$ > "$0.pid"\n' + (reply ? 'echo waiting\n' : '') + 'exec sleep 60\n', { mode: 0o755 })
+  const { advance } = clocks(t)
+  const helper = begin('download', how, release, { kind: 'folder', target })!
+  let pid = 0
+  for (let n = 0; n < 200 && !pid; n++) {
+    if (existsSync(program + '.pid')) pid = Number(readFileSync(program + '.pid', 'utf8'))
+    if (!pid) await new Promise(done => wait(done, 10))
+  }
+  assert.ok(pid > 1)
+  t.after(() => {
+    try { kill(-pid, 'SIGKILL') } catch { /* The helper already left. */ }
+    rmSync(target, { recursive: true, force: true })
+  })
+  const signals = t.mock.method(process, 'kill', () => true)
+  return { helper, advance, pid, sent: () => signals.mock.calls.map(call => call.arguments) }
+}
+
+for (const [how, limit] of [['quit', 10_000], ['open', 300_000], ['tray', 300_000]] as const) {
+  test('a silent helper gives up on ' + how + ' and stops its whole group', unix, async t => {
+    const { helper, advance, pid, sent } = await stuck(t, how)
+    let ready
+    void helper.prepared!.then(value => { ready = value })
+    await advance(limit - 1)
+    assert.equal(ready, undefined)
+    assert.deepEqual(sent(), [])
+    await advance(1)
+    assert.equal(ready, false)
+    assert.deepEqual(sent(), [[-pid, 'SIGKILL']])
+    assert.equal(await helper.refused(), true)
+  })
+}
+
+test('Cancel gives the helper two seconds to leave and two more after stopping its group', unix, async t => {
+  const { helper, advance, pid, sent } = await stuck(t, 'open')
+  let done = false
+  void helper.callOff().then(() => { done = true })
+  await advance(1999)
+  assert.deepEqual(sent(), [])
+  await advance(1)
+  assert.deepEqual(sent(), [[-pid, 'SIGKILL']])
+  await advance(1999)
+  assert.equal(done, false)
+  await advance(1)
+  assert.ok(done)
+  assert.equal(await helper.prepared, false)
+  await advance(300_000)
+  assert.equal(sent().length, 1)
+})
+
+test('after permission neither the timer nor a late Cancel ends the helper', unix, async t => {
+  const { helper, advance, sent } = await stuck(t, 'quit', true)
+  assert.ok(await helper.prepared)
+  helper.commit!()
+  void helper.callOff()
+  await advance(300_000)
+  assert.deepEqual(sent(), [])
+})
 
 // Start at the saved offer and record what the window, engine and helper hear, in order.
 async function offer(t: TestContext, options: { admin?: boolean; tried?: number } = {}) {
@@ -221,8 +309,43 @@ test('the same clock checks a wait every three seconds. Cancel invalidates its l
   release()
   t.mock.timers.tick(3000)
   await turn()
-  assert.deepEqual(calls, ['calm', 'drafts', 'open', 'engine.stopForUpdate', 'refused?', 'last', 'end'])
+  assert.deepEqual(calls, ['calm', 'drafts', 'open', 'engine.stopForUpdate', 'refused?', 'drafts', 'last', 'end'])
   assert.ok(quitting.taken)
+})
+
+test('typing during the stop postpones a waiting restart without freezing the page', async t => {
+  const { advance } = clocks(t)
+  const { u, calls, answers, quitting, tried } = await offer(t)
+  answers.calm = async () => work
+  assert.equal((await u.answer(click)).doing, 'waiting')
+  calls.length = 0
+  answers.calm = async () => calm
+  answers.drafts = async () => ({ ...saved, now: calls.includes('engine.stopForUpdate') })
+  await advance(3000)
+  assert.deepEqual(calls, ['calm', 'drafts', 'open', 'engine.stopForUpdate', 'refused?', 'drafts', 'called off'])
+  assert.equal((await u.answer(state)).doing, 'waiting')
+  assert.equal(tried(), null)
+  assert.equal(quitting.taken, false)
+})
+
+test('typing while the helper unpacks postpones a waiting restart before the engine stops', async t => {
+  const { advance } = clocks(t)
+  const { u, calls, answers, quitting, tried } = await offer(t)
+  answers.calm = async () => work
+  assert.equal((await u.answer(click)).doing, 'waiting')
+  calls.length = 0
+  answers.calm = async () => calm
+  const unpacked = Promise.withResolvers<boolean>()
+  answers.prepared = unpacked.promise
+  await advance(3000)
+  assert.deepEqual(calls, ['calm', 'drafts', 'open'])
+  answers.drafts = async () => ({ ...saved, now: true })
+  unpacked.resolve(true)
+  await turn()
+  assert.deepEqual(calls.slice(3), ['drafts', 'called off'])
+  assert.equal((await u.answer(state)).doing, 'waiting')
+  assert.equal(tried(), null)
+  assert.equal(quitting.taken, false)
 })
 
 test('the tray needs ten uninterrupted ticks, no work or reminders, and no saved draft', async t => {
@@ -252,27 +375,28 @@ test('the tray needs ten uninterrupted ticks, no work or reminders, and no saved
   assert.equal(quitting.taken, false)
   answers.drafts = async () => saved
   await advance(tick)
-  assert.deepEqual(calls, ['calm', 'drafts', 'tray', 'engine.stopForUpdate', 'refused?', 'last', 'end'])
+  assert.deepEqual(calls, ['calm', 'drafts', 'tray', 'engine.stopForUpdate', 'refused?', 'drafts', 'last', 'end'])
   assert.ok(quitting.taken)
 })
 
 test('coming back, switching off or a new draft calls off a quiet restart, even after the stop', async t => {
   const { advance } = clocks(t)
-  for (const when of ['first', 'last', 'off', 'draft', 'busy']) {
+  for (const when of ['first', 'last', 'off', 'draft', 'typing', 'late draft', 'busy']) {
     const { u, calls, answers, quitting, tried } = await offer(t)
     u.away(true)
-    let first = true
+    let check = 0
     answers.drafts = async () => {
-      if (when === (first ? 'first' : 'last')) u.away(false)
-      if (!first && when === 'off') await u.answer({ do: 'on', on: false })
-      const any = !first && when === 'draft'
-      first = false
-      return { ...saved, any }
+      check++
+      if ((check === 1 && when === 'first') || (check === 3 && when === 'last')) u.away(false)
+      if (check === 2 && when === 'off') await u.answer({ do: 'on', on: false })
+      const any = (check === 2 && when === 'draft') || (check === 3 && when === 'late draft')
+      return { ...saved, any, now: check === 2 && when === 'typing' }
     }
     if (when === 'busy') answers.stop = async () => undefined
     await advance(10 * source.every)
     if (when === 'first') assert.deepEqual(calls, ['calm', 'drafts'])
     else if (when === 'busy') assert.equal(calls.at(-1), 'called off')
+    else if (['off', 'draft', 'typing'].includes(when)) assert.deepEqual(calls.slice(-3), ['refused?', 'drafts', 'called off'])
     else assert.deepEqual(calls.slice(-3), ['last', 'thaw', 'called off'])
     assert.equal(tried(), null)
     assert.equal(quitting.taken, false)

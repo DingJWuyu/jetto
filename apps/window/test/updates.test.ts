@@ -131,7 +131,7 @@ test('setup and the helper leave only known reasons, which are read once', t => 
   const setup = readFileSync(new URL('../../../packaging/setup.nsi', import.meta.url), 'utf8')
   const words = new Set([...setup.matchAll(/(?:!insertmacro Tell|StrCpy \$Refused) "([^"$]+)"/g)].map(m => m[1]))
   assert.ok(words.size >= 6)
-  for (const word of [...words, 'permission', 'data', 'archive', 'incomplete', 'start', 'mac', 'quarantine', 'signature', 'password', 'deb']) {
+  for (const word of [...words, 'permission', 'data', 'foreign', 'archive', 'incomplete', 'start', 'mac', 'quarantine', 'signature', 'password', 'deb']) {
     writeFileSync(join(folder, 'refused.txt'), word + '\n')
     const why = read()
     assert.equal(why.kind, 'install')

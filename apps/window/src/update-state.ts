@@ -86,6 +86,7 @@ export function refused(folder: string, tried: string, current: string, failure?
   const reasons: Record<string, string> = {
     permission: 'Jetto can’t write in its folder',
     data: 'its data folder is inside the app folder',
+    foreign: 'there are other files in Jetto’s folder',
     archive: 'the download couldn’t be unpacked',
     incomplete: 'the download doesn’t hold all files of Jetto',
     start: "it doesn't start on this computer",

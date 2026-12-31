@@ -8,7 +8,6 @@ import type { Release } from './release.ts'
 import { setup, type SetupFailure } from './setup.ts'
 import { program } from './swap.ts'
 import { drive, testHelper, trace } from './test.ts'
-import { load } from './update-state.ts'
 
 export type How = 'open' | 'tray' | 'quit'
 export type Helper = {
@@ -39,8 +38,6 @@ export function reopen(copy: Copy, tray: boolean) {
 export function waitForUpdate(data: string) {
   const folder = join(data, 'update')
   if (!existsSync(join(folder, working))) return false
-  const tried = load(folder).tried
-  if (!tried || Date.now() - tried.at >= 180_000) return false
   const copy = detect(), pause = new Int32Array(new SharedArrayBuffer(4))
   let waited = false
   for (const end = performance.now() + 120_000; performance.now() < end;) {
@@ -58,6 +55,13 @@ export function waitForUpdate(data: string) {
   return true
 }
 
+function waitForExit(ended: Promise<void>) {
+  return new Promise<boolean>(done => {
+    const timer = setTimeout(() => done(false), 2000)
+    void ended.then(() => { clearTimeout(timer); done(true) })
+  })
+}
+
 export function begin(file: string, how: How, release: Release, copy: Copy): Helper | undefined {
   const flags = how === 'quit' ? [] : how === 'tray' ? ['--open', '--tray'] : ['--open']
   const standIn = testHelper(file, flags)
@@ -73,23 +77,52 @@ export function begin(file: string, how: How, release: Release, copy: Copy): Hel
     child.once('exit', () => done())
     child.once('error', () => done())
   })
-  if (!child.pid) return
+  const pid = child.pid
+  if (!pid) return
   child.stdin!.on('error', () => { /* The helper may have stopped already. */ })
-  const waiting = new Promise<boolean>(done => child.stdout!.once('data', () => done(true)))
-  const prepared = Promise.race([waiting, ended.then(() => false)])
+  // The detached helper leads its own group, including tar or codesign.
+  const stop = () => {
+    if (child.exitCode !== null || child.signalCode !== null) return
+    try {
+      if (process.platform === 'win32') child.kill('SIGKILL')
+      else process.kill(-pid, 'SIGKILL')
+    } catch { /* The group may already be gone. */ }
+  }
+  let decided = false
+  const { promise: prepared, resolve } = Promise.withResolvers<boolean>()
+  // Quit waits only for the lock. A restart also waits for unpacking and verification.
+  const timer = setTimeout(() => {
+    decided = true
+    stop()
+    resolve(false)
+  }, how === 'quit' ? 10_000 : 300_000)
+  child.stdout!.once('data', () => resolve(true))
+  void ended.then(() => resolve(false))
+  void prepared.then(() => clearTimeout(timer))
   return {
     // The stand-in can hold its reply until the engine stops, to test the final draft check.
     prepared: standIn ? undefined : prepared,
     async refused() {
-      await prepared
-      return child.exitCode !== null || child.signalCode !== null
+      return !await prepared || child.exitCode !== null || child.signalCode !== null
     },
     async callOff() {
-      if (standIn) child.kill('SIGKILL')
-      else child.stdin!.end()
-      await ended
+      if (decided) return
+      decided = true
+      clearTimeout(timer)
+      // The stand-in counts EOF alone as permission, so it must stop without seeing it.
+      if (!standIn) child.stdin!.end()
+      if (standIn || !await waitForExit(ended)) {
+        stop()
+        await waitForExit(ended)
+      }
+      resolve(false)
     },
     // A crash before the final draft check must not count as permission. The pipe stays open until app.exit.
-    commit() { if (!standIn) child.stdin!.write('1') },
+    commit() {
+      if (decided) return
+      decided = true
+      clearTimeout(timer)
+      if (!standIn) child.stdin!.write('1')
+    },
   }
 }

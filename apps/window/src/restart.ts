@@ -11,8 +11,12 @@ export function stopCall(request: Restart): Stop {
   return request.how === 'click' && request.anyway ? 'engine.stop' : 'engine.stopForUpdate'
 }
 
+function saved(drafts?: Saved): drafts is Saved {
+  return !!drafts && !drafts.saving && !drafts.file
+}
+
 export function canExit({ how }: Restart, drafts?: Saved) {
-  return !!drafts && !drafts.saving && (how === 'click' || (!drafts.now && (how !== 'quiet' || !drafts.any)))
+  return saved(drafts) && (how === 'click' || (!drafts.now && (how !== 'quiet' || !drafts.any)))
 }
 
 export function idle(calm: Calm) {
@@ -29,7 +33,7 @@ export function prepare(request: Restart, state: Pick<Updates, 'doing' | 'on'>, 
       kind: 'drafts', problem: drafts ? 'A draft hasn’t been saved yet. Try again in a moment.' : 'Couldn’t check your drafts. Try again.',
     }
     // While somebody types, stop naming a task that has already finished.
-    if (request.how === 'delayed' && drafts && !drafts.saving && calm) return { calm }
+    if (request.how === 'delayed' && saved(drafts) && calm) return { calm }
     return
   }
   if (!calm) return { doing: null, kind: 'engine', problem: 'Jetto’s engine doesn’t answer, so nothing was installed. Try it again.' }

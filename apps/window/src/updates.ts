@@ -269,6 +269,9 @@ export class Updater {
   private async restart(request: Restart) {
     const quietAt = this.quietAt, round = request.how === 'quiet' ? this.round : request.round
     const cancelled = () => this.ended || this.round !== round || (request.how === 'quiet' && (!this.state.on || this.quietAt !== quietAt))
+    // Somebody can begin to type while the helper unpacks or the engine stops, and freezing would end a composition.
+    // Whoever clicked has already answered that.
+    const untouched = async () => request.how === 'click' || canExit(request, await this.window.drafts().catch(() => undefined))
     const calm = await this.window.calm().catch(() => undefined)
     if (cancelled() || (request.how === 'delayed' && (!calm || calm.works.length))) return
     if (request.how === 'quiet' && (!calm || !idle(calm) || this.window.downloading())) return
@@ -289,10 +292,11 @@ export class Updater {
       if (!helper) return this.refused('start')
       if (helper.prepared) {
         const ready = await helper.prepared
+        const free = ready !== true || await untouched()
         if (this.ended) return
-        if (cancelled()) {
+        if (cancelled() || !free) {
           await this.callOff()
-          this.say({ doing: null, calm: null })
+          this.say(cancelled() ? { doing: null, calm: null } : lastDraft(request))
           return
         }
         if (ready !== true) return this.refused(ready || undefined)
@@ -302,8 +306,8 @@ export class Updater {
       const gaveUp = !blocked && await helper.refused()
       if (this.ended) return
       if (gaveUp && this.helper === helper) return this.refused()
-      const checking = !blocked && !cancelled()
-      const last = checking ? await this.window.drafts(true).catch(() => undefined) : undefined
+      const freeze = !blocked && !cancelled() && await untouched() && !cancelled()
+      const last = freeze ? await this.window.drafts(true).catch(() => undefined) : undefined
       if (this.ended) return
       if (canExit(request, last) && !cancelled()) {
         helper.commit?.()
@@ -312,7 +316,7 @@ export class Updater {
         this.window.end()
         return
       }
-      if (checking) this.window.thaw()
+      if (freeze) this.window.thaw()
       await this.callOff()
       this.say(cancelled() ? { doing: null, calm: null } : blocked ?? lastDraft(request))
     } finally {

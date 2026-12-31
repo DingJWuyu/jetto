@@ -36,7 +36,7 @@ function trial(t: TestContext) {
 function folder(t: TestContext) {
   const { home, target, file, write, signed } = trial(t)
   const copy = { kind: 'folder', target } as const, src = join(home, 'Jetto')
-  write(join(target, 'mine'), 'old')
+  write(join(target, 'jetto.png'), 'old')
   write(join(src, 'jetto'), '#!/bin/sh\n[ "$1" = --version ] && echo 1.2.3\n')
   for (const mark of ['app/jetto', 'app/jetto-engine', 'app/resources/app.asar', 'LICENSE.txt', 'third-party.txt']) write(join(src, mark), 'new')
   const pack = () => execFileSync('tar', ['-cJf', file, '-C', home, 'Jetto'])
@@ -49,13 +49,13 @@ test('the archive is checked beside the installation, and a system exchange move
   const staged = stage()
   assert.equal(dirname(staged.scratch), dirname(target))
   assert.match(staged.scratch, /\.My Jetto\.jetto-new-\w{6}$/)
-  assert.equal(readFileSync(join(target, 'mine'), 'utf8'), 'old')
+  assert.equal(readFileSync(join(target, 'jetto.png'), 'utf8'), 'old')
   let swapped = false
   putInPlace(staged, (a, b) => swapped = exchange(a, b))
   if ((process.platform === 'darwin' || process.arch === 'x64') && existsSync('/usr/bin/perl')) assert.ok(swapped)
   assert.equal(readFileSync(join(target, 'app/jetto-engine'), 'utf8'), 'new')
-  assert.ok(!existsSync(join(target, 'mine')))
-  assert.ok(existsSync(join(swapped ? staged.next : join(staged.scratch, 'old'), 'mine')))
+  assert.ok(!existsSync(join(target, 'jetto.png')))
+  assert.ok(existsSync(join(swapped ? staged.next : join(staged.scratch, 'old'), 'jetto.png')))
   discard(staged)
   assert.ok(!existsSync(staged.scratch))
 })
@@ -69,7 +69,7 @@ test('either rename can fail. The original folder returns and a later try works'
       if (++n === failure) throw new Error('busy')
       renameSync(a, b)
     }), /busy/)
-    assert.equal(readFileSync(join(target, 'mine'), 'utf8'), 'old')
+    assert.equal(readFileSync(join(target, 'jetto.png'), 'utf8'), 'old')
     assert.ok(existsSync(join(staged.next, 'jetto')))
     assert.ok(!existsSync(join(staged.scratch, 'old')))
   }
@@ -83,9 +83,9 @@ test('what took the place of the copy meanwhile stays: files of the user, or a n
   const first = stage(), second = stage()
   putInPlace(second)
   discard(second)
-  write(join(target, 'newer'), 'newer')
+  write(join(target, 'jetto.png'), 'newer')
   assert.throws(() => putInPlace(first), /replaced/)
-  assert.equal(readFileSync(join(target, 'newer'), 'utf8'), 'newer')
+  assert.equal(readFileSync(join(target, 'jetto.png'), 'utf8'), 'newer')
   discard(first)
   const third = stage()
   renameSync(target, join(home, 'moved'))
@@ -94,7 +94,7 @@ test('what took the place of the copy meanwhile stays: files of the user, or a n
   assert.throws(() => putInPlace(third), /replaced/)
   discard(third)
   assert.equal(readFileSync(join(target, 'notes'), 'utf8'), 'mine')
-  assert.ok(existsSync(join(home, 'moved/newer')))
+  assert.ok(existsSync(join(home, 'moved/jetto.png')))
 })
 
 test('an AppImage that another update has replaced stays', unix, t => {
@@ -119,6 +119,32 @@ test('a data folder inside a bundle or archive stays where it is', unix, t => {
   assert.equal(readFileSync(saved, 'utf8'), 'keep')
 })
 
+test('a shared installation folder stays in place, even if a file arrives after preparation', unix, t => {
+  const { home, target, write, stage } = folder(t)
+  const notes = join(target, 'notes.txt')
+  write(notes, 'mine')
+  assert.throws(stage, /foreign/)
+  assert.deepEqual(readdirSync(home).filter(name => name.includes('.jetto-new-')), [])
+  assert.equal(readFileSync(notes, 'utf8'), 'mine')
+  rmSync(notes)
+  const staged = stage()
+  write(notes, 'added while waiting')
+  assert.throws(() => putInPlace(staged), /foreign/)
+  discard(staged)
+  assert.equal(readFileSync(notes, 'utf8'), 'added while waiting')
+  assert.equal(readFileSync(join(target, 'jetto.png'), 'utf8'), 'old')
+})
+
+test('a later archive may add a top-level file of its own', unix, t => {
+  const { target, src, write, pack, stage } = folder(t)
+  write(join(src, 'new-file'), 'from the new version')
+  pack()
+  const staged = stage()
+  putInPlace(staged)
+  discard(staged)
+  assert.equal(readFileSync(join(target, 'new-file'), 'utf8'), 'from the new version')
+})
+
 test('when even the rollback fails the previous copy stays on disk', unix, t => {
   const { stage } = folder(t), staged = stage()
   let n = 0
@@ -127,7 +153,7 @@ test('when even the rollback fails the previous copy stays on disk', unix, t => 
     renameSync(a, b)
   }), /lost disk/)
   discard(staged)
-  assert.equal(readFileSync(join(staged.scratch, 'old/mine'), 'utf8'), 'old')
+  assert.equal(readFileSync(join(staged.scratch, 'old/jetto.png'), 'utf8'), 'old')
 })
 
 test('a new occupant of the old name cannot make cleanup erase the backup', unix, async t => {
@@ -137,7 +163,7 @@ test('a new occupant of the old name cannot make cleanup erase the backup', unix
     renameSync(a, b)
   }), /ENOTEMPTY|EEXIST/)
   assert.equal(discard(staged), 'recovery')
-  const saved = join(staged.scratch, 'old/mine')
+  const saved = join(staged.scratch, 'old/jetto.png')
   assert.equal(readFileSync(saved, 'utf8'), 'old')
   write(join(staged.scratch, 'owner'), '2147483647')
   await tidyOld(target, Date.now() + 610_000)
@@ -149,7 +175,7 @@ test('a damaged archive, a missing or linked mark and a wrong or absent answer a
   const { home, target, file, stage, src, write, pack } = folder(t)
   const refused = (why: RegExp) => {
     assert.throws(stage, why)
-    assert.equal(readFileSync(join(target, 'mine'), 'utf8'), 'old')
+    assert.equal(readFileSync(join(target, 'jetto.png'), 'utf8'), 'old')
     assert.ok(!readdirSync(home).some(name => name.includes('.jetto-new-')))
   }
   write(file, 'not an archive')

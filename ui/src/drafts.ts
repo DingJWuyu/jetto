@@ -1,3 +1,6 @@
+import { maxDraftName } from './bridge'
+import { base } from './kit/more'
+import { shownName } from './shown'
 import { Signal, world } from './store'
 import type { Id, TextForm } from './types'
 
@@ -103,6 +106,14 @@ export async function settled(task?: Id) {
   await Promise.all(retry.map(put))
   await drain()
   return ![...lost].some(mine)
+}
+/// The chat can be closed or in the trash. Only the name belongs in the question about quitting.
+export async function unsavedFile() {
+  if (await settled()) return
+  for (const k of lost) {
+    const d = all.get(k)
+    if (d) return shownName(base(d.path)).slice(0, maxDraftName)
+  }
 }
 addEventListener('pagehide', () => void flushDrafts())
 document.addEventListener('visibilitychange', () => { if (document.hidden) void flushDrafts() })

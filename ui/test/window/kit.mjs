@@ -14,8 +14,9 @@ export { screen }
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 /// The processes of Chromium write to their folder for a moment after the window was ended, and a folder that got a new file meanwhile
 /// isn't empty. `maxRetries` of Node asks for the same empty folder again, so this begins anew each time.
+/// Windows can also hold a copied program for some seconds after it ran, while Defender looks at it.
 export async function gone(folder) {
-  for (const s = Date.now(); ; await sleep(100)) try { return rmSync(folder, { recursive: true, force: true }) } catch (e) { if (Date.now() - s > 5000) throw e }
+  for (const s = Date.now(); ; await sleep(100)) try { return rmSync(folder, { recursive: true, force: true }) } catch (e) { if (Date.now() - s > 20_000) throw e }
 }
 export const electron = process.argv.includes('--electron')
 export const windows = process.platform === 'win32', exe = windows ? '.exe' : ''
