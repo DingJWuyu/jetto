@@ -12,7 +12,7 @@ Jetto has no published release, update key or configured release address yet. `R
 4. In the commands below, replace `OWNER/jetto` with it.
 5. For the very first release add `--first-release` after the folder in `owner.mjs ready` and in the steps `upload` and `draft` of `check-release.mjs`. The check asks GitHub which version is out, and before the first one GitHub answers 404. A mistyped address gives the same answer, so look at `RELEASES` once more before.
 
-The workflows **Self-update**, **Self-update of this version** and **Real window** start from versions that are already out (`before`, `TAGS`). They can only pass once there are such versions here.
+**Window packages** tests the Electron updater before the first release. On Ubuntu and on each Mac it builds this checkout twice with a temporary key and raises the number for the second build. The engine and window must both report the new number. These test downloads and keys stay on the runner. **Real window** still needs a version that is already out.
 
 The rest of this page comes from the project this one started from. It describes a change from a first update key to a second one, in 0.2.0 and 0.2.1. With one key, leave out what is said about the OLD key and about `--key`. None of it has been done for Jetto yet.
 
@@ -54,7 +54,7 @@ node packaging/release.mjs which                         # 0.2.1 OLD key, NEW ke
 
 It must print exactly **`0.2.1 OLD key, NEW key`**. `0.2.1 key` means that `trust` was forgotten, and another number that the version is wrong. Do not build then.
 
-**3. Coordinator: test exactly that commit.** Push it. **Checks**, **Self-update** and **Real window** have to pass on it, on every system. A job that never got a machine counts as not passed. If anything changes afterwards, start again here.
+**3. Coordinator: test exactly that commit.** Push it. **Checks**, **Window packages** and **Real window** have to pass on it, on every system. A job that never got a machine counts as not passed. If anything changes afterwards, start again here.
 
 ### Build and sign
 
@@ -152,8 +152,8 @@ gh release edit v0.2.0 --repo $R --latest
 
 ## Before building
 
-- **Self-update** and **Real window** passed on the exact commit of the release, on every system. The first one installs the released version, updates it to this one and looks for the chats. A Mac job that never got a machine counts as not passed.
-- **Self-update of this version** passed on it too. There this version updates itself to a next one that is made up in the job, signed with only a new key. The updater that does an update is the one that is already installed, so this is the only proof of the one that you are about to release.
+- **Window packages** passed on the exact commit of the release, including both Macs and Ubuntu. The updater in the installed copy does the work, so test it with a higher version before shipping it. A job that never got a machine still needs a run.
+- Once there is a published version, check the upgrade from that release separately and run **Real window**. The two builds of one checkout cover only the updater about to ship.
 
 1. Confirm the repository is the one you mean. Review public files, third-party rights and private vulnerability reporting.
 2. Check that `KEYS` beside it has the public verification key. Keep the matching private signing key offline with a separate backup. Keep the password separate from the key and both out of chats, Git, build logs and GitHub.
@@ -357,13 +357,13 @@ What each system does with a list:
 
 ### The .deb update: what it trusts
 
-A .deb is installed by root, so updating it needs the user's approval every time. What this design gives and costs:
+Jetto asks for permission only when the user requests a restart. The desktop controls the password dialog. Without `pkexec`, `apt-get` or a trusted installation, Settings links to the release for a manual install.
 
-- **Never as root without asking.** Only pkexec starts the part that runs as root, and it asks for the password in the desktop's own window. Jetto doesn't install by itself in the tray or after Quit, as the other copies do, because a password window there would come unasked. It never stores or sees the password.
-- **Root checks for itself.** The download is checked as everywhere: the signed list (offline key, `jetto linux-x64-deb`), then the size and SHA-256. But it lies in the user's data folder, where any program of the user can change it at any moment. So root trusts none of that. The installed `/opt/jetto/jetto`, which only root can change, gets the signed list and the bytes through stdin, checks the signature with the key inside itself, refuses a version that isn't newer, and writes the bytes to a new folder in `/var/cache` that only root can enter. Only when their size and SHA-256 match the signed list, apt-get installs that copy.
-- **Nothing from outside in a command.** The commands are fixed. Root never hears a file name or a version from the user's side, only bytes. Only `/usr/bin/pkexec` and `/usr/bin/apt-get` (or `/bin`) are used, never ones earlier in PATH, and apt-get gets a clean environment. A program of the user that starts the root part itself still needs the password, and can only install a newer version that the makers signed.
-- **apt-get decides the rest.** `--yes` installs any new dependency from the system's own sources without a second question; `--no-remove` stops instead of removing another package. A .deb that apt-get refuses, or a dpkg lock held by another installer, ends as "couldn't be installed".
-- **The alternative** is the old way: Settings only links to the release, and the user downloads and installs the .deb. That stays when pkexec or apt-get is missing.
+The helper starts `pkexec /opt/jetto/jetto --install-deb --no-sandbox`. Electron requires the last switch to run as root. This entry point runs synchronously and exits before opening a page, a profile or a display. The window and the helper use their usual sandbox. The installed program must belong to the Debian package. Only root may write the program, `/opt/jetto/resources/app.asar` or any of their parent directories. Both the window and the privileged entry point check these paths. The system tools come from `/usr/bin` or `/bin`.
+
+The download is in a folder the user can change. The helper gives root an open descriptor on standard input, with a four-byte length, the signed list and the package bytes. Root accepts up to 64 KiB of list, verifies it for `jetto linux-x64-deb` with the public key in the installed `app.asar`, and requires a higher version. The test address and key in `JETTO_UPDATES` have no say here. Root writes only the signed number of bytes to a new `jetto.deb` inside a private `/var/cache/jetto-update.<random>` directory. A short read or a different SHA-256 ends the attempt before apt runs.
+
+Root runs `apt-get install --yes --no-remove` with the absolute name of that checked file, from `/`, with a fixed system path, C locale and noninteractive frontend. apt can install dependencies from the system sources and must refuse to remove other packages. The private directory is removed when the attempt ends. If permission is denied, the old version reopens and explains the refusal. **Window packages** tests both decisions with polkit rules on a disposable Ubuntu runner.
 
 ## After publication approval
 

@@ -688,7 +688,13 @@ The test release is local and uses a temporary key. The ordinary build has no ad
 
 The restart flows use a real engine, a local website and a second window. They advance the page's date past the minute of recent input, use a shorter update interval and simulate availability of the tray. They pause a page in the debugger to miss a draft reply and make the store refuse a draft write. The sign-out test sends the Windows session messages or the shutdown event. The test build can also ask to sign out as a Mac does during a restart. A real Mac sign-out during a restart is untried.
 
-Only the test build starts a stand-in helper. It records the file and arguments, and can refuse or wait for its input to close. It changes no files in the installed program. An ordinary copy reports that the new version could not start. Starting the real helper, checking the installer again immediately before that start and having root check its own Debian package belong to M15. On Windows a same-user process can still write the file between verification and start. The release workflows still build Tauri. The Electron release builds must provide `programs/app.asar` and its checksum on Windows and Linux.
+The restart tests use a stand-in that records permission and can refuse. On Windows the real setup still belongs to M15b. A same-user process there can still write the file between verification and start. The release workflows still build Tauri. The Electron release builds must provide `programs/app.asar` and its checksum on Windows and Linux.
+
+### Installing an Electron update on Mac and Linux, 30 December 2026
+
+The package trials use a local server, temporary signing key, test builds, a pretend agent and a simulated available tray. The Mac update starts in a writable application folder. Updating directly on a mounted disk image, App Translocation, Gatekeeper on a browser download and a Mac older than the minimum remain untried. The Debian trial lets polkit refuse and then allow the request. A person entering or cancelling a password in the desktop's own dialog remains untried. The Ubuntu runner starts with the AppArmor permission for that exact path already granted. Asking for that permission belongs to M13b.
+
+The interruptions stop the helper at five boundaries around preparation, replacement and reopening. They do not simulate a power cut, a stop between the two fallback renames on a file system without exchange, or interruption inside dpkg. A failed second rename restores the old name. If the disk also refuses that restore, the old files stay in the private working folder and need manual recovery.
 
 ### The unpacked Electron window, 30 December 2026
 
