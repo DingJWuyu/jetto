@@ -68,7 +68,9 @@ async function history(t, tag, lines, buttons = []) {
     const all = toast('history')
     if (all.some(n => n.tag === tag)) return all
   }, 'Windows history for ' + tag)
-  assert.deepEqual(rows, [{ tag, group: 'jetto', lines, buttons, silent: true }])
+  const [{ group }] = rows
+  assert.match(group, /^jetto-[0-9a-f]{10}$/)
+  assert.deepEqual(rows, [{ tag, group, lines, buttons, silent: true }])
 }
 
 const empty = t => t.wait(() => !toast('history').length, 'no toast left in Action Center')
@@ -80,10 +82,16 @@ async function windowsCrash(t) {
   const reminder = () => history(t, 'closed', ['Jetto', tray])
   await reminder()
   // Kill the window and read the old toast again before Jetto restarts.
-  await t.w.again({ before: reminder })
+  await t.w.again({ before: async () => {
+    await reminder()
+    toast('other')
+    await t.wait(() => toast('history').length === 2, 'a toast of another copy')
+  } })
   await start(t)
+  await t.wait(() => toast('history').map(n => n.group).join() === 'jetto-other', 'only the toast of the other copy')
+  toast('forget')
   await empty(t)
-  fact('The reminder survived the crash. The next start removed it from Action Center.')
+  fact('The reminder survived the crash. The next start removed it from Action Center and left the one of another copy.')
 }
 
 async function windowsDesktop(t) {
