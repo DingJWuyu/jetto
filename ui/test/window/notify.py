@@ -24,6 +24,9 @@ def call(conn, sender, obj, interface, method, args, reply):
         reply.return_value(GLib.Variant('(as)', (sys.argv[1:],)))
         return
     if method == 'Notify':
+        if args[3] == 'Refuse':
+            reply.return_dbus_error('org.freedesktop.DBus.Error.Failed', 'Refused this notification')
+            return
         reply.return_value(GLib.Variant('(u)', (7,)))
     else:
         reply.return_value(None)

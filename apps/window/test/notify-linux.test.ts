@@ -85,6 +85,19 @@ test('the service hears the words, the sound and gives the click', linux, async 
   assert.deepEqual(errors, [])
 })
 
+test('a refused notification leaves the others available for withdrawal', linux, async t => {
+  const serve = await privateBus(t), service = await serve('actions')
+  const plain = Promise.withResolvers<string>()
+  const desktop = linuxNotifications(() => assert.fail(), c => plain.resolve(c.title), () => assert.fail())
+  const reminder = card(stillHere(false))
+  desktop.show(reminder, false)
+  assert.equal((await service.next())[4], reminder.body)
+  desktop.show({ ...reminder, tag: 'other', title: 'Refuse' }, false)
+  assert.equal(await plain.promise, 'Refuse')
+  await desktop.clear()
+  assert.deepEqual(await service.next(), [7])
+})
+
 test('only the current service can answer its question, and a new one can reuse the number', linux, async t => {
   const serve = await privateBus(t), first = await serve('actions', 'body-markup', 'sound')
   const { question } = asking('a', 'echo <b>&')
