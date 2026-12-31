@@ -476,8 +476,7 @@ pub(crate) fn outfit(
         other.as_ref(),
         &mut how.env,
     )?;
-    // The real browser tab is Windows-only. The pretend browser saves test images on every platform.
-    how.plugs.page = (cfg!(windows) || e.fake).then(|| files::pages(&e.data));
+    how.plugs.page = Some(files::pages(&e.data));
     how.plugs.makes = e.connect.makes();
     Ok(())
 }

@@ -123,7 +123,7 @@ async function browserKeys(t) {
     await chord(t, page, key, ctrl)
     await zoom(z)
   }
-  assert.equal(await page.run('typeof window.turnWheel'), 'undefined')
+  assert.equal(await page.run('typeof window.jettoInput'), 'undefined')
   assert.equal(await page.run("dispatchEvent(new WheelEvent('wheel', {ctrlKey:true, deltaY:-120, cancelable:true}))"), true)
   for (const modifier of mac ? ['control', 'meta'] : ['control']) for (const [keyCode, z] of [['WheelUp', 1.1], ['WheelDown', 1]]) {
     t.w.control('key ' + str({ url: await page.run('location.href'), keyCode, modifiers: [modifier] }))

@@ -8,7 +8,7 @@ on:
       flows:
         description: Flow files in ui/test/e2e, separated by commas
         required: true
-        default: open,place,controls,icon,drag,keys,paint,bars,recovery,backup,tauri,crash,return,stays,lifetime,tray,startup,waiting,attachments,dialogs,file-actions,files,edits,texts,visuals,frames,windows,chat-desktop,asks,autos,news,news-sound,notifications,speak,spelling,writing,tab,tab-guard,tab-rest,tab-keys,tab-workers,tab-place,tab-asks,tab-life,tab-point,news-of-jetto,restart
+        default: open,place,controls,icon,drag,keys,paint,bars,recovery,backup,tauri,crash,return,stays,lifetime,tray,startup,waiting,attachments,dialogs,file-actions,files,edits,texts,visuals,frames,windows,chat-desktop,asks,autos,news,news-sound,notifications,speak,spelling,writing,tab,tab-guard,tab-rest,tab-keys,tab-workers,tab-place,tab-asks,tab-life,tab-point,tab-agent,news-of-jetto,restart
 
 permissions:
   contents: read
@@ -44,7 +44,7 @@ jobs:
       - name: Check the ledger against the Tauri sources on every system
         run: |
           git fetch --no-tags --depth=1 origin c2d56bd0d28440b67ece840a04eb07231da2ff84
-          node apps/window/ledger.ts 10
+          node apps/window/ledger.ts 11
       - name: Check types and build the interface
         run: |
           npm --prefix ui ci --no-audit --no-fund
@@ -117,7 +117,7 @@ jobs:
           "$bin/python" -m pip install --disable-pip-version-check --quiet Pillow==13.0.0
       - name: Run the real window with a fresh data folder for each flow
         env:
-          FLOWS: ${{ inputs.flows || 'open,place,controls,icon,drag,keys,paint,bars,recovery,backup,tauri,crash,return,stays,lifetime,tray,startup,waiting,attachments,dialogs,file-actions,files,edits,texts,visuals,frames,windows,chat-desktop,asks,autos,news,news-sound,notifications,speak,spelling,writing,tab,tab-guard,tab-rest,tab-keys,tab-workers,tab-place,tab-asks,tab-life,tab-point,news-of-jetto,restart' }}
+          FLOWS: ${{ inputs.flows || 'open,place,controls,icon,drag,keys,paint,bars,recovery,backup,tauri,crash,return,stays,lifetime,tray,startup,waiting,attachments,dialogs,file-actions,files,edits,texts,visuals,frames,windows,chat-desktop,asks,autos,news,news-sound,notifications,speak,spelling,writing,tab,tab-guard,tab-rest,tab-keys,tab-workers,tab-place,tab-asks,tab-life,tab-point,tab-agent,news-of-jetto,restart' }}
           E2E_KEEP: '1'
           E2E_OUT: window-results
         run: |

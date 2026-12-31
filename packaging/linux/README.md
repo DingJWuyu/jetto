@@ -9,7 +9,11 @@
 | `jetto-<version>-1.x86_64.rpm` | The same places and permissions as the `.deb` | Fedora installs the same programs. The package has no update list of its own. |
 | `Jetto-linux-x64.tar.xz` | A folder `Jetto/` you can unpack anywhere | The menu and sign-in entry start `Jetto/jetto`. This shell script runs `Jetto/app/jetto` with the same arguments. The engine, speech program and Electron files sit beside that binary. |
 
-The AppImage and archive currently need a system that allows Chromium's user namespace sandbox. On Ubuntu 24.04 with its default restrictions, use the `.deb`. The permission question for portable copies belongs to M13b. On every system the engine can stay up after the window quits. Removing a system package takes away the installed files and leaves the user's data and settings alone.
+On Ubuntu 24.04 the AppImage and archive ask once for permission to protect web pages and files. Choose **Allow**, confirm with the system and restart Jetto. With **Not now** you can still chat and view files. The browser tab and **Run scripts** stay off. You can change your mind in **Settings**, **Privacy**.
+
+Permission belongs to the path. Replacing a copy there keeps permission. Moving it brings the question back. Jetto leaves the AppArmor rule in place. See [how to remove it](../../docs/PARTS.md#sandbox-permission-for-a-portable-linux-copy).
+
+On every system the engine can stay up after the window quits. Removing a system package takes away the installed files and leaves the user's data and settings alone.
 
 ## Libraries for the AppImage and archive
 
@@ -63,7 +67,7 @@ node --test packaging/linux/test-manifest.mjs
 python3 -I -B -S -m unittest discover -s packaging/linux -p 'test_*.py'
 ```
 
-The archive tests use `tar` and `xz`. [test-start.sh](test-start.sh) installs the system package in a disposable container, starts it and both portable copies on Xvfb and checks removal. On the Ubuntu host, [test-installed.mjs](test-installed.mjs) checks the sandbox, disabled Node mode and closed debugging port. [test-appimage.mjs](test-appimage.mjs) uses a real FUSE mount and a working pretend agent. The window flows check the answer in the chat and the XDG sign-in command.
+The archive tests use `tar` and `xz`. [test-start.sh](test-start.sh) installs the system package in a disposable container, starts it and both portable copies on Xvfb and checks removal. On the Ubuntu host, [test-installed.mjs](test-installed.mjs) checks the sandbox, disabled Node mode and closed debugging port. [test-sandbox.mjs](test-sandbox.mjs) checks portable copies with and without permission. [test-appimage.mjs](test-appimage.mjs) uses a real FUSE mount and a working pretend agent. The window flows check the answer in the chat and the XDG sign-in command.
 
 ## The Tauri build
 

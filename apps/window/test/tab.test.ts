@@ -23,11 +23,14 @@ test('only a user key in a tab starts a fresh minute for a restart', async t => 
   b.press('rawKeyDown')
   await advance(59_999)
   assert.ok(recentTabInput())
+  // The user can type in the page while the agent uses it.
   b.begin('agent')
-  assert.equal(b.press('keyDown'), undefined)
+  b.press('keyDown')
   b.finish('agent')
   a.press('mouseDown')
   a.press('keyUp')
+  await advance(59_999)
+  assert.ok(recentTabInput())
   await advance(1)
   assert.equal(recentTabInput(), false)
 })
@@ -61,7 +64,10 @@ test('only the last page use can start cleanup, including after reconnecting', (
     assert.ok(!uses.finish(first))
     assert.ok(!uses.finish('did-not-start'))
     assert.ok(uses.active)
+    assert.equal(uses.since, since)
+    const press = performance.now()
     assert.ok(uses.finish(last))
+    assert.ok(uses.since >= press)
     assert.ok(!uses.active)
     assert.ok(!uses.finish(last))
   }
@@ -146,6 +152,24 @@ test('a page keeps its original project and folder while its chat changes window
   assert.equal(closed, 2, 'the new window checks its first snapshot')
 })
 
+test('a prestarted agent can ask before its task reaches the same connection', async t => {
+  const folders = new Folders('data'), other = new Folders('data')
+  const change = (id: string): Push => ({ t: 'changes', changes: [
+    { is: 'task', task: { id, project: 'P', folder: 'shop' } as Task },
+  ] })
+  const waiting = folders.waitForTask('T', t.signal).then(() => folders.location('T'))
+  other.learn(change('T'))
+  folders.learn(change('U'))
+  await Promise.resolve()
+  folders.learn(change('T'))
+  assert.deepEqual(await waiting, { project: 'P', folder: 'shop' })
+  await folders.waitForTask('T', t.signal)
+  const pipe = new AbortController()
+  const gone = folders.waitForTask('V', pipe.signal)
+  pipe.abort()
+  await assert.rejects(gone, { name: 'AbortError' })
+})
+
 test('the first folder a chat reveals belongs to the same page until it changes', () => {
   for (const next of [undefined, 'other']) {
     const folders = new Folders('data')
@@ -175,12 +199,14 @@ test('Windows accepts standalone browser commands and counts a side button just 
       goBack: () => steps.push('back'), goForward: () => steps.push('forward'),
     },
   })
-  historyButtons(win as unknown as BrowserWindow, page as unknown as WebContents, () => visible, 'win32')
+  let told = 0
+  historyButtons(win as unknown as BrowserWindow, page as unknown as WebContents, () => visible, () => told++, 'win32')
   const button = (type: string, button: string) => page.emit('before-mouse-event', { preventDefault() {} }, { type, button })
   const command = (direction: string) => win.emit('app-command', {}, 'browser-' + direction)
   command('backward')
   command('backward')
   assert.deepEqual(steps.splice(0), ['back', 'back'])
+  assert.equal(told, 2)
   for (const [buttonName, direction] of [['back', 'backward'], ['forward', 'forward']]) {
     button('mouseDown', buttonName)
     command(direction)

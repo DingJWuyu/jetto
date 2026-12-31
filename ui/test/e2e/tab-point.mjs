@@ -35,6 +35,7 @@ function development() {
   const js = transformSync(source, { loader: 'tsx', sourcefile: component, sourcemap: 'inline' }).code
   assert.notEqual(js.split('\n').findIndex(s => s.includes('"pear"')) + 1, 6)
   return (url, req, res) => {
+    if (url.pathname === '/compile') return
     if (url.pathname === '/shop') return head + '<h1>Pears</h1><main></main><script src="/node_modules/react.js"></script><script src="/src/Cart.tsx"></script>'
     if (url.pathname === '/node_modules/react.js' || url.pathname === '/src/Cart.tsx') {
       res.writeHead(200, { 'Content-Type': 'application/javascript', 'Cache-Control': 'no-store' }).end(url.pathname.endsWith('.js') ? library : js)
@@ -42,11 +43,15 @@ function development() {
   }
 }
 
-async function note(t, page, n, id, words, change, name, line) {
+async function note(t, page, n, id, words, change, name, line, next) {
   const centre = await page.until(`(() => {
     const b = document.getElementById(${str(id)})?.getBoundingClientRect()
     return b?.width && [(b.x + b.width / 2) / innerWidth, (b.y + b.height / 2) / innerHeight]
   })()`, 'the button in the live page')
+  if (next) {
+    await go(t, t.w.at + next)
+    await t.wait(() => t.w.heard.includes('GET ' + next), 'the server received the next visit')
+  }
   await t.click('.web-h .b', 'Point at')
   await t.until('document.querySelector(".web-p[aria-busy=false] .web-i")?.naturalWidth > 0', 'the page to point at')
   const point = await t.run(([x, y]) => {
@@ -92,7 +97,8 @@ export default [
     const first = await note(t, page, 1, 'apple', 'Order apples', 'Make this green', file, 4)
     await go(t, t.w.at + '/shop')
     await page.until('location.pathname === "/shop" && !!document.querySelector("#pear")', 'React rendered the button')
-    const second = await note(t, page, 2, 'pear', 'Order pears', 'Make this blue', component, 6)
+    const second = await note(t, page, 2, 'pear', 'Order pears', 'Make this blue', component, 6, '/compile')
+    assert.ok(await t.run('!!document.querySelector(".web-a[aria-busy=true]")'), 'the next visit is still waiting')
     assert.ok(t.w.heard.filter(x => x === 'GET /src/Cart.tsx').length >= 2, 'the source map was read')
     await t.shot('Two notes ready to send')
     await t.click('.box .send')

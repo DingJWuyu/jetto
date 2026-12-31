@@ -1,4 +1,5 @@
 // Learn folders only from the engine. A task with no folder of its own works in its managed copy.
+import { EventEmitter, once } from 'node:events'
 import { join } from 'node:path'
 import type { Push, Task } from '../../../ui/src/protocol.ts'
 
@@ -12,6 +13,7 @@ export class Folders {
   private readonly tasks = new Map<string, string>()
   private received = false
   private readonly watching = new Map<string, () => void>()
+  private waiting?: EventEmitter
 
   constructor(data: string) { this.data = data }
 
@@ -20,6 +22,12 @@ export class Folders {
     else this.profiles.set(task.id, task.project || task.id)
     if (task.folder) this.tasks.set(task.id, task.folder)
     else this.tasks.delete(task.id)
+    this.waiting?.emit('task:' + task.id)
+  }
+
+  // An agent that was ready before Send can ask for the page before the first batch with its task.
+  async waitForTask(id: string, signal: AbortSignal) {
+    if (!this.profiles.has(id)) await once(this.waiting ??= new EventEmitter(), 'task:' + id, { signal })
   }
 
   // A page keeps the project and folder the engine gave it, also when its chat changes windows. A chat without a project
@@ -56,6 +64,7 @@ export class Folders {
         if (c.is === 'task_gone') {
           this.tasks.delete(c.id)
           this.profiles.delete(c.id)
+          this.waiting?.emit('task:' + c.id)
           this.watching.get(c.id)?.()
         }
         if (c.is === 'project') this.projects.set(c.project.id, c.project.folder)
