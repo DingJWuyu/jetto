@@ -5,7 +5,7 @@ apps/desktop/capabilities/chats.json	M7	apps/window/src/contract.ts and src/brid
 apps/desktop/capabilities/main.json	M1	apps/window/src/bridge.ts and src/preload.ts	Window on WML, open.mjs, own page only	-
 apps/desktop/icons/icon.ico	M2	apps/window/build.ts and src/window.ts, shared default before a first choice	Window on Windows, pack and icon.mjs	-
 apps/desktop/icons/icon.png	M2	apps/window/build.ts and src/window.ts, shared default before a first choice	Window on Mac and Linux, pack and icon.mjs	-
-apps/desktop/manifest.xml	M12	-	-	-
+apps/desktop/manifest.xml	M12	-	-	Electron's own program names the common controls 6 and Windows 10 and 11 in its manifest. windows.ts changes only the version, the names and the icons. test-installed.mjs reads those.
 apps/desktop/src/browser.rs	M10	-	-	-
 apps/desktop/src/browser.rs::only_the_last_page_use_can_start_cleanup	M10	-	-	-
 apps/desktop/src/browser.rs::page_use_markers_are_private	M10	-	-	-
@@ -312,7 +312,7 @@ apps/desktop/tauri.conf.json	M1	apps/window/build.ts, src/main.ts, src/session.t
 .github/workflows/mac-free.yml	M12	-	-	-
 .github/workflows/mac-runner.yml	M12	-	-	-
 .github/workflows/mac-trial.yml	M12	-	-	-
-.github/workflows/packages.yml	M12	-	-	-
+.github/workflows/packages.yml	M12	.github/workflows/packages.yml with the lock file of apps/window	Packages looks for weaknesses and licences in both lock files, by hand or on test/next	-
 .github/workflows/real-window-system.yml	M1	.github/workflows/window.yml (more flows with their milestones)	Window on WML, open.mjs and its artifacts	-
 .github/workflows/real-window.yml	M1	.github/workflows/window.yml (more flows with their milestones)	Window on WML, open.mjs and its artifacts	-
 .github/workflows/release.yml	M16	-	-	-
@@ -320,7 +320,7 @@ apps/desktop/tauri.conf.json	M1	apps/window/build.ts, src/main.ts, src/session.t
 .github/workflows/self-update-next-mac.yml	M15	-	-	-
 .github/workflows/self-update-next.yml	M15	-	-	-
 .github/workflows/self-update.yml	M15	-	-	-
-packaging/build-info.mjs	M12	-	-	-
+packaging/build-info.mjs	M12	packaging/build-info.mjs, also for Electron and its lock file	The release workflow keeps the list, and test-check-release.mjs refuses one of another commit	-
 packaging/build-privacy.mjs	M12	packaging/build-privacy.mjs, also for DLLs and the application archive	Window packages on Windows, test-build-privacy.mjs and test.mjs with a local path in app.asar	-
 packaging/build.mjs	M12	packaging/build.mjs --electron, windows-rust.mjs and windows-files.mjs	Window packages on Windows builds the normal and test setups and checks the size	-
 packaging/check-release.mjs	M14	-	-	-
@@ -328,10 +328,10 @@ packaging/licences.mjs	M12	packaging/licences.mjs --texts with --electron, and -
 packaging/made-up-release.mjs	M14	-	-	-
 packaging/owner.mjs	M14	-	-	-
 packaging/pack-for-test.sh	M12	-	-	This script builds packages for Mac and Linux update tests only. Windows uses packaging/build.mjs --try and test.mjs --open.
-packaging/pick.ps1	M12	-	-	-
+packaging/pick.ps1	M12	packaging/pick.ps1, unchanged	test-owner.mjs makes both dialogs on Windows. They belong to the signing tool and touch no window of Jetto	-
 packaging/release.mjs	M14	-	-	-
 packaging/setup.nsi	M12	packaging/setup.nsi with the list from windows-files.mjs for each window	Window packages on Windows, test.mjs with both layouts, --real and --open	-
-packaging/speech.mjs	M12	-	-	-
+packaging/speech.mjs	M12	packaging/speech.mjs, unchanged	Window packages builds the speech program with it on three systems and asks the packed one for its answer	-
 packaging/stand-in.cs	M12	packaging/stand-in.cs for both layouts	Window packages on Windows, test.mjs holds the locks and a nested file, then checks recovery	-
 packaging/test-agent-updates.mjs	M15	-	-	-
 packaging/test-build-privacy.mjs	M12	packaging/test-build-privacy.mjs and the app.asar case in test.mjs	Window packages on Windows, byte fragments and refusal of an archive with a build path	-
@@ -343,9 +343,9 @@ packaging/test-release-all.mjs	M14	-	-	-
 packaging/test-release-day.mjs	M14	-	-	-
 packaging/test-release-path.mjs	M14	-	-	-
 packaging/test-self-update.mjs	M15	-	-	-
-packaging/test-speech.mjs	M12	-	-	-
+packaging/test-speech.mjs	M12	packaging/test-speech.mjs with the list from windows-files.mjs	Window packages on Windows runs it before it builds the setup	-
 packaging/test-update.mjs	M15	-	-	-
-packaging/test-window-isolation.mjs	M12	-	-	-
+packaging/test-window-isolation.mjs	M12	-	-	It reads the Rust source for the order of the last draft check, the stop of the engine and an update. lifetime.mjs, windows.mjs and restart.mjs (M14b) try these ends in the real window. news.mjs reads the notices of a window off screen in outside.txt, and no desktop gets them.
 packaging/test-window-migration.mjs	M15	-	-	-
 packaging/test.mjs	M12	packaging/test.mjs, test-recovery.mjs, test-mend.rs and test-installed.mjs	Window packages on Windows, both stand-ins, installed normal Electron and open.mjs in the installed test build	-
 packaging/linux/AppRun	M13	-	-	-
