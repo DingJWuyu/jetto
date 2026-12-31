@@ -200,7 +200,11 @@ async function drive(use, how) {
       /// Files whose name fits are held back, as on a slow disk, until this is called without a name.
       held: () => slow.held.length,
       slow: (files = null) => { slow.files = files; if (!files) for (const f of slow.held.splice(0)) f() },
-      size: (width, height, dpr = 1) => ask('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: dpr, mobile: false }),
+      // The demo recognises full screen by comparing the window to its display. An
+      // offscreen surface would resize both together. Keep the old headless display.
+      size: (width, height, dpr = 1) => ask('Emulation.setDeviceMetricsOverride', {
+        width, height, screenWidth: 800, screenHeight: 600, deviceScaleFactor: dpr, mobile: false,
+      }),
       /// How this computer writes times and dates, from the next page on. Without a name: British, so a test reads the same on every computer.
       locale: async (locale = 'en-GB') => { await ask('Emulation.setLocaleOverride'); await ask('Emulation.setLocaleOverride', { locale }) },
       media: (f) => ask('Emulation.setEmulatedMedia', { features: Object.entries(f).map(([name, value]) => ({ name, value })) }),
