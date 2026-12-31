@@ -22,7 +22,8 @@ export default function Viewer({ list, at, close, fail }: { list: Pic[]; at: num
   const copy = () => { if (src) void copyPicture(src).then((ok) => { if (ok && now.current === src) { setDid('copy'); speak('Copied') } }) }
   const save = () => { if (src) void savePicture(src).then((ok) => { if (ok && now.current === src) setDid('save') }) }
   const keys = useRef({ copy, seen: null as { zoom: (e: KeyboardEvent) => boolean; pan: (e: KeyboardEvent) => boolean } | null }); keys.current.copy = copy
-  useEffect(() => {
+  // A key can arrive as soon as the dialog takes focus.
+  useLayoutEffect(() => {
     const key = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'c' && !getSelection()?.toString()) { e.preventDefault(); e.stopPropagation(); keys.current.copy(); return }
       if (e.altKey || e.ctrlKey || e.metaKey || e.defaultPrevented) return
