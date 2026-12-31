@@ -12,12 +12,20 @@ const title = '-e <b>Fruit</b> & pears'
 const line = 'echo apple'
 const tray = 'Jetto keeps running in the tray, so agents can go on. To end it, choose Quit there.'
 const first = t => (t.w.outside().match(/^First close notification\.$/gm) ?? []).length
-const start = t => t.until('!!document.querySelector(".start textarea") && !document.hidden', 'the first message box')
 const options = { env: { JETTO_POS: undefined, JETTO_FAKE_COMMAND_GATE: '1' } }
 
+// Focus emulation makes the composer visible to the page before the native window has opened.
+const shown = t => t.wait(() => t.w.outside().split('Window quitting.').at(-1).includes('Window shown.'), 'the visible window')
+async function start(t) {
+  await shown(t)
+  await t.until('!!document.querySelector(".start textarea") && !document.hidden', 'the first message box')
+}
+
 async function hide(t) {
+  const before = t.w.outside().length
   await t.main.send('Emulation.setFocusEmulationEnabled', { enabled: false })
   await t.run('window.jetto.call("window", { do: "close" })')
+  await t.wait(() => t.w.outside().slice(before).includes('Window hidden.'), 'the native window to hide')
   await t.until('document.hidden', 'the main window in the tray')
   await t.wait(() => existsSync(join(t.data, 'closed.once')), 'the first close on disk')
 }
@@ -145,6 +153,7 @@ async function macDesktop(t) {
   const copy = join(t.top, 'unpacked')
   desktop('/usr/bin/ditto', resolve(t.w.bin, '../..'), copy)
   await t.w.again({ close: true, folder: copy })
+  await shown(t)
   await t.key('n', { ctrl: true })
   await question(t)
   await recorded(t)
