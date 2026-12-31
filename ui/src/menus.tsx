@@ -152,8 +152,8 @@ export function RightClick() {
         if (!active(box)) { spelled = null; return }
         const range = wordAt(box)
         if (!Array.isArray(reply)) {
-          // The window and the page round the pointer position separately.
-          if (!key && (Math.abs(reply.x - e.clientX) > 2 || Math.abs(reply.y - e.clientY) > 2)) return
+          // The window and the page round the pointer position separately, and at a small zoom one pixel of the screen is more than two here.
+          if (!key && (Math.abs(reply.x - e.clientX) > 5 || Math.abs(reply.y - e.clientY) > 5)) return
           if (reply.word) {
             // A selection can include spaces and punctuation around the word. Keep those in place.
             const selected = box.value.slice(...range), offset = selected.indexOf(reply.word)
@@ -166,7 +166,7 @@ export function RightClick() {
         open(inBox(box, Array.isArray(reply) ? reply.slice(0, 5) : reply.suggestions, range))
       }
       spelled = show
-      if (!window.jetto) setTimeout(show, 600, [])
+      setTimeout(show, 600, [])
     }
     addEventListener('contextmenu', on); return () => removeEventListener('contextmenu', on)
   }, [])
