@@ -171,8 +171,8 @@ await withEdge(async (p) => {
     await row('notes/idea.md', { right: true }); await choose('Move to a folder'); await sees('Move “idea.md” to', '.dialog'); await p.type('docs'); await until(p, `document.querySelector('.mv-l .on')?.innerText.startsWith('docs')`, 'the folder'); await shot('move'); await p.key('Enter'); await until(p, `window.asked.some((r) => r.cmd === 'task.rename' && r.args.to === 'docs/idea.md')`, 'moved'); await sees('moved to docs')
     await wait(200); assert.equal(await drag(await at(rowOf('docs/idea.md')), await at(rowOf('notes'))), 'notes'); await until(p, `window.asked.at(-1) && window.asked.some((r) => r.cmd === 'task.rename' && r.args.from === 'docs/idea.md' && r.args.to === 'notes/idea.md')`, 'dragged')
     await until(p, `document.querySelector('.fp').dataset.path === 'notes/idea.md'`, 'the open file follows')
-    // The Recycle Bin, and out of it again.
-    await row('notes'); await wait(60); await p.run(() => document.querySelector('.ft-r').focus()); await p.key('Delete'); await until(p, `![...document.querySelectorAll('.tr-n')].some((e) => e.innerText.startsWith('notes'))`, 'gone'); await not('.fp'); await undo('is in the Recycle Bin'); await until(p, `[...document.querySelectorAll('.tr-n')].some((e) => e.innerText.startsWith('notes'))`, 'back')
+    const bin = await p.run(() => navigator.platform === 'Win32' ? 'Recycle Bin' : 'Trash')
+    await row('notes'); await wait(60); await p.run(() => document.querySelector('.ft-r').focus()); await p.key('Delete'); await until(p, `![...document.querySelectorAll('.tr-n')].some((e) => e.innerText.startsWith('notes'))`, 'gone'); await not('.fp'); await undo('is in the ' + bin); await until(p, `[...document.querySelectorAll('.tr-n')].some((e) => e.innerText.startsWith('notes'))`, 'back')
   })
 
   await part('no bin', async () => {
