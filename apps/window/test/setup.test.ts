@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { closeSync, existsSync, linkSync, mkdirSync, mkdtempSync, openSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs'
+import { closeSync, constants, existsSync, linkSync, mkdirSync, mkdtempSync, openSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test, type TestContext } from 'node:test'
@@ -80,8 +80,10 @@ test('startup leaves a foreign staging file alone only with a complete installat
   rmSync(backup, { recursive: true })
   writeFileSync(marker, 'Jetto setup')
   if (process.platform === 'win32') {
-    const held = openSync(marker, 0x10000000)
+    // With read access alone, libuv still lets other readers open the marker.
+    const held = openSync(marker, constants.O_RDWR | 0x10000000)
     try {
+      assert.throws(() => readFileSync(marker), { code: 'EBUSY' })
       assert.equal(finishSetup(data, target), false)
       mkdirSync(backup)
       assert.throws(() => finishSetup(data, target), /finish restoring/)

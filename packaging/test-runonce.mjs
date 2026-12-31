@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { execFileSync, spawn, spawnSync } from 'node:child_process'
 import { once } from 'node:events'
-import { appendFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'
+import { appendFileSync, closeSync, constants, existsSync, lstatSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { gone, hosted, sleep } from '../ui/test/window/kit.mjs'
 import { digest } from './release-file.mjs'
@@ -59,8 +59,11 @@ function signIn(line) {
   assert.equal(trace(), '', 'RunOnce opened no window')
 }
 
-async function checkWindow() {
-  await wait(() => trace().includes('Window shown.') && trace().includes('Started engine '), 'one window')
+async function checkWindow(start) {
+  await wait(() => {
+    if (start) assert.equal(start.exitCode, null, trace())
+    return trace().includes('Window shown.') && trace().includes('Started engine ')
+  }, 'one window')
   const line = trace(), pid = Number(/^Started window (\d+)\./m.exec(line)?.[1])
   assert.ok(pid > 1 && live(pid))
   appendFileSync(log + '.commands', 'quit\n')
@@ -145,11 +148,28 @@ try {
   }
   mkdirSync(update, { recursive: true })
   mkdirSync(stage)
-  writeFileSync(join(stage, 'installing'), 'Jetto setup')
+  const marker = join(stage, 'installing')
+  writeFileSync(marker, 'Jetto setup')
+  writeFileSync(join(update, 'state.json'), JSON.stringify({ off: true }))
+  const held = openSync(marker, constants.O_RDWR | 0x10000000)
+  const start = spawn(program, ['--fake'], { env, stdio: 'ignore', windowsHide: true })
+  const ended = once(start, 'exit')
+  try {
+    await checkWindow(start)
+    assert.equal((await ended)[0], 0)
+    assert.doesNotMatch(trace(), /Started setup /)
+  } finally {
+    closeSync(held)
+    if (start.exitCode === null && !start.signalCode) start.kill()
+  }
+  assert.equal(readFileSync(marker, 'utf8'), 'Jetto setup')
+  report('With a locked marker and no backup, the complete installation opened and left the marker alone.')
+  await gone(top)
+  mkdirSync(update, { recursive: true })
   const result = spawnSync(program, ['--fake'], { env, stdio: 'ignore', windowsHide: true, timeout: 20_000 })
   assert.equal(result.status, 1)
   assert.equal(trace().trim(), "Jetto couldn't finish restoring the previous version. Close any programs using its files and open Jetto again.")
-  assert.ok(existsSync(join(stage, 'installing')))
+  assert.ok(existsSync(marker))
   report('A missing recovery program stopped the start before the profile or engine opened.')
 } finally {
   if (runOnce() === command) execFileSync('reg.exe', ['delete', registry, '/v', '!Jetto', '/f', '/reg:64'], { windowsHide: true })
