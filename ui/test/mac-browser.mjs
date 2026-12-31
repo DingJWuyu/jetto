@@ -43,8 +43,9 @@ async function desktop(platform, reply = () => undefined, electron = false, scri
 test('Privacy can ask again for a blocked Linux copy and hears the result', async () => {
   for (const granted of [false, true]) {
     const { link, calls } = await desktop('Linux x86_64', () => granted, true, false)
+    assert.equal(await link.allowSandbox('state'), granted)
     assert.equal(await link.allowSandbox(), granted)
-    assert.deepEqual(calls, [['allow_sandbox', undefined]])
+    assert.deepEqual(calls, [['allow_sandbox', 'state'], ['allow_sandbox', undefined]])
   }
   assert.equal((await desktop('Linux x86_64')).link.allowSandbox, undefined)
 })

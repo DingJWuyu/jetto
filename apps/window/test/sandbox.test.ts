@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test, type TestContext } from 'node:test'
@@ -26,12 +26,13 @@ function trial(t: TestContext) {
   t.after(() => rmSync(profile, { recursive: true, force: true }))
   const asked: Question[] = [], installed: string[] = [], restarted: string[] = []
   const copy = { path: '/opt/Jetto/app/jetto', launcher: '/opt/Jetto/jetto' }
-  const open = (choices: boolean[], path = copy.path, problem?: string) => sandbox(profile,
+  const missing = new Set<string>()
+  const open = (choices: (boolean | undefined)[], path = copy.path, problem?: string) => sandbox(profile,
     { path, launcher: path === copy.path ? copy.launcher : path },
-    async q => { asked.push(q); assert.ok(choices.length, 'unexpected question: ' + q.title); return choices.shift()! },
+    async q => { asked.push(q); assert.ok(choices.length, 'unexpected question: ' + q.title); return choices.shift() },
     async program => { restarted.push(program) },
-    async rule => { installed.push(rule.file); return problem })
-  return { open, asked, installed, restarted, file: join(profile, 'sandbox.json'), copy }
+    async rule => { installed.push(rule.file); return problem }, path => !missing.has(path))
+  return { open, asked, installed, restarted, file: join(profile, 'sandbox.json'), copy, missing }
 }
 
 test('Not now belongs to this path, even with two copies using the same profile', async t => {
@@ -49,6 +50,45 @@ test('Not now belongs to this path, even with two copies using the same profile'
   writeFileSync(file, 'broken')
   assert.equal(await open([false]).first(), false)
 })
+
+test('a blocked copy asks again when its old permission no longer works', async t => {
+  const { open, asked, installed } = trial(t)
+  assert.equal(await open([true, false]).first(), true)
+  assert.equal(await open([false]).first(), false)
+  assert.deepEqual(asked[2], asked[0])
+  assert.equal(installed.length, 1)
+  assert.equal(open([]).first(), undefined)
+})
+
+test('a question skipped during Quit leaves no answer for the next start', async t => {
+  const { open, file, installed } = trial(t)
+  await open([undefined]).first()
+  assert(!existsSync(file))
+  assert.equal(await open([false]).first(), false)
+  assert.deepEqual(installed, [])
+})
+
+for (const part of ['path', 'launcher'] as const) {
+  test('a missing ' + part + ' stops the password request without saving an answer', async t => {
+    const { open, file, asked, installed, missing, copy } = trial(t)
+    missing.add(copy[part])
+    assert.equal(await open([true, true]).first(), false)
+    assert.deepEqual(installed, [])
+    assert(!existsSync(file))
+    assert.match(asked[1].message, /Open Jetto from its new/)
+  })
+
+  test('a missing ' + part + ' after Allow keeps the current window open', async t => {
+    const { open, asked, installed, restarted, missing, copy } = trial(t)
+    const window = open([true, false, true, true])
+    await window.first()
+    missing.add(copy[part])
+    await window.allow()
+    assert.deepEqual(restarted, [])
+    assert.equal(installed.length, 1)
+    assert.match(asked.at(-1)!.message, /Open Jetto from its new/)
+  })
+}
 
 test('a failed password or a missing tool says why once and leaves Settings available', async t => {
   const { open, installed, asked, restarted } = trial(t)
@@ -77,6 +117,19 @@ test('one grant and one restart offer even when Settings asks during the first q
   assert.deepEqual(installed, ['/etc/apparmor.d/dev.jetto.73067c8e'])
   assert.deepEqual(restarted, [copy.launcher])
   assert.equal(asked.length, 3)
+})
+
+test('Privacy reads a pending restart without asking for permission or restarting', async t => {
+  const { open, asked, installed, restarted } = trial(t)
+  const window = open([true, false])
+  assert.equal(await window.allow('state'), false)
+  assert.equal(asked.length, 0)
+  await window.first()
+  assert.equal(await window.allow('state'), true)
+  assert.equal(asked.length, 2)
+  assert.equal(installed.length, 1)
+  assert.deepEqual(restarted, [])
+  assert.equal(await open([]).allow('state'), false)
 })
 
 test('a path with a quotation mark gives directions before asking for a password', async t => {

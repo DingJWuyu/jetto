@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useAgentsNew } from './agents-new'
 import { facts } from './connect-facts'
 import { B } from './kit/kit'
@@ -15,11 +15,12 @@ import './set-privacy.css'
 
 export function Privacy() {
   useSignal(mic.s)
-  const allow = shell()?.allowSandbox, [allowed, setAllowed] = useState(false)
+  const allow = shell()?.allowSandbox, [allowed, setAllowed] = useState<boolean>()
+  useEffect(() => { void allow?.('state').then(setAllowed) }, [allow])
   const agentsNew = useAgentsNew(), u = useUpdates(), looks = !!u?.can && u.on, w = useWorld(), { data, problem, again } = useAsk({ cmd: 'storage.read', args: {} }, 'storage'), s = data?.storage, linked = useAsk({ cmd: 'connect.read', args: {} }, 'connections').data?.connections, own = linked?.list.filter((c) => c.since).map((c) => facts[c.service].name) ?? [], here = new Set(w.agents.filter((a) => a.version !== null).map((a) => a.kind))
   const size = (n: number | undefined) => <span className="val">{n === undefined ? (problem ? 'Not known' : '…') : bytes(n)}</span>
   return <div className="set-in set-privacy">
-    {allow && <Block t="Protection">
+    {allow && allowed !== undefined && <Block t="Protection">
       <Line r={{ t: 'Shield web pages and files', note: allowed ? 'Protection will turn on the next time Jetto starts.' : 'The browser tab and Run scripts are off until you allow this and restart Jetto.',
         ui: <B onClick={() => void allow().then(setAllowed)}>{allowed ? 'Restart Jetto' : 'Allow'}</B> }} />
     </Block>}

@@ -313,7 +313,7 @@ On Ubuntu 24.04, Chromium needs permission to create a user namespace before the
 
 Electron rejects a line break in the path to `app.asar` before the window code runs. The launcher explains how to move that copy. A quotation mark or line break in the path for AppArmor also gets directions before Jetto asks for a password.
 
-After the first show, `sandbox.ts` asks once per path and keeps the answer in `webview/chromium/sandbox.json`. **Settings**, **Privacy** can ask again through `allow_sandbox`. After **Allow**, `pkexec` passes a rule for just the AppImage or `Jetto/app/jetto` to AppArmor. The script saves the rule only after the parser accepts it. **Restart now** goes through the usual Quit checks.
+After the first show, `sandbox.ts` keeps the answer for this path in `webview/chromium/sandbox.json`. A refusal stands. If Linux blocks a copy that had permission, Jetto asks again. **Settings**, **Privacy** can ask again through `allow_sandbox`. After **Allow**, `pkexec` passes a rule for just the AppImage or `Jetto/app/jetto` to AppArmor. The script saves the rule only after the parser accepts it. **Restart now** goes through the usual Quit checks.
 
 Electron's own relauncher failed to reopen a mounted AppImage in the test. A system shell outside that mount now waits for its pipe from the old window to close, then runs the permanent launcher. Replacing a file or folder at the same path keeps permission. Moving it gives it a new name in AppArmor.
 
