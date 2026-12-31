@@ -4,24 +4,25 @@ import { readFileSync } from 'node:fs'
 import { stripTypeScriptTypes } from 'node:module'
 
 const source = readFileSync(new URL('../src/windows.tsx', import.meta.url), 'utf8')
-function windowFor(save, flush = async () => {}, saved = () => true) {
-  const calls = [], notices = []
+function windowFor(save, flush = async () => {}, saved = () => true, settled = async () => true) {
+  const calls = [], notices = [], box = { blur() {}, focus() {} }
   const body = source.slice(source.indexOf('const readyToMove'), source.indexOf('/// `mouse`'))
-  const hear = new Function('saveBeforeMove', 'act', 'mine', 'shell', 'localStorage', 'say', 'editingQueue', 'editing',
-    stripTypeScriptTypes(body.replace('export function hear', 'function hear')) + '\nreturn hear')(
+  const hear = new Function('saveBeforeMove', 'act', 'mine', 'shell', 'localStorage', 'say', 'editingQueue', 'editing', 'document', 'drafts',
+    stripTypeScriptTypes(body.replace('export function hear', 'function hear').replaceAll("import('./drafts')", 'drafts')) + '\nreturn hear')(
       save, { save: flush }, 'one', () => ({ windows: async message => { calls.push(message) } }),
-      { length: 1, key: () => 'draft:one', getItem: () => '"previous text"' }, text => notices.push(text), () => false, { saved })
+      { length: 1, key: () => 'draft:one', getItem: () => '"previous text"' }, text => notices.push(text), () => false, { saved }, { activeElement: box }, Promise.resolve({ settled }))
   return { close: () => hear({ is: 'close', attempt: 9 }), calls, notices }
 }
 const settle = () => new Promise(resolve => setImmediate(resolve))
 
-for (const [label, save, flush, saved] of [
+for (const [label, save, flush, saved, settled] of [
   ['blocked paste', async () => false],
   ['failed save', async () => { throw Error('save') }],
   ['failed flush', async () => true, async () => { throw Error('flush') }],
   ['changed message that didn’t fit', async () => true, undefined, () => false],
+  ['text of a file without room', async () => true, undefined, undefined, async () => false],
 ]) test(label + ' must not close the window with old storage', async () => {
-  const w = windowFor(save, flush, saved)
+  const w = windowFor(save, flush, saved, settled)
   w.close()
   await settle()
   assert.deepEqual(w.calls, [{ do: 'blocked', attempt: 9 }])
@@ -37,6 +38,17 @@ test('handover waits for a pending attachment before reporting success', async (
   complete(true)
   await settle()
   assert.deepEqual(w.calls, [{ do: 'done', attempt: 9, draft: { 'draft:one': '"previous text"' } }])
+})
+
+test('handover waits for the text of files', async () => {
+  let complete
+  const w = windowFor(async () => true, undefined, undefined, () => new Promise(resolve => { complete = resolve }))
+  w.close()
+  await settle()
+  assert.deepEqual(w.calls, [])
+  complete(true)
+  await settle()
+  assert.deepEqual(w.calls.map(c => c.do), ['done'])
 })
 
 test('a failed handover write keeps the complete draft in memory', () => {

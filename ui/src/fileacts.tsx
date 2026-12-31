@@ -1,5 +1,5 @@
 import { type KeyboardEvent as Key, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { draftsIn, dropDraft, moveDrafts } from './drafts'
+import { draftsIn, dropDraft, holds, moveDrafts } from './drafts'
 import { B, base, count, cx, Dialog, fileIcon, Icon, type MenuItem } from './kit/kit'
 import { fold } from './nav'
 import { shownName } from './shown'
@@ -33,7 +33,8 @@ function renamed(t: Tree, from: string, to: string) {
   const f = tabs.file.get(t.task)
   if (f && within(f.path, from)) showFile(t.task, on(f.path), f.line)
 }
-async function move(t: Tree, pairs: [string, string][], undone = false) {
+const move = (t: Tree, pairs: [string, string][], undone = false) => holds(moving(t, pairs, undone))
+async function moving(t: Tree, pairs: [string, string][], undone: boolean) {
   const did: [string, string][] = []
   try { for (const [from, to] of pairs) { await ask({ cmd: 'task.rename', args: { task: t.task, from, to } }); renamed(t, from, to); did.push([from, to]) } }
   catch (e) { fail(e as Problem) }

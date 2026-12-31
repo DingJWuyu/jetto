@@ -14,6 +14,9 @@ export const sDrafts = new Signal()
 /// Something can't be kept: then only saving keeps it.
 export const drafts = { bad: false }
 const key = (task: Id, path: string) => `${task} ${path}`
+/// What is on its way to the database, or ends there: a new name for a file takes its text along. `lost`: what couldn't be kept.
+const busy = new Set<Promise<unknown>>(), lost = new Set<string>()
+export function holds<T>(work: Promise<T>) { const end = () => void busy.delete(work); busy.add(work); work.then(end, end); return work }
 const LONG = 60 * 24 * 3600_000
 
 let opened: Promise<IDBDatabase> | null = null
@@ -27,22 +30,36 @@ async function change(f: (s: IDBObjectStore) => void) {
   const db = await open()
   await new Promise<void>((yes, no) => { const t = db.transaction('drafts', 'readwrite'); f(t.objectStore('drafts')); t.oncomplete = () => yes(); t.onerror = t.onabort = () => no(t.error) })
 }
-async function put(k: string) {
+const put = (k: string) => holds(write(k))
+async function write(k: string) {
   clearTimeout(late.get(k)); late.delete(k)
   const d = all.get(k)
-  try { await change((s) => (d ? s.put({ ...d }, k) : s.delete(k))); if (drafts.bad) { drafts.bad = false; sDrafts.fire() } }
-  catch { if (d && !drafts.bad) { drafts.bad = true; sDrafts.fire() } }
+  try { await change((s) => (d ? s.put({ ...d }, k) : s.delete(k))); lost.delete(k); if (drafts.bad) { drafts.bad = false; sDrafts.fire() } }
+  catch { if (d) lost.add(k); if (d && !drafts.bad) { drafts.bad = true; sDrafts.fire() } }
 }
 
+const kept = async () => { const db = await open(); return new Promise<Draft[]>((yes, no) => { const r = db.transaction('drafts').objectStore('drafts').getAll(); r.onsuccess = () => yes(r.result as Draft[]); r.onerror = () => no(r.error) }) }
 let read: Promise<void> | null = null
 /// Reads them once. Those of a task that has been gone for two months go.
 export const loadDrafts = () => (read ??= (async () => {
   try {
-    const db = await open(), got = await new Promise<Draft[]>((yes, no) => { const r = db.transaction('drafts').objectStore('drafts').getAll(); r.onsuccess = () => yes(r.result as Draft[]); r.onerror = () => no(r.error) })
+    const got = await kept()
     for (const d of got) { const k = key(d.task, d.path); if (world.ready && !world.tasks.has(d.task) && Date.now() - d.at > LONG) void put(k); else if (!all.has(k)) all.set(k, d) }
     if (got.length) sDrafts.fire()
   } catch { drafts.bad = true; sDrafts.fire() }
 })())
+
+/// This chat comes back from a window of its own, and what was written there is newer than what this one knows.
+export async function newer(task: Id) {
+  if (!read) return
+  await read
+  try {
+    const got = await kept()
+    for (const d of draftsIn(task)) all.delete(key(task, d.path))
+    for (const d of got) if (d.task === task) all.set(key(task, d.path), d)
+  } catch { drafts.bad = true }
+  sDrafts.fire()
+}
 
 export const draftOf = (task: Id, path: string) => all.get(key(task, path))
 /// The ones of a file, or of everything in a folder. '' is all of them.
@@ -60,5 +77,10 @@ export function moveDrafts(task: Id, from: string, to: string) {
 }
 /// Everything that still waits a moment, at once.
 export const flushDrafts = () => Promise.all([...late.keys()].map(put))
+/// Waits until all of it is in the database, before this page goes. False: some text of this task is only here.
+export async function settled(task?: Id) {
+  while (busy.size || late.size) await Promise.allSettled([flushDrafts(), ...busy])
+  return !task || ![...lost].some((k) => k.startsWith(`${task} `))
+}
 addEventListener('pagehide', () => void flushDrafts())
 document.addEventListener('visibilitychange', () => { if (document.hidden) void flushDrafts() })
