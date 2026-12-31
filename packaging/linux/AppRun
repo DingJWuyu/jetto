@@ -15,6 +15,7 @@ if [ -f "$lib/portable.sh" ]; then
   # shellcheck disable=SC1091 # Only the Electron AppImage includes this file.
   . "$lib/portable.sh"
   check_libraries "$lib/jetto"
+  if sandbox_blocked "${APPIMAGE:-$lib/jetto}" "$lib/chrome-sandbox"; then set -- --no-sandbox "$@"; fi
 fi
 "$lib/jetto" "$@"
 status=$?
