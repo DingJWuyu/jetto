@@ -23,6 +23,7 @@ import { picked } from './picked.ts'
 import { read, replace } from './save.ts'
 import { placement } from './screen.ts'
 import { shared, spelling } from './session.ts'
+import { finishSetup } from './setup.ts'
 import { dictionaries } from './spelling.ts'
 import { speech } from './speech.ts'
 import { startup } from './startup.ts'
@@ -192,7 +193,7 @@ function show(data: string, link: Link, theme: ReturnType<typeof appearance>, lo
 
 function begin() {
   const data = dataFolder(process.env)
-  if (process.platform !== 'win32' && waitForUpdate(data)) process.exit(0)
+  if (process.platform === 'win32' ? finishSetup(data) : waitForUpdate(data)) process.exit(0)
   const login = startup(data)
   login.follow()
   const here = profile(data)

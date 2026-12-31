@@ -1,8 +1,11 @@
 // On Windows setup can replace files only after the window has gone. Until then it can still be called off.
-import { detect } from './copy.ts'
+import { closeSync, lstatSync, openSync, readFileSync, unlinkSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
+import { detect } from './copy.ts'
+import { StartupError } from './data.ts'
 import { whole, type Ready } from './download.ts'
 import type { Helper, How } from './install.ts'
+import { working } from './locks.ts'
 import { start } from './process.ts'
 import { trace } from './test.ts'
 
@@ -55,4 +58,65 @@ export function setup(ready: Ready, target: string, how: How): Helper {
       await ended
     },
   }
+}
+
+const entry = (path: string) => lstatSync(path, { throwIfNoEntry: false })
+
+// A foreign file can have the same name as the staging folder. Before any backup is made the old copy is intact.
+function needsRepair(target: string) {
+  const stage = join(target, '.jetto-new'), backup = entry(join(target, '.jetto-old')), next = entry(stage)
+  if (!backup && !next) return false
+  if (next?.isSymbolicLink() || (backup && !backup.isDirectory())) throw new Error()
+  if (next?.isDirectory()) {
+    const path = join(stage, 'installing'), marker = entry(path)
+    if (marker?.isSymbolicLink()) throw new Error()
+    if (marker?.isFile() && marker.size === 11) {
+      try { if (readFileSync(path).equals(Buffer.from('Jetto setup'))) return true }
+      catch { /* A locked marker with no backup can also belong to someone else. */ }
+    }
+  }
+  if (backup) throw new Error()
+  for (const name of ['jetto.exe', 'jetto-engine.exe', 'uninstall.exe', 'LICENSE.txt', 'third-party.txt', 'jetto-dictation.exe']) {
+    const file = entry(join(target, name))
+    if (!file && name === 'jetto-dictation.exe') continue
+    if (!file?.isFile()) throw new Error()
+  }
+  return false
+}
+
+// The installer opens the file without sharing and Windows removes it when the process ends.
+function installing(folder: string) {
+  try { closeSync(openSync(join(folder, working), 'r')); return false }
+  catch (error) { return (error as NodeJS.ErrnoException).code === 'EBUSY' }
+}
+
+function askToOpen(folder: string) {
+  const request = join(folder, 'open')
+  try { closeSync(openSync(request, 'wx')) }
+  catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'EEXIST' || !entry(request)?.isFile()) throw error
+  }
+  trace('Waiting for the update.')
+  if (installing(folder)) return true
+  // Setup closed its lock as we wrote. Whoever removes the request owns the start.
+  try { unlinkSync(request); return false }
+  catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return true
+    throw error
+  }
+}
+
+// This has to run before the window takes its lock or the updater clears unneeded downloads.
+export function finishSetup(data: string, target = dirname(process.execPath)) {
+  try {
+    const folder = join(data, 'update')
+    if (entry(folder)?.isDirectory() && installing(folder) && askToOpen(folder)) return true
+    if (!needsRepair(target)) return false
+    const file = join(folder, 'mend.exe')
+    if (entry(folder)?.isDirectory()) {
+      const copy = entry(file)
+      if (copy?.isFile() && copy.nlink === 1 && launch(file, target, ['/MEND', '/R'])) return true
+    }
+  } catch { /* Setup or the data folder may no longer be accessible. */ }
+  throw new StartupError("Jetto couldn't finish restoring the previous version. Close any programs using its files and open Jetto again.")
 }

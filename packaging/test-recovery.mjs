@@ -136,6 +136,61 @@ export async function recovery({ top, setup, smaller, previous, contents, start,
     verify(folder, committed ? full : six, what + ', after mend', true)
   }
 
+  const repair = (folder, cut = '') => start(setup, ['/S', '/UPDATE', '/MEND', '/D=' + folder],
+    { ...process.env, JETTO_TEST_CUT_AFTER: cut }).end
+
+  await step('repair needs the exact marker and can itself be interrupted', async () => {
+    const folder = join(top, 'mend twice'), marker = join(folder, '.jetto-new/installing')
+    assert.equal(await install(smaller, folder), 0)
+    assert.equal(await install(setup, folder, 'LICENSE'), 88)
+    unlinkSync(marker)
+    assert.equal(await repair(folder), 0)
+    assert(existsSync(join(folder, '.jetto-old/jetto-engine.exe')))
+    writeFileSync(marker, 'Jetto setup\nother')
+    assert.equal(await repair(folder), 6)
+    assert(existsSync(join(folder, '.jetto-old/jetto-engine.exe')))
+    writeFileSync(marker, 'Jetto setup')
+    assert.equal(await repair(folder, 'undo:jetto-engine.exe'), 88)
+    assert.equal(await repair(folder), 0)
+    verify(folder, less, 'second repair, no fresh install')
+    assert.equal(await repair(folder), 0)
+    verify(folder, less, 'nothing to repair')
+  })
+
+  for (const [name, cut, reference] of [
+    ['LICENSE.txt', 'third-party.txt', less],
+    ['.jetto-new/locales/de.pak', 'LICENSE', less],
+    ['.jetto-old/LICENSE.txt', 'jetto.exe', full],
+  ]) {
+    await step('repair keeps its record until ' + name + ' is free', async () => {
+      const folder = join(top, 'repair ' + cut), marker = join(folder, '.jetto-new/installing'), held = join(top, 'busy-mend')
+      assert.equal(await install(smaller, folder), 0)
+      assert.equal(await install(setup, folder, cut), 88)
+      const hold = start(join(full, 'jetto.exe'), ['--hold', '"' + join(folder, name) + '"', '"' + held + '"'])
+      running.push(hold)
+      await until(() => existsSync(held), 'the file is held')
+      try {
+        assert.equal(await repair(folder), 5)
+        assert(existsSync(marker))
+        assert(existsSync(join(folder, '.jetto-new/.record')))
+        assert(existsSync(join(folder, name)))
+        if (name === 'LICENSE.txt') assert(existsSync(join(folder, '.jetto-old/LICENSE.txt')))
+      } finally { unlinkSync(held); assert.equal(await hold.end, 0) }
+      assert.equal(await repair(folder), 0)
+      verify(folder, reference, 'after the file is free')
+    })
+  }
+
+  await step('the staged program must report the exact version', async () => {
+    const folder = join(top, 'no version')
+    assert.equal(await install(smaller, folder), 0)
+    for (const answer of ['nothing', 'different']) {
+      const env = { ...process.env, JETTO_TEST_VERSION: answer }
+      assert.equal(await start(setup, ['/S', '/UPDATE', '/D=' + folder], env).end, 5)
+      verify(folder, less, answer)
+    }
+  })
+
   await step('losing the staged window keeps the old files, even if rollback is interrupted', async () => {
     const folder = join(top, 'missing window')
     assert.equal(await install(setup, folder), 0)

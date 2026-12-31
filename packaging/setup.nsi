@@ -104,6 +104,31 @@ Var Tries       ; how often setup looked; every fifth time it asks the engine to
 Var Reason      ; what the engine said when it didn't stop
 Var Refused     ; why this update changes nothing, one word for Jetto
 
+!define NEW "$INSTDIR\.jetto-new"
+!define OLD "$INSTDIR\.jetto-old"
+!ifdef ELECTRON
+  ; A copy in the data folder can run even if Windows cannot load jetto.exe halfway through a swap.
+  !define MEND "${DATA}\update\mend.exe"
+  !define ONCE "Software\Microsoft\Windows\CurrentVersion\RunOnce"
+  !define RESUME '"${MEND}" /S /UPDATE /MEND /D=$INSTDIR'
+  Var Mending
+  !ifndef TRY
+    !define RECOVERY
+  !else ifdef TESTUPDATE
+    !define RECOVERY
+  !endif
+
+  Function ForgetRunOnce
+    !ifdef RECOVERY
+      ReadRegStr $0 HKCU "${ONCE}" "!Jetto"
+      ${If} $0 == '${RESUME}'
+        DeleteRegValue HKCU "${ONCE}" "!Jetto"
+      ${EndIf}
+      ClearErrors
+    !endif
+  FunctionEnd
+!endif
+
 ; ---- Is Jetto running? In setup and in the uninstaller ----
 
 ; The window and the engine each hold a lock on a file. Setup takes both, so neither can start halfway.
@@ -311,7 +336,36 @@ FunctionEnd
 !else
   !define START '"$INSTDIR\jetto.exe"'
 !endif
+!ifdef RECOVERY
+  !define WORKING "${DATA}\update\working.lock"
+  !define OPEN "${DATA}\update\open"
+  Var SetupLock
+  Var SavedSetup
+
+  ; A start that waits inside jetto.exe would itself keep the last file in use. It leaves us the request to reopen.
+  Function DropSetupLock
+    ${If} $SetupLock > 0
+      System::Call 'kernel32::CloseHandle(p $SetupLock)'
+      StrCpy $SetupLock 0
+      System::Call 'kernel32::DeleteFileW(w "${OPEN}") i .r0'
+      ${If} $0 <> 0
+        StrCpy $Restart 1
+        StrCpy $Tray ""
+      ${EndIf}
+    ${EndIf}
+  FunctionEnd
+!endif
 Function Again
+  !ifdef RECOVERY
+    Call DropSetupLock
+  !endif
+  !ifdef ELECTRON
+    ; A failed repair cannot safely reopen the same interrupted installation.
+    ${If} $Mending = 1
+    ${AndIf} ${FileExists} "${NEW}\installing"
+      Return
+    ${EndIf}
+  !endif
   ${If} $Restart = 1
   ${AndIf} ${FileExists} "$INSTDIR\jetto.exe"
     Exec '${START}$Tray'
@@ -428,6 +482,22 @@ Function .onInit
   ${IfNot} ${Errors}
     StrCpy $Tray " --tray"
   ${EndIf}
+  !ifdef ELECTRON
+    ClearErrors
+    ${GetOptions} $0 "/MEND" $1
+    ${IfNot} ${Errors}
+    ${AndIf} $Update = 1
+    ${AndIf} ${Silent}
+      StrCpy $Mending 1
+      ; RunOnce can outlive a completed setup. Don't even ask a running engine to stop.
+      ${IfNot} ${FileExists} "${NEW}\installing"
+        Call ForgetRunOnce
+        SetErrorLevel 0
+        Quit
+      ${EndIf}
+      Return
+    ${EndIf}
+  !endif
   ${IfNot} ${AtLeastWin10}
   ${OrIfNot} ${AtLeastBuild} 17763
     MessageBox MB_ICONSTOP "Jetto needs Windows 10 version 1809 or newer." /SD IDOK
@@ -515,8 +585,6 @@ Function ShowFolder
   !insertmacro NoBack
 FunctionEnd
 
-!define NEW "$INSTDIR\.jetto-new"
-!define OLD "$INSTDIR\.jetto-old"
 ; Each sets $R0 to a relative name and calls one function. jetto.exe is last, as in update/mend.rs.
 !include "${LIST}"
 
@@ -868,6 +936,13 @@ Function CheckDestination
       ${EndIf}
     ${EndIf}
   ${EndIf}
+  !ifdef ELECTRON
+    ; /MEND only restores an identified installation. CheckMoved would unpack a first install.
+    ${If} $Mending = 1
+    ${AndIf} $9 = 0
+      Goto conflict
+    ${EndIf}
+  !endif
   ${If} $9 = 0
   ${AndIf} $Retry = 1
     ; A first install has no originals to put back. Don't restore files over
@@ -1031,6 +1106,54 @@ FunctionEnd
   ${EndIf}
 !macroend
 !ifdef ELECTRON
+  !ifdef RECOVERY
+    ; This handle, unlike window.lock and engine.lock, stays open while we wait for the old programs to leave.
+    Function TakeSetupLock
+      StrCmp $9 1 0 done
+      StrCmp $SetupLock "" 0 done
+      !insertmacro CheckDirectory "${DATA}"
+      !insertmacro CheckDirectory "${DATA}\update"
+      ClearErrors
+      CreateDirectory "${DATA}\update"
+      IfErrors conflict
+      ; OPEN_ALWAYS, no sharing, FILE_FLAG_DELETE_ON_CLOSE. A killed setup cannot leave the lock held.
+      System::Call 'kernel32::CreateFileW(w "${WORKING}", i 0xC0000000, i 0, p 0, i 4, i 0x04000080, p 0) p .s'
+      Pop $SetupLock
+      StrCmp $SetupLock -1 conflict
+      done:
+        Return
+      conflict:
+        Call Release
+        !insertmacro Tell "locked"
+        Call Again
+        SetErrorLevel 3
+        Quit
+    FunctionEnd
+
+    ; Make the copy available as soon as the marker can be found, including during extraction.
+    Function KeepSetup
+      Delete "${DATA}\update\mend.part"
+      System::Call 'kernel32::CopyFileW(w "$EXEPATH", w "${DATA}\update\mend.part", i 1) i .r0'
+      StrCmp $0 0 conflict
+      !insertmacro Move "${DATA}\update\mend.part" "${MEND}" 9
+      StrCmp $Failed 1 +2
+      StrCpy $SavedSetup 1
+      Return
+      conflict:
+        StrCpy $Failed 1
+    FunctionEnd
+
+    ; From the first move on, the next start may never reach the script of the window.
+    Function AtSignIn
+      StrLen $0 '${RESUME}'
+      ${If} $0 <= 260
+        ClearErrors
+        WriteRegStr HKCU "${ONCE}" "!Jetto" '${RESUME}'
+        !insertmacro Failure
+      ${EndIf}
+    FunctionEnd
+  !endif
+
   ; + was present, - is new, ! retires only after the window has moved.
   Function RecordOld
     !insertmacro IfCurrent skip
@@ -1230,6 +1353,7 @@ Function CleanStage
   ${EndIf}
   !ifdef ELECTRON
     Delete "${NEW}\.writing"
+    Delete "${NEW}\.version"
     Delete "${NEW}\.uninstall.exe"
     Delete "${NEW}\.${INVENTORY}"
     Delete "${WINDOW}"
@@ -1271,6 +1395,9 @@ Function CleanStage
 FunctionEnd
 
 Function CleanAll
+  !ifdef ELECTRON
+    Call ForgetRunOnce
+  !endif
   StrCpy $Base "${OLD}"
   Call CleanStage
   System::Call 'kernel32::GetFileAttributesW(w "${OLD}") i .r0 ?e'
@@ -1280,6 +1407,12 @@ Function CleanAll
     !insertmacro Cut "clean:old"
     StrCpy $Base "${NEW}"
     Call CleanStage
+    !ifdef RECOVERY
+      ${If} $SavedSetup = 1
+      ${AndIfNot} ${FileExists} "${NEW}\installing"
+        Delete "${MEND}"
+      ${EndIf}
+    !endif
   ${EndIf}
 FunctionEnd
 
@@ -1373,10 +1506,16 @@ FunctionEnd
 Section
   ${If} ${Silent}
     Call CheckDestination
+    !ifdef RECOVERY
+      Call TakeSetupLock
+    !endif
     Call WaitSilently
   ${EndIf}
 
   Call CheckDestination
+  !ifdef RECOVERY
+    Call TakeSetupLock
+  !endif
   StrCpy $Failed 0
   StrCpy $Staging $9
   ${If} $Retry = 1
@@ -1399,12 +1538,26 @@ Section
     !ifdef ELECTRON
       ; Approve the restored installation before backing it up.
       Call CheckDestination
+      StrCpy $Staging $9
     !else
       ${If} $9 = 0
         StrCpy $Accepted ""
       ${EndIf}
     !endif
   ${EndIf}
+
+  !ifdef ELECTRON
+    ${If} $Mending = 1
+      Call Release
+      Return
+    ${EndIf}
+    !ifdef RECOVERY
+      ${If} $Staging = 1
+        Call KeepSetup
+        Call CheckStaging
+      ${EndIf}
+    !endif
+  !endif
 
   ; First everything next to the old programs, then change them in one go. If that fails, the old version is put back.
   StrCpy $Unpacking "existing"
@@ -1431,10 +1584,17 @@ Section
   !ifdef ELECTRON
     !insertmacro Cut "unpacked"
     ; Ask the staged copy under its real name, with all its own libraries beside it.
-    nsExec::ExecToStack /TIMEOUT=60000 '"${NEW}\jetto.exe" --version'
+    ; A Windows GUI program can send stdout to the caller of setup instead of the pipe of nsExec.
+    nsExec::Exec /TIMEOUT=60000 '"${NEW}\jetto.exe" --version'
     Pop $0
-    Pop $1
-    ${TrimNewLines} $1 $1
+    StrCpy $1 ""
+    ClearErrors
+    FileOpen $2 "${NEW}\.version" r
+    ${IfNot} ${Errors}
+      FileRead $2 $1
+      FileClose $2
+      Delete "${NEW}\.version"
+    ${EndIf}
     ${If} $0 != "0"
     ${OrIf} $1 != "${VERSION}"
       StrCpy $Refused "starts"
@@ -1463,6 +1623,12 @@ Section
   !ifdef ELECTRON
     ${If} $Failed = 0
       !insertmacro Mark "${BACKED}"
+      !ifdef RECOVERY
+        ${If} $Staging = 1
+        ${AndIf} $Failed = 0
+          Call AtSignIn
+        ${EndIf}
+      !endif
     ${EndIf}
   !endif
   !ifdef TRY

@@ -1,7 +1,7 @@
 // This import comes first in main.ts. No timer, promise or window can run in these modes.
 import { app } from 'electron'
-import { closeSync, readFileSync, unlinkSync, writeSync } from 'node:fs'
-import { join } from 'node:path'
+import { closeSync, readFileSync, unlinkSync, writeFileSync, writeSync } from 'node:fs'
+import { basename, dirname, join } from 'node:path'
 import { detect } from './copy.ts'
 import { dataFolder } from './data.ts'
 import { ask, asRoot, send } from './deb.ts'
@@ -67,7 +67,12 @@ function finish(mine: string) {
 }
 
 if (process.argv[1] === '--version') {
-  writeSync(1, app.getVersion() + '\n')
+  const folder = dirname(process.execPath)
+  // On Windows the GUI executable can bypass setup's stdout pipe. Only the staged copy leaves its reply here.
+  if (process.platform === 'win32' && basename(folder) === '.jetto-new') {
+    try { writeFileSync(join(folder, '.version'), app.getVersion(), { flag: 'wx' }) }
+    catch { process.exit(1) }
+  } else writeSync(1, app.getVersion() + '\n')
   process.exit(0)
 }
 

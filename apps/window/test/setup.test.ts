@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict'
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { closeSync, existsSync, linkSync, mkdirSync, mkdtempSync, openSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test, type TestContext } from 'node:test'
 import { begin } from '../src/install.ts'
 import { Pending } from '../src/quitting.ts'
+import { finishSetup } from '../src/setup.ts'
 import { load } from '../src/update-state.ts'
 import { Updater } from '../src/updates.ts'
 import { signer } from './signer.ts'
@@ -57,4 +58,53 @@ test('a cancellation during verification leaves no installer running and no atte
   assert.ok(helper)
   await helper.callOff()
   assert.equal(await helper.prepared, false)
+})
+
+test('startup leaves a foreign staging file alone only with a complete installation and no backups', t => {
+  const target = mkdtempSync(join(tmpdir(), 'jetto recovery ')), data = join(target, 'data')
+  t.after(() => rmSync(target, { recursive: true, force: true }))
+  const stage = join(target, '.jetto-new'), backup = join(target, '.jetto-old')
+  assert.equal(finishSetup(data, target), false)
+  writeFileSync(stage, 'mine')
+  assert.throws(() => finishSetup(data, target), /finish restoring/)
+  for (const name of ['jetto.exe', 'jetto-engine.exe', 'uninstall.exe', 'LICENSE.txt', 'third-party.txt']) writeFileSync(join(target, name), 'installed')
+  assert.equal(finishSetup(data, target), false)
+  rmSync(stage)
+  mkdirSync(stage)
+  assert.equal(finishSetup(data, target), false)
+  const marker = join(stage, 'installing')
+  writeFileSync(marker, 'Jetto setup with other text')
+  assert.equal(finishSetup(data, target), false)
+  mkdirSync(backup)
+  assert.throws(() => finishSetup(data, target), /finish restoring/)
+  rmSync(backup, { recursive: true })
+  writeFileSync(marker, 'Jetto setup')
+  if (process.platform === 'win32') {
+    const held = openSync(marker, 0x10000000)
+    try {
+      assert.equal(finishSetup(data, target), false)
+      mkdirSync(backup)
+      assert.throws(() => finishSetup(data, target), /finish restoring/)
+      rmSync(backup, { recursive: true })
+    } finally { closeSync(held) }
+  }
+  assert.throws(() => finishSetup(data, target), /finish restoring/)
+  assert.ok(existsSync(marker))
+})
+
+test('startup refuses a linked staging folder or a linked recovery program', t => {
+  const target = mkdtempSync(join(tmpdir(), 'jetto links ')), data = join(target, 'data')
+  t.after(() => rmSync(target, { recursive: true, force: true }))
+  const stage = join(target, '.jetto-new'), other = join(target, 'other'), update = join(data, 'update')
+  mkdirSync(other)
+  symlinkSync(other, stage, 'junction')
+  assert.throws(() => finishSetup(data, target), /finish restoring/)
+  unlinkSync(stage)
+  mkdirSync(stage)
+  writeFileSync(join(stage, 'installing'), 'Jetto setup')
+  mkdirSync(update, { recursive: true })
+  writeFileSync(join(other, 'mine'), 'keep')
+  linkSync(join(other, 'mine'), join(update, 'mend.exe'))
+  assert.throws(() => finishSetup(data, target), /finish restoring/)
+  assert.ok(existsSync(join(other, 'mine')))
 })
