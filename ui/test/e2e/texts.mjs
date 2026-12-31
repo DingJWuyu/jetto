@@ -24,11 +24,11 @@ const kept = t => t.run(`new Promise(yes => {
     all.onsuccess = () => { file.result.close(); yes(all.result.map(d => d.path + ': ' + d.text).sort()) }
   }
 })`)
-/// Keeps the store busy for a second: a window that goes without waiting for its text loses it.
-const busy = t => t.run(`new Promise(yes => {
+/// Keeps the store busy: a window that goes without waiting for its text loses it, and one that comes back reads it late.
+const busy = (t, ms = 1000) => t.run(`new Promise(yes => {
   const file = indexedDB.open('unsaved', 1)
   file.onsuccess = () => {
-    const db = file.result, all = db.transaction('drafts', 'readwrite').objectStore('drafts'), end = Date.now() + 1000
+    const db = file.result, all = db.transaction('drafts', 'readwrite').objectStore('drafts'), end = Date.now() + ${ms}
     const next = () => { yes(); if (Date.now() < end) all.count().onsuccess = next; else db.close() }
     all.count().onsuccess = next
   }
@@ -84,6 +84,17 @@ async function returns(t) {
   await write(t, 'notes.txt', 'Figs. ')
   await t.wait(async () => (await kept(t))[0] === 'notes.txt: Figs. Plums. Pears. First line\n', 'all three words')
 
+  // The same when the store is slow and someone opens the chat at once.
+  await t.click('.box textarea')
+  a = await detach(t, id)
+  await write(a, 'notes.txt', 'Limes. ')
+  await t.wait(async () => (await kept(t))[0].includes('Limes.'), 'the text from the window')
+  await busy(t, 3000)
+  await close(a)
+  await t.click(`.nav.task[data-key="${id}"]`)
+  await write(t, 'notes.txt', 'Nuts. ')
+  await t.wait(async () => (await kept(t))[0] === 'notes.txt: Nuts. Limes. Figs. Plums. Pears. First line\n', 'all five words')
+
   await t.click('.box textarea')
   a = await detach(t, id)
   await rename(a)
@@ -91,7 +102,7 @@ async function returns(t) {
   await shut(a)
   await closed(t, a, id)
   assert.deepEqual(names(dir), ['half a na.txt'])
-  assert.deepEqual(await kept(t), ['half a na.txt: Figs. Plums. Pears. First line\n'])
+  assert.deepEqual(await kept(t), ['half a na.txt: Nuts. Limes. Figs. Plums. Pears. First line\n'])
   assert.equal(readFileSync(join(dir, 'half a na.txt'), 'utf8'), was)
 }
 
