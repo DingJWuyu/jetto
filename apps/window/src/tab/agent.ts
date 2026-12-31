@@ -38,6 +38,8 @@ export async function address(top: string, at: string) {
   return { path }
 }
 
+export const unopened = 'No page is open. Open one first.'
+
 export function no(line: string, text = '', url = ''): PageSaid {
   return { ok: false, line, text, url, picture: null }
 }
@@ -108,6 +110,18 @@ const question = 'The page asks the user something. Only the user can answer tha
 type Now = ReturnType<typeof state>['now']
 type View = ReturnType<typeof inspect> & { page: WebContents; uses: PageUses; asks: { untilLogin: AbortSignal }; now: Now; send: Send }
 
+// Both events go to the same document. A sign-in can hold the release until the user answers.
+export async function press(signal: AbortSignal, send: (way: 'down' | 'up') => Promise<Result>) {
+  const release = () => { void send('up').catch(() => {}) }
+  signal.addEventListener('abort', release, { once: true })
+  try {
+    const down = await send('down')
+    if (down?.name === undefined) return down
+    await wait(keyTime, undefined, { signal })
+  } finally { signal.removeEventListener('abort', release) }
+  return send('up')
+}
+
 // Wait for the document and its pictures, but still read a page with a picture that never comes.
 async function still({ page, now }: View, signal: AbortSignal) {
   const start = performance.now()
@@ -143,6 +157,7 @@ async function run(what: PageDo, view: View, signal: AbortSignal, untilLogin: Ab
   const read = async () => (await tame(signal, 'read'))?.text ?? ''
   let line = what.do === 'open' ? 'Opened.' : ''
   const changes = what.do === 'click' || what.do === 'type' || what.do === 'press'
+  if (changes && view.now().url === 'about:blank') return no(unopened)
   const before = changes ? await read() : ''
   if (what.do === 'click' || what.do === 'type') {
     const name = done(await tame(signal, what.do, what.at, what.do === 'type' ? what.text : ''))
@@ -152,13 +167,10 @@ async function run(what: PageDo, view: View, signal: AbortSignal, untilLogin: Ab
     const keys = what.keys.trim().split(/\s+/)
     if (keys.length > keysAtOnce) return no("That's more than " + keysAtOnce + ' keys. Press fewer at once.')
     for (const key of keys) {
-      // A disconnect lets the current key go up. A sign-in can hold even that command.
+      // A disconnect lets the current key go up before stopping the sequence.
       signal.throwIfAborted()
-      const down = done(await tame(untilLogin, 'press', key, 'down'))
-      if (typeof down !== 'string') return down
-      await wait(keyTime, undefined, { signal: untilLogin })
-      const up = done(await tame(untilLogin, 'press', key, 'up'))
-      if (typeof up !== 'string') return up
+      const sent = done(await tame(untilLogin, 'press', key))
+      if (typeof sent !== 'string') return sent
       await wait(keyTime, undefined, { signal })
     }
     line = 'Pressed ' + keys.join(' ') + '.'
@@ -167,8 +179,10 @@ async function run(what: PageDo, view: View, signal: AbortSignal, untilLogin: Ab
   const { url, file, error } = at
   if (view.uses.stayed) return no("The page has changes that aren't saved, so it stays open. Only the user can leave it.", '', url)
   if (error) return no(broken(error), '', url)
-  // An attachment leaves the first document blank. The user has already received its Save question.
-  if (what.do === 'open' && url === 'about:blank' && at.asks) {
+  // A stopped first visit leaves the address bar ready for Load again. An attachment leaves a Save question.
+  if (url === 'about:blank') {
+    if (what.do !== 'open') return no(unopened)
+    if (!at.asks) return no('The visit stopped before the page loaded.')
     return { ok: true, line: 'A download is waiting for the user to choose where to save it.', text: '', url: '', picture: null }
   }
   const lines = await errors(signal)
