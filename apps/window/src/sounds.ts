@@ -55,7 +55,7 @@ export class Sounds {
     if (next.revision !== revision) throw new PlainRefusal('Another window changed notification sounds.')
     this.failed = change
     next[key] = on
-    if (++next.revision > 0xffffffff || !replace(this.file, JSON.stringify(next))) throw error()
+    if (++next.revision > 0xffffffff || !replace(this.file, JSON.stringify(next), true)) throw error()
     this.failed = undefined
     return next
   }
