@@ -1,6 +1,7 @@
 import type { WebContents } from 'electron'
 import { mkdir, readdir, stat, unlink } from 'node:fs/promises'
 import { join } from 'node:path'
+import { setTimeout as wait } from 'node:timers/promises'
 import { read, replace } from '../save.ts'
 import type { state } from './state.ts'
 
@@ -35,11 +36,22 @@ export async function remember(data: string, task: string, page: WebContents,
     current: ReturnType<typeof state>, still: () => boolean) {
   const { url, file, title, error } = current.now()
   if (!url || url === 'about:blank' || error) return
+  const same = () => still() && !page.isDestroyed() && page.getURL() === url
   // The same call of webContents waits for the last slow file of the page.
-  const [scroll, shot] = await Promise.all([page.mainFrame.executeJavaScript('[window.scrollX,window.scrollY]'), picture(page)])
-  if (!shot || !still() || page.isDestroyed() || page.getURL() !== url) return
-  await mkdir(folder(data), { recursive: true, mode: 0o700 })
+  const scroll = await page.mainFrame.executeJavaScript('[window.scrollX,window.scrollY]')
   // The page itself answers here and can have names of its own.
   const place = Array.isArray(scroll) && scroll.length === 2 && scroll.every(Number.isFinite) ? scroll : undefined
-  if (still()) replace(name(data, task), JSON.stringify({ url, file, title, scroll: place, at: Date.now(), picture: shot }))
+  await mkdir(folder(data), { recursive: true, mode: 0o700 })
+  function save(picture: string) {
+    if (same()) replace(name(data, task), JSON.stringify({ url, file, title, scroll: place, at: Date.now(), picture }))
+  }
+  // A view that has just changed windows can have nothing to show for a moment, or never answer.
+  for (let tries = 0; tries < 3 && same(); tries++) {
+    if (tries) await wait(100)
+    const shot = await Promise.race([picture(page).catch(() => null), wait(1000, null)])
+    if (shot) return save(shot)
+    // The new place goes with the older picture of the same address until there is a new one.
+    const before = tries ? undefined : last(data, task)
+    if (before?.url === url) save(before.picture)
+  }
 }
