@@ -100,7 +100,7 @@ function electron(b: Bridge): Link {
     (document.activeElement as HTMLElement | null)?.blur()
     // The program ends without closing its pages, and this is where the interface writes what it still holds back.
     dispatchEvent(new PageTransitionEvent('pagehide'))
-    typed(probe)
+    void import('./drafts').then(d => d.settled()).catch(() => {}).then(() => typed(probe))
   })
   const unavailable = () => say('This is not available in this version of Jetto', { bad: true })
   const action = (what: Calls['window']['args']) => void b.call('window', what).catch(unavailable)

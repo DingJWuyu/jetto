@@ -14,6 +14,9 @@ export const sDrafts = new Signal()
 /// Something can't be kept: then only saving keeps it.
 export const drafts = { bad: false }
 const key = (task: Id, path: string) => `${task} ${path}`
+/// What is on its way to the database, or ends there: a new name for a file takes its text along. `lost`: what couldn't be kept.
+const busy = new Set<Promise<unknown>>(), lost = new Set<string>()
+export function holds<T>(work: Promise<T>) { const end = () => void busy.delete(work); busy.add(work); work.then(end, end); return work }
 const LONG = 60 * 24 * 3600_000
 
 let opened: Promise<IDBDatabase> | null = null
@@ -27,11 +30,12 @@ async function change(f: (s: IDBObjectStore) => void) {
   const db = await open()
   await new Promise<void>((yes, no) => { const t = db.transaction('drafts', 'readwrite'); f(t.objectStore('drafts')); t.oncomplete = () => yes(); t.onerror = t.onabort = () => no(t.error) })
 }
-async function put(k: string) {
+const put = (k: string) => holds(write(k))
+async function write(k: string) {
   clearTimeout(late.get(k)); late.delete(k)
   const d = all.get(k)
-  try { await change((s) => (d ? s.put({ ...d }, k) : s.delete(k))); if (drafts.bad) { drafts.bad = false; sDrafts.fire() } }
-  catch { if (d && !drafts.bad) { drafts.bad = true; sDrafts.fire() } }
+  try { await change((s) => (d ? s.put({ ...d }, k) : s.delete(k))); lost.delete(k); if (drafts.bad) { drafts.bad = false; sDrafts.fire() } }
+  catch { if (d) lost.add(k); if (d && !drafts.bad) { drafts.bad = true; sDrafts.fire() } }
 }
 
 let read: Promise<void> | null = null
@@ -60,5 +64,10 @@ export function moveDrafts(task: Id, from: string, to: string) {
 }
 /// Everything that still waits a moment, at once.
 export const flushDrafts = () => Promise.all([...late.keys()].map(put))
+/// Waits until all of it is in the database, before this page goes. False: some text of this task is only here.
+export async function settled(task?: Id) {
+  while (busy.size || late.size) await Promise.allSettled([flushDrafts(), ...busy])
+  return !task || ![...lost].some((k) => k.startsWith(`${task} `))
+}
 addEventListener('pagehide', () => void flushDrafts())
 document.addEventListener('visibilitychange', () => { if (document.hidden) void flushDrafts() })
