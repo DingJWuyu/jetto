@@ -399,7 +399,7 @@ jobs:
             arch: x64
             triple: x86_64-apple-darwin
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
+    timeout-minutes: 100
     env:
       ARCH: ${{ matrix.arch }}
       TRIPLE: ${{ matrix.triple }}
