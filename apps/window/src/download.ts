@@ -2,7 +2,7 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { lstatSync, mkdirSync, readdirSync, unlinkSync } from 'node:fs'
 import { open, statfs, unlink, writeFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { type Get, Miss } from './fetch.ts'
 import { working } from './locks.ts'
 import { longestList, readRelease, type Release } from './release.ts'
@@ -21,6 +21,11 @@ export function tidy(folder: string, keep?: string) {
   try {
     if (!lstatSync(folder).isDirectory()) return
     for (const name of readdirSync(folder)) {
+      // Even an unreadable marker may belong to an interrupted setup. Keep its copy until both folders are gone.
+      if (name === 'mend.exe' && process.platform === 'win32') {
+        const target = dirname(process.execPath)
+        if (['.jetto-new', '.jetto-old'].some(dir => lstatSync(join(target, dir), { throwIfNoEntry: false }))) continue
+      }
       // Without its lock a helper is invisible, and the next start would open the copy that it is about to replace.
       if (name === 'state.json' || name === working || (keep && (name === keep || name === 'ready.txt'))) continue
       try { unlinkSync(join(folder, name)) } catch { /* It may be in use. */ }

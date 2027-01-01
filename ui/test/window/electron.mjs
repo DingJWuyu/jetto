@@ -95,7 +95,8 @@ export async function withElectron(web, use, env, seed, { programs, lost }) {
       ...process.env, HOME: home, USERPROFILE: home, XDG_CONFIG_HOME: join(home, 'config'), XDG_CACHE_HOME: join(home, 'cache'),
       GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: join(top, 'none'), JETTO_POS: hosted ? '20,40' : '-6000,60',
       JETTO_FAKE_SPEED: '20', ...env, ...extra, JETTO_DATA: data, JETTO_TEST_LOG: log,
-      ...(login && { LOCALAPPDATA: home, JETTO_DATA: undefined, JETTO_POS: undefined }),
+      ...(windows && { LOCALAPPDATA: home }),
+      ...(login && { JETTO_DATA: undefined, JETTO_POS: undefined }),
     }
     if (!hosted && !all.JETTO_POS) throw new Error('The test needs its own display')
     process.once('exit', stop)
@@ -145,22 +146,22 @@ export async function withElectron(web, use, env, seed, { programs, lost }) {
         return w.main
       },
       swap: folder => w.again({ close: true, folder }),
-      // A window with a folder of its own that is told to end while it starts: so long after its engine began.
-      cutShort: async (folder, later, more) => {
+      // A window with a folder of its own that is told to end while it starts: so long after its engine began, or after another line of its log.
+      cutShort: async (folder, later, more, from = 'Started engine') => {
         const path = join(top, 'short.log')
         rmSync(path, { force: true })
         const short = spawn(program, ['--fake'], { env: { ...all, ...more, JETTO_DATA: folder, JETTO_TEST_LOG: path }, stdio: 'ignore' })
         const exit = once(short, 'exit', { signal: AbortSignal.timeout(10_000) })
         try {
-          while (!read(path).includes('Started engine')) {
+          while (!read(path).includes(from)) {
             if (short.exitCode !== null || short.signalCode) throw new Error('The window ended by itself.')
             await sleep(2)
           }
           await sleep(later)
           short.kill('SIGTERM')
           const start = performance.now()
-          const [code] = await exit
-          return { code, ms: Math.round(performance.now() - start), log: read(path) }
+          const [code, signal] = await exit
+          return { code, signal, ms: Math.round(performance.now() - start), log: read(path) }
         } finally {
           short.kill('SIGKILL')
           spawnSync(engine, ['--stop'], { env: { ...all, JETTO_DATA: folder }, windowsHide: true, timeout: 20_000, stdio: 'ignore' })

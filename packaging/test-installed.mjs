@@ -104,7 +104,7 @@ async function stop(child, dir, env) {
 export async function normalWindow(dir, until, inspect) {
   const top = mkdtempSync(join(tmpdir(), 'jetto-installed-')), data = join(top, 'data')
   const program = join(dir, 'jetto' + exe), script = join(top, 'run.cjs'), ran = join(top, 'ran')
-  const env = { ...process.env, JETTO_DATA: data, JETTO_POS: '-6000,60' }
+  const env = { ...process.env, LOCALAPPDATA: top, JETTO_DATA: data, JETTO_POS: '-6000,60' }
   try {
     const probe = createServer()
     probe.listen(0, '127.0.0.1')

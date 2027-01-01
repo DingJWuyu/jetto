@@ -3,6 +3,14 @@ using System; using System.IO; using System.Reflection; using System.Threading;
 [assembly: AssemblyFileVersion("0.0.0.0")]
 static class StandIn {
   static int Main(string[] args) {
+    if (args.Length == 1 && args[0] == "--version") {
+      var answer = Environment.GetEnvironmentVariable("JETTO_TEST_VERSION");
+      if (answer == "nothing") return 0;
+      var version = Assembly.GetExecutingAssembly().GetCustomAttribute<AssemblyFileVersionAttribute>().Version;
+      var folder = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
+      File.WriteAllText(Path.Combine(folder, ".version"), answer == "different" ? "9.8.7" : new Version(version).ToString(3));
+      return 0;
+    }
     // Like the engine: it stops when `idle` exists, which stands for "no agent works". Otherwise it says why not.
     if (args.Length == 1 && args[0] == "--stop") {
       string at = Environment.GetEnvironmentVariable("JETTO_DATA");

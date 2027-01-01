@@ -1,7 +1,7 @@
 // This import comes first in main.ts. No timer, promise or window can run in these modes.
 import { app } from 'electron'
-import { closeSync, readFileSync, unlinkSync, writeSync } from 'node:fs'
-import { join } from 'node:path'
+import { closeSync, readFileSync, unlinkSync, writeFileSync, writeSync } from 'node:fs'
+import { basename, dirname, join } from 'node:path'
 import { detect } from './copy.ts'
 import { dataFolder } from './data.ts'
 import { ask, asRoot, send } from './deb.ts'
@@ -84,6 +84,16 @@ function finish(mine: string) {
   return done ? 0 : 1
 }
 
+if (process.argv[1] === '--version') {
+  const folder = dirname(process.execPath)
+  // On Windows the GUI executable can bypass setup's stdout pipe. Only the staged copy leaves its reply here.
+  if (process.platform === 'win32' && basename(folder) === '.jetto-new') {
+    try { writeFileSync(join(folder, '.version'), app.getVersion(), { flag: 'wx' }) }
+    catch { process.exit(1) }
+  } else writeSync(1, app.getVersion() + '\n')
+  process.exit(0)
+}
+
 if (process.platform !== 'win32') {
   const mode = process.argv[1]
   if (mode === '--install-deb') {
@@ -92,10 +102,6 @@ if (process.platform !== 'win32') {
     process.noAsar = true
     try { process.exit(asRoot(mine)) }
     catch { process.exit(1) }
-  }
-  if (mode === '--version') {
-    writeSync(1, app.getVersion() + '\n')
-    process.exit(0)
   }
   if (mode === '--finish-update') {
     const mine = app.getVersion()

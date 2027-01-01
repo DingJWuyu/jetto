@@ -152,7 +152,7 @@ gh release edit v0.2.0 --repo $R --latest
 
 ## Before building
 
-- **Window packages** passed on the exact commit of the release, including both Macs and Ubuntu. The updater in the installed copy does the work, so test it with a higher version before shipping it. A job that never got a machine still needs a run.
+- **Window packages** passed on the exact commit of the release, including Windows, both Macs and Ubuntu. The updater in the installed copy does the work, so test it with a higher version before shipping it. A job that never got a machine still needs a run.
 - Once there is a published version, check the upgrade from that release separately and run **Real window**. The two builds of one checkout cover only the updater about to ship.
 
 1. Confirm the repository is the one you mean. Review public files, third-party rights and private vulnerability reporting.
@@ -187,7 +187,9 @@ The release command above still builds Tauri with a 40 MB limit. For the Electro
 
 Run `node packaging/test.mjs --electron` for the tests with stand-ins. They interrupt a first install and an upgrade from Tauri twice, both with the same setup and with one translation left out. They compare the result with a fresh install, file for file.
 
-**Window packages** (`.github/workflows/window-packages.yml`) runs those tests for both layouts on Windows. It also installs and removes the real Electron package on a disposable account, checks speech and the normal window, then runs the open flows in an installed test build. Only the unsigned normal setup is kept, for seven days. Its byte count is in the job summary. Use the release workflow below for publishing.
+**Window packages** (`.github/workflows/window-packages.yml`) runs those tests for both layouts on Windows. It also installs and removes the real Electron package on a disposable account, checks speech and the normal window, then runs the open flows in an installed test build. The normal unsigned setup is kept for seven days. Its byte count is in the job summary. Use the release workflow below for publishing.
+
+In the same workflow, `pack-for-test.sh` makes two test installers with a temporary key and different versions. `test-update.mjs windows <first downloads> <next downloads> --electron` drives the installed window. The recovery job uses only the two installers and keeps them for one day. They carry the test driver, use a temporary data folder and can write the RunOnce entry. Use these only on a disposable Windows runner. The signing key stays with the build job.
 
 ### Try the Electron downloads on Mac
 

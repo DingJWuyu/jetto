@@ -245,8 +245,8 @@ apps/desktop/src/update.rs::wait_for_every_window_and_ignore_old_or_duplicate_re
 apps/desktop/src/update.rs::every_failed_check_names_its_kind	M14	apps/window/src/update-state.ts, checked	Window on WML, updates.test.ts checks each kind and when a background check stays quiet	-
 apps/desktop/src/update.rs::every_refused_restart_names_its_kind	M14	apps/window/src/restart.ts, updates.ts and update-state.ts, refused	Window on WML, restart.test.ts, install.test.ts and restart.mjs check the engine, drafts, Quit, a missing helper and an early refusal	-
 apps/desktop/src/update.rs::the_reason_of_setup_is_told_once	M15	apps/window/src/update-state.ts, refused	Window on WML, updates.test.ts reads every word of setup.nsi, the words of the helper and a foreign one, twice	-
-apps/desktop/src/update.rs::a_setup_that_ends_before_jetto_gave_up	M15	apps/window/src/install.ts, the first reply or exit	Window on WML, install.test.ts and restart.mjs cover a slow reply and a refusal before closing	-
-apps/desktop/src/update.rs::every_setup_failure_names_its_kind	M15	-	-	-
+apps/desktop/src/update.rs::a_setup_that_ends_before_jetto_gave_up	M15	apps/window/src/setup.ts, refused and apps/window/src/install.ts, the first reply or exit	Window on WML, setup.test.ts starts Node in place of Windows setup and checks an early refusal and a process still running after two seconds. install.test.ts and restart.mjs cover the other helpers	-
+apps/desktop/src/update.rs::every_setup_failure_names_its_kind	M15	apps/window/src/update-state.ts, refused	Window on WML, updates.test.ts reads every word from setup.nsi once. Window packages on Windows, windows-update.mjs opens the explanation of each refusal on screen	-
 apps/desktop/src/update.rs::kind_travels_next_to_problem_and_old_pages_keep_reading_problem	M14	apps/window/src/update-state.ts and ui/src/updates.ts, Kind and problem	Window on WML, updates.test.ts checks each reason and its words, news-of-jetto.mjs checks the bridge	-
 apps/desktop/src/update.rs::the_page_hears_from_the_start_how_this_copy_installs	M14	apps/window/src/copy.ts and updates.ts, manual and admin	Window on WML, updates.test.ts checks the first state of each kind of installation	-
 apps/desktop/src/update.rs::a_copy_that_was_not_installed_says_so_without_a_problem	M14	apps/window/src/updates.ts, can and uninstalled	Window on WML, updates.test.ts and news-of-jetto.mjs distinguish uninstalled and no address	-
@@ -261,15 +261,15 @@ apps/desktop/src/update/deb.rs::a_program_that_a_user_can_change_never_becomes_r
 apps/desktop/src/update/here.rs	M14	apps/window/src/release.ts, fetch.ts and download.ts, with the app version from build.ts	Window on WML, release.test.ts, fetch.test.ts, download.test.ts and news-of-jetto.mjs	-
 apps/desktop/src/update/here.rs::a_signature_of_node_counts_and_nothing_else	M14	apps/window/src/release.ts, readRelease	Window on WML, release.test.ts checks correct, wrong and truncated signatures from Node	-
 apps/desktop/src/update/here.rs::it_fetches_whole_files_and_tells_what_went_wrong	M14	apps/window/src/fetch.ts and download.ts	Window on WML, fetch.test.ts and news-of-jetto.mjs check the headers, errors and full download	-
-apps/desktop/src/update/mend.rs	M15	-	-	-
-apps/desktop/src/update/mend.rs::staging_conflict_preserves_the_complete_install_and_unrelated_files	M15	-	-	-
-apps/desktop/src/update/mend.rs::staging_conflict_with_locked_marker_does_not_prevent_startup	M15	-	-	-
-apps/desktop/src/update/mend.rs::recovery_requires_the_setup_marker	M15	-	-	-
-apps/desktop/src/update/mend.rs::staging_conflict_with_locked_leftover_keeps_the_installed_version	M15	-	-	-
-apps/desktop/src/update/mend.rs::cleanup_can_retry_after_the_old_version_is_unlocked	M15	-	-	-
-apps/desktop/src/update/mend.rs::recovery_never_cleans_a_linked_folder	M15	-	-	-
-apps/desktop/src/update/mend.rs::a_failed_restore_keeps_both_versions_until_retry	M15	-	-	-
-apps/desktop/src/update/mend.rs::wherever_setup_was_cut_off_all_files_are_of_one_version	M15	-	-	-
+apps/desktop/src/update/mend.rs	M15	packaging/setup.nsi, /MEND and apps/window/src/setup.ts, finishSetup	Window packages on Windows, test-runonce.mjs starts the saved program through RunOnce and the window	-
+apps/desktop/src/update/mend.rs::staging_conflict_preserves_the_complete_install_and_unrelated_files	M15	apps/window/src/setup.ts, needsRepair	Window on WML, setup.test.ts keeps a conflicting file only with a complete installation and no backups. Windows checks the folder refusal in the installed window	-
+apps/desktop/src/update/mend.rs::staging_conflict_with_locked_marker_does_not_prevent_startup	M15	apps/window/src/setup.ts, needsRepair	Window on Windows, setup.test.ts proves the marker cannot be read and checks both backup cases. Window packages on Windows, test-runonce.mjs opens the installed copy with the marker held	-
+apps/desktop/src/update/mend.rs::recovery_requires_the_setup_marker	M15	packaging/setup.nsi, CheckDestination and apps/window/src/setup.ts, needsRepair	Window on WML, setup.test.ts checks the exact text. Window packages on Windows, test-recovery.mjs checks missing and extended markers before repair	-
+apps/desktop/src/update/mend.rs::staging_conflict_with_locked_leftover_keeps_the_installed_version	M15	packaging/setup.nsi, Recover and CleanStage	Window packages on Windows, test-recovery.mjs holds a staged translation during /MEND, releases it and checks every old file	-
+apps/desktop/src/update/mend.rs::cleanup_can_retry_after_the_old_version_is_unlocked	M15	packaging/setup.nsi, CleanAll and CleanStage	Window packages on Windows, test-recovery.mjs checks the installed files during /MEND. test-runonce.mjs opens one window per start with a locked backup and checks cleanup on the next start after release	-
+apps/desktop/src/update/mend.rs::recovery_never_cleans_a_linked_folder	M15	apps/window/src/setup.ts, needsRepair and packaging/setup.nsi, CheckDirectory	Window on WML, setup.test.ts refuses a linked stage. Window packages on Windows, test-recovery.mjs checks junctions in both stages	-
+apps/desktop/src/update/mend.rs::a_failed_restore_keeps_both_versions_until_retry	M15	packaging/setup.nsi, PutBack and CheckRestored	Window packages on Windows, test-recovery.mjs holds the installed licence and checks the backup, record and retry	-
+apps/desktop/src/update/mend.rs::wherever_setup_was_cut_off_all_files_are_of_one_version	M15	packaging/setup.nsi, Recover and the recorded last move	Window packages on Windows, test-recovery.mjs cuts every move and a second undo. test-runonce.mjs compares the whole real installation after each process death	-
 apps/desktop/src/update/portable.rs	M15	apps/window/src/release.ts and download.ts use node:crypto on every system	Window on WML, release.test.ts and download.test.ts	-
 apps/desktop/src/update/portable.rs::a_signature_of_node_counts_here_too	M15	apps/window/src/release.ts, readRelease	Window on WML, release.test.ts and news-of-jetto.mjs use lists signed by Node	-
 apps/desktop/src/update/portable.rs::only_the_signing_key_and_the_same_bytes_count	M15	apps/window/src/release.ts, readRelease	Window on WML, release.test.ts changes the key and the signed bytes separately	-
@@ -333,20 +333,20 @@ packaging/release.mjs	M14	packaging/release.mjs and release-file.mjs use source.
 packaging/setup.nsi	M12	packaging/setup.nsi with the list from windows-files.mjs for each window	Window packages on Windows, test.mjs with both layouts, --real and --open	-
 packaging/speech.mjs	M12	packaging/speech.mjs, unchanged	Window packages builds the speech program with it on three systems and asks the packed one for its answer	-
 packaging/stand-in.cs	M12	packaging/stand-in.cs for both layouts	Window packages on Windows, test.mjs holds the locks and a nested file, then checks recovery	-
-packaging/test-agent-updates.mjs	M15	-	-	-
+packaging/test-agent-updates.mjs	M15	packaging/test-agent-updates.mjs stays with the engine	The original hosted engine driver checks updates of agent programs independently of either window	-
 packaging/test-build-privacy.mjs	M12	packaging/test-build-privacy.mjs and the app.asar case in test.mjs	Window packages on Windows, byte fragments and refusal of an archive with a build path	-
 packaging/test-check-release.mjs	M14	packaging/test-check-release.mjs	Window packages on Linux, the five stages, missing and changed files and key changes	-
-packaging/test-downgrade.mjs	M15	-	-	-
-packaging/test-migration.mjs	M15	-	-	-
+packaging/test-downgrade.mjs	M15	packaging/test-downgrade.mjs stays with setup	Window packages on Windows, test.mjs checks the interactive warning. windows-update.mjs checks silent refusal against the new installation	-
+packaging/test-migration.mjs	M15	ui/test/e2e/tauri.mjs, recovery.mjs, backup.mjs and the original engine driver	Window on WML, engine data, history and a backup before migration. See ledger-windows.md for every step and the old beta checks	-
 packaging/test-owner.mjs	M14	packaging/test-owner.mjs	Window packages on Linux, the owner flow on Linux and Windows with disposable keys and a real Windows picker	-
 packaging/test-release-all.mjs	M14	packaging/test-release-all.mjs	Window packages on Linux, all six packages, missing platforms, format, version, key and output folder	-
 packaging/test-release-day.mjs	M14	packaging/test-release-day.mjs and docs/RELEASE.md	Window packages on Linux, both release days using the commands in the guide and a local server	-
 packaging/test-release-path.mjs	M14	packaging/test-release-path.mjs	Window packages on Linux, unsafe names and in-project key paths are refused before signing	-
 packaging/test-self-update.mjs	M15	packaging/test-self-update.mjs and linux/update-test.mjs	Window packages on Mac and Linux, the app, folder, AppImage and .deb update from a signed list. The by-hand check of older data belongs to M3, and macOS checks the minimum instead of older-mac	-
 packaging/test-speech.mjs	M12	packaging/test-speech.mjs with the list from windows-files.mjs	Window packages on Windows runs it before it builds the setup	-
-packaging/test-update.mjs	M15	-	-	-
+packaging/test-update.mjs	M15	packaging/test-update.mjs --electron, test-self-update.mjs, windows-update.mjs and test-runonce.mjs	Window packages on Windows and Window on WML, each step and the outstanding key handover are in ledger-windows.md	-
 packaging/test-window-isolation.mjs	M12	-	-	It reads the Rust source for the order of the last draft check, the stop of the engine and an update. lifetime.mjs, windows.mjs and restart.mjs (M14b) try these ends in the real window. news.mjs reads the notices of a window off screen in outside.txt, and no desktop gets them.
-packaging/test-window-migration.mjs	M15	-	-	-
+packaging/test-window-migration.mjs	M15	ui/test/e2e/tauri.mjs, crash.mjs and packaging/windows-update.mjs	Window on WML and Window packages on Windows, drafts, destination and attachment. See ledger-windows.md for every step and the WebView2 boundary	-
 packaging/test.mjs	M12	packaging/test.mjs, test-recovery.mjs, test-mend.rs and test-installed.mjs	Window packages on Windows, both stand-ins, installed normal Electron and open.mjs in the installed test build	-
 packaging/linux/AppRun	M13	packaging/linux/AppRun waits for its own mounted engine and shares portable.sh with launcher.sh	Window packages on Linux, test-appimage.mjs checks the mount during and after a turn. test-sandbox.mjs checks permission, restart and replacement.	-
 packaging/linux/bundle.sh	M13	packaging/linux/bundle.sh --electron, launcher.sh and AppRun	Window packages on Linux, two matching builds, the size of every file and installation on five systems	-

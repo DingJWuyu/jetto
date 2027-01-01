@@ -13,6 +13,7 @@ import type { Stop } from './pipe.ts'
 import type { Pending } from './quitting.ts'
 import { canExit, idle, lastDraft, prepare, quitting, refusedStop, type Restart, stopCall } from './restart.ts'
 import { replace } from './save.ts'
+import type { SetupFailure } from './setup.ts'
 import type { Source } from './source.ts'
 import { tidyOld } from './swap.ts'
 import { checked, clear, dailyWait, day, hour, type Kept, load, refused, type Result } from './update-state.ts'
@@ -232,12 +233,13 @@ export class Updater {
     catch { return }
   }
 
-  private refused() {
+  private refused(failure?: SetupFailure) {
     this.helper = undefined
     const tried = this.kept.tried!
-    const why = refused(this.folder, tried.new.version, this.state.version)
+    const why = refused(this.folder, tried.new.version, this.state.version, failure)
     // Keep the time for the day without an automatic retry, but say why just once.
-    tried.told = true
+    if (failure) this.kept.tried = null
+    else tried.told = true
     if (why.kind === 'changed') {
       this.ready = undefined
       this.state.ready = null
@@ -287,21 +289,17 @@ export class Updater {
       this.say(change)
       if (change.doing !== 'installing') return
       const helper = this.helper = this.setup(request.how === 'quiet' ? 'tray' : 'open')
-      if (!helper) {
-        this.forgetTry()
-        this.say({ doing: null, kind: 'start', problem: "The new version couldn't be started" })
-        return
-      }
+      if (!helper) return this.refused('start')
       if (helper.prepared) {
         const ready = await helper.prepared
-        const free = !ready || await untouched()
+        const free = ready !== true || await untouched()
         if (this.ended) return
         if (cancelled() || !free) {
           await this.callOff()
           this.say(cancelled() ? { doing: null, calm: null } : lastDraft(request))
           return
         }
-        if (!ready) return this.refused()
+        if (ready !== true) return this.refused(ready || undefined)
       }
       const blocked = refusedStop(request, await this.window.stop(stopCall(request)).catch(() => undefined))
       if (this.ended) return
@@ -351,12 +349,14 @@ export class Updater {
     clearTimeout(this.clock)
     const helper = this.helper = this.setup('quit')
     if (!helper) return this.forgetTry()
-    if (helper.prepared && !await helper.prepared) {
+    const ready = helper.prepared ? await helper.prepared : true
+    if (this.helper !== helper || this.ended) return
+    if (typeof ready === 'string') return this.refused(ready)
+    if (!ready) {
       // Quit has no page left to tell. Leave the refusal for the next start.
       this.helper = undefined
       return
     }
-    if (this.helper !== helper || this.ended) return
     if (!this.state.on) return this.callOff()
     helper.commit?.()
     this.helper = undefined

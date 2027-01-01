@@ -1,7 +1,7 @@
 // Two test builds of this checkout. Only the installed program may replace itself.
 //   trust <temporary folder>    Make a key outside the checkout and put its public half in the build.
 //   number                      Give the second build a higher number.
-//   <folder|appimage|deb|app> <first downloads> <next downloads> --electron
+//   <folder|appimage|deb|app|windows> <first downloads> <next downloads> --electron
 import assert from 'node:assert/strict'
 import { execFileSync, spawn } from 'node:child_process'
 import { once } from 'node:events'
@@ -9,6 +9,7 @@ import { appendFileSync, chmodSync, closeSync, copyFileSync, createReadStream, e
   readdirSync, readlinkSync, realpathSync, renameSync, rmSync, writeFileSync, writeSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { basename, join, resolve } from 'node:path'
+import { attach, windowsCopies, windowsTests } from './windows-update.mjs'
 import { workspaceVersion } from './mac/manifest.mjs'
 import { digest } from './release-file.mjs'
 import { debIntact, installDeb, permission, rootRefusals, sandbox } from './linux/update-test.mjs'
@@ -45,20 +46,24 @@ if (kind === 'number') {
   process.exit(0)
 }
 
-assert.ok(process.argv.includes('--electron') && ['folder', 'appimage', 'deb', 'app'].includes(kind))
+assert.ok(process.argv.includes('--electron') && ['folder', 'appimage', 'deb', 'app', 'windows'].includes(kind))
 assert.equal(kind === 'app', mac)
+const win = kind === 'windows'
+assert.equal(win, process.platform === 'win32')
+if (win) assert.ok(hosted, 'The Windows test needs a disposable runner.')
 if (kind === 'deb') assert.ok(hosted, 'The Debian test needs a disposable Ubuntu machine.')
 assert.ok(hosted || (!mac && process.env.DISPLAY && !process.env.WAYLAND_DISPLAY), 'Use a private display.')
 const keys = process.env.JETTO_TEST_KEYS
 assert.ok(keys && KEYS.length === 1 && read(join(keys, 'new-public.txt')).trim() === KEYS[0], 'Use the key of these two builds.')
-const platform = { app: 'macos-' + process.arch, folder: 'linux-x64', appimage: 'linux-x64-appimage', deb: 'linux-x64-deb' }[kind]
-const file = { app: 'Jetto-' + platform + '.tar.gz', folder: 'Jetto-linux-x64.tar.xz', appimage: 'Jetto-linux-x64.AppImage', deb: 'Jetto-linux-x64.deb' }[kind]
-const first = resolve(from, file), next = resolve(to, file)
+const platform = { windows: 'windows-x64', app: 'macos-' + process.arch, folder: 'linux-x64', appimage: 'linux-x64-appimage', deb: 'linux-x64-deb' }[kind]
+const file = { windows: `Jetto-${version}-setup.exe`, app: 'Jetto-' + platform + '.tar.gz', folder: 'Jetto-linux-x64.tar.xz', appimage: 'Jetto-linux-x64.AppImage', deb: 'Jetto-linux-x64.deb' }[kind]
+const first = resolve(from, win ? readdirSync(from).find(name => name.endsWith('-setup.exe')) : file), next = resolve(to, file)
 // Keep large packages on disk. A data folder in the installation needs a short path for engine.sock.
-const work = mkdtempSync(join(root, 'target/self-update-'))
-const apps = mkdtempSync(join(realpathSync.native('/tmp'), 'Jetto apps-'))
-const target = { folder: join(apps, 'Jetto'), app: join(apps, 'Jetto.app'), appimage: join(apps, file), deb: '/opt/jetto' }[kind]
-const program = { folder: join(target, 'jetto'), app: join(target, 'Contents/MacOS/jetto'), appimage: target, deb: '/opt/jetto/jetto' }[kind]
+const temp = win ? process.env.RUNNER_TEMP : realpathSync.native('/tmp')
+const work = mkdtempSync(join(win ? temp : join(root, 'target'), 'self-update-'))
+const apps = mkdtempSync(join(temp, 'Jetto apps-'))
+const target = { windows: join(apps, 'Jetto é & b'), folder: join(apps, 'Jetto'), app: join(apps, 'Jetto.app'), appimage: join(apps, file), deb: '/opt/jetto' }[kind]
+const program = { windows: join(target, 'jetto.exe'), folder: join(target, 'jetto'), app: join(target, 'Contents/MacOS/jetto'), appimage: target, deb: '/opt/jetto/jetto' }[kind]
 const news = ['A test of the update.', 'Your chats are still there.']
 const out = resolve(process.env.E2E_OUT ?? join(root, 'target/update-results'), kind)
 const list = platform + LIST, web = join(work, 'signed'), asked = []
@@ -103,6 +108,7 @@ function unpack(archive, into) {
 }
 
 function install() {
+  if (win) return copies.install()
   if (kind === 'deb') return installDeb(first)
   // A helper killed after the exchange can leave the entire old tree beside this disposable installation.
   for (const entry of readdirSync(apps)) rmSync(join(apps, entry), { recursive: true, force: true })
@@ -131,24 +137,26 @@ function report(text) {
 
 // Follow the new window through its own DevTools port. A launcher PID can be the AppImage runtime, not the window.
 async function trial(label, body, inside = false) {
-  const top = mkdtempSync(join(realpathSync.native('/tmp'), 'jetto-self-')), log = join(top, 'test.log')
-  const data = join(inside ? target : top, 'data')
+  const top = win ? join(temp, 'jetto-trial') : mkdtempSync(join(temp, 'jetto-self-')), log = join(top, 'test.log')
+  if (win) mkdirSync(top)
+  const data = join(inside ? target : top, win ? 'Jetto' : 'data')
   const update = join(data, 'update'), kept = () => JSON.parse(read(join(update, 'state.json')) || '{}')
   mkdirSync(update, { recursive: true, mode: 0o700 })
   writeFileSync(join(update, 'state.json'), JSON.stringify({ looked: Date.now() }))
   const env = {
-    ...process.env, HOME: top, XDG_CONFIG_HOME: join(top, 'config'), XDG_CACHE_HOME: join(top, 'cache'),
+    ...process.env, HOME: top, ...win && { USERPROFILE: top, APPDATA: top, LOCALAPPDATA: top }, XDG_CONFIG_HOME: join(top, 'config'), XDG_CACHE_HOME: join(top, 'cache'),
     GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: join(top, 'none'), JETTO_DATA: data, JETTO_TEST_LOG: log,
     JETTO_POS: '20,40', JETTO_FAKE_SPEED: '20', JETTO_UPDATES: `http://127.0.0.1:${server.address().port}/ ${KEYS[0]} 250`,
   }
   const trace = () => read(log), engines = () => [...trace().matchAll(/^Started engine (\d+)\./gm)].map(m => +m[1])
+  const setup = () => Number(/^Started setup (\d+)\./m.exec(trace())?.[1])
   const paused = () => Number(/^Helper (\d+) at /m.exec(trace())?.[1])
   const windows = () => [...trace().matchAll(/^(Window shown|Quiet start)\./gm)].length
   const command = word => appendFileSync(log + '.commands', word + '\n')
   const w = { top, data, shot: path => w.main.shot(path) }, t = helpers(w)
   let pid, child
   function launch() {
-    child = spawn(program, ['--fake'], { env, stdio: ['ignore', 'ignore', 'pipe'] })
+    child = spawn(program, ['--fake'], { env, windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'] })
     child.stderr.on('data', bytes => appendFileSync(join(top, 'stderr'), bytes))
     child.on('error', error => { throw error })
     return child.pid
@@ -158,11 +166,12 @@ async function trial(label, body, inside = false) {
     assert.equal(windows(), number)
     const engine = engines().at(-1)
     assert.ok(engine && engineLives(data))
-    pid = +run('ps', '-o', 'ppid=', '-p', String(engine))
+    pid = win ? Number([...trace().matchAll(/^Started window (\d+)\./gm)].at(-1)?.[1]) : +run('ps', '-o', 'ppid=', '-p', String(engine))
     assert.ok(pid > 1)
     const port = +read(join(data, 'webview/chromium/DevToolsActivePort')).split('\n')[0]
     w.main?.close()
-    w.main = await cdp(port, page => page.url === 'jetto://app/')
+    assert.ok(Number.isInteger(port) && port > 1023 && port < 65536)
+    w.main = await cdp(port, page => page.url === 'jetto://app/' && page.webSocketDebuggerUrl.startsWith('ws://127.0.0.1:' + port + '/devtools/page/'))
     if (!quiet) await w.main.send('Emulation.setFocusEmulationEnabled', { enabled: true })
     await t.until('!!document.querySelector("#root > .app")', 'the interface')
     assert.equal(await t.run('window.jetto.call("data_folder")'), data)
@@ -232,7 +241,7 @@ async function trial(label, body, inside = false) {
     return current
   }
   try {
-    await body({ t, env, trace, kept, windows, open, quit, check, restart, returned, command, launch, paused, pid: () => pid })
+    await body({ t, env, trace, setup, kept, windows, open, quit, check, restart, returned, command, launch, paused, pid: () => pid })
     report(label)
   } catch (error) {
     console.log(trace(), kept(), read(join(top, 'stderr')).slice(-1500))
@@ -240,6 +249,7 @@ async function trial(label, body, inside = false) {
     throw error
   } finally {
     w.main?.close()
+    if (win && setup() && live(setup())) process.kill(setup(), 'SIGKILL')
     if (paused() && live(paused())) process.kill(paused(), 'SIGKILL')
     if (pid && live(pid)) process.kill(pid, 'SIGKILL')
     for (const id of engines().filter(live)) process.kill(id, 'SIGKILL')
@@ -274,6 +284,7 @@ async function click({ t, open, check, restart, returned, quit }) {
   await t.key('n', { ctrl: true })
   await t.until(`!!${t.find('.start textarea')}`, 'another new chat')
   await t.say(fresh, { send: false })
+  const attachment = win && await attach(t)
   const events = join(t.data, 'chats'), history = readdirSync(events).map(name => join(events, name, 'events.jsonl')).map(file => [file, read(file)])
   assert.equal(history.length, 2)
   await check(true)
@@ -298,6 +309,7 @@ async function click({ t, open, check, restart, returned, quit }) {
   await t.key('Escape')
   if (!await t.run(`!!${t.find('.start textarea')}`)) await t.key('n', { ctrl: true })
   await t.until(`${t.find('textarea')}?.value === ${str(fresh)}`, 'the draft for the new chat')
+  if (attachment) await attachment()
   await t.click(`.nav.task[data-key=${str(other)}]`)
   await t.until('document.querySelector(".chat")?.innerText.includes("The lessons start on Monday.")', 'the other chat')
   await t.click(`.nav.task[data-key=${str(id)}]`)
@@ -320,6 +332,11 @@ async function click({ t, open, check, restart, returned, quit }) {
   const messages = read(firstChat).trim().split('\n').map(row => JSON.parse(row)).filter(e => e.type === 'message.user')
   assert.deepEqual(messages.map(e => e.data.text), ['fix the total', draft])
   await quit()
+  if (win) {
+    const data = inventory(join(t.data, 'chats'))
+    copies.downgrade()
+    assert.deepEqual(inventory(join(t.data, 'chats')), data)
+  }
 }
 
 async function manual({ t, env, pid, open, check, restart, returned, quit }) {
@@ -597,20 +614,21 @@ function interrupted(step, second = false) {
   }
 }
 
-let want, checkSandbox
+let want, checkSandbox, copies
 try {
   sign(to, web)
   server.listen(0, '127.0.0.1')
   await once(server, 'listening')
   const expected = join(work, 'expected')
   mkdirSync(expected)
-  unpack(next, expected)
+  if (win) copies = await windowsCopies({ first, next, expected, target, work, inventory })
+  else unpack(next, expected)
   want = inventory(join(expected, kind === 'deb' ? 'opt/jetto' : basename(target)))
   if (hosted && (kind === 'appimage' || kind === 'folder')) {
     checkSandbox = sandbox(kind === 'folder' ? join(target, 'app/jetto') : target)
   }
   const test = async (label, body) => {
-    install()
+    await install()
     assert.notDeepEqual(inventory(target), want)
     await trial(label, body)
   }
@@ -633,9 +651,13 @@ try {
     await trial('protected a data folder inside the installation.', nested, true)
   }
   await test('updated to ' + version + ' after a click and kept both chats, drafts and settings.', click)
-  if (kind === 'appimage' || mac) await test('came back in the tray with no visible window.', quiet)
-  if (kind !== 'deb') await test('installed after Quit without reopening.', onQuit)
-  if (kind !== 'deb') {
+  if (kind === 'appimage' || mac || win) await test('came back in the tray with no visible window.', quiet)
+  if (win) {
+    await windowsTests({ test, target, program, version, inventory, want, until, live, out })
+    await test('refused a file changed after the download.', refused('changed', /changed/))
+  }
+  else if (kind !== 'deb') await test('installed after Quit without reopening.', onQuit)
+  if (kind !== 'deb' && !win) {
     for (const step of ['waiting', 'unpacked', 'before swap', 'after swap', 'before reopening']) {
       await test('opened a whole installation after SIGKILL at ' + step + '.', interrupted(step))
     }

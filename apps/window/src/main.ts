@@ -8,7 +8,7 @@ import { FolderError } from './backup.ts'
 import { bridge } from './bridge.ts'
 import { clock } from './clock.ts'
 import { controls } from './controls.ts'
-import { dataFolder, noAccess, profile, StartupError } from './data.ts'
+import { dataFolder, noAccess, profile, StartupError, windowsData } from './data.ts'
 import { dialogs } from './dialogs.ts'
 import { fileActions } from './file-actions.ts'
 import { icons, lightTaskbar } from './icons.ts'
@@ -24,6 +24,7 @@ import { sandbox } from './sandbox.ts'
 import { read, replace } from './save.ts'
 import { placement } from './screen.ts'
 import { shared, spelling } from './session.ts'
+import { finishSetup } from './setup.ts'
 import { dictionaries } from './spelling.ts'
 import { speech } from './speech.ts'
 import { portable, startup } from './startup.ts'
@@ -206,7 +207,8 @@ function show(data: string, link: Link, theme: ReturnType<typeof appearance>, lo
 
 function begin() {
   const data = dataFolder(process.env)
-  if (process.platform !== 'win32' && waitForUpdate(data)) process.exit(0)
+  const pending = process.platform === 'win32' ? finishSetup(windowsData(process.env), dirname(process.execPath), data) : waitForUpdate(data)
+  if (pending === true) process.exit(0)
   const login = startup(data)
   login.follow()
   const here = profile(data)
@@ -219,6 +221,12 @@ function begin() {
   if (process.platform === 'linux') app.setDesktopName(appId)
   // Chromium also says no when it cannot create its own lock. A running Jetto holds both.
   const primary = app.requestSingleInstanceLock()
+  // A window in the tray can still have cleanup pending. Only the first instance needs to start repair.
+  if (primary && pending) {
+    app.releaseSingleInstanceLock()
+    pending()
+    process.exit(0)
+  }
   let lock: number
   try { lock = windowLock(data) }
   catch (e) {
@@ -229,7 +237,10 @@ function begin() {
     closeSync(lock)
     throw new StartupError("Jetto can't open its window profile. Check that its lock file can be created.")
   }
-  if (drive) app.commandLine.appendSwitch('remote-debugging-port', '0')
+  if (drive) {
+    trace('Started window ' + process.pid + '.')
+    app.commandLine.appendSwitch('remote-debugging-port', '0')
+  }
   const microphone = drive && process.env.JETTO_TEST_MICROPHONE === '1'
   if (microphone || fakeMedia) app.commandLine.appendSwitch('use-fake-device-for-media-stream')
   if (microphone) app.commandLine.appendSwitch('mute-audio')
