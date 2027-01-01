@@ -620,6 +620,8 @@ The `paid` flows use the pretend agent, a made-up key in the system store and a 
 
 On Mac and Linux the window now checks a newly arrived name again during a second start. The corresponding check in `crates/engine/src/place.rs` can still refuse a private folder while another engine writes a file. The Linux package test retries `--stop` for three seconds. A lasting failure still fails the test.
 
+The click test `agent-disappears.mjs` lost the words that it typed right after it closed the menu of models, once on a Windows machine of GitHub. It didn't happen again in 64 tries here, also with a page forty times slower. The test now waits until the menu has closed, and says what had the focus if the words go missing again.
+
 ### The Electron installer on Windows, 30 December 2026
 
 The Windows Server 2025 runner has development tools. A clean Windows 10 installation and interference by a virus scanner still need a trial. Silent setup refuses an older version. An older installer that knows only six names can leave extra files behind on a manual downgrade. If Windows locks an obsolete file during removal, it can stay behind because the new inventory no longer names it.

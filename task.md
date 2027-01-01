@@ -238,6 +238,8 @@ The order is the order of the pull requests. Putting packages together (M12a, M1
 
   Round 3 looked at all of these repairs, `gpt-6.3-astra` high and `claude-opus-5-6` high, apart from each other. Opus passed it. astra sent it back: of two downloads to the same older file the one that ended last also replaced what the user had changed since (`6e413016`). Both found that the flow with the starts passed without its repair (`addcc9a2`), and astra that the check for `libsecret` couldn't fail on Fedora (`023074d6`). `gemini-4-carbon` high looked once at these three repairs and passed them.
 
+  The first runs of the pull request then found two more faults of the program, each in a rare moment: a click that met a quiet start while it made its window got no window on Windows (`d2e9293d`, 48 of 48 such starts before and 0 of 46 after), and a busy page that arrived late closed the sign-in of the address after it (`c5177d5c`). The numbers for the click come from a trial on Windows with and without the repair, and a flow now starts Jetto at those distances. The flow for the late page was red before. These two repairs had no review of their own.
+
 ## Decisions
 
 What was decided during the build, by the orchestrator. The design wins over this list. Where the design turned out to be wrong, the line says so, and the pull request names it for the owner.
