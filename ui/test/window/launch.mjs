@@ -143,22 +143,22 @@ export async function withWindow(web, use, env = {}, seed, { programs = process.
         return w.main
       },
       swap: folder => w.again({ close: true, folder }),
-      // A window with a folder of its own that is told to end while it starts: so long after its engine began.
-      cutShort: async (folder, later, more) => {
+      // A window with a folder of its own that is told to end while it starts: so long after its engine began, or after another line of its log.
+      cutShort: async (folder, later, more, from = 'Started engine') => {
         const path = join(top, 'short.log')
         rmSync(path, { force: true })
         const short = spawn(program, ['--fake'], { env: { ...all, ...more, JETTO_DATA: folder, JETTO_TEST_LOG: path }, stdio: 'ignore' })
         const exit = once(short, 'exit', { signal: AbortSignal.timeout(10_000) })
         try {
-          while (!read(path).includes('Started engine')) {
+          while (!read(path).includes(from)) {
             if (short.exitCode !== null || short.signalCode) throw new Error('The window ended by itself.')
             await sleep(2)
           }
           await sleep(later)
           short.kill('SIGTERM')
           const start = performance.now()
-          const [code] = await exit
-          return { code, ms: Math.round(performance.now() - start), log: read(path) }
+          const [code, signal] = await exit
+          return { code, signal, ms: Math.round(performance.now() - start), log: read(path) }
         } finally {
           short.kill('SIGKILL')
           spawnSync(engine, ['--stop'], { env: { ...all, JETTO_DATA: folder }, windowsHide: true, timeout: 20_000, stdio: 'ignore' })
