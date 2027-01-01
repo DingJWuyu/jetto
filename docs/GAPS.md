@@ -698,6 +698,10 @@ The GitHub trials used the user's RunOnce key only with an administrator account
 
 The draft and attachment checks cover two Electron versions. Drafts in the old window's WebView2 local storage stay in that profile. The Windows recovery trial uses a separate `JETTO_DATA` with a test installer built for the runner's private `LOCALAPPDATA`. When a start passes its request to a running setup, the window opens with setup's profile even if that start supplied a different `JETTO_DATA`. An upgrade of a published build with that override remains untested.
 
+On Windows, a setup that you start by hand looks for another running setup after its first page. If that other one is a background update, the page can say that Jetto is still open after you quit it. Setup can also end because another one is running, and then Jetto stays closed until you open it. Nothing is lost.
+
+If a restart for an update can't put in a new file and can't put an old one back either, setup ends without a message. The next start of Jetto repairs the copy or says why it can't.
+
 ### Installing an Electron update on Mac and Linux, 30 December 2026
 
 The package trials use a local server, temporary signing key, test builds, a pretend agent and a simulated available tray. The Mac update starts in a writable application folder. Updating directly on a mounted disk image, App Translocation, Gatekeeper on a browser download and a Mac older than the minimum remain untried. The Debian trial lets polkit refuse and then allow the request. A person entering or cancelling a password in the desktop's own dialog remains untried. The Ubuntu runner starts with the AppArmor permission for that exact path already granted. Asking for that permission belongs to M13b.
