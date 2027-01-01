@@ -1,15 +1,16 @@
-// Drives the installed Edge over a pipe, without a test package. Always headless, one browser at a time,
+// Drives the Chromium of the window over a pipe. One hidden browser at a time,
 // with its own temporary profile. Browser and profile are gone at the end, also when a test fails or is stopped.
 import { spawn, spawnSync } from 'node:child_process'
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
+import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { extname, join, normalize, resolve } from 'node:path'
 
 const root = resolve(process.env.JETTO_DEMO ?? join(import.meta.dirname, '../node_modules/.demo'))
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.woff2': 'font/woff2', '.wasm': 'application/wasm' }
-const exe = ['C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Microsoft/Edge/Application/msedge.exe', '/usr/bin/microsoft-edge', '/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium'].find(existsSync)
-/// Outside Windows a headless browser says that there is no mouse, and then what waits for the pointer is always there.
+const fromWindow = createRequire(new URL('../../apps/window/package.json', import.meta.url))
+/// An offscreen browser can report no mouse. A control that waits for the pointer would then show all the time.
 const MOUSE = '--blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4'
 export const wait = (ms) => new Promise((r) => setTimeout(r, ms))
 
@@ -34,7 +35,6 @@ async function place() {
 /// `windows`: the page thinks that it is on Windows, also elsewhere, for a test that reads the words of Windows.
 /// `more`, in `how`: answers addresses that the demo doesn't have. Gives true when it did. Also hears of every page, to add headers to it.
 export async function withEdge(use, how = {}) {
-  if (!exe) throw new Error('Edge is needed for this test')
   const free = await place()
   process.once('exit', free)
   try { await drive(use, how) } finally { free(); process.off('exit', free) }
@@ -59,20 +59,28 @@ async function drive(use, how) {
   // Rotate a few local origins so a fresh screen doesn't share storage with its predecessor.
   const sites = []
   let site = -1
-  // The number of this process is in the name, so that the next test can clean up after one that crashed.
-  for (const f of readdirSync(tmpdir())) { const m = /^jetto-ui-(?:(\d+)-)?/.exec(f); if (m && !(m[1] && alive(+m[1])) && (m[1] || Date.now() - statSync(join(tmpdir(), f)).mtimeMs > 3.6e6)) try { rmSync(join(tmpdir(), f), { recursive: true, force: true }) } catch { /* still open somewhere */ } }
+  const exe = fromWindow('electron')
+  // Clean up a test profile left behind by a crash only after its owner has gone.
+  for (const file of readdirSync(tmpdir())) {
+    const owner = /^jetto-ui-(\d+)-[A-Za-z0-9]{6}$/.exec(file)
+    if (owner && !alive(+owner[1])) try { rmSync(join(tmpdir(), file), { recursive: true, force: true }) } catch { /* still open */ }
+  }
   const profile = mkdtempSync(join(tmpdir(), `jetto-ui-${process.pid}-`))
-  // Edge talks through a pipe instead of a port: nothing else on this computer can reach it, and it closes by itself when this process is gone.
-  // Without the skip, Edge starts itself a second time, and that one would stay behind after the test.
+  // A parent started by an editor can ask Electron to run as Node.
+  const env = { ...process.env }
+  delete env.ELECTRON_RUN_AS_NODE
   // Test machines have motion off, and then nobody sees a fault of something that moves. A test that wants it off says so with `p.media`.
   // On Linux a core dump can keep the renderer alive past the crash event's deadline.
   // Set the limit only for a test browser whose renderer we are about to crash.
   const [program, ...args] = how.crash && process.platform === 'linux' ? ['prlimit', '--core=0', '--', exe] : [exe]
-  const edge = spawn(program, [...args, '--headless=new', '--edge-skip-compat-layer-relaunch', '--remote-debugging-pipe', `--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check', '--disable-extensions', '--disable-sync', '--disable-background-networking', '--disable-component-update', '--disable-features=msEdgeSidebarV2,Translate', '--force-color-profile=srgb', '--force-prefers-no-reduced-motion', ...(process.platform === 'win32' ? [] : [MOUSE]), ...(how.apart ? [] : ['--renderer-process-limit=1']), 'about:blank'], { windowsHide: true, stdio: ['ignore', 'ignore', 'pipe', 'pipe', 'pipe'] })
-  // What it said last goes along in the error when it closes by itself. On a test machine with Ubuntu 24.04 it says that it has no sandbox:
-  // `sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0` in the job lets it make one. Never start it without its sandbox.
+  const edge = spawn(program, [
+    ...args, '--remote-debugging-pipe', `--user-data-dir=${profile}`, '--force-color-profile=srgb',
+    '--force-prefers-no-reduced-motion', MOUSE, ...(how.apart ? [] : ['--renderer-process-limit=1']),
+    join(import.meta.dirname, 'browser/main.cjs'),
+  ], { env, windowsHide: true, stdio: ['ignore', 'ignore', 'pipe', 'pipe', 'pipe'] })
+  // Keep the last words of the browser when it closes by itself.
   let heard = ''; edge.stderr.setEncoding('utf8'); edge.stderr.on('data', (d) => { heard = (heard + d).slice(-20_000) }); edge.stderr.on('error', () => {}); edge.stderr.unref?.()
-  const closed = () => { const l = heard.split(/\r?\n/).filter((x) => x.trim()), why = l.filter((x) => x.includes(':FATAL:')); return new Error(`Edge closed by itself. It said last: ${(why.length ? why : l.slice(-8)).join('\n') || 'nothing'}`) }
+  const closed = () => { const l = heard.split(/\r?\n/).filter((x) => x.trim()), why = l.filter((x) => x.includes(':FATAL:')); return new Error(`Electron closed by itself. It said last: ${(why.length ? why : l.slice(-8)).join('\n') || 'nothing'}`) }
   let gone = false
   edge.on('exit', () => { gone = true })
   const end = () => {
@@ -95,7 +103,7 @@ async function drive(use, how) {
       for (const x of all) {
         const m = JSON.parse(x)
         if (m.id) { const w = open.get(m.id); open.delete(m.id); m.error ? w.no(new Error(m.error.message)) : w.ok(m.result) }
-        // The app put another frame in the place of this one. What was still asked there often gets no answer from Edge any more, so it ends here. A late answer changes nothing.
+        // The app put another frame in the place of this one. What was still asked there often gets no answer from Chromium any more, so it ends here. A late answer changes nothing.
         else if (m.method === 'Target.detachedFromTarget' && m.params.sessionId !== session) { for (const w of open.values()) if (w.at === m.params.sessionId) w.no(Object.assign(new Error('The frame was replaced'), { replaced: true })) }
         else if (m.method === 'Inspector.targetCrashed' && m.sessionId === session) crashed?.()
         else if (m.method === 'Page.loadEventFired') loaded()
@@ -119,15 +127,19 @@ async function drive(use, how) {
       let timer
       try {
         return await Promise.race([answer, new Promise((_, no) => {
-          timer = setTimeout(() => { if (!hung) { hung = Object.assign(new Error(`Edge gave no answer in ${limit / 1000} s to ${what().replace(/\s+/g, ' ').slice(0, 300)}`), { hung: true }); console.error(hung.message) } no(hung) }, limit)
+          timer = setTimeout(() => { if (!hung) { hung = Object.assign(new Error(`Electron gave no answer in ${limit / 1000} s to ${what().replace(/\s+/g, ' ').slice(0, 300)}`), { hung: true }); console.error(hung.message) } no(hung) }, limit)
         })])
       } finally { clearTimeout(timer) }
     }
-    const ask = async (method, params = {}, at = session, where = '') => { if (hung) throw hung; return inTime(cdp(method, params, at), () => `${method} ${where}${params.expression ?? JSON.stringify(params)}`) }
+    // The demo runs with the keys of Windows. On a Mac, Chromium takes a click with Ctrl for the right button, so there it goes with Command, and the page reads Ctrl.
+    const mac = process.platform === 'darwin'
+    const ask = async (method, params = {}, at = session, where = '') => { if (hung) throw hung
+      if (mac && /^mouse(Pressed|Released)$/.test(params.type) && params.modifiers & 2) params = { ...params, modifiers: params.modifiers ^ 6 }
+      return inTime(cdp(method, params, at), () => `${method} ${where}${params.expression ?? JSON.stringify(params)}`) }
     // The very first start on GitHub's Linux takes 15 to 22 seconds, and now and then more than 30. After that it's about one.
-    const late = setTimeout(() => { console.error(`Edge did not start in 90 s. It said last: ${heard.trim().split(/\r?\n/).slice(-8).join('\n') || 'nothing'}`); process.exit(1) }, 90_000)
+    const late = setTimeout(() => { console.error(`Electron did not start in 90 s. It said last: ${heard.trim().split(/\r?\n/).slice(-8).join('\n') || 'nothing'}`); process.exit(1) }, 90_000)
     let page
-    while (!(page = (await cdp('Target.getTargets')).targetInfos.find((t) => t.type === 'page'))) await wait(50)
+    while (!(page = (await cdp('Target.getTargets')).targetInfos.find((t) => t.type === 'page' && t.url === 'about:blank'))) await wait(50)
     session = (await ask('Target.attachToTarget', { targetId: page.targetId, flatten: true })).sessionId; clearTimeout(late)
     await ask('Page.enable'); await ask('Runtime.enable'); await ask('Log.enable')
     const run = async (f, ...args) => {
@@ -135,11 +147,28 @@ async function drive(use, how) {
       if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text)
       return r.result.value
     }
+    await ask('Emulation.setFocusEmulationEnabled', { enabled: true })
     // The same clock and dates on every computer. A test can choose others with `locale`.
     await ask('Emulation.setLocaleOverride', { locale: 'en-GB' })
-    if (how.windows && process.platform !== 'win32') await ask('Emulation.setUserAgentOverride', { userAgent: (await run('navigator.userAgent')).replace(/\((X11|Macintosh)[^)]*\)/, '(Windows NT 10.0; Win64; x64)'), platform: 'Win32', userAgentMetadata: { platform: 'Windows', platformVersion: '15.0.0', architecture: 'x86', model: '', mobile: false } })
+    // The demo tests send Ctrl, including in scripts that make their own keyboard events.
+    // The Mac tests set MacIntel themselves. The real window flows use the native keys on each system.
+    if (mac) await ask('Page.addScriptToEvaluateOnNewDocument', { source: `for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click', 'auxclick']) addEventListener(type, (e) => {
+      if (navigator.platform === 'Win32' && e.metaKey) Object.defineProperties(e, { ctrlKey: { value: true }, metaKey: { value: false } })
+    }, true)` })
+    if (mac || (how.windows && process.platform !== 'win32')) {
+      await ask('Emulation.setUserAgentOverride', {
+        userAgent: (await run('navigator.userAgent')).replace(/\((X11|Macintosh)[^)]*\)/, '(Windows NT 10.0; Win64; x64)'),
+        platform: 'Win32', userAgentMetadata: { platform: 'Windows', platformVersion: '15.0.0', architecture: 'x86', model: '', mobile: false },
+      })
+    }
+    const frameSession = async (words, useSession) => {
+      const own = (await ask('Target.getTargets')).targetInfos.find((t) => t.type === 'iframe' && t.url.includes(words))
+      const at = own ? (await ask('Target.attachToTarget', { targetId: own.targetId, flatten: true })).sessionId : session
+      try { return await useSession(at, !!own) }
+      finally { if (own && !hung) await ask('Target.detachFromTarget', { sessionId: at }).catch((e) => { if (e.hung) throw e }) }
+    }
     await use({
-      cdp: ask, run, errors,
+      cdp: ask, run, errors, frameSession,
       /// Hears an event of the browser, such as the frames of a screencast. Without `f` it stops hearing it.
       on: (method, f) => { if (f) hooks.set(method, f); else hooks.delete(method) },
       crashRenderer: async () => {
@@ -159,18 +188,14 @@ async function drive(use, how) {
       /// When the app puts a new frame in its place meanwhile, it asks the new one. A frame that stays and says nothing is a hang, with its address.
       frame: async (words, expression) => {
         const where = `in the frame ${words}: `
-        const once = async () => {
-          const own = (await ask('Target.getTargets')).targetInfos.find((t) => t.type === 'iframe' && t.url.includes(words))
-          const at = own ? (await ask('Target.attachToTarget', { targetId: own.targetId, flatten: true })).sessionId : session
-          try {
-            const seek = (n) => (n.frame.url.includes(words) ? n.frame.id : (n.childFrames ?? []).map(seek).find(Boolean)), frameId = seek((await ask('Page.getFrameTree', {}, at, where)).frameTree)
-            if (!frameId) throw new Error(`no frame at ${words}`)
-            const { executionContextId } = await ask('Page.createIsolatedWorld', { frameId }, at, where)
-            const r = await ask('Runtime.evaluate', { expression, contextId: executionContextId, awaitPromise: true, returnByValue: true }, at, where)
-            if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text)
-            return r.result.value
-          } finally { if (own && !hung) await ask('Target.detachFromTarget', { sessionId: at }).catch((e) => { if (e.hung) throw e }) }
-        }
+        const once = () => frameSession(words, async at => {
+          const seek = (n) => (n.frame.url.includes(words) ? n.frame.id : (n.childFrames ?? []).map(seek).find(Boolean)), frameId = seek((await ask('Page.getFrameTree', {}, at, where)).frameTree)
+          if (!frameId) throw new Error(`no frame at ${words}`)
+          const { executionContextId } = await ask('Page.createIsolatedWorld', { frameId }, at, where)
+          const r = await ask('Runtime.evaluate', { expression, contextId: executionContextId, awaitPromise: true, returnByValue: true }, at, where)
+          if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text)
+          return r.result.value
+        })
         // The new frame can take a moment to come. If it doesn't, the last error says so.
         for (let since; ; await wait(50)) try { return await once() } catch (e) { if (e.replaced) since ??= Date.now(); if (e.hung || !since || Date.now() - since > 10_000) throw e }
       },
@@ -184,7 +209,11 @@ async function drive(use, how) {
       /// Files whose name fits are held back, as on a slow disk, until this is called without a name.
       held: () => slow.held.length,
       slow: (files = null) => { slow.files = files; if (!files) for (const f of slow.held.splice(0)) f() },
-      size: (width, height, dpr = 1) => ask('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: dpr, mobile: false }),
+      // The demo recognises full screen by comparing the window to its display. An
+      // offscreen surface would resize both together. Keep the old headless display.
+      size: (width, height, dpr = 1) => ask('Emulation.setDeviceMetricsOverride', {
+        width, height, screenWidth: 800, screenHeight: 600, deviceScaleFactor: dpr, mobile: false,
+      }),
       /// How this computer writes times and dates, from the next page on. Without a name: British, so a test reads the same on every computer.
       locale: async (locale = 'en-GB') => { await ask('Emulation.setLocaleOverride'); await ask('Emulation.setLocaleOverride', { locale }) },
       media: (f) => ask('Emulation.setEmulatedMedia', { features: Object.entries(f).map(([name, value]) => ({ name, value })) }),
@@ -215,7 +244,10 @@ async function drive(use, how) {
       key: async (key, mod = {}) => {
         const modifiers = (mod.alt ? 1 : 0) + (mod.ctrl ? 2 : 0) + (mod.shift ? 8 : 0), text = key === 'Enter' ? '\r' : key.length === 1 && !mod.ctrl && !mod.alt ? key : undefined
         const code = { Enter: 13, Escape: 27, ArrowUp: 38, ArrowDown: 40, Tab: 9, F2: 113, F6: 117, F7: 118, PageUp: 33, PageDown: 34, End: 35, Home: 36, Backspace: 8 }[key] ?? key.toUpperCase().charCodeAt(0)
-        await ask('Input.dispatchKeyEvent', { type: 'keyDown', key, text, modifiers, windowsVirtualKeyCode: code }); await ask('Input.dispatchKeyEvent', { type: 'keyUp', key, modifiers, windowsVirtualKeyCode: code })
+        // Emulating the Windows platform leaves the keys of the Mac's own text editor as they are. There these do something else, or nothing.
+        const edit = { 'Ctrl a': 'selectAll', 'Ctrl End': 'moveToEndOfDocument', 'Ctrl Home': 'moveToBeginningOfDocument', End: 'moveToEndOfLine', Home: 'moveToBeginningOfLine' }[(modifiers === 2 ? 'Ctrl ' : modifiers ? 'more ' : '') + (key.length === 1 ? key.toLowerCase() : key)]
+        const commands = mac && edit ? [edit] : undefined
+        await ask('Input.dispatchKeyEvent', { type: 'keyDown', key, text, modifiers, commands, windowsVirtualKeyCode: code }); await ask('Input.dispatchKeyEvent', { type: 'keyUp', key, modifiers, windowsVirtualKeyCode: code })
       },
       type: (text) => ask('Input.insertText', { text }),
       shot: async () => Buffer.from((await ask('Page.captureScreenshot', { format: 'png' })).data, 'base64'),

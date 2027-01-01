@@ -51,7 +51,7 @@ function kind(name: string, info: Stats) {
   return !folders.includes(name) && info.isFile() && info.nlink === 1
 }
 
-function checkEntries(data: string, migrate: boolean) {
+function checkEntries(data: string, migrate: boolean, tries = 3): void {
   const names = new Set<string>()
   const prefix = Buffer.from(data + '/')
   for (const bytes of readdirSync(data, { encoding: 'buffer' })) {
@@ -65,7 +65,11 @@ function checkEntries(data: string, migrate: boolean) {
   }
   // Where case or accents fold together, a lookup can succeed for a different name.
   for (const slot of [...files, ...folders, 'engine.sock']) {
-    if (!names.has(slot) && entry(join(data, slot))) denied()
+    if (names.has(slot) || !entry(join(data, slot))) continue
+    // The running engine may have renamed a file into place since the listing.
+    // Check the spelling and the new entry itself, just as on the first pass.
+    if (tries > 1) return checkEntries(data, migrate, tries - 1)
+    denied()
   }
   if (migrate && !(names.has('list.jsonl') && names.has('chats'))) {
     for (const name of names) if (name !== 'engine.log' && name !== 'engine.lock') denied()

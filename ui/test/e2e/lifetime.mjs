@@ -137,6 +137,32 @@ export default [
     seed: ({ data }) => { if (!windows) writeFileSync(join(data, 'window.lock'), 'keep', { mode: 0o600 }) },
   }],
 
+  ...(process.platform === 'linux' && !process.env.WAYLAND_DISPLAY ? [['Quit checks the draft after hiding a busy X11 window', async t => {
+    await hear(t, 'Window shown.')
+    await t.main.send('Emulation.setFocusEmulationEnabled', { enabled: false })
+    await t.say(draft, { send: false })
+    // Leave a frame in progress while the page is busy and the window disappears.
+    await t.run(() => {
+      const box = document.querySelector('.start textarea')
+      box.style.backgroundColor = 'grey'
+      setTimeout(() => {
+        box.style.backgroundColor = 'teal'
+        for (const end = performance.now() + 300; performance.now() < end;);
+      })
+    })
+    await sleep(45)
+    t.w.control('hide')
+    await hear(t, 'Window hidden.')
+    await sleep(350)
+    t.w.control('quit')
+    await t.wait(() => t.w.exitCode !== null || questions(t).length, 'Quit heard from the hidden page')
+    if (questions(t).length) t.w.control('show')
+    assert.deepEqual(questions(t), [])
+    await waitForExit(t)
+    await t.w.again()
+    await restored(t)
+  }, asks]] : []),
+
   ['Quit saves the last letter and stops the idle engine', async t => {
     const [first] = t.w.engines()
     assert.ok(first && engineLives(t.data))

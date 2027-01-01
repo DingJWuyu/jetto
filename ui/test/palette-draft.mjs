@@ -46,6 +46,7 @@ await withEdge(async p => {
     await p.key('k', { ctrl: true })
     await until(p, () => document.activeElement?.matches('.find-h input'), 'search')
     await p.type(query)
+    assert.equal(await p.run(() => document.querySelector('.find-h input')?.value), query, 'Search kept the first letters')
     await until(p, () => document.querySelector('.find-n') && document.querySelector('.hit.two'), 'unmatched search')
     await p.key('Enter')
     if (mode === 'empty' || mode === 'blank') {

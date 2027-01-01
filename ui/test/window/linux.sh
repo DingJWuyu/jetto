@@ -8,6 +8,11 @@ trap 'rm -rf "$XDG_RUNTIME_DIR"' EXIT
 unset WAYLAND_DISPLAY WAYLAND_SOCKET
 export XDG_SESSION_TYPE=x11
 xvfb-run -a -s '-screen 0 1600x1000x24' dbus-run-session -- bash -ec '
+  if [[ "$2" == all || ",$2," == *,paid,* ]]; then
+    printf made-up | gnome-keyring-daemon --unlock --components=secrets > /dev/null
+    printf made-up | secret-tool store --label=Check entry "Jetto test check"
+    secret-tool clear entry "Jetto test check"
+  fi
   openbox --sm-disable &
   wm=$!
   trap "kill $wm" EXIT
@@ -16,7 +21,7 @@ xvfb-run -a -s '-screen 0 1600x1000x24' dbus-run-session -- bash -ec '
 
 wayland=()
 for flow in place chat-desktop tab-place; do
-  if [[ ,$2, == *,"$flow",* ]]; then wayland+=("$flow"); fi
+  if [[ "$2" == all || ,$2, == *,"$flow",* ]]; then wayland+=("$flow"); fi
 done
 if ((${#wayland[@]})); then
   unset DISPLAY

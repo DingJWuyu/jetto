@@ -13,7 +13,7 @@ const watch = () => {
     if (!on) return
     // As the last one before this frame is drawn. Earlier, the page has not put everything in its place yet.
     // A chat shorter than the view starts at the top and has nothing to follow yet: its end is where it ends.
-    const last = new ResizeObserver(() => { last.disconnect(); const b = document.querySelector('[data-chat]'), r = [...(b?.querySelectorAll('.row[data-i]') ?? [])].at(-1); if (on && r) { const v = b.getBoundingClientRect(), x = r.getBoundingClientRect(); const d = Math.round(x.bottom - v.bottom); window.film.push([Math.round(performance.now()), d < 0 && b.scrollHeight <= b.clientHeight + 1 ? 0 : d, Math.round(b.scrollTop), Math.round(b.scrollHeight - b.clientHeight), Math.round(v.height), b.querySelector('.rows').offsetHeight, hits]) } }); last.observe(document.body)
+    const last = new ResizeObserver(() => { last.disconnect(); const b = document.querySelector('[data-chat]'), r = [...(b?.querySelectorAll('.row[data-i]') ?? [])].at(-1); if (on && r) { const v = b.getBoundingClientRect(), x = r.getBoundingClientRect(); const d = Math.round(x.bottom - v.bottom); window.film.push([Math.round(performance.now()), d < 0 && b.scrollHeight <= b.clientHeight + 1 ? 0 : d, Math.round(b.scrollTop), Math.round(b.scrollHeight - b.clientHeight), Math.round(v.height), b.querySelector('.rows').offsetHeight, hits, !!document.querySelector('.card .answer')]) } }); last.observe(document.body)
     requestAnimationFrame(look)
   }
   requestAnimationFrame(look)
@@ -28,8 +28,9 @@ function judge(film) {
     // New content or another size may start a new glide. Anything else that moves it away is a jump.
     const was = film[i - 1], more = was && Math.abs(gap) - Math.abs(was[1]) > 3, why = more && (was[3] !== film[i][3] || was[4] !== film[i][4] || was[5] !== film[i][5])
     if (Math.abs(gap) > 4) { if (why) since = t; since ??= t; if (t - since > 450 && !far) { far = true; where.push(t - film[0][0] - 300) } longest = Math.max(longest, t - since) } else since = null
-    // Opening and closing something are two movements, each with a press of its own.
-    if (was && was[6] !== film[i][6]) side = 0
+    // A question can arrive between clicks while a step folds. It starts a separate movement
+    // when it takes room from the chat (620 to 334 px on macos-26).
+    if (was && (was[6] !== film[i][6] || (!was[7] && film[i][7] && was[4] > film[i][4]))) side = 0
     const s = gap > 8 ? 1 : gap < -8 ? -1 : 0
     if (s) { if (side && s !== side && t - at < 600) { back++; where.push(t - film[0][0]) } side = s; at = t }
     if (more && !why && was[6] === film[i][6] && Math.abs(gap) > 8) { up++; where.push(t - film[0][0]) }

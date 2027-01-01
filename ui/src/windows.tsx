@@ -37,7 +37,11 @@ async function handOver(attempt: number) {
     const { settled } = await import('./drafts')
     const [, saved, files] = await Promise.all([act.save?.(), saveBeforeMove(mine), settled(mine)])
     if (saved && files) {
-      if (!readyToMove(mine)) return await send({ do: 'blocked', attempt })
+      if (!readyToMove(mine)) {
+        // The chat stays here. Enter and Escape still belong to the unfinished edit.
+        if (document.activeElement === document.body) at?.focus()
+        return await send({ do: 'blocked', attempt })
+      }
       await send({ do: 'done', attempt, draft: boxOf(mine) })
       return
     }

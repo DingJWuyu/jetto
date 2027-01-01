@@ -141,9 +141,12 @@ await withEdge(async (p) => {
 
   await part('pdf-again', async () => {
     await kinds(); await file('Long.pdf'); await until(p, `document.querySelector('.fp .see-n')?.innerText.includes('of 40')`, '40 pages')
-    await click('.fp .see-n input'); await p.type('30'); await p.key('Enter'); await until(p, `document.querySelector('.fp .see-n input').value === '30'`, 'page 30'); await click('.fp .fp-z [aria-label^=Larger]'); await wait(200)
+    const drawn30 = () => inPdf(`document.querySelector('.page[data-page-number="30"] .textLayer')?.innerText.includes('harbour')`)
+    // The box shows what was typed before the frame has gone there. Page 30 itself says when it stands there, and the size when it's larger.
+    await click('.fp .see-n input'); await p.type('30'); await p.key('Enter'); await till(drawn30, 'page 30'); const fits = await pct('.fp'); await click('.fp .fp-z [aria-label^=Larger]'); await until(p, `parseInt(document.querySelector('.fp .fp-z > span:not(.see-n)').innerText) > ${fits}`, 'larger'); await till(drawn30, 'page 30, larger')
     const place = () => inPdf(`(() => { const c = document.querySelector('#c'), e = document.querySelector('.page[data-page-number="30"]'); return e ? [c.scrollTop - e.offsetTop, e.offsetHeight].map(Math.round) : null })()`)
-    await inPdf(`document.querySelector('#c').scrollTop += 150`); await wait(300); const was = await place(), large = await pct('.fp')
+    // The frame says where it stands in the picture after the one that scrolls. Until then a new version would open at the place before.
+    await inPdf(`new Promise((done) => { const c = document.querySelector('#c'), frame = requestAnimationFrame; c.addEventListener('scroll', () => frame(() => frame(() => done())), { once: true }); c.scrollTop += 150 })`); await wait(300); const was = await place(), large = await pct('.fp')
     // Its folder is closed and its size stays the same.
     const write = (v, f = 'Long.pdf') => { version = v; return p.run((f) => jettoDemo.touch('Fix double', 'files/' + f), f) }
     // An agent writes the file again: every version arrives, in the place where you were.
@@ -159,7 +162,13 @@ await withEdge(async (p) => {
   })
 
   await part('page-links', async () => {
-    const look = (js) => p.frame('/page/', js), press = async (y, o = {}) => { const [l, t] = await spot('.fp .see-f'), b = { button: 'left', clickCount: 1, ...o }; await send('mouseMoved', l + 60, t + y, { button: 'none' }); await send('mousePressed', l + 60, t + y, b); await send('mouseReleased', l + 60, t + y, b) }
+    const look = (js) => p.frame('/page/', js)
+    // In Electron a click on the outer page stops at the iframe when it has its own renderer.
+    const press = (y, o = {}) => p.frameSession('/page/', async (session, own) => {
+      const [l, t] = own ? [0, 0] : await spot('.fp .see-f'), b = { button: 'left', clickCount: 1, ...o }
+      const mouse = (type, options) => p.cdp('Input.dispatchMouseEvent', { type, x: l + 60, y: t + y, ...options }, session)
+      await mouse('mouseMoved', { button: 'none' }); await mouse('mousePressed', b); await mouse('mouseReleased', b)
+    })
     const opened = async () => { knocks.length = 0; await kinds(); await file('drawing.html'); await until(p, `document.querySelector('.fp .see-f') && !document.querySelector('.fp .see-over')`, 'the drawing'); await wait(300); assert.equal(await look(`document.querySelector('a').href.animVal`), 'trap.svg', 'the link has its address by now') }
     const still = async (what) => { await wait(1500); assert.equal(knocks.length, 0, `${what}: nobody hears of it`); await assert.rejects(p.frame('trap.svg', '1'), /no frame/, `${what}: the drawing isn’t a page`) }
     await opened(); await press(250); await still('a link without an address'); assert.equal(await look(`document.title`), 'Drawing', 'and the page stays')
@@ -187,7 +196,7 @@ await withEdge(async (p) => {
     await kinds(); await file('hints.html'); await until(p, `!document.querySelector('.fp .see-over')`, 'the page'); await wait(3500); assert.equal(await look(`document.querySelector('#t').textContent + '|' + document.querySelector('#no').textContent`), 'Reaches out|Without scripts'); assert.equal(knocks.length, 0, 'nobody hears that it was opened')
     await file('leaves.html'); await until(p, `!document.querySelector('.fp .see-over')`, 'the page'); await wait(1500); assert.equal(await look(`document.body.innerText.trim()`), 'Bye'); assert.equal(knocks.length, 0, 'nor where it wanted to go')
     await file('report.html'); await there('.see-l'); await sees('Scripts and the internet are off'); await comes(`document.querySelector('#near')?.naturalWidth > 0 && getComputedStyle(document.body).color === 'rgb(10, 80, 90)'`, 'its own style and picture')
-    assert.equal(await look(`document.querySelector('#o').textContent`), 'The page as it is, café.'); assert.equal(await look(`document.compatMode`), 'CSS1Compat'); assert.equal(await look('innerHeight'), await p.run(`document.querySelector('.see-f').offsetHeight`), 'it fills its place'); assert.equal(await look(`document.title`), 'Report', 'no script of it ran'); await shot('page-dark')
+    assert.equal(await look(`document.querySelector('#o').textContent`), 'The page as it is, café.'); assert.equal(await look(`document.compatMode`), 'CSS1Compat'); await comes(`innerHeight === ${await p.run(`document.querySelector('.see-f').offsetHeight`)}`, 'it fills its place, also after the bar above it came'); assert.equal(await look(`document.title`), 'Report', 'no script of it ran'); await shot('page-dark')
     // Links: a place in the page, another file, and a site.
     await look(`document.querySelector('#low').click()`); await wait(200); assert.ok(await look(`scrollY > 500`)); await look(`document.querySelector('#out').click()`); await there('.dialog'); assert.match(await text('.dialog'), /example\.org/); await p.key('Escape'); await not('.dialog')
     await look(`document.querySelector('#more').click()`); await until(p, `document.querySelector('.fp')?.dataset.path === 'files/more.html'`, 'the other file'); await not('.see-l'); assert.equal(knocks.length, 0, 'nothing went out')

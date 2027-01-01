@@ -1,4 +1,5 @@
 import { openHere } from './browse'
+import { selectMore } from './command'
 import { type CSSProperties, type KeyboardEvent as Key, type PointerEvent as Press, type ReactNode, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { isNow, Preview, writingOf } from './preview'
 import { B, base, cx, dir, fileIcon, Icon, Mark, Menu, type MenuItem, Over, Pm } from './kit/kit'
@@ -87,11 +88,11 @@ function Side({ t, task, files, changes, alone }: { t: Tree; task: Task; files: 
   const show = (r: Row) => { if (r.gone) act.change?.(r.path); else showFile(task.id, r.path) }
   const flip = (r: Row) => { if (changed) { if (!t.shut.delete(r.path)) t.shut.add(r.path); t.sig.fire() } else t.fold(r.path, !r.open) }
   const take = (r: Row) => { if (r.link) say('This is a link to another place, so it doesn’t open here'); else if (r.folder) flip(r); else show(r) }
-  const pick = (i: number, e: { ctrlKey?: boolean; shiftKey?: boolean } = {}) => {
+  const pick = (i: number, e: { ctrlKey?: boolean; metaKey?: boolean; shiftKey?: boolean } = {}) => {
     const r = rows[i]
     if (!r || r.note !== undefined) return
     if (e.shiftKey) { const a = place.get(t.from ?? t.at ?? r.path) ?? i; t.picked = new Set(rows.slice(Math.min(a, i), Math.max(a, i) + 1).filter((x) => x.note === undefined).map((x) => x.path)) }
-    else if (e.ctrlKey) { t.picked = new Set(t.picked); if (!t.picked.delete(r.path)) t.picked.add(r.path); t.from = r.path } else { t.picked = new Set([r.path]); t.from = r.path }
+    else if (selectMore(e)) { t.picked = new Set(t.picked); if (!t.picked.delete(r.path)) t.picked.add(r.path); t.from = r.path } else { t.picked = new Set([r.path]); t.from = r.path }
     t.at = r.path; see(i); t.sig.fire()
   }
   const mine = (r: Row) => (t.picked.has(r.path) && t.picked.size > 1 ? rows.filter((x) => t.picked.has(x.path)) : [r])
@@ -155,7 +156,7 @@ function Side({ t, task, files, changes, alone }: { t: Tree; task: Task; files: 
     const f = changes.get(r.path), has = r.folder && around.has(r.path), on = t.picked.has(r.path)
     return <div key={r.path} id={`tr${i}`} data-n={i} data-path={r.path} role={q ? 'option' : 'treeitem'} aria-level={q ? undefined : r.depth + 1} aria-expanded={r.folder ? r.open : undefined} aria-selected={on} style={y}
       className={cx('tr', r.folder && 'dir', on && 'on', i === at && 'at', (f || has) && 'ch', r.quiet && 'quiet', r.gone && 'gone')} title={shownName(r.path) + (r.link ? ', a link to another place' : r.gone ? ', deleted' : '')}
-      onPointerDown={(e) => drag(e, task.id, () => mine(r).filter((x) => !x.gone).map((x) => x.path), (l, at, end) => dragInto(t, task, l, at, end))} onClick={(e) => { pick(i, e); if (!e.ctrlKey && !e.shiftKey) take(r) }}
+      onPointerDown={(e) => drag(e, task.id, () => mine(r).filter((x) => !x.gone).map((x) => x.path), (l, at, end) => dragInto(t, task, l, at, end))} onClick={(e) => { pick(i, e); if (!selectMore(e) && !e.shiftKey) take(r) }}
       onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); if (!t.picked.has(r.path)) pick(i); setMenu({ x: e.clientX, y: e.clientY, row: r }) }}>
       <Icon n={r.folder ? 'chevron-right' : r.link ? 'arrow-right' : fileIcon(r.name)} z={16} className={r.folder ? 'tw' : undefined} />
       <span className="tr-n">{shownName(r.name)}{q && <small>{shownName(dir(r.path))}</small>}</span>
@@ -190,7 +191,7 @@ function Late() { const [on, set] = useState(false); useEffect(() => { const i =
 /// Drags files to the message box. The window takes every drag that the browser starts, so this is done by hand.
 /// `into`: over the folders it can go in one of them. No place: it's over.
 function drag(e: Press, task: Id, of: () => string[], into: (list: string[], at: { x: number; y: number } | null, end: boolean) => boolean) {
-  if (e.button || e.ctrlKey || e.shiftKey || e.pointerType === 'touch') return
+  if (e.button || selectMore(e) || e.shiftKey || e.pointerType === 'touch') return
   const x = e.clientX, y = e.clientY; let ghost: HTMLElement | null = null, list: string[] = [], over = false
   const target = (m: PointerEvent) => !!document.elementFromPoint(m.clientX, m.clientY)?.closest('.chat')
   const mv = (m: PointerEvent) => {

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
-import { chmodSync, closeSync, existsSync, linkSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
+import fs, { chmodSync, closeSync, existsSync, linkSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
+import { syncBuiltinESMExports } from 'node:module'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -124,6 +125,39 @@ test('only a known old default becomes private and only after checking its conte
   chmodSync(data, 0o755)
   assert.equal(old(), data)
   assert.equal(mode(data), 0o700)
+})
+
+test('another start sees windows.json renamed into place after listing the folder', { skip: !unix }, t => {
+  const data = check(join(temp(t), 'data')), file = join(data, 'windows.json'), tmp = join(data, 'writing')
+  const list = fs.readdirSync
+  let listings = 0, hide = false
+  const listing = t.mock.method(fs, 'readdirSync', (path: string, options: { encoding: 'buffer' }) => {
+    const names = list(path, options)
+    if (path !== data) return names
+    listings++
+    if (names.some(name => name.toString() === 'writing')) renameSync(tmp, file)
+    // On a case-insensitive disk the lookup can succeed even when no listing has the exact name.
+    return hide ? names.filter(name => name.toString() !== 'windows.json') : names
+  })
+  syncBuiltinESMExports()
+  try {
+    writeFileSync(tmp, '[]')
+    assert.equal(check(data), data)
+    assert.equal(listings, 2)
+    hide = true
+    listings = 0
+    assert.throws(() => check(data), /private data folder/)
+    assert.ok(listings <= 3)
+    hide = false
+    listings = 0
+    rmSync(file)
+    symlinkSync('other', tmp)
+    assert.throws(() => check(data), /private data folder/)
+    assert.equal(listings, 2)
+  } finally {
+    listing.mock.restore()
+    syncBuiltinESMExports()
+  }
 })
 
 test('all known names have the right kind and exact spelling, even in a private folder', { skip: !unix }, t => {

@@ -1,5 +1,5 @@
 import './firstrun.css'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import { tell, useOnce } from './ask'
 import type { Picture } from './colour'
@@ -26,12 +26,12 @@ const nameOf = (a: Seen) => fullName(a.kind, agentName(a.kind)) + (a.account ? `
 
 /// The engine keeps a message that is sent without internet.
 export const WAITS = 'What you send now waits, and goes by itself when you’re back.'
-/// Online, and told again when Windows says it changed.
-export function useOnline() {
-  const [on, setOn] = useState(online)
-  useEffect(() => { const f = () => setOn(online()); addEventListener('online', f); addEventListener('offline', f); return () => { removeEventListener('online', f); removeEventListener('offline', f) } }, [])
-  return on
+function listenOnline(changed: () => void) {
+  addEventListener('online', changed); addEventListener('offline', changed)
+  return () => { removeEventListener('online', changed); removeEventListener('offline', changed) }
 }
+// The connection can change between drawing a new chat and subscribing to events.
+export const useOnline = () => useSyncExternalStore(listenOnline, online)
 
 /// Coming back from an installer or a terminal is enough to look again.
 /// How often it looked, so that a line can say that nothing changed.
@@ -156,10 +156,13 @@ export function Examples({ project }: { project: string | null }) {
   const [empty, setEmpty] = useState(true), [there, setThere] = useState(true), list = examplesFor(project)
   useEffect(() => { if (empty) { setThere(true); return } const t = setTimeout(() => setThere(false), 300); return () => clearTimeout(t) }, [empty])
   useEffect(() => {
-    const box = () => document.querySelector<HTMLTextAreaElement>('.start .box textarea')
-    const f = () => setEmpty(!box()?.value.trim())
-    f(); const t = setTimeout(f, 200)
-    document.addEventListener('input', f, true); return () => { clearTimeout(t); document.removeEventListener('input', f, true) }
+    const read = (event?: Event) => {
+      const box = document.querySelector<HTMLTextAreaElement>('.start .box textarea')
+      // Updating the examples during capture can redraw Search before it reads the first letters.
+      if (!event || event.target === box) setEmpty(!box?.value.trim())
+    }
+    read(); const t = setTimeout(read, 200)
+    document.addEventListener('input', read, true); return () => { clearTimeout(t); document.removeEventListener('input', read, true) }
   }, [])
   if (!empty && !there) return null
   return <div className={empty ? 'fr-ex' : 'fr-ex away'} inert={!empty} role="group" aria-label="Examples for a first message">

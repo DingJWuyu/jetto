@@ -53,6 +53,11 @@ await withEdge(async (p) => {
   })
 
   const merge = one('.review .bar .b', 'Merge into')
+  await test('A review opened by hand accepts the first press of Merge', async () => {
+    await open('?full'); await there('.nav.task', 'Fix double')
+    await atOnce(`${merge}?.getAttribute('aria-disabled') !== 'true' && ${merge}`, () => p.run(`${one('.nav.task', 'Fix double')}.click()`))
+    await goes('task.merge'); assert.equal(await said('task.merge'), 1)
+  })
   await test('Undo of a merge in the changes, a double click: it stays undone', async () => {
     await open('?full'); await task('Fix double'); await press(await spot('.review .bar .b', 'Merge into')); await sees('Nothing is merged yet'); await wait(700)
     await twice(await spot('.macts .b', 'Undo'), merge); await wait(700)

@@ -182,7 +182,139 @@ The helper reopens the installed version after success or failure, in the tray f
 
 `packaging/test-self-update.mjs` starts two versions built from the same checkout with a temporary key. It compares the installed files, links and permissions, checks the engine's version in `format.json` and sends a draft from the first version in the second. After killing the helper it opens the installation at the original path. A page that has yet to show can report itself visible. The tray test therefore checks the native window's first show event.
 
+### Light and fast
+
+The [Window comparison](../.github/workflows/window-compare.yml) runs on request. It builds Tauri at `c2d56bd0` in its own worktree and Cargo target directory, including the interface and engine of that revision. Both builds use the release window and the pretend agent. Immediately after each Vite build, `node ui/test/window/compare.mjs --prepare <ui/dist>` adds the same small measuring script to that copy of the interface. This keeps the debugging port closed. Use a fresh Vite build for distribution.
+
+With Python 3 and psutil installed, run `node ui/test/window/compare.mjs <Tauri release> <Electron folder>`. The table and `compare.tsv` give five starts of each program in turn and their medians. On a private Linux display, set `JETTO_COMPARE_DISPLAY=1` and use a session bus. A bare Xvfb server also needs xdotool and python-xlib. The Wayland test uses niri. A final `5` or `5000` selects one history. Add `--once` for a single pair, `--times` for five pairs without the idle measurements, or `--focus` on Xvfb for one pair with a blinking cursor. Each option writes its own file.
+
+Each window gets a copy of the same chats and opens it once to finish indexing. The larger history has 20 projects and 5,000 tasks. Each has 12 to 60 events except one with 2,000.
+
+Start ends when both the letter and the window are visible. The script inserts an `x` in the active editor, waits two animation frames and checks that the editor and the letter are there. A separate process watches for the launched program's window. It checks `IsWindowVisible` on Windows, the on-screen list from Core Graphics on macOS, the map state on Xvfb and window events from niri on Wayland. Once the observer has seen the window, the page checks that the letter is still visible and then clears it. Each start takes the later of `drawn_ms` and `shown_ms` before computing the median. A page can draw while its window is still hidden. With the first picture refused on Xvfb, Electron drew the letter at 325 ms and showed the window at 1,316 ms. The Mac figures below were measured before the page kept the letter. They are the later of two observations made apart from each other: the letter was drawn, and the window was visible.
+
+A mouse press in Chromium gave the chat button focus before the click. Calling `click()` alone left focus in the editor that React removed. The script starts the clock before giving the button focus and clicking it. It waits for the chosen chat's final answer, waits two animation frames, then checks that the answer is visible. It discards the first round of five chats and takes the median of the next 20 clicks.
+
+Memory includes the window, renderer, engine and helpers 30 seconds after launch. The counters are proportional set size on Linux, private working set on Windows and physical footprint on macOS. Processor use is the percentage of one core over 60 seconds after 30 seconds at rest, first without focus, then hidden in the tray. The test uses the window's ordinary hide action with its offscreen stand-in for the tray icon.
+
+**31 December 2026, Linux.** The machine ran CachyOS with Linux 7.4.0-6-cachyos on an Intel Core Ultra 7 255HX with 20 logical processors and 14 GiB of memory. Xvfb drew in software at 1600 by 1000. The Wayland desktop used niri at 2560 by 1600, 165 Hz and 150% scale.
+
+The times in the table come from separate runs of `--times` that began at one-minute loads of 0.36 on Xvfb and 1.61 on Wayland. Each time is the median of five alternating starts or five sets of 20 clicks. The memory and processor readings on Xvfb come from five pairs per history on separate displays, with the two histories staggered by one launch. On Wayland they come from one pair per history.
+
+| Display | Tasks | Window | Start (ms) | Switch (ms) | Memory (MiB) | Open (%) | Tray (%) |
+| --- | ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| Xvfb | 5 | Tauri | 477 | 32.00 | 317.37 | 0.083 | 0.083 |
+| Xvfb | 5 | Electron | 315 | 33.00 | 343.46 | 0.216 | 0.116 |
+| Xvfb | 5,000 | Tauri | 529 | 47.00 | 490.20 | 0.183 | 0.200 |
+| Xvfb | 5,000 | Electron | 366 | 33.10 | 480.80 | 0.299 | 0.249 |
+| Wayland | 5 | Tauri | 500 | 33.50 | 307.99 | 0.083 | 0.100 |
+| Wayland | 5 | Electron | 562 | 35.60 | 375.21 | 0.183 | 0.100 |
+| Wayland | 5,000 | Tauri | 608 | 46.50 | 479.25 | 0.133 | 0.083 |
+| Wayland | 5,000 | Electron | 602 | 42.40 | 500.13 | 0.250 | 0.200 |
+
+On Xvfb, Electron used 1.08 times Tauri's memory with five tasks and 0.98 times with 5,000. Switching took 1.00 ms longer with five tasks and 13.90 ms less with 5,000. The earlier runs that included the idle samples began at loads of 0.41 and 0.44. Those runs measured the editor alone. Tauri took 1,282 and 1,297 ms to draw the letter and Electron took 334 and 351 ms. Switching took 32.00 and 39.00 ms in Tauri and 33.10 and 33.80 ms in Electron.
+
+On Wayland, Electron used 1.22 times Tauri's memory with five tasks and 1.04 times with 5,000. Switching took 2.10 ms longer with five tasks and 4.10 ms less with 5,000. On all ten Electron starts niri reported the window after the letter was drawn. The letter alone took 488 and 511 ms. Load rose to 5.38 during the larger history. One Tauri start took 7,622 ms and is included in the five readings.
+
+In a separate Xvfb sample with five tasks and the cursor blinking in the focused editor, Tauri used 1.446% of one core and Electron 0.532%. The 0.5% limit applies with focus elsewhere and in the tray.
+
+The main process reads the engine's list for folders, notifications and the tray, and sends the same JSON to the interface. With 5,000 chats on Linux, `performance.now()` around those steps gave a median of 10.16 ms in five starts. Parsing took 6.21 ms. A task absent from the previous list now supplies just its starting state to `News`. Only a task seen before needs the comparison that can produce a notification. The five starts then gave 9.60 ms for the whole list, including 6.20 ms for parsing.
+
+On X11, hiding a window during a long script can leave Chromium waiting for a frame that the compositor has stopped drawing. The window asks the page to evaluate `void 0` on Hide. With no answer in half a second, it lets the compositor draw in the background for 100 ms. The window stays hidden. There is no check while the window sits idle.
+
+On 31 December 2026 on Xvfb with software drawing, the test changed the page colour for six frames, then asked Jetto to close during a 300 ms script. It began with a fresh window for each first hide. Taking a picture with `stayHidden`, asking for a repaint and changing the size each left 18 of 20 pages waiting. With the same 30 attempts on both builds, 29 needed Show before the change. After the change, all 30 answered while hidden, including 29 that needed the extra frame. All 30 answered again and reported that they were hidden after background throttling came back on. The `lifetime` flow used to ask whether to quit without checking drafts when this happened. It quits without asking now and restores the draft on the next start.
+
+The [Linux x64 AppImage](https://github.com/DingJWuyu/jetto/actions/runs/53005481766) was 156,146,168 bytes. These were the ten largest files after extraction, in decimal MB. The four dictionaries are part of Electron's offline spelling support. The spelling test also checks for both versions of the Ukrainian dictionary in Electron's archive. Chromium uses its own translations for native controls. The package had one copy of the Chromium notices, no source maps inside or outside `app.asar`, and no duplicate files over 2 MB.
+
+| File | MB | File | MB |
+| --- | ---: | --- | ---: |
+| `jetto` | 235.67 | `tr-TR-4-0.bdic` | 9.64 |
+| `jetto-engine` | 21.55 | `app.asar` | 8.20 |
+| `resources.pak` | 13.43 | `de-DE-3-0.bdic` | 6.81 |
+| `ko-3-0.bdic` | 11.48 | `el-GR-3-0.bdic` | 6.45 |
+| `icudtl.dat` | 10.82 | `LICENSES.chromium.html` | 5.61 |
+
+**31 December 2026, Windows.** Each pair used one Windows Server 2025 x64 machine with an AMD EPYC processor. The [final timings](https://github.com/DingJWuyu/jetto/actions/runs/53039677716) include native window visibility. Memory and processor use come from the [full comparison](https://github.com/DingJWuyu/jetto/actions/runs/53025986764) on the same processor models before the changes to chat switching. A small tool window held the keyboard during the open sample. Each number is the median of five runs.
+
+| EPYC | Tasks | Window | Start (ms) | Switch (ms) | Memory (MiB) | Open (%) | Tray (%) |
+| --- | ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| 9V74 | 5 | Tauri | 670 | 43.55 | 209.82 | 0.182 | 0.078 |
+| 9V74 | 5 | Electron | 390 | 45.10 | 155.70 | 0.182 | 0.104 |
+| 7763 | 5,000 | Tauri | 886 | 61.35 | 294.31 | 0.286 | 0.156 |
+| 7763 | 5,000 | Electron | 595 | 62.05 | 240.29 | 0.312 | 0.104 |
+| 9V45 | 5,000 | Tauri | 570 | 45.00 | | | |
+| 9V45 | 5,000 | Electron | 383 | 46.45 | | | |
+
+Electron used 0.74 and 0.82 times Tauri's private working set. The 9V45 ran only the timing test. Both windows switched in under 50 ms on the 9V74 and 9V45 in the final comparison. On the slower 7763 both took over 50 ms and were level within the variation of repeated runs. The gap was 0.70 ms (1.1%). The five Tauri medians ranged from 60.25 to 62.35 ms and Electron's from 61.75 to 64.85 ms.
+
+These are the earlier switch times in milliseconds. Each pair ran on a separate machine.
+
+| Run | EPYC | Tasks | Tauri | Electron |
+| --- | --- | ---: | ---: | ---: |
+| [Original](https://github.com/DingJWuyu/jetto/actions/runs/53025986764) | 9V74 | 5 | 43.20 | 45.00 |
+| Original | 7763 | 5,000 | 57.00 | 62.85 |
+| [First repeat](https://github.com/DingJWuyu/jetto/actions/runs/53034617489) | 9V74 | 5,000 | 46.40 | 57.60 |
+| [Second repeat](https://github.com/DingJWuyu/jetto/actions/runs/53037288803) | 9V45 | 5,000 | 44.35 | 47.90 |
+| Second repeat | 9V45 | 5,000 | 45.55 | 47.05 |
+| [Remembered chat height](https://github.com/DingJWuyu/jetto/actions/runs/53038009394) | 9V74 | 5 | 45.05 | 45.70 |
+| Remembered chat height | 9V74 | 5,000 | 47.30 | 49.85 |
+| Remembered chat height | 9V74 | 5,000 | 47.90 | 49.40 |
+
+The other machine in the first repeat ran out of time while Tauri indexed the chats. The comparison now gives this preparation eight minutes and still waits for every chat. The largest original differences on the 7763 came from the two longest chats. Across 20 returns to each, the 14-exchange chat took 59.15 ms in Tauri and 74.10 ms in Electron, and the 12-exchange chat took 60.55 and 78.60 ms. In the final comparison those pairs were 64.80 and 65.05 ms, and 64.70 and 64.50 ms.
+
+The [timing by stage](https://github.com/DingJWuyu/jetto/actions/runs/53035266787) used a 1920 by 1080 desktop. Both windows fitted on it and used the Microsoft Basic Render Driver through Direct3D 11. WebView2 used Chromium 158 and Electron used 156. The table gives milliseconds since the click on the chat with 14 exchanges, before the two changes below. Each entry is a median over five first visits or 20 returns.
+
+| Stage | Tauri first | Electron first | Tauri return | Electron return |
+| --- | ---: | ---: | ---: | ---: |
+| Click | 0 | 0 | 0 | 0 |
+| Page requests the chat | 1.20 | 0.60 | Cached | Cached |
+| Engine receives it | 6.27 | 1.31 | | |
+| Reply reaches the window's main process | 12.58 | 13.11 | | |
+| Reply reaches the page | 71.80 | 51.60 | | |
+| Page finishes parsing | 72.60 | 51.70 | | |
+| React first commits the chat | 82.20 | 60.60 | 37.80 | 44.95 |
+| Last answer appears in the page | 110.30 | 138.40 | 50.80 | 71.45 |
+| First animation frame | 121.00 | 140.50 | 62.45 | 78.55 |
+| Second animation frame | 147.40 | 151.10 | 71.70 | 86.85 |
+
+All 100 returns in each window used the chat cache. The engine sent only replies during these switches. On all 40 returns to the two longest chats each window drew 32 rows, measured 698 pixels of space instead of the initial guess of 600, then drew 34 rows. For the 14-exchange chat, the time between the two measurements of the rows was 11.60 ms in Tauri and 25.75 ms in Electron. The chat now remembers its last viewport height alongside the row heights. At the same size it starts with 34 rows. It measures again on each visit and resize.
+
+[Timing the click itself](https://github.com/DingJWuyu/jetto/actions/runs/53038140007) showed that saving the sidebar position before each switch cost Electron 11.80 ms with five tasks and 12.80 ms with 5,000. Reading `scrollTop` after the button took focus forced a layout of the outgoing chat. The list notes its first visible row and how far into it you were only when React takes it off the page. It finds that row again once the heights there are measured, so a new text size in Settings keeps your place. Another open chat is brought into view instead, also when rows above it had another height than guessed. Seven views of a chat, including returns after resizing and scrolling, matched the earlier pictures pixel for pixel.
+
+**31 December 2026, macOS.** The [comparison](https://github.com/DingJWuyu/jetto/actions/runs/53042969670) ran on one of GitHub's virtual Apple M1 machines with macOS 26. Each number is the median of five alternating pairs.
+
+| Tasks | Window | Start (ms) | Switch (ms) | Memory (MiB) | Open (%) | Tray (%) |
+| ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| 5 | Tauri | 3521 | 49.00 | 126.54 | 0.222 | 0.295 |
+| 5 | Electron | 1589 | 33.60 | 171.69 | 0.304 | 0.126 |
+| 5,000 | Tauri | 2699 | 66.00 | 306.23 | 0.337 | 0.505 |
+| 5,000 | Electron | 1567 | 41.50 | 301.89 | 0.416 | 0.241 |
+
+Electron used 1.36 times Tauri's physical footprint with five tasks and 0.99 times with 5,000. Neither window opened within one second there. While it was open, Electron went over 0.5% of a core in one of five samples with five tasks (0.580%) and in two of five with 5,000 (0.510 and 0.633%). In the tray one sample was over it (0.516%). The same run first took the times alone, while the machine was still busy at loads between 72 and 20: with five tasks Tauri started in 3,106 ms and switched in 69.00 ms, Electron in 1,479 and 48.50 ms. With 5,000 it was 3,559 and 97.50 ms against 2,703 and 83.25 ms.
+
+Two earlier runs stopped because the counter could not find Tauri's WebKit processes. For Tauri it now checks the full executable name, launch time and [responsible process](https://www.qt.io/blog/the-curious-case-of-the-responsible-process), which it can share with its launcher. A missing WebContent process fails the sample.
+
 ## Desktop platform checks
+
+### The interface in Electron's Chromium
+
+`ui/test/edge.mjs` starts the Electron installed in `apps/window` with a temporary profile. The demo gets one hidden, sandboxed page. DevTools talks over two pipes. The tests give the page focus and draw off screen so keyboard shortcuts, timers and wheel input work. The native drawing surface covers a 1920 × 1080 desktop. At 800 pixels wide it received wheel events further right but the chat did not scroll. Emulated sizes change the viewport independently of the display so the clock appears at full screen and goes away in a small window.
+
+Window runs the 164 click scripts in four groups on Windows and Linux. Each group also checks two eighths of the screens, with separate profiles. On a Mac both run when the workflow is started by hand. GitHub's Macs draw in software, and a few scripts that watch every frame fail there, other ones each time. [The last run of all 164](https://github.com/DingJWuyu/jetto/actions/runs/53047988015) had four red: `follow`, `subagents`, `frame` and `clash`. The last three passed in earlier runs, and so did every part of `follow`, but not all of them in one run. Checks calls the same workflow. The demo uses Ctrl for shortcuts, including on a Mac, where the driver also asks the text editor to select all on Ctrl+A. The packed window uses the keys of the system, a fresh data folder and a pretend agent for each flow. [The count and exceptions](parity.md#the-interface-whole) include the old WebKit and WebView2 drivers. The guide walk added G1 to G29, from the first task to upgrades and recovery.
+
+On 31 December 2026, on Linux with Xvfb, Chrome 159 and Electron 45.8.2 (Chromium 156) drew the same demo build. For this comparison the two ran with the same starting clock, without emulated focus. The picture run took every screen of `sizes.mjs` at 480 × 400 dark and 1366 × 768 light, plus the three sets of looks. Both measured 682 layouts without an error. A script compared all 934 pairs. 817 were byte for byte the same. [The other 117 pictures](interface-pictures.tsv) list the changed pixels and the largest difference in any red, green or blue value. Looking at each changed area showed these differences.
+
+- In 28 size pictures the caret blinked, the duration of a chat changed by a second, the charts and progress marks moved or the first suggestions were still appearing. Three Done screens put tasks created a few milliseconds apart in a different order. A fixed time and a wait for the suggestions removed the order and text differences. Two Storage and memory screens were scrolled differently behind the question or the new name. The test had scrolled to Rescued files while the page height was still changing. Scrolling after it settled gave four identical pictures.
+- Six Plugins pictures differed by one or two colour values at the edges of the tabs. Fourteen sign-in pictures differed in the busy marks, the account rings and the shading as a panel opened. The 69 update pictures differed at the logo, progress marks, shadows or edges of letters. No control or text remained missing.
+
+Typing in Search just after opening it from a draft lost the query in 3 of 200 parallel trials. The input event carried the letters. The examples under New task listened to every input during capture, which let a redraw put the previous value back before Search read the new one. They now listen to their own box. The active case of `palette-draft.mjs` kept both texts in 200 more trials with two browsers, and in 45 trials typing as soon as Search took focus.
+
+Closing a separate chat blurs the current field to finish editing a name. If an unsent edit prevents the move, the field gets focus back unless the user has already moved it. `detached-close.mjs` caught Enter doing nothing after a refused move. `offline.mjs` caught a connection change between the first drawing of a chat and the start of its listener. React now checks the connection again when it subscribes. The 600 ms guard against answering a new card starts when the card appears. Starting it when the page loaded lost 15 of 15 early presses of Merge. With the change, all 15 worked and `second-press.mjs` still caught a double click after Undo.
+
+The file preview test waits for a document, its fonts and a paint while scripts are off. It keeps listening for connections through the scripted page, including four seconds for asynchronous requests. This took 29.4 seconds on Linux, down from 41.1. The demo driver sends mouse input for a document in its own process straight to that frame. A click in the outer page reached only the frame element.
+
+On Mac and Linux a file that arrives between listing the data folder and looking up a known name starts a fresh check of the whole folder, up to three listings. This also checks the exact spelling and the replacement itself. The test replaces `windows.json` after the first listing, first with a file and then with a link.
+
+### Account folders and the login environment
 
 Linux account folders use device and inode identity when both exist. An absolute Linux path keeps its trailing spaces. Migration checks the expected file and folder types for accounts, recovery and automations. **Finding programs there** (`crates/computer/src/login.rs`): from the Dock or a menu PATH is short, so the engine asks the user's shell once for its PATH (`computer::begin`), and again when its settings changed (`computer::refresh` looks at their times). Nobody waits but `computer::settle`, 5 seconds at most, and `agents::ready` before an agent is looked for or started. The PATH of our own process never changes: `computer::folders` gives the merged one, and `computer::equip` gives it to every program we start, so a new place that starts programs has to call that. The order is that of the shell, unless a terminal started Jetto. `keep_out` holds for all that is added. The manual packaging trials live in packaging/mac and packaging/linux.
 
@@ -837,6 +969,7 @@ All in `crates/protocol/src/lib.rs`, and so in `ui/src/protocol.ts`. Window and 
 - `apps/desktop/src/crash.rs`: the page is loaded again when its process stops, after 0, 1 and 4 seconds. After that `ui/public/stopped.html`, a page without scripts, with links to try again, quit or close. All of WebView2 gone: another `jetto.exe` takes the place (`JETTO_AGAIN` counts). `came_back` says it once to the page.
 - `ui/src/safe.tsx` `Safe`: around every screen, the sidebar, the title bar, Settings and each small part apart. A mistake in one leaves the rest. Put a new part in `Extras` or in a `Safe` of its own in `main.tsx`.
 - `ui/src/latin.ts`: on a keyboard without Latin letters `e.key` is the Latin letter of that key, with Ctrl or Alt. Read `e.key` as always, never `e.code`.
+- When a message waits, `ui/src/queue.tsx` gives its bubble's React key to the matching queue entry. The reply can arrive before the queue appears on screen. Removing the first bubble on a timer let it fade beside a second copy. The `slowqueue` demo in `ui/test/waiting.mjs` checks every frame. A message that the agent reads while its chat is still loading gets its ID at once, and its bubble goes when the history has it.
 - `ui/src/undo.ts`: earlier versions of a message box, for after a look at another chat.
 - `apps/desktop/src/editors.rs`: which editors are here. The page only knows their ids, and keeps the choice as `editor`.
 - `crates/agents/src/signin.rs`, `agent.signin`, `agent.signin.code`, `agent.signin.stop` and the change `agent_signin`: the agent's own sign-in, without a window. Only the address of the page goes to the window; the rest of what it says is thrown away, and a code is passed on and never kept. `ui/src/signin.tsx` has the button `SignB`, the line `SignHow` and the link and code `SignMore`. Take them from `signs.tsx` in the first script.
@@ -1505,7 +1638,7 @@ The code says helper, the screen says subagent. Orbit assigns planets from helpe
 - **Merge from the chat** (`ReadyActs` in `merge.tsx`) takes the list as it was when the agent was done, or as Review last showed it. Changed since: only Read the changes is offered. `test/merge.mjs` plays all of this.
 - **Motion** (`tokens.css`, `DUR` in `ui.ts`, `motion.ts`, `motion.css`). Three durations (`--dur-1` 120 ms for hover, press and menus; `--dur-2` 200 ms for panels, pages, tabs, switches, toasts and what comes in; `--dur-3` 320 ms for what settles or is done) and two easings (`--ease` for everything that comes, goes or moves, `--ease-io` only for what breathes). Only transform and opacity move; hover colours may fade. What closes takes 170 ms on an even curve (`OUT` in `motion.ts`): with `--ease` most of it would be gone within three frames. Anything new that opens belongs in the table `out` there, also when it's drawn in `document.body`; `leave` keeps it for the eye only, without clicks or focus. A file taken out of the box is the one thing whose width moves, so that its neighbours close up (`test/goes.mjs`). Hover and press answer at once and only letting go fades (end of `style.css`). `motion.ts` watches what React changed: lines of the sidebar glide to their new place (it keeps each line's `offsetTop`, which doesn't change when the list scrolls), the ground of `.seg`, `.tabs` and `.pl-tabs` glides from the old choice, and a mark that stops working pops when it becomes Ready, Answered or Merged. While an agent works its "thinking" words breathe and the sun of the planet glows a little (`data-alive` on `<html>`), never on the battery, in a hidden window or with less motion. The light of the planet (`light.ts`) keeps its own slower times. Left on purpose: the toast slot's height (the chat above it follows), the overview's own curves (`overview.tsx`), the height of kept-aside messages (`recovery.css`), the code box's Show more and the width of small progress bars. When motion is turned off, here or in Windows, what still moves stands in its place at the next frame (`calmed`). `test/motion-feel.mjs` measures every key movement frame by frame (normal and 4x slower processor), names layout shifts and movements of anything but transform and opacity, and with `RECORD=<folder>` keeps a GIF of each.
 - **Staying at the end** (`List` in `chat.tsx`, `follow.ts`). Your own message always goes to the end. From there only you let go: `hands` knows the wheel, a finger, the scrollbar, keys and focus, and a scroll the browser made itself because the page was shorter for a moment doesn't count. Opening something holds its first line for a moment, after which the end takes hold again when it's still in view. `Glide` moves what was in view to its new place, one animation on top of the real place, so the length of the page never changes by it. Moves up to 40 px happen at once, so that Undo doesn't slide away from the mouse, with one exception: words an agent writes now (each new line glides up, added on top of what still moves, so the curve never restarts). A new message of yours settles into its place (it starts at 40% and 6 px lower). What you fold yourself is moved by `motion.ts` only, which keeps the line you pressed in its place: both at once moved the chat twice. `test/follow.mjs` writes down on every frame where the last row is. With `LATE=<folder>` every browser test that waited too long leaves a picture there.
-- **Coming back to a chat.** Left higher up, it opens at that place. Left at its end, `ends` keeps its last row, how much of it you saw and your last message. When more came than fits in the view, it opens where the new part begins (`land`), with Latest as the way down. Otherwise it opens at its end. While you look at a chat it still follows its end, also when the window is behind another one. After a restart this works when that row is among the 300 newest events; if not, the chat opens at its end. `test/chat-news.mjs` covers it.
+- **Coming back to a chat.** Left higher up, it opens at that place. Left at its end, `ends` keeps its last row, how much of it you saw and your last message. When more came than fits in the view, it opens where the new part begins (`land`), with Latest as the way down. Otherwise it opens at its end. While you look at a chat it still follows its end, also when the window is behind another one. After a restart the window reads the 300 newest events. If the old row has gone, it starts below your last message. While you are still there, a change of font or width keeps the bottom of that message in place. When neither row can be found the chat opens at its end. `test/chat-news.mjs` checks both line breaks and scrolling away.
 - **Files that come later** may not move the chat. `piece(load, room)` keeps the place of the panel and the line above the box until their file is there, and `pieces` in `main.tsx` are read before a chat opens: a new card in the chat belongs in that list. `useThere` keeps the chat as it was when a question comes before its card can be drawn. `p.slow(/file/)` in `edge.mjs` holds a file back.
 - **A chat that is loading** (`Ghosts` in `chat-parts.ts`, `SOON` in `ui.ts`). The old screen stays for at most 200 ms after the press. Then the new chat opens with its title and grey lines, first while its files are read and then while its words are. Both count from the press (`Chat.asked`), so they don't blink in between, and a quick chat never shows them. `test/chat-loading.mjs` covers it.
 - **Long chats** use the message index to give only the first row special spacing. When earlier rows scroll out of the rendered list, the next message keeps its height.

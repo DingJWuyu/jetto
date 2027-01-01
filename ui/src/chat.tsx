@@ -132,7 +132,8 @@ function Open({ task }: { task: Task }) {
               // A message that couldn't be saved stays in the chat, with Retry and Copy, and the box is free. Not one with a time.
               let why: Problem | null = null
               const waits = !!hold || (when !== 'now' && (run || !!q)), off = chat.show(text, f, waits, when), shown = chat.mine.at(-1)!, r = await tell({ cmd: 'task.send', args: { task: task.id, text, files: f, when, until: hold?.until ?? null, limit: hold?.limit ?? null } }, undefined, hold ? undefined : (p) => { why = p })
-              if (r) setTimeout(off, waits ? 400 : 5000)
+              // The queue or the chat takes the bubble over. This is for when neither of them ever showed it.
+              if (r) setTimeout(off, 5000)
               else if (why) {
                 // After a restart nobody can tell yet whether it arrived. The card says so, and looks before a Retry.
                 const no = why as Problem, unsure = unanswered(no), now = new Date().toISOString()

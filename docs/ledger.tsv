@@ -305,7 +305,7 @@ apps/desktop/src/update/unix.rs::only_https_and_nothing_of_the_user	M15	apps/win
 apps/desktop/src/update/unix.rs::what_curl_says_becomes_a_miss	M15	apps/window/src/fetch.ts, Miss	Window on WML, fetch.test.ts distinguishes status codes, silence and disconnection	-
 apps/desktop/src/update/unix.rs::it_fetches_with_curl_and_tells_what_went_wrong	M15	apps/window/src/fetch.ts, requests	Window on WML, news-of-jetto.mjs downloads from a local server and checks each failure	-
 apps/desktop/tauri.conf.json	M1	apps/window/build.ts, src/main.ts, src/session.ts, src/window.ts and src/page.ts	Window on WML, pack and open.mjs, origin and first paint	-
-.github/workflows/checks.yml	M16	-	-	-
+.github/workflows/checks.yml	M16	Window, called from Checks	WML, demo, sizes and the real window. Tauri clippy and the installer stay until M17.	-
 .github/workflows/linux-build.yml	M13	.github/workflows/window-packages.yml, linux and linux-start	Window packages on Linux, four sizes, two builds with matching sums and five clean installations	-
 .github/workflows/linux-trial.yml	M13	.github/workflows/window-packages.yml, linux-desktop and .github/workflows/window.yml	Window packages on Ubuntu, test-installed.mjs, test-sandbox.mjs, speech.mjs check, open.mjs and startup.mjs	-
 .github/workflows/mac-build.yml	M12	.github/workflows/window-packages.yml	Window packages builds and installs the image and archive on Apple silicon and Intel	-
@@ -315,7 +315,7 @@ apps/desktop/tauri.conf.json	M1	apps/window/build.ts, src/main.ts, src/session.t
 .github/workflows/packages.yml	M12	.github/workflows/packages.yml with the lock file of apps/window	Packages looks for weaknesses and licences in both lock files, by hand or on test/next	-
 .github/workflows/real-window-system.yml	M1	.github/workflows/window.yml (more flows with their milestones)	Window on WML, open.mjs and its artifacts	-
 .github/workflows/real-window.yml	M1	.github/workflows/window.yml (more flows with their milestones)	Window on WML, open.mjs and its artifacts	-
-.github/workflows/release.yml	M16	-	-	-
+.github/workflows/release.yml	M16	-	-	M17 switches the published release. The Tauri release still builds from this workflow.
 .github/workflows/self-update-mac.yml	M15	.github/workflows/window-packages.yml, mac	Window packages on both Macs, pack-for-test.sh builds this commit twice, then test-self-update.mjs starts the installed copy	-
 .github/workflows/self-update-next-mac.yml	M15	.github/workflows/window-packages.yml, mac	Window packages on both Macs, pack-for-test.sh builds this commit twice, then test-self-update.mjs starts the installed copy	-
 .github/workflows/self-update-next.yml	M15	.github/workflows/window-packages.yml, mac and update-linux	Window packages on Mac and Linux, pack-for-test.sh builds this commit twice, then test-self-update.mjs starts the installed copy	-
@@ -378,23 +378,23 @@ packaging/mac/test-runner.mjs	M12	-	-	The tests remain for the Tauri runner sele
 packaging/mac/test.mjs	M12	packaging/mac/test.mjs	Window packages checks both bundle layouts, the minimum system, permissions, icon and framework links	-
 ui/public/stopped.html	M3	ui/public/stopped.html served by apps/window/src/page.ts without scripts or the bridge	Window on WML, crash.mjs, crash.test.ts and bridge.test.ts	-
 ui/src/link.ts	M1	electron() alongside tauri(), with window commands, events, clock and icon	Window on WML, open.mjs, controls.mjs, keys.mjs and icon.mjs	-
-ui/vite.config.ts	M16	-	-	-
+ui/vite.config.ts	M16	-	-	The old window still needs the WebKit targets until M17. Both windows use this build.
 ui/test/agentpage.mjs	M11	ui/test/e2e/tab-agent.mjs	Window on WML, the real tab refuses misleading names and covered buttons, and quotes the words of the page	-
-ui/test/as-webkit.mjs	M16	-	-	-
+ui/test/as-webkit.mjs	M16	ui/test/as-webkit.mjs in the Electron demo	WML, click-groups includes this WebKit simulation until the old window goes in M17.	-
 ui/test/backing-up.mjs	M3	ui/test/backing-up.mjs stays shared by both windows	Window on WML, the interface unit suite and backup.mjs	-
-ui/test/click-groups.mjs	M16	-	-	-
+ui/test/click-groups.mjs	M16	ui/test/click-groups.mjs	WML, Window runs all 164 files across four parts per system.	-
 ui/test/detached-save.mjs	M7	ui/test/detached-save.mjs and ui/test/e2e/windows.mjs	Window on WML, npm test and windows.mjs, attachments, failed saves and retry	-
-ui/test/edge.mjs	M16	-	-	-
+ui/test/edge.mjs	M16	ui/test/edge.mjs and ui/test/browser/main.cjs	WML, Window. edge-limit checks the pinned Electron, focus, timeouts and separate frames over the pipe.	-
 ui/test/first-size.mjs	M1	Same check on the shared interface with both bridges	Window on WML, npm --prefix ui test	-
 ui/test/frame.mjs	M6	ui/test/frame.mjs stays with the shared interface, ui/test/e2e/drag.mjs checks the native title bar	Local Linux, frame.mjs in the demo, including files and links. Window on WML, drag.mjs	-
 ui/test/frame-scripts.mjs	M6	ui/test/frame-scripts.mjs with apps/window/src/preload.ts	Window on WML, the preload on the main page, the error page and subframes, including when the main process disables the browser and scripts	-
-ui/test/idle.mjs	M16	-	-	-
+ui/test/idle.mjs	M16	ui/test/idle.mjs	WML, npm --prefix ui test checks the native idle callback and the fallback for WebKit.	-
 ui/test/mac-browser.mjs	M5	ui/test/mac-browser.mjs and apps/window/test/bridge.test.ts	Window on WML, the picture handler, folder choice, editor id, link errors, script permission preview addresses, sandboxed tab routing and asking for protection again on Linux	-
 ui/test/mac-profile.mjs	M1	ui/test/e2e/open.mjs, profile before navigation (Dock in tray.mjs, detached in windows.mjs)	Window on macOS, two folders and a restart, Dock reopen	-
 ui/test/mac-quit.mjs	M4	ui/test/e2e/tray.mjs, lifetime.mjs and apps/window/test/quitting.test.ts	Window on Mac, actual keys, Dock Quit, cancellation and a shutdown event with a deadline	-
 ui/test/see-files.mjs	M6	ui/test/see-files.mjs uses apps/window/src/html.ts, page.ts and see/	Local Linux, see.mjs in the demo. Window on WML, the same documents and pages in files.mjs	-
 ui/test/see.mjs	M6	ui/test/see.mjs with the Electron policies and page script	Local Linux, demo click tests of zoom, PDFs, pages, playback, documents and errors. Window on WML, files.mjs	-
-ui/test/sizes.mjs	M16	-	-	-
+ui/test/sizes.mjs	M16	ui/test/sizes.mjs in the Electron demo	WML, Window runs all sizes, text, colours, scales, clocks and sidebar positions in eight groups.	-
 ui/test/startup-ready.mjs	M2	ui/test/e2e/open.mjs and apps/window/src/preload.ts	Window on WML, the composer is ready before show, the first task starts once and heavy pages stay unloaded	-
 ui/test/startup-stall.mjs	M3	ui/test/startup-stall.mjs stays with the shared interface	Local Linux demo click test holds back the history script, Window on WML checks the first send in open.mjs	-
 ui/test/unit.mjs	M6	ui/test/unit.mjs stays with the shared interface, ui/test/mac-browser.mjs checks the Electron addresses	Window on WML, npm --prefix ui test checks picture paths and the link to the window	-
@@ -416,11 +416,11 @@ ui/test/e2e/files.mjs	M5	ui/test/e2e/files.mjs, file-actions.mjs, attachments.mj
 ui/test/e2e/frames.mjs	M6	ui/test/e2e/frames.mjs, isolated	Window on WML, the visual, PDF, and a hostile page with and without internet. E2E_PLANT fails locally on Linux	-
 ui/test/e2e/lib.mjs	M1	ui/test/e2e/lib.mjs, evidence in every successful flow	Window on WML, open.mjs	-
 ui/test/e2e/mac-linux-desktop.mjs	M1	ui/test/e2e/open.mjs, bars.mjs, controls.mjs, drag.mjs crash.mjs, lifetime.mjs and tray.mjs	Window on ML for a denied folder and a crashed page, on Mac for the three buttons and double click, the application menu and Dock Quit	-
-ui/test/e2e/mac-linux-engine.mjs	M3	ui/test/e2e/mac-linux-engine.mjs uses the shared driver and the unchanged engine	Electron on local Linux and Real window systems on ML for the shell and sleep inhibitor	-
-ui/test/e2e/mac-linux-page.mjs	M3	ui/test/e2e/mac-linux-page.mjs, first flow shared by both windows, with writing.mjs for the Electron text menu	Electron on local Linux, field sizing, selection, copy menu and Settings wording. Window on WML, keys.mjs and writing.mjs. Linux also checks editing a title with a selected draft and leaving with F6, and a file on the X11 clipboard by menu and key	-
-ui/test/e2e/paid.mjs	M16	-	-	-
+ui/test/e2e/mac-linux-engine.mjs	M3	ui/test/e2e/mac-linux-engine.mjs uses the shared driver and the unchanged engine	Window on ML for the shell and sleep inhibitor, where logind is available on Linux	-
+ui/test/e2e/mac-linux-page.mjs	M3	ui/test/e2e/mac-linux-page.mjs, both flows with --electron	Window on ML, field sizing, selection, copy menu, Select all in a text box and Settings wording. Window on WML, keys.mjs and writing.mjs. Linux also checks editing a title with a selected draft and leaving with F6, and a file on the X11 clipboard by menu and key	-
+ui/test/e2e/paid.mjs	M16	ui/test/e2e/paid.mjs with --electron and pretend-services	WML, Window. A side question, another review, a test key and a local service that counts requests before and after Allow or Decline.	-
 ui/test/e2e/recovery.mjs	M3	ui/test/e2e/recovery.mjs runs against both windows, backup.mjs checks the error and progress	Window on WML, recovery.mjs and backup.mjs	-
-ui/test/e2e/review.mjs	M16	-	-	-
+ui/test/e2e/review.mjs	M16	ui/test/e2e/review.mjs with --electron	WML, Window. Preview a comment, send it with its line, merge and undo.	-
 ui/test/e2e/run.mjs	M1	ui/test/e2e/run.mjs, strict file and flow selection	Window on WML, open.mjs	-
 ui/test/e2e/speak.mjs	M9	ui/test/e2e/speak.mjs with speak-window.mjs	Window on WML, made-up microphone and pretend-dictation. Linux also checks two windows	-
 ui/test/e2e/stays.mjs	M4	ui/test/e2e/stays.mjs, shared with the old window	Window on WML, first answer with and without a project	-

@@ -74,14 +74,13 @@ const row = () => one('.side .nav.task.on')
 /// What has to be known of the old screen, just before React takes it away.
 const look = () => ({ v: last, row: row(), sent: !!one('.box.waits') })
 let last = view(), was: ReturnType<typeof look> | null = null, at = -1e3, late: number | null = null
-/// The sidebar is built again now and then. Its planet and its place in the list go on where they were.
-let planet: HTMLElement | null = null, angle = '', scrolled = 0
-const remember = () => { planet = turn(); angle = planet?.style.transform || angle; scrolled = list()?.scrollTop ?? scrolled }
+/// The sidebar is built again now and then. Its planet keeps turning from the same angle.
+let planet: HTMLElement | null = null, angle = ''
+const remember = () => { planet = turn(); angle = planet?.style.transform || angle }
 function carryOn() {
-  const t = turn(), l = list()
+  const t = turn()
   // Without its slow turn for one frame, so it stands at once where it was.
   if (t && angle && t !== planet) { t.style.transition = 'none'; t.style.transform = angle; requestAnimationFrame(() => requestAnimationFrame(() => { t.style.transition = '' })) }
-  if (l && scrolled && !l.scrollTop) l.scrollTop = scrolled
 }
 
 function enter(o: NonNullable<typeof was>) {

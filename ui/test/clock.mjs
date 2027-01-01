@@ -10,6 +10,10 @@ await withEdge(async (p) => {
   const pick = (group, t) => press(`[role=radiogroup][aria-label="${group}"] button`, t)
   const title = () => p.run(`document.querySelector('.clock')?.innerText.replace(/\\s/g, ' ') ?? ''`)
   const twelve = /^\d{1,2}:\d\d [AP]M$/, full = /^\d\d:\d\d$/
+  await p.size(1440, 900); await p.open('?full&still')
+  await see('!!document.querySelector(".title .clock")', 'the clock in full screen')
+  await p.size(480, 400)
+  await see('innerWidth === 480 && !document.querySelector(".title .clock")', 'the clock leaves the smaller window')
   for (const [locale, auto] of [['en-US', twelve], ['en-GB', full]]) {
     await p.locale(locale); await p.size(1440, 900); await p.open('?full&still&autos'); await see(`document.querySelectorAll('.nav.task').length > 8`, 'the tasks')
     await layout(); await pick('Clock in the title bar', 'Always'); await p.run(`[...document.querySelectorAll('[role=radiogroup][aria-label="Times in lists"] button')].at(-1).click()`)

@@ -159,9 +159,45 @@ await withEdge(async (p) => {
     assert.ok(Math.abs(await p.run(() => document.querySelector('.side').offsetWidth) - w - 60) < 4, 'the edge can be dragged')
   })
 
+  const sideTop = () => p.run(() => document.querySelector('.side-l').scrollTop)
+  const scrollSide = async (y) => { await p.run((y) => { document.querySelector('.side-l').scrollTop = y }, y); await wait(150); assert.equal(await sideTop(), y) }
+  const toggleSide = () => p.key('b', { ctrl: true })
+  const inView = () => p.run(() => { const r = document.querySelector('.nav.task.on')?.getBoundingClientRect(), b = document.querySelector('.side-l').getBoundingClientRect(); return r && r.top >= b.top && r.bottom <= b.bottom })
+
+  await part('unmeasured rows', async () => {
+    await open('?full&still&emptyprojects', 1366, 640)
+    assert.equal(await n('.side-l .none'), 0, 'the empty projects start out of view')
+    await p.key('k', { ctrl: true }); await there('[role=dialog] input'); await p.type('Show cancelled lessons'); await sees('Show cancelled lessons'); await p.key('Enter')
+    await there('.nav.task.on'); await wait(300)
+    assert.equal(await title(), 'Show cancelled lessons')
+    assert.ok(await inView(), 'the open task stays in view after the rows above it are measured')
+  })
+
+  await part('sidebar text size', async () => {
+    await open('?tasks&still', 1440, 820)
+    await click('.nav.older[aria-expanded=false]'); await wait(300); await scrollSide(28_000)
+    const top = () => p.run(() => {
+      const b = document.querySelector('.side-l').getBoundingClientRect(), e = [...document.querySelectorAll('.nav.task')].find((e) => e.getBoundingClientRect().bottom > b.top)
+      return [e.title, e.getBoundingClientRect().top - b.top]
+    })
+    const resize = async (size) => {
+      const was = await top()
+      await p.key(',', { ctrl: true }); await there('.set-page'); await not('.side-l[aria-label="Your tasks"]')
+      await p.run((text) => { localStorage.setItem('settings', JSON.stringify({ ...JSON.parse(localStorage.getItem('settings') ?? '{}'), text })); dispatchEvent(new StorageEvent('storage', { key: 'settings' })) }, size)
+      await p.key('Escape'); await there('.side-l .nav.task'); await wait(300)
+      const now = await top()
+      assert.equal(now[0], was[0], 'the same first task')
+      assert.ok(Math.abs(now[1] - was[1]) < 1, `the same offset to the nearest pixel: ${was} now ${now}`)
+    }
+    await task('Task 1396 '); await resize(18)
+    assert.ok(await inView(), 'the open chat stays in view')
+    await scrollSide(21_985); await resize(13)
+    assert.ok(!(await inView()), 'a reader who scrolled away keeps that place too')
+  })
+
   await part('many tasks', async () => {
     await open('?tasks&still'); await wait(500); assert.ok(await n('.nav.task') < 90, `only what is near: ${await n('.nav.task')}`)
-    await p.key('j', { ctrl: true }); await wait(300); assert.ok(await p.run(() => { const r = document.querySelector('.nav.task.on')?.getBoundingClientRect(), b = document.querySelector('.side-l').getBoundingClientRect(); return r && r.top >= b.top && r.bottom <= b.bottom }), 'the opened task is in view')
+    await p.key('j', { ctrl: true }); await wait(300); assert.ok(await inView(), 'the opened task is in view')
     // A project shows its newest under Older. Opened, all of its thousands are in the list, and that is what is scrolled here.
     await p.run(() => { document.querySelector('.side-l').scrollTop = 0; document.querySelector('.nav.older[aria-expanded=false]').click() }); await wait(300)
     // The first paint after the start draws the planets once, which takes long without a graphics card. That isn't the list.
@@ -170,6 +206,51 @@ await withEdge(async (p) => {
     // A headless browser sometimes stops for a moment by itself. The one but slowest frame says more.
     console.log(`  frames while scrolling 5,000 tasks: half under ${Math.round(all[20])} ms, the one but slowest ${Math.round(all[38])} ms`); assert.ok(all[38] < 100)
     const deep = await p.run(() => document.querySelector('.side-l').scrollTop); assert.ok(deep > 10_000); await p.run(() => document.querySelectorAll('.nav.task')[20].focus()); for (let i = 0; i < 30; i++) await p.key('ArrowDown'); await wait(100); const f = await p.run(() => { const e = document.activeElement, r = e.getBoundingClientRect(); return [e.closest('.side-l') ? 'nav task' : e.className, e.title, Math.round(r.top), Math.round(r.bottom), innerHeight] }); assert.ok(f[0].includes('nav task') && f[2] > 0 && f[3] < f[4], 'the arrows keep the focus in view: ' + f)
+    // Opening another chat doesn't ask the list where it stands: the browser would lay out the whole chat you leave for the answer.
+    const near = () => p.run(() => { const b = document.querySelector('.side-l').getBoundingClientRect(); return [...document.querySelectorAll('.nav.task:not(.on)')].findIndex((e) => e.getBoundingClientRect().top > b.top + 60) })
+    await click('.nav.task', await near()); await wait(300)
+    await p.run(() => { const b = document.querySelector('.side-l'), own = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollTop'); window.reads = 0; Object.defineProperty(b, 'scrollTop', { configurable: true, get() { window.reads++; return own.get.call(this) }, set(y) { own.set.call(this, y) } }) })
+    const old = await title(), reads = await p.run((i) => { const b = [...document.querySelectorAll('.nav.task:not(.on)')][i]; b.focus({ preventScroll: true }); b.click(); return window.reads }, await near())
+    assert.equal(reads, 0, 'the list was asked for its place'); await until(p, `document.querySelector('.title h1')?.innerText !== ${str(old)}`, 'the other chat'); await wait(200)
+    // It keeps its place when you put the sidebar away, even after scrolling away from the open chat.
+    const reopen = async (top, key) => {
+      await scrollSide(top); await toggleSide(); await not('.side-l')
+      if (key) { await p.key(key, { ctrl: true }); await wait(150) }
+      await toggleSide(); await there('.side-l .nav.task'); await wait(200)
+      return sideTop()
+    }
+    const place = await p.run(() => { const b = document.querySelector('.side-l'); delete b.scrollTop; return b.scrollTop }); assert.ok(place > 100)
+    assert.equal(await reopen(place), place)
+    await p.key('1', { ctrl: true }); await there('.nav.task.on')
+    const first = await title(), away = await reopen(22_000)
+    await reopen(22_000, 'j')
+    assert.notEqual(await title(), first)
+    assert.ok(await inView(), 'a chat opened while the sidebar was away comes into view')
+    // At text size 18 this position is beyond the first estimate of the height of the list.
+    await p.key('n', { ctrl: true }); await there('.start textarea')
+    await p.run(() => { localStorage.setItem('settings', JSON.stringify({ ...JSON.parse(localStorage.getItem('settings') ?? '{}'), text: 18 })); dispatchEvent(new StorageEvent('storage', { key: 'settings' })) })
+    await until(p, () => document.querySelector('.side-l').scrollHeight > 125_000, 'the taller list')
+    assert.deepEqual([away, await reopen(125_000)], [22_000, 125_000], 'the list stands where it was')
+    await p.key('1', { ctrl: true }); await there('.nav.task.on')
+    await p.run(() => { const b = document.querySelector('.side-l'); b.scrollTop = b.scrollHeight }); await wait(200)
+    const end = await sideTop()
+    assert.ok(end > 125_000, 'measuring the last rows keeps the list at its end')
+    assert.equal(await reopen(end), end)
+  })
+
+  await part('sidebar places', async () => {
+    await open('?full&still&thirty', 1366, 640); await there('.side-l .side-p')
+    await scrollSide(540); await click('.side > .nav', 2); await there('.side-l[aria-label=Projects] .nav')
+    assert.equal(await sideTop(), 0, 'Projects starts at its own place')
+    await scrollSide(270); await click('.side-l[aria-label=Projects] .nav', 12); await there('.ov-chip')
+    const project = await text('.ov-chip')
+    await toggleSide(); await not('.side-l'); await toggleSide(); await there('.side-l[aria-label=Projects] .nav.on')
+    assert.equal(await text('.ov-chip'), project); assert.equal(await sideTop(), 270)
+    await p.key('n', { ctrl: true }); await there('.side-l[aria-label="Your tasks"]')
+    assert.equal(await sideTop(), 540, 'the task list keeps its own place')
+    await p.size(600, 640); await not('.side-l'); await toggleSide(); await there('.side.over .side-l')
+    assert.equal(await sideTop(), 540); await scrollSide(720); await toggleSide(); await not('.side-l')
+    await toggleSide(); await there('.side.over .side-l'); assert.equal(await sideTop(), 720)
   })
 
   await part('delete', async () => {

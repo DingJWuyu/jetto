@@ -1,0 +1,118 @@
+Picture	Changed pixels	Largest channel difference (0 to 255)
+plugins-looks/many-dark-1366.png	2	1
+plugins-looks/many-dark-900.png	2	1
+plugins-looks/many-servers-dark-1366.png	11	1
+plugins-looks/many-servers-dark-900.png	8	1
+plugins-looks/many-servers-light-1366.png	9	2
+plugins-looks/many-servers-light-900.png	6	2
+plugsign-look/add-dark.png	356	4
+plugsign-look/add-light.png	473	81
+plugsign-look/connected-dark.png	482	155
+plugsign-look/connected-light.png	464	149
+plugsign-look/expired-dark.png	375	7
+plugsign-look/expired-light.png	495	108
+plugsign-look/not-connected-dark.png	26146	27
+plugsign-look/not-connected-light.png	497	108
+plugsign-look/refused-dark.png	368	11
+plugsign-look/refused-light.png	359	7
+plugsign-look/waiting-900-dark.png	1899	114
+plugsign-look/waiting-900-light.png	1778	4
+plugsign-look/waiting-dark.png	637	154
+plugsign-look/waiting-light.png	618	148
+sizes/box-files-of-a-chat 480x400 dark.png	18	209
+sizes/box-no-folder 480x400 dark.png	18	209
+sizes/done-a-copy-that-isn-t-there 1366x768 light.png	18676	238
+sizes/done-commit-without-a-name 1366x768 light.png	16100	170
+sizes/done-what-can-be-yours 1366x768 light.png	18676	178
+sizes/first-start-signed-out 1366x768 light.png	3294	1
+sizes/first-start-without-Git-and-an-agent 1366x768 light.png	5239	231
+sizes/getting-ready-code-of-someone-else 1366x768 light.png	18	233
+sizes/getting-ready-failed 480x400 dark.png	18	209
+sizes/getting-ready-steps 480x400 dark.png	18	209
+sizes/merging-from-the-chat 1366x768 light.png	55	65
+sizes/merging-from-the-chat 480x400 dark.png	42	13
+sizes/model-menu-signed-out 480x400 dark.png	9757	18
+sizes/new-task 480x400 dark.png	8609	1
+sizes/new-task-in-a-folder 480x400 dark.png	1143	224
+sizes/new-task-where-it-works 480x400 dark.png	8923	11
+sizes/next-to-each-other-the-panel 1366x768 light.png	49	185
+sizes/offline-a-chat 1366x768 light.png	42	188
+sizes/settings-change-a-limit 1366x768 light.png	17	56
+sizes/settings-delete-for-good- 1366x768 light.png	58377	191
+sizes/settings-delete-for-good- 480x400 dark.png	5725	86
+sizes/settings-kept-after-a-delete 1366x768 light.png	163288	255
+sizes/settings-kept-after-a-delete 480x400 dark.png	90870	220
+sizes/settings-limits 1366x768 light.png	11	3
+sizes/settings-usage 1366x768 light.png	17	56
+sizes/settings-usage-that-runs-out 1366x768 light.png	13	4
+sizes/signing-in 1366x768 light.png	3301	13
+sizes/subagents-nothing-found 1366x768 light.png	147	189
+update-looks/asked-dialog-dark-1440.png	1705	3
+update-looks/asked-dialog-dark-480.png	585	1
+update-looks/asked-dialog-light-1440.png	2234	6
+update-looks/asked-dialog-light-480.png	1136	2
+update-looks/cant-sidebar-dark.png	1	1
+update-looks/current-sidebar-dark.png	1	1
+update-looks/drafts-dialog-dark-1440.png	581	1
+update-looks/drafts-dialog-dark-480.png	606	1
+update-looks/drafts-dialog-light-1440.png	1078	1
+update-looks/drafts-settings-dark-1440.png	168	8
+update-looks/drafts-sidebar-dark.png	25	19
+update-looks/drafts-sidebar-light.png	25	20
+update-looks/failed-dialog-dark-1440.png	389	1
+update-looks/failed-dialog-light-1440.png	135	81
+update-looks/failed-dialog-light-480.png	190	1
+update-looks/failed-sidebar-dark.png	1647	69
+update-looks/failed-sidebar-light.png	1625	42
+update-looks/getting-sidebar-dark.png	1	1
+update-looks/gone-dialog-dark-1440.png	572	1
+update-looks/gone-dialog-dark-480.png	822	1
+update-looks/gone-dialog-light-1440.png	805	81
+update-looks/gone-dialog-light-480.png	114	1
+update-looks/gone-sidebar-dark.png	1639	46
+update-looks/gone-sidebar-light.png	1638	69
+update-looks/installed-dialog-dark-1440.png	1378	45
+update-looks/installed-dialog-dark-480.png	1010	8
+update-looks/installed-dialog-light-1440.png	788	8
+update-looks/installed-dialog-light-480.png	121	1
+update-looks/installed-settings-dark-1440.png	158	8
+update-looks/installed-settings-light-480.png	257	38
+update-looks/installed-sidebar-dark.png	1550	65
+update-looks/installed-sidebar-light.png	1777	60
+update-looks/installing-dialog-dark-1440.png	1546	173
+update-looks/installing-dialog-dark-480.png	1127	165
+update-looks/installing-dialog-light-1440.png	1873	145
+update-looks/installing-dialog-light-480.png	609	59
+update-looks/installing-settings-dark-1440.png	249	206
+update-looks/installing-settings-dark-480.png	235	227
+update-looks/installing-settings-light-480.png	235	73
+update-looks/installing-sidebar-dark.png	2242	186
+update-looks/installing-sidebar-light.png	1977	56
+update-looks/long-dialog-dark-1440.png	98	5
+update-looks/long-dialog-light-1440.png	1614	81
+update-looks/long-settings-light-1440.png	108	6
+update-looks/long-sidebar-dark.png	2910	49
+update-looks/long-sidebar-light.png	2585	29
+update-looks/looking-settings-dark-1440.png	249	206
+update-looks/looking-settings-dark-480.png	270	228
+update-looks/looking-settings-light-1440.png	242	188
+update-looks/looking-settings-light-480.png	229	56
+update-looks/looking-sidebar-dark.png	1	1
+update-looks/ready-dialog-dark-1440.png	522	6
+update-looks/ready-dialog-dark-480.png	370	1
+update-looks/ready-dialog-light-1440.png	975	7
+update-looks/ready-dialog-light-480.png	206	3
+update-looks/ready-settings-dark-1440.png	158	8
+update-looks/ready-settings-light-1440.png	108	6
+update-looks/ready-sidebar-dark.png	488	27
+update-looks/ready-sidebar-light.png	382	10
+update-looks/unknown-sidebar-dark.png	1	1
+update-looks/unsigned-sidebar-dark.png	1	1
+update-looks/waiting-dialog-dark-1440.png	1030	167
+update-looks/waiting-dialog-dark-480.png	1129	163
+update-looks/waiting-dialog-light-1440.png	1676	81
+update-looks/waiting-dialog-light-480.png	114	1
+update-looks/waiting-settings-light-1440.png	224	64
+update-looks/waiting-settings-light-480.png	242	73
+update-looks/waiting-sidebar-dark.png	2103	65
+update-looks/waiting-sidebar-light.png	2588	61

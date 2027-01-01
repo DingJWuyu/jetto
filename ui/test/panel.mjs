@@ -130,7 +130,10 @@ await withEdge(async (p) => {
     await click('.sh-b'); await p.type('exit 3'); await p.key('Enter'); await sees('This terminal has ended, with code 3'); await click('.sh-e .b', 1); await sees('A terminal in this task’s copy')
     // In a split, Start again only replaces the one that ended. A command of the project begins in Command Prompt.
     await click('.sh-none .b'); await there('.sh-x'); await wait(300); await click('.sh-b', 0, { right: true }); await choose('Split'); await until(p, `document.querySelectorAll('.sh-p').length === 2`, 'a split'); await wait(300)
-    const kept = await p.run(() => window.asked.filter((r) => r.cmd === 'term.attach').at(-1).args.term); await click('.sh-b', 0); await p.type('exit 3'); await p.key('Enter'); await there('.sh-e'); await asked(''); await click('.sh-e .b', 0); await until(p, `!document.querySelector('.sh-e') && document.querySelectorAll('.sh-p').length === 2`, 'still a split'); await wait(200); assert.equal(await n('.sh-t'), 2)
+    const kept = await p.run(() => window.asked.filter((r) => r.cmd === 'term.attach').at(-1).args.term); await click('.sh-b', 0)
+    // The line under an ended terminal is in front from the start, while the screen above it still has its old height.
+    await p.run(() => { new MutationObserver((_, o) => { const b = document.querySelector('.sh-e .b'); if (!b) return; o.disconnect(); const r = b.getBoundingClientRect(); window.over = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest('.sh-e .b') ? 'Start again' : 'the screen' }).observe(document.body, { subtree: true, childList: true }) })
+    await p.type('exit 3'); await p.key('Enter'); await there('.sh-e'); assert.equal(await p.run(() => window.over), 'Start again'); await asked(''); await click('.sh-e .b', 0); await until(p, `!document.querySelector('.sh-e') && document.querySelectorAll('.sh-p').length === 2`, 'still a split'); await wait(200); assert.equal(await n('.sh-t'), 2)
     const again = await p.run(() => window.asked.splice(0)); assert.deepEqual(again.filter((r) => r.cmd === 'term.open').map((r) => r.args.runs), [false]); const shut = again.filter((r) => r.cmd === 'term.close').map((r) => r.args.term); assert.equal(shut.length, 1); assert.notEqual(shut[0], kept)
     await click('.sh-h [aria-label="New terminal"]'); await there('.menu code'); await choose('pnpm test'); await until(p, () => window.asked.some((r) => r.cmd === 'term.input' && r.args.data.includes('pnpm test')), 'the command'); assert.deepEqual((await asked('term.open')).map((a) => a.runs), [true])
   })
@@ -168,5 +171,20 @@ await withEdge(async (p) => {
     await open('?full&still', 900, 620); await task('Fix double'); await p.key('p', ctrl); await there('.panel.over .ft'); await wait(250); await row('0001_start.sql'); await there('.fp'); assert.equal(await n('.ft-t'), 0, 'the file takes the place of the folders'); await click('.fp [aria-label="Back to all files"]'); await there('.ft-t')
     await click('[data-tab=term]'); await click('.sh-none .b'); await there('.panel.over .sh-x'); await wait(200); await p.key('Escape'); await there('.panel.over')
     await open('?full&still&noshell'); await task('Fix double'); await click('[data-tab=term]'); await click('.sh-none .b'); await sees('Jetto can’t open a terminal.')
+  })
+
+  await part('Mac files', async () => {
+    await p.cdp('Emulation.setUserAgentOverride', { userAgent: await p.run('navigator.userAgent'), platform: 'MacIntel' })
+    await open('?full&still'); await task('Fix double'); await click('[data-tab=files]')
+    await row('package.json'); await there('.fp[data-path="package.json"]')
+    await p.run(() => document.querySelector('.ft-r').addEventListener('click', e => { window.keys = [e.metaKey, e.ctrlKey] }, { once: true }))
+    await row('vite.config.ts', { mod: 4 })
+    assert.deepEqual(await p.run('window.keys'), [true, false], 'Command alone')
+    assert.equal(await n('.tr.on'), 2, 'Command adds the file to the selection')
+    assert.equal(await n('.fp[data-path="package.json"]'), 1, 'the first file stays open')
+    const [x, y] = await spot('.tr', await index('.tr', 'vite.config.ts')), press = { button: 'left', clickCount: 1, modifiers: 4 }
+    await send('mousePressed', x, y, press); await send('mouseMoved', x + 12, y, { ...press, buttons: 1 })
+    assert.equal(await n('.ft-ghost'), 0, 'moving a little with Command held does not drag the files')
+    await send('mouseReleased', x + 12, y, press); await until(p, `document.querySelectorAll('.tr.on').length === 1`, 'Command removes the file again')
   })
 })

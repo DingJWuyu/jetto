@@ -154,10 +154,16 @@ function Head({ l, tab, it }: { l: Line & { k: 'head' }; tab: boolean; it: Do })
     {n > 0 && <small aria-label={n === 1 ? '1 needs you' : `${n} need you`}><Mark s="ask" z={13} />{n > 99 ? '99+' : n}</small>}</h2>
 }
 
+// Reading scrollTop when a chat button gets focus makes the browser lay out the outgoing chat.
+// Each list saves its own position only when React takes it off the page.
+const estimate = { head: 42, task: 30, none: 28, fold: 32, pins: 32, later: 32, older: 30, clash: 30, less: 30 }
+let taskPlace: { task: Id | null; row: string; offset: number; top: number; tall: typeof estimate } | undefined, projectTop = 0
+
 function List({ it, cur, setCur }: { it: Do; cur: string; setCur: (key: string) => void }) {
-  const v = useView(), u = useUi(), now = 'task' in v ? v.task : null, lines = useLines(now), sel = picks.all
+  const v = useView(), now = 'task' in v ? v.task : null, lines = useLines(now), sel = picks.all
   useSignal(sPicks); drawn.all = lines
-  const el = useRef<HTMLElement>(null), [tall, setTall] = useState({ head: 42, task: 30, none: 28, fold: 32, pins: 32, later: 32, older: 30, clash: 30, less: 30 }), [r, setR] = useState({ from: 0, to: 60 }), [tick, setTick] = useState(0)
+  const el = useRef<HTMLElement>(null), [tall, setTall] = useState(taskPlace?.tall ?? estimate), [r, setR] = useState({ from: 0, to: 60 }), [tick, setTick] = useState(0)
+  const opening = useRef(true)
   const [text, setText] = useState(drafts)
   useEffect(() => { const i = setInterval(() => setTick((n) => n + 1), 30_000); return () => clearInterval(i) }, [])
   useEffect(() => setText(drafts()), [v])
@@ -168,6 +174,19 @@ function List({ it, cur, setCur }: { it: Do; cur: string; setCur: (key: string) 
   const rise = performance.now() - seen.current.at < 400 ? seen.current.fresh : null
   const n = lines.length, pos = useMemo(() => { const p = new Float64Array(n + 1); for (let i = 0; i < n; i++) p[i + 1] = p[i] + tall[lines[i].k]; return p }, [lines, tall])
   const find = (y: number) => { let a = 0, b = n; while (a < b) { const m = (a + b) >> 1; if (pos[m + 1] <= y) a = m + 1; else b = m } return a }
+  // Settings can change the height of every row. Keep the first one in view and how far into it we were.
+  const save = useRef(() => {}); save.current = () => {
+    const top = el.current!.scrollTop, i = find(top)
+    taskPlace = { task: now, row: lines[i]?.key, offset: top - pos[i], top, tall }
+  }
+  useLayoutEffect(() => () => save.current(), [])
+  const show = (key: string) => { const i = lines.findIndex((l) => l.key === key), b = el.current!; if (i < 0) return; const y = pos[i], h = pos[i + 1] - y, edge = tall.task; if (y - edge < b.scrollTop) b.scrollTop = Math.max(0, y - edge); else if (y + h + edge > b.scrollTop + b.clientHeight) b.scrollTop = y + h + edge - b.clientHeight }
+  const there = !!now && lines.some((l) => l.key === now)
+  useLayoutEffect(() => {
+    if (!now || !there) return
+    opening.current = true
+    setCur(now)
+  }, [now, there])
   const look = useRef(() => {}); look.current = () => {
     const b = el.current!
     for (const k of Object.keys(tall) as (keyof typeof tall)[]) {
@@ -175,24 +194,28 @@ function List({ it, cur, setCur }: { it: Do; cur: string; setCur: (key: string) 
       const e = b.querySelector<HTMLElement>(`[data-line=${k}]:not([data-i="0"])`), h = e?.getBoundingClientRect().height
       if (h && Math.abs(h - tall[k]) > 0.3) { setTall({ ...tall, [k]: h }); return }
     }
+    // A deep position can be beyond the first estimate. Keep it until the rows there are measured too.
+    if (opening.current) {
+      if (now && now !== taskPlace?.task) show(now)
+      else if (taskPlace) {
+        const { row, offset, top } = taskPlace, i = lines.findIndex((l) => l.key === row)
+        b.scrollTop = i < 0 ? top : Math.min(pos[i] + offset, pos[i + 1] - 1)
+      }
+    }
     // The edges fade only where there is more to scroll to.
     b.classList.toggle('less', b.scrollTop > 2); b.classList.toggle('more', b.scrollTop + b.clientHeight < b.scrollHeight - 2)
     const step = (i: number) => Math.floor(i / AHEAD) * AHEAD, from = Math.max(0, step(find(b.scrollTop)) - AHEAD), to = Math.min(n, step(find(b.scrollTop + b.clientHeight)) + 2 * AHEAD)
     if (from !== r.from || to !== r.to) setR({ from, to })
+    else { opening.current = false; taskPlace = undefined }
   }
-  // Only when the lines or their range changed: measuring makes the browser lay out the whole window at once, and while an agent
-  // writes the sidebar is drawn again often. A new size of the list (also of the text) and scrolling look by themselves.
-  const looked = useRef<unknown[]>([])
-  useLayoutEffect(() => { const k = [lines, tall, r]; if (k.some((x, i) => x !== looked.current[i])) { looked.current = k; look.current() } })
+  // Measuring lays out the whole window. While an agent writes, only measure again when the lines,
+  // their height or the visible range changed. Resizing and scrolling call look themselves.
+  useLayoutEffect(() => look.current(), [lines, tall, r, now])
   useEffect(() => {
     const f = () => look.current(), b = el.current!, ro = new ResizeObserver(f)
     ro.observe(b); b.addEventListener('scroll', f, { passive: true })
     return () => { ro.disconnect(); b.removeEventListener('scroll', f) }
   }, [])
-  const show = (key: string) => { const i = lines.findIndex((l) => l.key === key), b = el.current!; if (i < 0) return; const y = pos[i], h = pos[i + 1] - y, edge = tall.task; if (y - edge < b.scrollTop) b.scrollTop = Math.max(0, y - edge); else if (y + h + edge > b.scrollTop + b.clientHeight) b.scrollTop = y + h + edge - b.clientHeight }
-  // The task that is open is always in view, also when it opened from somewhere else.
-  const there = !!now && lines.some((l) => l.key === now)
-  useLayoutEffect(() => { if (now && there) { show(now); setCur(now) } }, [now, there, u.side, tall])
   const wants = useRef(''), focus = (key: string) => { setCur(key); wants.current = key; show(key) }
   // Opening Older brings its first tasks into view, gliding, while Older itself stays on screen.
   const opened = useRef(''), older = (key: string, open: boolean) => { fold(key, open); if (open) opened.current = key }
@@ -260,7 +283,13 @@ function range(to: Id) {
 }
 export const ProjectFilter = part(() => import('./project-filter').then((m) => m.ProjectFilter))
 function Projects() {
-  return <nav className="side-l" aria-label="Projects"><Suspense fallback={null}><ProjectFilter /></Suspense><Horizon /></nav>
+  const el = useRef<HTMLElement>(null)
+  useLayoutEffect(() => {
+    const list = el.current!
+    list.scrollTop = projectTop
+    return () => { projectTop = list.scrollTop }
+  }, [])
+  return <nav ref={el} className="side-l" aria-label="Projects"><Suspense fallback={null}><ProjectFilter /></Suspense><Horizon /></nav>
 }
 /// How much of a plan is used, as a gauge, and only what matters next to it: when it runs out, or that it's used up. Pointing
 /// at it shows the number and the time until it starts again. A plan without a number says so, instead of leaving the row out.

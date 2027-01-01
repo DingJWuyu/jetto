@@ -64,13 +64,11 @@ export class News {
     for (const a of agents) if (a.kind.startsWith('acp:') && a.acp) this.names.set(a.kind, a.acp.name)
   }
 
-  private task(said: Notice[], t: Task, before?: Last, snapshot = false) {
+  private task(said: Notice[], t: Task, before?: Last) {
     const { id: task, title, state, question, chat, since, seq } = t, now = last(t)
     this.tasks.set(task, now)
     const end = this.finished.get(task)
     this.finished.delete(task)
-    if (snapshot && !before) return
-
     if (t.deleted !== null || (before && waits(before) && (before.state !== state || before.question !== now.question))) {
       said.push({ kind: 'over', task })
     }
@@ -131,7 +129,12 @@ export class News {
       const old = this.tasks, previous = this.autos
       this.tasks = new Map()
       this.autos = new Map()
-      for (const t of tasks) this.task(said, t, old.get(t.id), true)
+      // The first list establishes what was already there. Only a change since an earlier list can make news.
+      for (const t of tasks) {
+        const before = old.get(t.id)
+        if (before) this.task(said, t, before)
+        else this.tasks.set(t.id, last(t))
+      }
       for (const a of autos) this.auto(said, a, previous.get(a.id))
       for (const task of old.keys()) if (!this.tasks.has(task)) said.push({ kind: 'over', task })
     } else if (push.t === 'changes') {

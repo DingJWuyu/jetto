@@ -19,7 +19,9 @@ await withEdge(async (p) => {
   /// As the keyboard of Windows says it: the sign of the layout, the place of the key, and the number of the key.
   const key = async (sign, code, vk, { ctrl, alt, shift } = {}) => {
     const modifiers = (alt ? 1 : 0) + (ctrl ? 2 : 0) + (shift ? 8 : 0), text = !ctrl && !alt ? sign : undefined
-    await p.cdp('Input.dispatchKeyEvent', { type: 'keyDown', key: sign, code, text, modifiers, windowsVirtualKeyCode: vk }); await p.cdp('Input.dispatchKeyEvent', { type: 'keyUp', key: sign, code, modifiers, windowsVirtualKeyCode: vk }); await wait(80)
+    // The demo uses Ctrl. On a Mac the editor needs the matching command to undo its own typing first.
+    const edit = process.platform === 'darwin' && modifiers === 2 && ({ KeyZ: 'undo', KeyY: 'redo' })[code]
+    await p.cdp('Input.dispatchKeyEvent', { type: 'keyDown', key: sign, code, text, modifiers, commands: edit ? [edit] : undefined, windowsVirtualKeyCode: vk }); await p.cdp('Input.dispatchKeyEvent', { type: 'keyUp', key: sign, code, modifiers, windowsVirtualKeyCode: vk }); await wait(80)
   }
   const ctrl = (sign, letter, more = {}) => key(sign, 'Key' + letter, letter.charCodeAt(0), { ctrl: true, ...more })
   const test = async (name, f) => { if (only && !name.includes(only)) return; await p.size(1440, 900); p.errors.length = 0; try { await f(); console.log('ok   ' + name) } catch (e) { failed.push(name); console.log(`NOT  ${name}: ${e.message.slice(0, 400)}\n     ${/safe.mjs:\d+/.exec(e.stack.split('\n').slice(1).filter((l) => l.includes('safe.mjs')).join())?.[0]}`) } }
