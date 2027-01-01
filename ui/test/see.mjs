@@ -141,9 +141,12 @@ await withEdge(async (p) => {
 
   await part('pdf-again', async () => {
     await kinds(); await file('Long.pdf'); await until(p, `document.querySelector('.fp .see-n')?.innerText.includes('of 40')`, '40 pages')
-    await click('.fp .see-n input'); await p.type('30'); await p.key('Enter'); await until(p, `document.querySelector('.fp .see-n input').value === '30'`, 'page 30'); await click('.fp .fp-z [aria-label^=Larger]'); await wait(200)
+    const drawn30 = () => inPdf(`document.querySelector('.page[data-page-number="30"] .textLayer')?.innerText.includes('harbour')`)
+    // The box shows what was typed before the frame has gone there. Page 30 itself says when it stands there, and the size when it's larger.
+    await click('.fp .see-n input'); await p.type('30'); await p.key('Enter'); await till(drawn30, 'page 30'); const fits = await pct('.fp'); await click('.fp .fp-z [aria-label^=Larger]'); await until(p, `parseInt(document.querySelector('.fp .fp-z > span:not(.see-n)').innerText) > ${fits}`, 'larger'); await till(drawn30, 'page 30, larger')
     const place = () => inPdf(`(() => { const c = document.querySelector('#c'), e = document.querySelector('.page[data-page-number="30"]'); return e ? [c.scrollTop - e.offsetTop, e.offsetHeight].map(Math.round) : null })()`)
-    await inPdf(`document.querySelector('#c').scrollTop += 150`); await wait(300); const was = await place(), large = await pct('.fp')
+    // The frame says where it stands in the picture after the one that scrolls. Until then a new version would open at the place before.
+    await inPdf(`new Promise((done) => { const c = document.querySelector('#c'), frame = requestAnimationFrame; c.addEventListener('scroll', () => frame(() => frame(() => done())), { once: true }); c.scrollTop += 150 })`); await wait(300); const was = await place(), large = await pct('.fp')
     // Its folder is closed and its size stays the same.
     const write = (v, f = 'Long.pdf') => { version = v; return p.run((f) => jettoDemo.touch('Fix double', 'files/' + f), f) }
     // An agent writes the file again: every version arrives, in the place where you were.
