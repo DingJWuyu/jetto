@@ -165,8 +165,8 @@ const stopNow = () => {
   return { id, tag: e.tagName, name: name.slice(0, 60), ring, seen: r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth, body: e === document.body || e === document.documentElement, side: !!e.closest('.side'), layer: !!layer }
 }
 const keyWalk = async (p, where) => {
-  // The work part can come a moment after the sidebar, on a busy computer.
-  await until(p, () => [...document.querySelectorAll('button, textarea, input, a[href]')].some((x) => !x.closest('.side') && x.offsetParent), 'something to focus in the work').catch(() => {})
+  // The work part can come a moment after the sidebar, on a busy computer. Tab passes over the buttons of the window, which are there from the start.
+  await until(p, () => [...document.querySelectorAll('button, textarea, input, a[href]')].some((x) => !x.closest('.side') && x.tabIndex >= 0 && x.offsetParent), 'something to focus in the work').catch(() => {})
   const open = await p.run(() => !!document.querySelector('[role=dialog], [role=menu], [role=listbox]:not(.side-l *)') && !!document.activeElement?.closest('[role=dialog], [role=menu], [role=listbox], .pmt, .menu'))
   if (!open) await p.run(() => { document.activeElement?.blur(); getSelection()?.removeAllRanges() })
   const stops = []
