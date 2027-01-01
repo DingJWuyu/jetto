@@ -12,6 +12,7 @@ import { wish } from './wish.ts'
 type Answer = Extract<Do, { do: 'answer' }>
 type Ask = Pick<Line, 'name' | 'size'> & { what: string; from: string }
 type Reply = (answer?: Answer) => void
+type Transfer = NonNullable<ReturnType<typeof download>>
 type Details = Electron.MediaAccessPermissionRequest & Electron.FilesystemPermissionRequest
 export type Choose = (args: { name: string }) => Promise<string | null>
 
@@ -69,12 +70,13 @@ function needsPress(kind: string) {
 
 export function questions(page: WebContents, data: string, send: Send, pressed: () => boolean, visible: () => boolean,
     downloading: (active: boolean) => void, asking: () => void) {
-  const waiting = new Map<number, { ask: Ask; reply: Reply; choosing?: boolean }>()
+  const waiting = new Map<number, { ask: Ask; reply: Reply; choosing?: boolean; transfer?: Transfer }>()
   let grants = new Set<string>(), refused = new Set<string>(), used = false
   const folders = new Map<string, Promise<boolean>>()
   let login: { key: string; replies: Reply[] } | undefined
   let untilLogin = new AbortController()
-  let saving: ReturnType<typeof download> | undefined
+  // All of them, and those with a place to go.
+  const transfers = new Set<Transfer>(), accepted = new Set<Transfer>()
 
   function over(id: number, answer?: Answer) {
     const pending = waiting.get(id)
@@ -83,10 +85,10 @@ export function questions(page: WebContents, data: string, send: Send, pressed: 
     send({ is: 'over', id })
     pending.reply(answer)
   }
-  function ask(ask: Ask, reply: Reply) {
+  function ask(ask: Ask, reply: Reply, transfer?: Transfer) {
     for (const other of waiting.values()) if (other.ask.what === ask.what) { reply(); return }
     const id = ++next
-    waiting.set(id, { ask, reply })
+    waiting.set(id, { ask, reply, transfer })
     asking()
     send({ is: 'asks', id, ...ask })
     return id
@@ -188,8 +190,8 @@ export function questions(page: WebContents, data: string, send: Send, pressed: 
     grants = new Set()
     refused = new Set()
     used = false
-    for (const id of [...waiting.keys()]) over(id)
-    saving?.cancel()
+    // A download goes on while another page loads, and so does the question about it.
+    for (const [id, { ask }] of [...waiting]) if (ask.what !== 'save') over(id)
   }
   function stopLogin() {
     for (const [id, { ask }] of waiting) if (ask.what === 'login') over(id)
@@ -211,39 +213,47 @@ export function questions(page: WebContents, data: string, send: Send, pressed: 
     get login() { return !!login },
     get untilLogin() { return untilLogin.signal },
     repeat() { for (const [id, { ask }] of waiting) send({ is: 'asks', id, ...ask }) },
+    // One question about a file at a time, so that a page can't flood the panel. Accepted files arrive side by side.
     download(item: DownloadItem) {
-      if (saving || page.isDestroyed()) return false
+      if (page.isDestroyed() || [...waiting.values()].some(({ ask }) => ask.what === 'save')) return false
       const name = item.getFilename(), size = item.getTotalBytes()
       const from = URL.parse(item.getURL())?.origin
       const source = from && from !== 'null' ? from : URL.parse(page.getURL())?.origin ?? ''
       let id: number | undefined
-      saving = download(data, item, saved => {
-        saving = undefined
-        downloading(false)
+      const transfer = download(data, item, saved => {
+        transfers.delete(transfer!)
+        accepted.delete(transfer!)
+        downloading(!!accepted.size)
         if (id) over(id)
         if (saved !== undefined) send({ is: 'saved', name: saved || name, ok: !!saved })
       })
-      if (!saving) { send({ is: 'saved', name, ok: false }); return false }
+      if (!transfer) { send({ is: 'saved', name, ok: false }); return false }
+      transfers.add(transfer)
       id = ask({ what: 'save', name, size, from: source }, a => {
-        if (!a?.yes) saving?.cancel()
-      })
+        if (!a?.yes) transfer.cancel()
+      }, transfer)
       return true
     },
     async answer(a: Answer, choose: Choose) {
       const pending = waiting.get(a.id)
       if (!pending || (pending.choosing && a.yes)) return
-      if (a.yes && pending.ask.what === 'save') {
+      if (a.yes && pending.transfer) {
         pending.choosing = true
         const path = await choose({ name: pending.ask.name! }).catch(() => null)
         if (path && waiting.has(a.id)) {
+          accepted.add(pending.transfer)
           downloading(true)
-          await saving?.save(path)
+          await pending.transfer.save(path)
           over(a.id, a)
         }
         pending.choosing = false
       } else over(a.id, a)
     },
-    close() { requests.delete(page); reset() },
+    close() {
+      requests.delete(page)
+      reset()
+      for (const transfer of [...transfers]) transfer.cancel()
+    },
   }
   requests.set(page, tab)
   return tab

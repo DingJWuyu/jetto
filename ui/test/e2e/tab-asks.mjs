@@ -366,10 +366,25 @@ async function downloads(t) {
   assert.ok(!existsSync(join(t.top, 'broken.txt')))
   await answer(t, 'Close')
   await loaded(t, page, '/cart')
+  // Another page in the tab ends neither the question nor the transfer, and a second file arrives beside the first.
   await download('slow')
+  const report = transfer
   await go(t, t.w.at + '/next')
   await loaded(t, page, '/next')
-  await empty(t)
+  await question(t, 'wants to save bill.txt')
+  await answer(t, 'Save as')
+  await go(t, t.w.at + '/cart')
+  await loaded(t, page, '/cart')
+  await download('bill')
+  await t.click('.web-q .b', 'Save as')
+  await question(t, 'Saved beside.txt')
+  assert.equal(readFileSync(join(t.top, 'beside.txt'), 'utf8'), bill)
+  await answer(t, 'Close')
+  assert.ok(!report.destroyed && !existsSync(join(t.top, 'kept.txt')))
+  report.end(Buffer.alloc(1000000 - bill.length, 7))
+  await question(t, 'Saved kept.txt')
+  assert.deepEqual(readFileSync(join(t.top, 'kept.txt')), Buffer.concat([Buffer.from(bill), Buffer.alloc(1000000 - bill.length, 7)]))
+  await answer(t, 'Close')
   await clean()
   await download('slow')
   await answer(t, 'Save as')
@@ -548,7 +563,7 @@ export default [
   ['A download waits for Save as and leaves no partial file', downloads, { web: store, seed({ data, top }) {
     mkdirSync(join(data, 'browser', 'part'), { recursive: true })
     writeFileSync(join(data, 'browser', 'part', 'old'), 'left by a crash')
-    const save = ['chosen.txt', 'whole.txt', 'broken.txt', 'deleted.txt'].map(name => join(top, name))
+    const save = ['chosen.txt', 'whole.txt', 'broken.txt', 'kept.txt', 'beside.txt', 'deleted.txt'].map(name => join(top, name))
     return { JETTO_TEST_DIALOGS: str({ save: [null, ...save] }) }
   } }],
   ['Only an accepted download keeps a hidden page awake', resting, { web: store, seed({ top }) {
