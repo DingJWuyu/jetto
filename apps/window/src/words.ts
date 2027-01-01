@@ -3,7 +3,7 @@ import type { Notice } from './news.ts'
 
 type Button = { label: string; args: string }
 type Words = { tag: string; shown: string; open: string; title: string; lines: string[]; buttons: Button[] }
-export type Card = Omit<Words, 'lines'> & { body: string }
+export type Card = Words & { body: string }
 const answerHere = 'Open Jetto to answer.'
 
 // Windows takes up to 64 characters. Task ids have 26.
@@ -57,12 +57,12 @@ export function toast(w: Words, loud: boolean) {
     (actions ? `<actions>${actions}</actions>` : '') + audio + '</toast>'
 }
 
-export function card({ lines, ...rest }: Words): Card {
-  return { ...rest, body: lines.join('\n') }
+export function card(w: Words): Card {
+  return { ...w, body: w.lines.join('\n') }
 }
 
 export function withoutButtons(c: Card): Card {
-  return c.buttons.length ? { ...c, buttons: [], body: c.body + '\n' + answerHere } : c
+  return c.buttons.length ? card({ ...c, buttons: [], lines: [...c.lines, answerHere] }) : c
 }
 
 // A title can come from an issue written by anybody. Keep a leading dash out of the options of osascript.

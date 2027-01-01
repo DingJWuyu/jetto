@@ -1,6 +1,6 @@
 import { app, BrowserWindow, dialog, nativeTheme, protocol, screen, session, shell, systemPreferences } from 'electron'
-import { closeSync, writeSync } from 'node:fs'
-import { join } from 'node:path'
+import { closeSync, existsSync, writeSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 import { appearance } from './appearance.ts'
 import { FolderError } from './backup.ts'
 import { bridge } from './bridge.ts'
@@ -14,6 +14,7 @@ import { lifetime } from './lifetime.ts'
 import { Link } from './link.ts'
 import { WindowInUse, windowLock } from './locks.ts'
 import { logError } from './log.ts'
+import { appId, setActivator } from './notify-win.ts'
 import { recover } from './recover.ts'
 import { picked } from './picked.ts'
 import { read, replace } from './save.ts'
@@ -179,8 +180,11 @@ function begin() {
   const here = profile(data)
   app.setPath('userData', here)
   app.setPath('sessionData', here)
-  app.setAppUserModelId('dev.jetto.desktop')
-  if (process.platform === 'linux') app.setDesktopName('dev.jetto.desktop')
+  app.setAppUserModelId(appId)
+  if (process.platform === 'win32') {
+    setActivator(app, existsSync(join(dirname(process.execPath), 'uninstall.exe')))
+  }
+  if (process.platform === 'linux') app.setDesktopName(appId)
   // Chromium also says no when it cannot create its own lock. A running Jetto holds both.
   const primary = app.requestSingleInstanceLock()
   let lock: number
