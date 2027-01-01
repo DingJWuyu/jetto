@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "check": "tsc --noEmit",
-    "test": "node --test test/*.test.ts",
+    "test": "node --test --test-timeout=120000 test/*.test.ts",
     "pack": "node build.ts",
     "build": "npm run check && npm --prefix ../../ui run build && cargo build --release --locked -j 4 -p engine && npm run pack"
   },
