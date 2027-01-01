@@ -3,6 +3,7 @@ import './web.css'
 import { tell, useOnce } from './ask'
 import { type At, isLocal, lastAt, openLink, setLast, sites, sWeb, wanted } from './browse'
 import { putText } from './composer'
+import { shortcutLabel } from './command'
 import { B, clock, cx, Icon, Menu, type MenuItem } from './kit/kit'
 import { shownText } from './shown'
 import { agentName, shell, useSignal } from './store'
@@ -11,13 +12,12 @@ import { isLight, say, ui, useLayer, useUi } from './ui'
 import { ask, type Page, pageOf, sPage } from './webpage'
 import { Pointing } from './webpoint'
 
-/// The browser tab of a task. The page itself is a window of Windows that lies ABOVE everything here (`apps/desktop/src/browser`).
+/// The browser tab of a task. Its native view lies above everything drawn by the interface.
 /// So this only says where it stands, and puts a picture in its place while something of ours lies over it.
 
 const SIZES = { full: null, tablet: [820, 1180], phone: [390, 844] } as const
 const WISH: Record<string, string> = { camera: 'use your camera', microphone: 'use your microphone', place: 'know where you are', notifications: 'show notifications', clipboard: 'read what you copied', sensors: 'use the sensors of this computer', files: 'change a file of yours', fonts: 'see which fonts you have', midi: 'use your MIDI devices' }
 const WHY: Record<string, string> = { nobody: 'Nothing answers at this address.', slow: 'It took too long to answer.', cut: 'The connection was cut off.', name: 'This name isn’t known on this computer.', answer: 'What answers there isn’t a website.', other: 'Something went wrong with this address.', crashed: 'The page stopped.' }
-const ZOOMS = [0.25, 0.33, 0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4, 5]
 const hostOf = (u: string) => { try { return new URL(u).host } catch { return u } }
 const size = (n: number) => (n < 1e6 ? `${Math.max(1, Math.round(n / 1e3))} KB` : `${(n / 1e6).toFixed(1)} MB`)
 
@@ -31,6 +31,11 @@ function covered(el: HTMLElement) {
     if (top && !el.contains(top) && !top.contains(el) && !top.closest('.grip')) return true
   }
   return false
+}
+
+function area(box: HTMLElement) {
+  const r = box.getBoundingClientRect(), d = devicePixelRatio, x = Math.round(r.left * d), y = Math.round(r.top * d)
+  return { x, y, width: Math.round(r.right * d) - x, height: Math.round(r.bottom * d) - y }
 }
 
 /// Keeps the page where `el` is. Gives whether a picture has to stand there now.
@@ -53,7 +58,7 @@ function usePlace(task: Task, p: Page, el: React.RefObject<HTMLDivElement | null
         void p.shoot().finally(() => { s.busy = false; if (gone || !covered(box)) { again(); return } s.still = true; setStill(true); requestAnimationFrame(() => requestAnimationFrame(() => { if (s.still && !gone) send('aside', () => void ask(task, { do: 'aside' })) })) })
         return
       }
-      const r = box.getBoundingClientRect(), d = devicePixelRatio, at = { x: Math.round(r.left * d), y: Math.round(r.top * d), width: Math.round(r.width * d), height: Math.round(r.height * d) }
+      const at = area(box)
       send(JSON.stringify(at), () => void ask(task, { do: 'place', at }))
       if (s.still) { s.still = false; setTimeout(() => { if (!s.still && !gone) setStill(false) }, 80) }
       // While the panel slides or grows, on every frame.
@@ -78,7 +83,7 @@ function usePlace(task: Task, p: Page, el: React.RefObject<HTMLDivElement | null
       document.removeEventListener('pointerdown', warm, true); p.follow = null
       void ask(task, { do: 'place', at: null }); s.sent = ''
     }
-  }, [task.id])
+  }, [task.id, task.project, task.folder])
   useLayoutEffect(() => { p.follow?.() })
   return still
 }
@@ -91,15 +96,26 @@ export default function Web({ task }: { task: Task }) {
   const running = programs.find((x) => x.state === 'running')
 
   // ---------- what to show first
-  const go = (at: At) => { setPoint(false); setTyped(null); p.open(at) }
+  const go = (at: At) => {
+    setPoint(false); setTyped(null)
+    p.open(at, window.jetto && !p.alive && frame.current ? area(frame.current) : undefined)
+  }
   const want = wanted.get(task.id)
   useEffect(() => {
-    if (want && want.n > p.asked) { p.asked = want.n; go({ url: want.url, path: want.path }); return }
-    if (p.alive || p.opening || p.url) { if (!p.alive && !p.opening && p.url && !p.error) go(p.file ? { path: p.file } : { url: p.url }); return }
-    const last = lastAt(task.id); void p.readLast()
+    if (want && want.n > p.asked) { p.asked = want.n; go({ url: want.url, path: want.path }) }
     let off = false
-    void p.adopt().then((there) => { if (there || off || p.url) return; if (last) go(last); else if (running) go({ url: running.address! }); else if (html.length === 1 && !p.needsServer) go({ path: html[0] }) })
-    return () => { off = true }
+    const resume = async () => {
+      if (p.alive || p.opening || p.error || document.hidden) return
+      const [there] = await Promise.all([p.adopt(), p.readLast()])
+      if (there || off || p.alive || p.opening || document.hidden) return
+      const last = p.url ? (p.file ? { path: p.file } : { url: p.url }) : lastAt(task.id)
+      if (last) go(last)
+      else if (running) go({ url: running.address! })
+      else if (html.length === 1 && !p.needsServer) go({ path: html[0] })
+    }
+    void resume()
+    document.addEventListener('visibilitychange', resume)
+    return () => { off = true; document.removeEventListener('visibilitychange', resume) }
   }, [want?.n, running?.id, html.length])
   // What didn't answer runs now.
   const mine = programs.find((x) => p.url && hostOf(x.address!).replace('127.0.0.1', 'localhost') === hostOf(p.url).replace('127.0.0.1', 'localhost'))
@@ -114,10 +130,9 @@ export default function Web({ task }: { task: Task }) {
   useEffect(() => { p.fit = dev ? fit * k : 1; if (p.alive) void ask(task, { do: 'zoom', to: factor }) }, [factor, p.alive])
   useEffect(() => { if (p.alive) void ask(task, { do: 'scheme', scheme: p.scheme === 'jetto' ? (isLight() ? 'light' : 'dark') : p.scheme }) }, [p.scheme, p.alive, isLight()])
 
-  const broken = p.error !== null, shown = p.alive && !broken, still = usePlace(task, p, frame, shown, point)
+  const broken = p.error !== null, shown = p.alive && !broken && !p.restoring, still = usePlace(task, p, frame, shown, point)
   useLayer(() => setPoint(false), point, true)
 
-  const zoomTo = (d: 1 | -1 | 0) => { const i = ZOOMS.findIndex((z) => z >= p.zoom - 0.01); p.set({ zoom: d === 0 ? 1 : ZOOMS[Math.max(0, Math.min(ZOOMS.length - 1, i + d))] }) }
   const submit = () => {
     const t = (typed ?? '').trim(); if (!t) return
     if (/^\d{2,5}$/.test(t)) return go({ url: `http://localhost:${t}/` })
@@ -137,8 +152,8 @@ export default function Web({ task }: { task: Task }) {
   const looks: MenuItem[] = [['jetto', 'Page like Jetto'], ['light', 'Light page'], ['dark', 'Dark page']].map(([s, t]) => ({ t, icon: s === 'light' ? 'sun' : s === 'dark' ? 'moon' : 'monitor', radio: true, on: p.scheme === s, do: () => p.set({ scheme: s as Page['scheme'] }) }))
   const none = !p.alive
   const more: MenuItem[] = [
-    { t: 'Find in the page', icon: 'search', r: 'Ctrl F', off: none, do: none ? undefined : () => void ask(task, { do: 'find' }) },
-    { t: 'Zoom in', icon: 'plus', r: `${Math.round(p.zoom * 100)}%`, off: none, do: () => zoomTo(1) }, { t: 'Zoom out', icon: 'minus', off: none, do: () => zoomTo(-1) }, ...(p.zoom !== 1 ? [{ t: 'Back to 100%', icon: 'undo-2', do: () => zoomTo(0) } as const] : []), null,
+    { t: 'Find in the page', icon: 'search', r: shortcutLabel('Ctrl F'), off: none, do: none ? undefined : () => window.jetto ? p.startFind() : void ask(task, { do: 'find' }) },
+    { t: 'Zoom in', icon: 'plus', r: `${Math.round(p.zoom * 100)}%`, off: none, do: () => p.zoomBy(1) }, { t: 'Zoom out', icon: 'minus', off: none, do: () => p.zoomBy(-1) }, ...(p.zoom !== 1 ? [{ t: 'Back to 100%', icon: 'undo-2', do: () => p.zoomBy(0) } as const] : []), null,
     ...looks, null,
     { t: 'Load everything again', icon: 'refresh-cw', off: none, do: none ? undefined : () => void ask(task, { do: 'reload', fresh: true }) },
     { t: 'Developer tools', icon: 'file-code', off: none, do: none ? undefined : () => void ask(task, { do: 'tools' }) },
@@ -152,12 +167,13 @@ export default function Web({ task }: { task: Task }) {
       <B k="gho" icon="arrow-left" lab="Back" off={!p.back} onClick={() => p.back && void ask(task, { do: 'back' })} />
       <B k="gho" icon="arrow-right" lab="Forward" off={!p.forward} onClick={() => p.forward && void ask(task, { do: 'forward' })} />
       {p.loading ? <B k="gho" icon="x" lab="Stop loading" onClick={() => void ask(task, { do: 'stop' })} /> : <B k="gho" icon="refresh-cw" lab="Load again" off={!p.url} onClick={() => { if (p.alive && !broken) void ask(task, { do: 'reload', fresh: false }); else if (p.url) go(p.file ? { path: p.file } : { url: p.url }) }} />}
-      <form className={cx('web-a', p.loading && 'busy')} onSubmit={(e) => { e.preventDefault(); submit(); input.current?.blur() }}>
+      <form className="web-a" aria-busy={p.loading} onSubmit={(e) => { e.preventDefault(); submit(); input.current?.blur() }}>
         <input ref={input} aria-label="Address" spellCheck={false} placeholder="localhost:3000 or index.html" value={typed ?? shownText(address)} title={shownText(p.title || p.url)} onFocus={(e) => e.target.select()} onChange={(e) => setTyped(e.target.value)} onBlur={() => setTyped(null)} onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); setTyped(null); e.currentTarget.blur() } }} /></form>
       <B k="gho" icon="square-mouse-pointer" lab={point ? 'Stop pointing, Esc' : 'Point at something'} aria-pressed={point} className={point ? 'web-on' : undefined} off={none || broken} onClick={() => { if (!none && !broken) setPoint(!point) }} />
       <span className="drop"><B k="gho" icon={p.size === 'phone' ? 'smartphone' : p.size === 'tablet' ? 'tablet' : 'monitor'} lab="Size of the page" aria-haspopup="menu" aria-expanded={menu === 'size'} data-opens={menu === 'size' ? 'on' : undefined} onClick={() => setMenu(menu === 'size' ? null : 'size')} />{menu === 'size' && <Menu label="Size of the page" className="web-m" items={sized} close={() => setMenu(null)} />}</span>
       <span className="drop"><B k="gho" icon="ellipsis" lab="More" aria-haspopup="menu" aria-expanded={menu === 'more'} data-opens={menu === 'more' ? 'on' : undefined} onClick={() => setMenu(menu === 'more' ? null : 'more')} />{menu === 'more' && <Menu label="The page" className="web-m" items={more} close={() => setMenu(null)} />}</span>
     </header>
+    {!!p.find && shown && <PageFind p={p} />}
     <div className="web-qs">{p.lines.map((l) => <div key={l.key} className="web-q" role="alert">
       <span>{l.is === 'leaves' ? <>This page wants to open <b>{shownText(l.url!)}</b></> : l.is === 'saved' ? (l.ok ? <>Saved <b>{shownText(l.name!)}</b></> : <><b>{shownText(l.name!)}</b> wasn’t saved</>) : l.is === 'stuck' ? 'The page doesn’t react.' : l.what === 'save' ? <>This page wants to save <b>{shownText(l.name!)}</b>{l.size ? `, ${size(l.size)}` : ''}, from {hostOf(l.from!)}</> : <>{hostOf(l.from!)} wants to {WISH[l.what!] ?? 'use something of this computer'}</>}</span>
       {l.is === 'leaves' && <B h={26} icon="external-link" onClick={() => { p.drop(l); shell()?.openUrl(l.url!) }}>Open in your browser</B>}
@@ -169,7 +185,7 @@ export default function Web({ task }: { task: Task }) {
     <div ref={stage} className={cx('web-s', dev && 'dev')}>
       <div ref={frame} className="web-v" style={dev ? { width: dev[0] * fit, height: dev[1] * fit } : undefined}>
         {point ? <Pointing key={p.url} task={task} page={p} done={() => setPoint(false)} />
-          : (still || (!p.alive && !broken && p.opening)) && p.picture ? <img className="web-i" src={p.picture.src} alt="The page, as it was a moment ago" draggable={false} /> : null}
+          : (still || p.restoring || (!p.alive && !broken && p.opening)) && p.picture ? <img className="web-i" src={p.picture.src} alt="The page, as it was a moment ago" draggable={false} /> : null}
         {broken ? <NotThere task={task} p={p} up={up} mine={mine} fixes={fixes} retry={() => go(p.file ? { path: p.file } : { url: p.url })} own={own} again={again} />
           : !p.alive && !p.opening && !p.url && <Begin task={task} html={html} programs={programs} go={go} fixes={fixes} needs={p.needsServer} />}
       </div>
@@ -203,3 +219,41 @@ function Begin({ task, html, programs, go, fixes, needs }: { task: Task; html: s
     <div className="acts">{off[0] && <Start task={task.id} p={off[0]} />}{why && off[0].state !== 'starting' && <B k="gho" h={32} onClick={fixes}>Let {agentName(task.agent)} fix it</B>}{(needs || programs.length > 0) && !off.length && <B h={32} icon="play" onClick={fixes}>Ask {agentName(task.agent)} to start it</B>}{!needs && !programs.length && !html.length && <B h={32} icon="play" onClick={fixes}>Ask {agentName(task.agent)} to start the website</B>}</div></div></div>
 }
 export { setLast }
+
+function PageFind({ p }: { p: Page }) {
+  const input = useRef<HTMLInputElement>(null), [text, write] = useState(''), focus = useRef(false)
+  const close = () => { focus.current = true; p.set({ find: 0 }) }
+  useLayer(close, true)
+  useLayoutEffect(() => { input.current?.focus(); input.current?.select() }, [p.find])
+  useLayoutEffect(() => {
+    void ask(p.task, { do: 'find', focus: 'remember' })
+    return () => {
+      p.find = 0
+      p.match = null
+      if (p.alive) void ask(p.task, { do: 'find', focus: focus.current ? 'restore' : undefined })
+    }
+  }, [p])
+  const start = (s: string) => {
+    write(s)
+    p.set({ match: null })
+    void ask(p.task, { do: 'find', text: s })
+  }
+  const step = (back: boolean) => { if (text) void ask(p.task, { do: 'find', text, back }) }
+  const says = !text ? '' : !p.match ? 'Looking' : p.match.of ? `${p.match.at} of ${p.match.of.toLocaleString('en')}` : 'Nothing found'
+  return <div className="finder" role="search"><Icon n="search" z={15} />
+    <input ref={input} type="text" aria-label="Find in the page" placeholder="Find" value={text} spellCheck={false} autoComplete="off"
+      onChange={e => start(e.target.value)} onKeyDown={e => {
+        if (e.nativeEvent.isComposing) return
+        if (e.key === 'Escape') close()
+        else if (e.key === 'Enter' || e.key === 'F3') step(e.shiftKey)
+        else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') step(e.key === 'ArrowUp')
+        else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') e.currentTarget.select()
+        else return
+        e.preventDefault(); e.stopPropagation()
+      }} />
+    <small role="status">{says}</small>
+    <B k="gho" h={26} icon="arrow-up" lab="Previous, Shift Enter" off={!p.match?.of} onClick={() => step(true)} />
+    <B k="gho" h={26} icon="arrow-down" lab="Next, Enter" off={!p.match?.of} onClick={() => step(false)} />
+    <B k="gho" h={26} icon="x" lab="Close, Esc" onClick={close} />
+  </div>
+}

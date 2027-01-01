@@ -156,6 +156,8 @@ function show(data: string, link: Link, theme: ReturnType<typeof appearance>, lo
       ...dialogs(win, link.folders, !!test, last),
       ...fileActions(page, link.folders, !!test),
       see_file: args => see.see_file(args, link.folders), see_page: args => see.see_page(args, link.folders),
+      browser: app.commandLine.hasSwitch('no-sandbox') ? undefined :
+        args => import('./tab/tab.ts').then(m => m.browser(win, link.folders, !!test, args)),
       ...controls(win, remember, () => screen.getCursorScreenPoint(), start.size),
       clock_hours: () => clock(systemPreferences), app_icon: icon.app_icon,
     })
