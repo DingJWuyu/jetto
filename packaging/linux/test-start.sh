@@ -50,6 +50,8 @@ install_package() {
   else
     dnf install --assumeyes "$from"/jetto-*.x86_64.rpm
     rpm --verify jetto
+    # On Fedora it came with the portable copies already. The package has to ask for it itself.
+    rpm -q --requires jetto | grep '^libsecret' || { echo 'The package does not ask for libsecret'; exit 1; }
   fi
   has_keyring_library
 }
