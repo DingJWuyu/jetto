@@ -63,8 +63,9 @@ export function checkFrameworks({ original, prepared }, to) {
   for (const file of inventory(original)) {
     const name = file.split(sep).map(part => part.replace(/^Electron Helper/, 'Jetto Helper')).join(sep)
     const before = join(original, file), after = join(to, name)
-    const input = lstatSync(before)
-    if (!names.delete(name) || lstatSync(after).mode !== input.mode)
+    const input = lstatSync(before), kept = names.delete(name) && lstatSync(after)
+    // On a Mac a link has permissions of its own, from the umask of who made it. They protect nothing.
+    if (!kept || (input.isSymbolicLink() ? !kept.isSymbolicLink() : kept.mode !== input.mode))
       throw Error('Missing framework entry or changed permissions: ' + name)
     if (input.isSymbolicLink()) {
       const link = readlinkSync(before)
