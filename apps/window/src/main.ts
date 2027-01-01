@@ -19,7 +19,9 @@ import { recover } from './recover.ts'
 import { picked } from './picked.ts'
 import { read, replace } from './save.ts'
 import { placement } from './screen.ts'
-import { shared } from './session.ts'
+import { shared, spelling } from './session.ts'
+import { dictionaries } from './spelling.ts'
+import { speech } from './speech.ts'
 import { startup } from './startup.ts'
 import { drive, trace } from './test.ts'
 import { firstScreen, make } from './window.ts'
@@ -111,7 +113,8 @@ function show(data: string, link: Link, theme: ReturnType<typeof appearance>, lo
     make: chat => make(link, chat.saved.kept ?? undefined, wayland, test, dark(), chat),
     load, front: where => life.front(where), changed: () => life.menus(),
   })
-  const { protect, see } = shared(link.folders, page => chats.all.get(page.id)?.page === page)
+  const speaking = speech(data, () => chats.all.values())
+  const { protect, see } = shared(link.folders, page => chats.all.get(page.id)?.page === page, speaking.pressed)
   const life = lifetime(win, data, link, chats, !!test, visible, () => {
     const save = start.remember(win, kept => replace(file, JSON.stringify(kept)))
     if (start.large) win.maximize()
@@ -119,6 +122,7 @@ function show(data: string, link: Link, theme: ReturnType<typeof appearance>, lo
   }, () => {
     // A last word from a page must not hold an application that has no window left.
     ending = true
+    speaking.quit()
     if (drive && process.env.JETTO_TEST_ERROR === 'end') process.nextTick(() => { throw new Error('Test while ending') })
   })
   const icon = icons(win, data, pale, () => [...chats.all.values()].map(w => w.win), life.colour)
@@ -148,6 +152,7 @@ function show(data: string, link: Link, theme: ReturnType<typeof appearance>, lo
         if (!args || typeof args !== 'object' || !('on' in args) || typeof args.on !== 'boolean') throw new Error()
         return login.set(args.on)
       },
+      ...speaking.attach(page),
       ...dialogs(win, link.folders, !!test, last),
       ...fileActions(page, link.folders, !!test),
       see_file: args => see.see_file(args, link.folders), see_page: args => see.see_page(args, link.folders),
@@ -198,6 +203,11 @@ function begin() {
     throw new StartupError("Jetto can't open its window profile. Check that its lock file can be created.")
   }
   if (drive) app.commandLine.appendSwitch('remote-debugging-port', '0')
+  if (drive && process.env.JETTO_TEST_MICROPHONE === '1') {
+    app.commandLine.appendSwitch('use-fake-device-for-media-stream')
+    app.commandLine.appendSwitch('mute-audio')
+  }
+  const words = process.platform === 'darwin' || dictionaries(here, process.resourcesPath)
   log = join(data, 'webview', 'window.log')
   const theme = appearance(here)
   // The user can choose X11 in a Wayland session too.
@@ -223,7 +233,9 @@ function begin() {
   app.on('window-all-closed', () => app.quit())
   // Windows needs its taskbar colour for the saved icon. Ask while Electron is starting.
   void Promise.all([app.whenReady(), lightTaskbar()]).then(([, pale]) => {
-    if (!ending) front = show(data, link, theme, login, pale, visible)
+    if (ending) return
+    spelling(words)
+    front = show(data, link, theme, login, pale, visible)
   }).catch(unexpected)
 }
 

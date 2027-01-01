@@ -42,15 +42,15 @@ apps/desktop/src/crash.rs::the_plain_page_has_what_the_script_changes	M3	apps/wi
 apps/desktop/src/crash.rs::the_plain_page_is_found_without_an_address	M3	apps/window/test/crash.test.ts	Window on WML, a fixed address without the lost URL	-
 apps/desktop/src/crash.rs::waits_longer_each_time_and_then_stops	M3	apps/window/test/crash.test.ts	Window on WML, waits and the manual try	-
 apps/desktop/src/crash.rs::an_old_crash_does_not_count	M3	apps/window/test/crash.test.ts	Window on WML, the two minute boundary	-
-apps/desktop/src/dictation.rs	M9	-	-	-
-apps/desktop/src/dictation.rs::a_whole_model_is_kept_and_nothing_else	M9	-	-	-
-apps/desktop/src/dictation.rs::both_models_are_named_fully	M9	-	-	-
-apps/desktop/src/dictation.rs::a_page_hears_that_its_run_was_taken_away	M9	-	-	-
-apps/desktop/src/dictation.rs::the_program_goes_with_the_page_that_speaks	M9	-	-	-
-apps/desktop/src/dictation.rs::the_microphone_opens_only_right_after_a_press	M9	-	-	-
-apps/desktop/src/dictation.rs::a_yes_for_the_microphone_is_not_kept	M9	-	-	-
-apps/desktop/src/dictation.rs::a_language_is_a_few_letters	M9	-	-	-
-apps/desktop/src/dictation.rs::the_page_says_what_it_wants	M9	-	-	-
+apps/desktop/src/dictation.rs	M9	apps/window/src/dictation.ts, src/speech.ts, src/processor.ts and src/model.ts	Window on WML, dictation.test.ts, model.test.ts and speak.mjs	-
+apps/desktop/src/dictation.rs::a_whole_model_is_kept_and_nothing_else	M9	apps/window/src/model.ts and src/fetch.ts	Window on WML, model.test.ts, whole, wrong, short, long, stopped and full disk	-
+apps/desktop/src/dictation.rs::both_models_are_named_fully	M9	apps/window/src/model.ts	Window on WML, model.test.ts, versions, sizes and sums	-
+apps/desktop/src/dictation.rs::a_page_hears_that_its_run_was_taken_away	M9	apps/window/src/dictation.ts	Window on WML, dictation.test.ts, replacement and removal, and speak.mjs on Linux with two windows	-
+apps/desktop/src/dictation.rs::the_program_goes_with_the_page_that_speaks	M9	apps/window/src/dictation.ts and src/speech.ts	Window on WML, dictation.test.ts, page loss and Quit, and speak.mjs, pid after a crash and a reload	-
+apps/desktop/src/dictation.rs::the_microphone_opens_only_right_after_a_press	M9	apps/window/src/session.ts and src/dictation.ts	Window on WML, dictation.test.ts, twenty seconds, and speak.mjs, audio alone after a press	-
+apps/desktop/src/dictation.rs::a_yes_for_the_microphone_is_not_kept	M9	apps/window/src/session.ts and src/dictation.ts	Window on WML, dictation.test.ts, consumed press, and speak.mjs, permission refused after Stop	-
+apps/desktop/src/dictation.rs::a_language_is_a_few_letters	M9	apps/window/src/dictation.ts	Window on WML, dictation.test.ts, Whisper language arguments	-
+apps/desktop/src/dictation.rs::the_page_says_what_it_wants	M9	apps/window/src/dictation.ts	Window on WML, dictation.test.ts, checked commands, model, run and sound. Also words buffered when a write fails, cancellation and a change of window	-
 apps/desktop/src/editors.rs	M5	apps/window/src/editor-places.ts, editors.ts and file-actions.ts	Window on WML, editors.test.ts and file-actions.mjs check the selected program and arguments	-
 apps/desktop/src/editors.rs::editors_are_found_without_path	M5	apps/window/test/editors.test.ts	Window on WML, Windows locations and the newest versions with an empty PATH	-
 apps/desktop/src/editors.rs::a_relative_folder_in_path_never_counts	M5	apps/window/test/editors.test.ts	Window on WML, only absolute PATH entries	-
@@ -210,12 +210,12 @@ apps/desktop/src/sounds.rs::mute_is_saved_without_changing_the_visible_notice_or
 apps/desktop/src/sounds.rs::a_peer_already_muted_before_a_stale_window_lost_access	M8	apps/window/src/sounds.ts	Window on WML, sounds.test.ts, a peer already muted before a stale window lost access	-
 apps/desktop/src/sounds.rs::saved_mute_survives_reload_without_enabling_other_profiles_or_replays	M8	apps/window/src/sounds.ts	Window on WML, sounds.test.ts, saved mute survives reload without enabling other profiles or replays	-
 apps/desktop/src/sounds.rs::damaged_or_unreadable_preferences_keep_the_notice_quiet	M8	apps/window/src/sounds.ts	Window on WML, sounds.test.ts, damaged or unreadable preferences keep the notice quiet	-
-apps/desktop/src/spelling.rs	M9	-	-	-
-apps/desktop/src/spelling.rs::the_best_of_each_language_comes_first	M9	-	-	-
-apps/desktop/src/spelling.rs::windows_knows_better	M9	-	-	-
+apps/desktop/src/spelling.rs	M9	apps/window/src/spelling.ts, src/session.ts and ui/src/menus.tsx	Window on WML, spelling.mjs and spelling.test.ts, including two right clicks in one box and two languages offline on Windows and Linux	-
+apps/desktop/src/spelling.rs::the_best_of_each_language_comes_first	M9	-	-	Chromium supplies one ordered list for all the languages. Jetto takes its first five words.
+apps/desktop/src/spelling.rs::windows_knows_better	M9	-	-	Electron supplies the suggestions on Windows too. There is no second list to combine with them.
 apps/desktop/src/startup.rs	M4	apps/window/src/startup.ts, src/windows-startup.ts and src/main.ts	Window on WML, startup.mjs, Settings, the system entry, a quiet start and uninstall	-
 apps/desktop/src/startup.rs::it_is_off_until_chosen_and_leaves_nothing_behind	M4	apps/window/src/startup.ts, choice	Window on WML, startup.test.ts, either test override uses startup.txt, off until chosen, following a move and leaving nothing behind	-
-apps/desktop/src/system.rs	M2	apps/window/src/window.ts and src/controls.ts, native window, buttons and snap area, with src/lifetime.ts for close and quit (spelling in M9)	Window on WML, drag.mjs, keys.mjs, lifetime.mjs and tray.mjs. On Windows bars.mjs checks the system hit codes	-
+apps/desktop/src/system.rs	M2	apps/window/src/window.ts and src/controls.ts, native window, buttons and snap area, with src/lifetime.ts for close and quit and src/session.ts for spelling	Window on WML, drag.mjs, keys.mjs, lifetime.mjs, tray.mjs and spelling.mjs. On Windows bars.mjs checks the system hit codes	-
 apps/desktop/src/toast.rs	M8	apps/window/src/notify-win.ts and src/words.ts	Window on Windows, notifications.mjs, shortcut, registry and Action Center before and after answering and Quit. notify.test.ts, delayed actions and withdrawal	-
 apps/desktop/src/update.rs	M14	-	-	-
 apps/desktop/src/update.rs::update_checks_both_download_and_install_drives_when_known	M14	-	-	-
@@ -417,12 +417,12 @@ ui/test/e2e/frames.mjs	M6	ui/test/e2e/frames.mjs, isolated	Window on WML, the vi
 ui/test/e2e/lib.mjs	M1	ui/test/e2e/lib.mjs, evidence in every successful flow	Window on WML, open.mjs	-
 ui/test/e2e/mac-linux-desktop.mjs	M1	ui/test/e2e/open.mjs, bars.mjs, controls.mjs, drag.mjs crash.mjs, lifetime.mjs and tray.mjs	Window on ML for a denied folder and a crashed page, on Mac for the three buttons and double click, the application menu and Dock Quit	-
 ui/test/e2e/mac-linux-engine.mjs	M3	ui/test/e2e/mac-linux-engine.mjs uses the shared driver and the unchanged engine	Electron on local Linux and Real window systems on ML for the shell and sleep inhibitor	-
-ui/test/e2e/mac-linux-page.mjs	M3	ui/test/e2e/mac-linux-page.mjs, first flow shared by both windows (the WebKit text menu changes in M9)	Electron on local Linux, field sizing, selection, copy menu and Settings wording. Window on WML, keys.mjs	-
+ui/test/e2e/mac-linux-page.mjs	M3	ui/test/e2e/mac-linux-page.mjs, first flow shared by both windows, with writing.mjs for the Electron text menu	Electron on local Linux, field sizing, selection, copy menu and Settings wording. Window on WML, keys.mjs and writing.mjs. Linux also checks editing a title with a selected draft and leaving with F6, and a file on the X11 clipboard by menu and key	-
 ui/test/e2e/paid.mjs	M16	-	-	-
 ui/test/e2e/recovery.mjs	M3	ui/test/e2e/recovery.mjs runs against both windows, backup.mjs checks the error and progress	Window on WML, recovery.mjs and backup.mjs	-
 ui/test/e2e/review.mjs	M16	-	-	-
 ui/test/e2e/run.mjs	M1	ui/test/e2e/run.mjs, strict file and flow selection	Window on WML, open.mjs	-
-ui/test/e2e/speak.mjs	M9	-	-	-
+ui/test/e2e/speak.mjs	M9	ui/test/e2e/speak.mjs with speak-window.mjs	Window on WML, made-up microphone and pretend-dictation. Linux also checks two windows	-
 ui/test/e2e/stays.mjs	M4	ui/test/e2e/stays.mjs, shared with the old window	Window on WML, first answer with and without a project	-
 ui/test/e2e/things.mjs	M10	-	-	-
 ui/test/e2e/things.test.mjs	M10	-	-	-

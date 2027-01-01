@@ -4,6 +4,7 @@ import { putText } from './composer'
 import { Menu, type MenuItem } from './kit/kit'
 import type { Token, Tokens } from 'marked'
 import { blocks, copy, hostOf, placeOf, opens } from './md'
+import type { Spelling } from './link'
 import { tableItems } from './mdmore'
 import { selected } from './nav'
 import { copyPicture, savePicture } from './picdo'
@@ -21,14 +22,18 @@ import { onWindows } from './startup-label'
 type Box = HTMLInputElement | HTMLTextAreaElement
 const BOX = 'textarea,input:not([type=checkbox],[type=radio],[type=range])'
 /// Who waits for the words of the spelling check.
-let spelled: ((words: string[]) => void) | null = null, listens = false
+let spelled: ((reply: Spelling) => void) | null = null, listens = false
 const spells = () => { const s = shell(); if (!s?.onSpelling) return false; if (!listens) { listens = true; s.onSpelling((w) => spelled?.(w)) } return true }
+const active = (el: Box) => el.isConnected && document.activeElement === el && document.hasFocus()
 /// Typing for you, so that Ctrl Z still takes it back and the box knows about it.
-const type = (el: Box, what: 'insertText' | 'delete', text = '') => { el.focus(); document.execCommand(what, false, text) }
+const type = (el: Box, what: 'insertText' | 'delete', text = '') => { if (active(el)) document.execCommand(what, false, text) }
 
 /// Goes the same way as Ctrl V, so that a picture or a long text becomes a file here too.
 async function paste(el: Box) {
-  el.focus()
+  if (!active(el)) return
+  const keys = shell()?.window.paste
+  if (keys) return keys()
+  const was = el.value
   try {
     const d = new DataTransfer()
     for (const it of await navigator.clipboard.read()) {
@@ -36,8 +41,12 @@ async function paste(el: Box) {
       if (it.types.includes('text/plain')) d.setData('text/plain', await (await it.getType('text/plain')).text())
       else if (pic) d.items.add(new File([await it.getType(pic)], `picture.${pic.slice(6)}`, { type: pic }))
     }
-    if (el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true }))) type(el, 'insertText', d.getData('text/plain'))
-  } catch { say(`Press ${shortcutLabel('Ctrl V')} to paste here`) }
+    if (!active(el) || el.value !== was) return
+    // The clipboard API can hide a file that the browser will deliver on Ctrl V.
+    const text = d.getData('text/plain')
+    if (!text && !d.files.length) return say(`Press ${shortcutLabel('Ctrl V')} to paste files`)
+    if (el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true })) && text) type(el, 'insertText', text)
+  } catch { if (active(el)) say(`Press ${shortcutLabel('Ctrl V')} to paste here`) }
 }
 /// The wrong word around the pointer: the browser selects it, or else puts the cursor in it.
 function wordAt(el: Box): [number, number] {
@@ -46,17 +55,18 @@ function wordAt(el: Box): [number, number] {
   return [a - from, a + to]
 }
 /// `right`: what the spelling check would write instead. That comes first, because that is what you clicked for.
-function inBox(el: Box, right: string[] = []): MenuItem[] {
-  const a = el.selectionStart ?? 0, b = el.selectionEnd ?? 0, text = el.value.slice(a, b), [x, y] = wordAt(el), was = el.value
+function inBox(el: Box, right: string[] = [], [x, y] = wordAt(el)): MenuItem[] {
+  const a = el.selectionStart ?? 0, b = el.selectionEnd ?? 0, text = el.value.slice(a, b), was = el.value
   return [
-    ...right.map((w): MenuItem => ({ t: w, icon: 'check', do: () => { if (el.value !== was) return; el.focus(); el.setSelectionRange(x, y); type(el, 'insertText', w) } })), ...(right.length ? [null] : []),
+    ...right.map((w): MenuItem => ({ t: w, icon: 'check', do: () => { if (!active(el) || el.value !== was) return; el.setSelectionRange(x, y); type(el, 'insertText', w) } })), ...(right.length ? [null] : []),
     ...usual(el, a, b, text)]
 }
 function usual(el: Box, a: number, b: number, text: string): MenuItem[] {
+  const was = el.value
   return [
-    ...(text ? [{ t: 'Cut', r: 'Ctrl X', do: () => void navigator.clipboard.writeText(text).then(() => { el.setSelectionRange(a, b); type(el, 'delete') }, () => say('Couldn’t copy', { bad: true })) }, { t: 'Copy', icon: 'copy', r: 'Ctrl C', do: () => copy(text) } as const] : []),
+    ...(text ? [{ t: 'Cut', r: 'Ctrl X', do: () => void navigator.clipboard.writeText(text).then(() => { if (!active(el) || el.value !== was) return; el.setSelectionRange(a, b); type(el, 'delete') }, () => say('Couldn’t copy', { bad: true })) }, { t: 'Copy', icon: 'copy', r: 'Ctrl C', do: () => copy(text) } as const] : []),
     ...(el.readOnly ? [] : [{ t: 'Paste', r: 'Ctrl V', do: () => void paste(el) }]),
-    ...(el.value && text !== el.value ? [{ t: 'Select all', r: 'Ctrl A', do: () => { el.focus(); el.select() } }] : []),
+    ...(el.value && text !== el.value ? [{ t: 'Select all', r: 'Ctrl A', do: () => { if (active(el)) el.select() } }] : []),
   ].map((x) => ({ icon: x.t === 'Cut' ? 'x' : x.t === 'Paste' ? 'arrow-down' : x.t === 'Select all' ? 'list-checks' : 'copy', ...x }) as MenuItem)
 }
 /// Whether the pointer is on what is selected. A click next to it is about something else.
@@ -121,27 +131,48 @@ const codeAt = (text: string, n: number) => [...text.matchAll(/^( {0,3})(`{3,}|~
 
 /// Belongs once in the window.
 export function RightClick() {
-  const [menu, setMenu] = useState<{ items: MenuItem[]; x: number; y: number; n: number } | null>(null)
+  const [menu, setMenu] = useState<{ box: Box | null; items: MenuItem[]; x: number; y: number; n: number } | null>(null)
   useEffect(() => {
     let n = 0
     const on = (e: MouseEvent) => {
+      // A second right click can arrive before the window answers the first.
+      spelled = null
       // A task or a project already opened its own menu.
       if (e.defaultPrevented) { setMenu(null); return }
       if ((e.target as Element).closest('.menu')) { e.preventDefault(); return }
       const key = !e.clientX && !e.clientY, r = (e.target as Element).getBoundingClientRect()
-      const open = (items: MenuItem[]) => setMenu(items.length ? { items, x: key ? r.left + 20 : e.clientX, y: key ? Math.min(r.bottom, r.top + 40) : e.clientY, n: ++n } : null)
+      const open = (items: MenuItem[]) => setMenu(items.length ? { box, items, x: key ? r.left + 20 : e.clientX, y: key ? Math.min(r.bottom, r.top + 40) : e.clientY, n: ++n } : null)
       const box = (e.target as Element).closest<Box>(BOX)
       // WebKit has a menu for this itself, with its spelling, and pasting from it needs no second yes. Two menus is one too many.
-      if (box && !box.readOnly && !onWindows()) { setMenu(null); return }
+      if (box && !box.readOnly && !window.jetto && !onWindows()) { setMenu(null); return }
+      if (box && !active(box)) box.focus({ preventScroll: true })
       if (!box || box.readOnly || !spells()) { e.preventDefault(); open(itemsFor(e)); return }
       // The browser hears of this one. It never shows a menu of its own, but it tells the window what it would put right, a few
       // milliseconds later. The menu waits for that, so that nothing moves under your pointer.
-      let done = false
-      const show = (words: string[]) => { if (done) return; done = true; spelled = null; if (box.isConnected) open(inBox(box, words.slice(0, 5))) }
-      spelled?.([]); spelled = show; setTimeout(show, 600, [])
+      const show = (reply: Spelling) => {
+        if (spelled !== show) return
+        if (!active(box)) { spelled = null; return }
+        const range = wordAt(box)
+        if (!Array.isArray(reply)) {
+          // The window and the page round the pointer position separately, and at a small zoom one pixel of the screen is more than two here.
+          if (!key && (Math.abs(reply.x - e.clientX) > 5 || Math.abs(reply.y - e.clientY) > 5)) return
+          if (reply.word) {
+            // A selection can include spaces and punctuation around the word. Keep those in place.
+            const selected = box.value.slice(...range), offset = selected.indexOf(reply.word)
+            if (offset < 0 || /[\p{L}\p{M}\p{N}]/u.test(selected.replace(reply.word, ''))) return
+            range[0] += offset
+            range[1] = range[0] + reply.word.length
+          }
+        }
+        spelled = null
+        open(inBox(box, Array.isArray(reply) ? reply.slice(0, 5) : reply.suggestions, range))
+      }
+      spelled = show
+      // A Mac that looks a word up for the first time can take longer than that.
+      setTimeout(show, window.jetto ? 2000 : 600, [])
     }
     addEventListener('contextmenu', on); return () => removeEventListener('contextmenu', on)
   }, [])
   // Above a dialog, such as a large picture, and a press in it leaves that dialog open.
-  return menu && <div data-nested-dialog style={{ position: 'fixed', zIndex: 50 }}><Menu key={menu.n} className="at" label="What you can do here" style={{ left: menu.x, top: menu.y }} items={menu.items} close={() => setMenu(null)} /></div>
+  return menu && <div data-nested-dialog style={{ position: 'fixed', zIndex: 50 }}><Menu key={menu.n} owner={menu.box ?? undefined} className="at" label="What you can do here" style={{ left: menu.x, top: menu.y }} items={menu.items} close={() => setMenu(null)} /></div>
 }

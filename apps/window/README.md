@@ -16,6 +16,8 @@ The last command checks the types, builds the interface and release engine and p
 
 Electron is pinned. TypeScript checks both ends of the contract. esbuild makes one script for the main process and one for the sandboxed preload, which can only require Electron. `@electron/asar` puts them and the built interface into `app.asar`. `@electron/fuses` makes Electron load that archive, turns off running as Node, Node options and the inspector, and drops the extra privileges of file URLs. The window loads no npm modules at run time.
 
+On Windows and Linux the first build needs `hunspell_dictionaries.zip` from the pinned Electron release. The build uses Electron's downloader, cache and checksums. Once the zip is in the cache, packing works offline. Keep the entire `resources/dictionaries` directory with its licences. A Mac uses its own spelling service.
+
 On Windows, `resedit` sets the icon and version information at build time. Electron uses ProductName for its Start menu shortcut. The normal development build uses `Jetto (unpacked)` so it leaves the installed shortcut alone. Only for a setup payload, use `npm --prefix apps/window run pack -- --setup` or `npm --prefix apps/window run pack -- --test --setup` to name the product `Jetto`.
 
 ## The desktop
@@ -31,6 +33,12 @@ Use Ctrl+Shift+N (Cmd+Shift+N on a Mac) in a chat to give it a window of its own
 Settings, General can start Jetto quietly at sign-in. The Run value, XDG desktop file and Mac launch agent are shared with the Tauri window. `--uninstall` removes Jetto's entry and exits before the window starts. With either `JETTO_DATA` or `JETTO_POS` the choice stays in `startup.txt` in that data folder.
 
 The tray lists waiting tasks by name under **Needs you**. Windows and Linux take the tray image from the same set of colours as the taskbar. On a Mac the number sits beside a template image. Linux keeps a session bus connection open for docks that understand Unity launcher counts.
+
+## Writing and speaking
+
+The text menu shows up to five spelling suggestions before Cut, Copy and Paste. Windows and Linux use the system's preferred languages that Chromium recognises. A Mac supplies its own suggestions.
+
+For speech put `jetto-dictation` (with `.exe` on Windows) beside `jetto-engine`. The unpacked build leaves this optional program out. A supported computer with a microphone can then download a model from Settings or the message box. The program runs locally. The model stays under `dictation` in the data folder. The recording stays in memory.
 
 ## Files and links
 
