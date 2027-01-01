@@ -45,10 +45,12 @@ test('macOS opens the bundle through Launch Services, with arguments for a quiet
 })
 
 test('a bundle that Launch Services refuses still opens, away from a folder that may be gone', unix, async t => {
-  const target = mkdtempSync(join(tmpdir(), 'jetto-refused-')), folder = join(target, 'Contents/MacOS'), out = join(target, 'out')
-  t.after(() => rmSync(target, { recursive: true, force: true }))
+  const home = mkdtempSync(join(tmpdir(), 'jetto-refused-')), target = join(home, 'Jetto.app')
+  const folder = join(target, 'Contents/MacOS'), out = join(home, 'out')
+  t.after(() => rmSync(home, { recursive: true, force: true }))
   mkdirSync(folder, { recursive: true })
-  // Without Info.plist this is no app for Launch Services. Linux has no Launch Services at all.
+  // Without Info.plist Launch Services finds no program in this app. Under a name without .app it would open the folder in the Finder
+  // and report success. Linux has no Launch Services at all.
   writeFileSync(join(folder, 'jetto'), `#!/bin/sh\n{ pwd; echo "$@"; } > '${out}.new'\nmv '${out}.new' '${out}'\n`, { mode: 0o755 })
   reopen({ kind: 'bundle', target } as const, true)
   while (!existsSync(out)) await sleep(20, undefined, { signal: t.signal })
