@@ -1,11 +1,11 @@
 // The commands go to the main process, so Quit and the user's answer also work with a frozen page.
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
-import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:net'
 import { join } from 'node:path'
 import { desktop, mac, win32 } from '../window/desktop.mjs'
-import { engineLives } from '../../../apps/window/src/locks.ts'
+import { engineLives, turn } from '../../../apps/window/src/locks.ts'
 import { crash } from './crash.mjs'
 import { assert, fact, shop, sleep, str, windows } from './lib.mjs'
 
@@ -120,6 +120,15 @@ export default [
 
   ['Starts in the same moment leave one window in front', async t => {
     await ready(t)
+    // Starts seldom meet in the wrong place, so one of them first waits for a turn that this test has.
+    const folder = join(t.top, 'its-turn'), webview = join(folder, 'webview'), log = join(t.top, 'at-once-0.log')
+    mkdirSync(webview, { recursive: true, mode: 0o700 })
+    const done = turn(webview), start = t.w.atOnce(folder, [[]])
+    await sleep(4000)
+    const early = existsSync(log) ? readFileSync(log, 'utf8') : ''
+    done()
+    assert.match((await start).log, /Window shown\./)
+    assert.doesNotMatch(early, /Started window/, 'it waits for its turn')
     for (let n = 0; n < 6; n++) {
       // At sign-in the quiet start can meet a click of the user.
       const { codes, log } = await t.w.atOnce(join(t.top, 'at-once-' + n), n % 2 ? [[], [], []] : [['--tray'], [], ['--tray']])
