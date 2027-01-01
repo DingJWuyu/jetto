@@ -1,37 +1,31 @@
-import { dialog, type BrowserWindow, type WebContents } from 'electron'
+import { dialog, type WebContents } from 'electron'
 import { openLink } from '../file-actions.ts'
+import type { Display } from './display.ts'
 import { files, local, mayGo, type PageUses } from './rules.ts'
 
 type Options = {
   task: string
-  win: BrowserWindow
+  place: Display
   page: WebContents
   uses: PageUses
   seen: (line: string) => boolean
   ask: (url: string) => void
-  visible: () => boolean
 }
 
-// Electron 45 offers disableDialogs only at creation. Keep its own safeDialogs
-// handler for visible pages and answer hidden ones before a native dialog opens.
-type ShowDialog = (info: unknown, done: (yes: boolean, text: string) => void) => void
-function dialogs(page: NodeJS.EventEmitter, visible: () => boolean) {
-  const [show] = page.listeners('-run-dialog') as ShowDialog[]
-  if (!show) return
-  page.off('-run-dialog', show)
-  page.on('-run-dialog', (info, done) => visible() ? show.call(page, info, done) : done(false, ''))
-}
-
-export function navigation({ task, win, page, uses, seen, ask, visible }: Options) {
-  dialogs(page, visible)
+export function navigation({ task, place, page, uses, seen, ask }: Options) {
+  const { visible } = place
   let input = -Infinity
   page.on('input-event', (_event, event) => {
     // A release belongs to the same gesture, even if the page opened a site on the press.
     if (!uses.active && ['mouseDown', 'keyDown', 'rawKeyDown'].includes(event.type)) input = performance.now()
   })
+  page.on('did-navigate', () => { input = -Infinity })
+  function pressed() {
+    return !uses.active && input >= uses.since && performance.now() - input < 1000 && visible()
+  }
   // One press can open at most one site. A redirect is a choice by the server.
   function clicked() {
-    const yes = !uses.active && input >= uses.since && performance.now() - input < 1000 && visible()
+    const yes = pressed()
     input = -Infinity
     return yes
   }
@@ -88,10 +82,10 @@ export function navigation({ task, win, page, uses, seen, ask, visible }: Option
   page.on('will-prevent-unload', event => {
     if (!visible() && !told) return
     told = false
-    if (seen('Leave this page?') || dialog.showMessageBoxSync(win, {
+    if (seen('Leave this page?') || dialog.showMessageBoxSync(place.win, {
       type: 'question', message: 'Leave this page?', detail: 'Changes you made may not be saved.',
       buttons: ['Leave', 'Stay'], defaultId: 0, cancelId: 1,
     }) === 0) event.preventDefault()
   })
-  return { link, told() { told = true } }
+  return { link, pressed, told() { told = true } }
 }

@@ -57,6 +57,7 @@ try {
   writeFileSync(join(app, 'package.json'), JSON.stringify({ name: 'jetto', productName: 'Jetto', version, main: 'main.js' }))
   const icon = process.platform === 'win32' ? 'icon.ico' : 'icon.png'
   copyFileSync(join(root, 'apps/desktop/icons', icon), join(app, icon))
+  cpSync(join(import.meta.dirname, 'src/tab/page'), join(app, 'tab'), { recursive: true })
   cpSync(join(import.meta.dirname, 'src/see'), join(app, 'see'), { recursive: true })
   cpSync(join(root, 'ui/dist'), join(app, 'ui'), { recursive: true })
   await createPackage(app, join(resources, 'app.asar'))
@@ -73,8 +74,9 @@ await flipFuses(program, {
 if (mac) {
   const info = join(bundle, 'Contents/Info.plist')
   for (const [key, value] of Object.entries({
-    NSMicrophoneUsageDescription: 'So you can speak a message instead of typing it. What you say is written down on this Mac.',
+    NSMicrophoneUsageDescription: 'So you can speak a message instead of typing it. What you say is written down on this Mac. A website in the browser tab can use the microphone when you allow it.',
     CFBundleIdentifier: 'dev.jetto.desktop', CFBundleName: 'Jetto', CFBundleDisplayName: 'Jetto',
+    NSCameraUsageDescription: 'A website in the browser tab can use the camera when you allow it.',
     CFBundleExecutable: 'jetto', CFBundleShortVersionString: version, CFBundleVersion: version, LSMinimumSystemVersion: '13.3',
   })) execFileSync('/usr/bin/plutil', ['-replace', key, '-string', value, info])
   const sign = (...args: string[]) => execFileSync('/usr/bin/codesign', args, { stdio: 'inherit' })

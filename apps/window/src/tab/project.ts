@@ -1,10 +1,12 @@
 // Only this view answers for its task's files. Chromium handles every other request, including redirects and streams.
 import { app, session, type Session, type WebContents } from 'electron'
 import { join } from 'node:path'
-import type { Folders } from '../folders.ts'
+import type { Location } from '../folders.ts'
 import { sameName } from '../save-file.ts'
 import { nothing, site } from '../site.ts'
 import { drive, trace } from '../test.ts'
+import { permissions, requests } from './asks.ts'
+import { prepareDownloads } from './download.ts'
 import { files, local, ownSite, PageFolder } from './rules.ts'
 
 // A choice in the native menu allows a single Save As dialog for that picture, in that document.
@@ -38,9 +40,8 @@ export function profile(data: string, project: string) {
     ses.setSpellCheckerDictionaryDownloadURL('http://127.0.0.1:9/')
     ses.setSpellCheckerLanguages(session.defaultSession.getSpellCheckerLanguages())
   }
-  ses.setPermissionCheckHandler((_page, permission) => permission === 'fullscreen')
-  ses.setPermissionRequestHandler((_page, permission, done) => done(permission === 'fullscreen'))
-  ses.setDevicePermissionHandler(() => false)
+  permissions(ses)
+  prepareDownloads(data)
   let refused = false
   ses.on('will-download', (event, item, page) => {
     const picture = page && pictures.get(page)
@@ -54,6 +55,7 @@ export function profile(data: string, project: string) {
       } else item.setSaveDialogOptions({ defaultPath: sameName(item.getFilename()), properties: ['showOverwriteConfirmation'] })
       return
     }
+    if (page && requests.get(page)?.download(item)) return
     event.preventDefault()
     if (drive && !refused) { refused = true; trace('A download was refused.') }
   })
@@ -80,15 +82,17 @@ type Paused = {
 }
 
 export class ProjectFiles {
-  private readonly folders: Folders
+  private readonly location: Location
+  private readonly copy: string
   private readonly task: string
   private readonly page: WebContents
   private watching = false
   private turn = 0
   readonly folder: PageFolder
 
-  constructor(folders: Folders, task: string, page: WebContents) {
-    this.folders = folders
+  constructor(location: Location, data: string, task: string, page: WebContents) {
+    this.location = location
+    this.copy = join(data, 'copies', task)
     this.task = task
     this.page = page
     this.folder = new PageFolder(task)
@@ -108,6 +112,8 @@ export class ProjectFiles {
     page.on('did-stop-loading', here)
   }
 
+  // A task without a folder of its own works in its managed copy.
+  get top() { return this.location.folder ?? this.copy }
   private own(url: string) { return URL.parse(url)?.origin === ownSite(this.task) }
 
   // Workers of project files wait at their start until the debugger answers for them. It has to know plain workers too:
@@ -183,14 +189,14 @@ export class ProjectFiles {
     const url = new URL(request.url), document = resourceType === 'Document'
     // A first image can need its folder before the navigation notice. getURL reports the committed document.
     const base = this.folder.forPage(document ? request.url : page.getURL())
-    const top = this.folders.task(this.task)
+    const { top } = this
     const range = new Headers(request.headers).get('range')
     // Fetch.fulfillRequest takes the whole answer in one message. Even an open range must fit in one piece.
-    const response = request.method === 'GET' && top && base !== undefined && url.origin === ownSite(this.task)
+    const response = request.method === 'GET' && base !== undefined && url.origin === ownSite(this.task)
       ? await site(top, base, url.pathname, range, false) : nothing()
     if (page.isDestroyed() || !addresses.has(page)) return
     const { bytes, status, headers } = response
-    if (top !== this.folders.task(this.task) || !Buffer.isBuffer(bytes)) throw new Error()
+    if (top !== this.top || !Buffer.isBuffer(bytes)) throw new Error()
     await page.debugger.sendCommand('Fetch.fulfillRequest', {
       requestId, responseCode: status, body: bytes.toString('base64'),
       responseHeaders: Array.from(headers, ([name, value]) => ({ name, value })),

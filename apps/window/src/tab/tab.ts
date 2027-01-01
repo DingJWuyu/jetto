@@ -5,20 +5,25 @@ import { tell } from '../bridge.ts'
 import { Refusal, unavailable } from '../contract.ts'
 import type { Folders } from '../folders.ts'
 import { outside } from '../outside.ts'
+import { type Choose, questions } from './asks.ts'
 import { display, finished } from './display.ts'
 import { input } from './input.ts'
 import { last, picture, remember, sweep } from './last.ts'
 import { menu } from './menu.ts'
 import { navigation } from './navigation.ts'
+import { point } from './point.ts'
 import { profile, ProjectFiles } from './project.ts'
+import { response } from './response.ts'
 import { address, mayGo, PageUses, puttingAway, request } from './rules.ts'
 import { type Send, state } from './state.ts'
+
+export { quitDownloads } from './download.ts'
 
 const tabs = new Map<string, ReturnType<typeof make>>()
 const rest = /^\d+$/.test(process.env.JETTO_BROWSER_REST ?? '') ? Number(process.env.JETTO_BROWSER_REST) : 300_000
 
 function make(win: BrowserWindow, folders: Folders, offscreen: boolean, task: string, project: string, initial?: Area) {
-  const owner = win.webContents, { seen } = outside(folders.data, offscreen)
+  const location = folders.location(task), { seen } = outside(folders.data, offscreen)
   const view = new WebContentsView({ webPreferences: {
     session: profile(folders.data, project), sandbox: true, contextIsolation: true, nodeIntegration: false,
     safeDialogs: true, backgroundThrottling: false, disableHtmlFullscreenWindowResize: true, plugins: true,
@@ -27,47 +32,76 @@ function make(win: BrowserWindow, folders: Folders, offscreen: boolean, task: st
   const page = view.webContents, uses = new PageUses()
   let timer: NodeJS.Timeout | undefined, closed = false
   const send: Send = what => {
-    if (closed && what.is !== 'rests') return
+    if (closed && what.is !== 'rests' && what.is !== 'crashed') return
+    const { owner } = place
     if (!owner.isDestroyed() && !owner.isCrashed()) tell(owner, 'browser', { task, ...what })
   }
-  const files = new ProjectFiles(folders, task, page)
-  const current = state(page, task, files.folder, send)
+  const files = new ProjectFiles(location, folders.data, task, page)
+  let hidden = false, saving = false
+  const asks = questions(page, folders.data, send, () => go.pressed(), () => place.visible(), active => {
+    if (saving === active) return
+    saving = active
+    scheduleRest()
+  })
+  const current = state(page, task, files.folder, send, asks)
   const place = display(win, view, initial, out => {
+    hidden = out
+    scheduleRest()
+    if (!out) answers.repeat()
+  })
+  function scheduleRest() {
     clearTimeout(timer)
     timer = undefined
-    if (!out || uses.active) return
+    if (closed || !hidden || saving || uses.active) return
     const still = () => !closed && timer === turn && !uses.active
     const turn = timer = setTimeout(() => { if (still()) close() }, rest)
     void remember(folders.data, task, page, current, still).catch(() => {})
-  })
-  const keys = input(win, page, files, send, seen, place.visible)
-  const go = navigation({ win, page, task, uses, seen, ask: current.leave, visible: place.visible })
-  menu(win, page, files, keys, go, place.visible, seen)
+  }
+  const keys = input(place, page, files, send, seen)
+  const go = navigation({ place, page, task, uses, seen, ask: current.leave })
+  menu(place, page, files, keys, go, seen)
+  const answers = response(page, send, place.visible)
 
-  function close() {
+  function close() { end('rests') }
+  function end(is: 'rests' | 'crashed') {
     if (closed) return
     closed = true
     unwatch()
     files.close()
+    asks.close()
     clearTimeout(timer)
-    if (!win.isDestroyed()) win.off('closed', close)
+    if (!place.win.isDestroyed()) place.win.off('closed', close)
     tabs.delete(task)
     place.close()
+    answers.close()
     if (!page.isDestroyed()) page.close({ waitForBeforeUnload: false })
     if (!tabs.size) finished()
-    send({ is: 'rests' })
+    send({ is })
   }
-  const unwatch = folders.watchTask(task, close)
+  let unwatch = folders.watchTask(task, close, location)
+  function home(to: BrowserWindow, next: Folders) {
+    if (closed || to.isDestroyed() || place.win === to) return
+    send({ is: 'rests' })
+    if (!place.win.isDestroyed()) place.win.off('closed', close)
+    place.home(to)
+    keys.home(to)
+    to.once('closed', close)
+    unwatch()
+    unwatch = next.watchTask(task, close, location)
+  }
   win.once('closed', close)
   page.once('destroyed', close)
-  const ready = files.start().then(keys.watchWheel).catch(() => {
+  page.once('render-process-gone', () => end('crashed'))
+  const ready = files.start().then(() => keys.watch(answers.printing, asks.use)).catch(() => {
     close()
     throw new Refusal("The browser can't start.")
   })
 
-  async function act(what: Do, url?: URL) {
+  async function act(from: BrowserWindow, what: Do, choose: Choose, url?: URL) {
     await ready
-    if (closed || page.isDestroyed() || win.isDestroyed()) return null
+    if (closed || page.isDestroyed() || from.isDestroyed()) return null
+    if (from !== place.win) throw unavailable
+    if (!puttingAway(what)) answers.check()
     switch (what.do) {
       case 'open':
         // A restored page stays behind its picture until the interface uncovers it.
@@ -76,13 +110,19 @@ function make(win: BrowserWindow, folders: Folders, offscreen: boolean, task: st
         go.told()
         current.open(url!, what.scroll)
         break
-      case 'now': return current.now()
+      case 'now': asks.repeat(); answers.repeat(); return current.now()
+      case 'answer':
+        if (what.yes && (!from.isVisible() || from.isMinimized())) throw unavailable
+        // A user choosing a folder can take longer than the deadline for a call to the page.
+        void asks.answer(what, choose)
+        break
       case 'place': place.place(what.at); break
       case 'aside': place.aside(); break
       case 'back': if (keys.step(true)) go.told(); break
       case 'forward': if (keys.step(false)) go.told(); break
       case 'stop':
         files.stop()
+        asks.stopLogin()
         // A visit that hadn't begun yet ends without an event.
         send(current.now())
         break
@@ -95,18 +135,26 @@ function make(win: BrowserWindow, folders: Folders, offscreen: boolean, task: st
       case 'find': keys.find(what); break
       case 'tools': keys.tools(); break
       case 'picture': return picture(page)
-      case 'clear': await page.session.clearData(); break
+      case 'marks': return point(page)
+      case 'where': return point(page, files.top, what)
+      case 'clear': await Promise.all([page.session.clearAuthCache(), page.session.clearData()]); break
       case 'close': close(); break
       default: throw unavailable
     }
     return null
   }
-  return { win, project, act }
+  return { get win() { return place.win }, project, act, home }
 }
 
-export async function browser(win: BrowserWindow, folders: Folders, offscreen: boolean, args: unknown) {
+export function home(task: string, win: BrowserWindow, folders: Folders) {
+  tabs.get(task)?.home(win, folders)
+}
+
+export async function browser(win: BrowserWindow, folders: Folders, offscreen: boolean, args: unknown, choose: Choose,
+    owns: (task: string) => boolean) {
   if (win.isDestroyed()) throw unavailable
   const { task, project, what } = request(folders, args)
+  if (!owns(task)) throw unavailable
   if (what.do === 'last') return last(folders.data, task)
   let tab = tabs.get(task), url
   if (tab && (tab.win !== win || (tab.project !== project && !puttingAway(what)))) throw unavailable
@@ -122,7 +170,7 @@ export async function browser(win: BrowserWindow, folders: Folders, offscreen: b
   if (!tab) return null
   let timeout: NodeJS.Timeout | undefined
   try {
-    return await Promise.race([tab.act(what, url), new Promise<never>((_, reject) => {
+    return await Promise.race([tab.act(win, what, choose, url), new Promise<never>((_, reject) => {
       timeout = setTimeout(() => reject(new Refusal("The page doesn't answer.")), 20_000)
     })])
   } finally { clearTimeout(timeout) }

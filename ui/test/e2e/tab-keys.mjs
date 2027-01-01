@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { area, click, desktop, mac } from '../window/desktop.mjs'
 import { hosted } from '../window/kit.mjs'
 import { assert, str } from './lib.mjs'
-import { makePng } from './things.mjs'
+import { makePng, sees } from './things.mjs'
 import { go, item, loaded, press, shop, tab, visit } from './tab.mjs'
 
 const ctrl = { ctrl: true }, shift = { ...ctrl, shift: true }
@@ -15,7 +15,7 @@ function web(url, _req, res) {
   return html
 }
 // The driver puts a physical key through Electron, ahead of the page and the Edit menu.
-async function chord(t, page, key, m = {}) {
+export async function chord(t, page, key, m = {}) {
   const modifiers = [m.ctrl && (mac ? 'meta' : 'control'), m.alt && 'alt', m.shift && 'shift'].filter(Boolean)
   const keyCode = key === 'ArrowLeft' ? 'Left' : key === 'ArrowRight' ? 'Right' : key.length === 1 ? key.toUpperCase() : key
   t.w.control('key ' + str({ url: await page.run('location.href'), keyCode, modifiers }))
@@ -123,7 +123,7 @@ async function browserKeys(t) {
     await chord(t, page, key, ctrl)
     await zoom(z)
   }
-  assert.equal(await page.run('typeof window.turnWheel'), 'undefined')
+  assert.equal(await page.run('typeof window.jettoInput'), 'undefined')
   assert.equal(await page.run("dispatchEvent(new WheelEvent('wheel', {ctrlKey:true, deltaY:-120, cancelable:true}))"), true)
   for (const modifier of mac ? ['control', 'meta'] : ['control']) for (const [keyCode, z] of [['WheelUp', 1.1], ['WheelDown', 1]]) {
     t.w.control('key ' + str({ url: await page.run('location.href'), keyCode, modifiers: [modifier] }))
@@ -274,7 +274,9 @@ async function context(t) {
     link.download = 'again.png'
     link.click()
   })
-  await t.wait(() => t.w.outside().includes('A download was refused.'), 'a second download is refused')
+  await sees(t, 'wants to save again.png', '.web-q')
+  await t.click('.web-q .b', 'No')
+  await t.until('!document.querySelector(".web-q")', 'the site did not save the picture')
   assert.ok(!existsSync(saved))
   assert.deepEqual(downloads(), ['Picture download completed.'])
   // The same name on another origin must save that origin's bytes.

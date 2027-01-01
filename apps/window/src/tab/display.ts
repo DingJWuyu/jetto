@@ -26,7 +26,8 @@ export function bounds(at: Area, scale: number) {
 }
 
 export function display(win: BrowserWindow, view: WebContentsView, initial: Area | undefined, rest: (out: boolean) => void) {
-  const page = view.webContents, owner = win.webContents
+  const page = view.webContents
+  let owner = win.webContents
   let at: Area | null = null, aside = false, host = win
   const live = () => !win.isDestroyed() && !page.isDestroyed()
   const visible = () => live() && host === win && win.isVisible() && !!at && !aside
@@ -74,13 +75,37 @@ export function display(win: BrowserWindow, view: WebContentsView, initial: Area
   const size = initial && initial.width > 0 && initial.height > 0 ? bounds(initial, scale()) : first
   view.setBounds({ x: -size.width, y: 0, width: size.width, height: size.height })
   win.contentView.addChildView(view)
-  owner.on('did-start-navigation', leaving)
-  owner.on('render-process-gone', out)
-  win.on('hide', park)
-  win.on('minimize', park)
-  win.on('show', show)
-  win.on('restore', show)
+  function listen() {
+    owner.on('did-start-navigation', leaving)
+    owner.on('render-process-gone', out)
+    win.on('hide', park)
+    win.on('minimize', park)
+    win.on('show', show)
+    win.on('restore', show)
+  }
+  function leave() {
+    if (!owner.isDestroyed()) {
+      owner.off('did-start-navigation', leaving)
+      owner.off('render-process-gone', out)
+    }
+    if (!win.isDestroyed()) {
+      win.off('hide', park)
+      win.off('minimize', park)
+      win.off('show', show)
+      win.off('restore', show)
+    }
+  }
+  listen()
   return {
+    get win() { return win },
+    get owner() { return owner },
+    home(to: BrowserWindow) {
+      out()
+      leave()
+      win = to
+      owner = win.webContents
+      listen()
+    },
     visible, place,
     aside() {
       aside = true
@@ -90,17 +115,10 @@ export function display(win: BrowserWindow, view: WebContentsView, initial: Area
       }
     },
     close() {
-      if (!owner.isDestroyed()) {
-        owner.off('did-start-navigation', leaving)
-        owner.off('render-process-gone', out)
-      }
-      if (!win.isDestroyed()) {
-        win.off('hide', park)
-        win.off('minimize', park)
-        win.off('show', show)
-        win.off('restore', show)
-      }
+      leave()
       if (!host.isDestroyed() && !page.isDestroyed()) host.contentView.removeChildView(view)
     },
   }
 }
+
+export type Display = ReturnType<typeof display>

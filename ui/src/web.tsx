@@ -9,7 +9,7 @@ import { shownText } from './shown'
 import { agentName, shell, useSignal } from './store'
 import type { Id, Task } from './types'
 import { isLight, say, ui, useLayer, useUi } from './ui'
-import { ask, type Page, pageOf, sPage } from './webpage'
+import { ask, type Line, type Page, pageOf, sPage } from './webpage'
 import { Pointing } from './webpoint'
 
 /// The browser tab of a task. Its native view lies above everything drawn by the interface.
@@ -17,6 +17,7 @@ import { Pointing } from './webpoint'
 
 const SIZES = { full: null, tablet: [820, 1180], phone: [390, 844] } as const
 const WISH: Record<string, string> = { camera: 'use your camera', microphone: 'use your microphone', place: 'know where you are', notifications: 'show notifications', clipboard: 'read what you copied', sensors: 'use the sensors of this computer', files: 'change a file of yours', fonts: 'see which fonts you have', midi: 'use your MIDI devices' }
+const FILES: Record<string, string> = { file: 'change', files: 'change files in', folder: 'read the files in' }
 const WHY: Record<string, string> = { nobody: 'Nothing answers at this address.', slow: 'It took too long to answer.', cut: 'The connection was cut off.', name: 'This name isn’t known on this computer.', answer: 'What answers there isn’t a website.', other: 'Something went wrong with this address.', crashed: 'The page stopped.' }
 const hostOf = (u: string) => { try { return new URL(u).host } catch { return u } }
 const size = (n: number) => (n < 1e6 ? `${Math.max(1, Math.round(n / 1e3))} KB` : `${(n / 1e6).toFixed(1)} MB`)
@@ -174,10 +175,13 @@ export default function Web({ task }: { task: Task }) {
       <span className="drop"><B k="gho" icon="ellipsis" lab="More" aria-haspopup="menu" aria-expanded={menu === 'more'} data-opens={menu === 'more' ? 'on' : undefined} onClick={() => setMenu(menu === 'more' ? null : 'more')} />{menu === 'more' && <Menu label="The page" className="web-m" items={more} close={() => setMenu(null)} />}</span>
     </header>
     {!!p.find && shown && <PageFind p={p} />}
-    <div className="web-qs">{p.lines.map((l) => <div key={l.key} className="web-q" role="alert">
-      <span>{l.is === 'leaves' ? <>This page wants to open <b>{shownText(l.url!)}</b></> : l.is === 'saved' ? (l.ok ? <>Saved <b>{shownText(l.name!)}</b></> : <><b>{shownText(l.name!)}</b> wasn’t saved</>) : l.is === 'stuck' ? 'The page doesn’t react.' : l.what === 'save' ? <>This page wants to save <b>{shownText(l.name!)}</b>{l.size ? `, ${size(l.size)}` : ''}, from {hostOf(l.from!)}</> : <>{hostOf(l.from!)} wants to {WISH[l.what!] ?? 'use something of this computer'}</>}</span>
+    <div className="web-qs">{p.lines.map((l) => l.what === 'login' ? <Login key={l.key} p={p} l={l} /> : <div key={l.key} className="web-q" role="alert">
+      <span>{l.is === 'leaves' ? <>This page wants to open <b>{shownText(l.url!)}</b></> : l.is === 'saved' ? (l.ok ? <>Saved <b>{shownText(l.name!)}</b></> : <><b>{shownText(l.name!)}</b> wasn’t saved</>) : l.is === 'stuck' ? 'The page doesn’t react.' : l.what === 'save' ? <>This page wants to save <b>{shownText(l.name!)}</b>{l.size ? `, ${size(l.size)}` : ''}, from {hostOf(l.from!)}</> : l.name ? <>{hostOf(l.from!)} wants to {FILES[l.what!]} <b>{shownText(l.name)}</b>{l.what === 'file' && '. Allow it, then save there again.'}</> : <>{hostOf(l.from!)} wants to {WISH[l.what!] ?? 'use something of this computer'}</>}</span>
       {l.is === 'leaves' && <B h={26} icon="external-link" onClick={() => { p.drop(l); shell()?.openUrl(l.url!) }}>Open in your browser</B>}
-      {l.is === 'asks' && l.what === 'save' && <B h={26} onClick={() => void shell()!.saveAs(l.name!).then((path) => { if (path) p.answer(l, true, path) })}>Save as</B>}
+      {l.is === 'asks' && l.what === 'save' && <B h={26} onClick={() => {
+        if (window.jetto) p.answer(l, true)
+        else void shell()!.saveAs(l.name!).then(path => { if (path) p.answer(l, true, { path }) })
+      }}>Save as</B>}
       {l.is === 'asks' && l.what !== 'save' && <B h={26} title="Until the page loads again" onClick={() => p.answer(l, true)}>Allow once</B>}
       {l.is === 'stuck' && <B h={26} onClick={() => { p.drop(l); void ask(task, { do: 'close' }).then(() => go(p.file ? { path: p.file } : { url: p.url })) }}>Start it again</B>}
       <B k="gho" h={26} {...(l.is === 'asks' ? { children: 'No' } : { icon: 'x', lab: 'Close' })} onClick={() => (l.is === 'asks' ? p.answer(l, false) : p.drop(l))} />
@@ -190,6 +194,22 @@ export default function Web({ task }: { task: Task }) {
           : !p.alive && !p.opening && !p.url && <Begin task={task} html={html} programs={programs} go={go} fixes={fixes} needs={p.needsServer} />}
       </div>
     </div>
+  </div>
+}
+
+function Login({ p, l }: { p: Page; l: Line }) {
+  const name = useRef<HTMLInputElement>(null), password = useRef<HTMLInputElement>(null)
+  const signIn = () => p.answer(l, true, { name: name.current!.value, password: password.current!.value })
+  return <div className="web-q web-login" role="alert" onKeyDown={e => {
+    if (e.key === 'Enter' && !e.nativeEvent.isComposing && e.target instanceof HTMLInputElement) {
+      e.preventDefault(); e.stopPropagation(); signIn()
+    }
+  }}>
+    <span>Sign in to <b>{shownText(l.from!)}</b></span>
+    <input ref={name} aria-label="Name" placeholder="Name" autoComplete="off" spellCheck={false} />
+    <input ref={password} aria-label="Password" placeholder="Password" type="password" autoComplete="off" />
+    <B h={26} onClick={signIn}>Sign in</B>
+    <B k="gho" h={26} onClick={() => p.answer(l, false)}>No</B>
   </div>
 }
 

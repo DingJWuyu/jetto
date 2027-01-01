@@ -1,20 +1,23 @@
 // A text box in the site keeps its editing keys. Jetto gets the same commands as when the chat has focus.
-import type { BrowserWindow, WebContents } from 'electron'
+import type { WebContents } from 'electron'
 import type { Do } from '../../../../ui/src/webpage.ts'
 import { drive, driveKeys } from '../test.ts'
+import type { Display } from './display.ts'
 import { historyButtons } from './history.ts'
 import { openTools, type ProjectFiles } from './project.ts'
 import type { Send } from './state.ts'
 
 const mac = process.platform === 'darwin'
 
-// Chromium omits wheel zoom on macOS. Only a trusted wheel in an isolated world can send its direction.
-async function macWheel(page: WebContents, turn: (key: string) => void) {
-  const worldName = 'JettoWheel', name = 'turnWheel'
-  page.debugger.on('message', (_event, method, params) => {
-    if (method === 'Runtime.bindingCalled' && params.name === name && (params.payload === '+' || params.payload === '-')) {
-      turn(params.payload)
-    }
+// The site cannot call this binding. Only trusted events in an isolated world reach the window.
+async function watchPage(page: WebContents, turn: (key: string) => void, printing: (open: boolean) => void, dropped: () => void) {
+  const worldName = 'JettoInput', name = 'jettoInput'
+  page.debugger.on('message', (_event, method, params, worker) => {
+    if (worker || method !== 'Runtime.bindingCalled' || params.name !== name || page.isDestroyed()) return
+    const event = params.payload
+    if (event === 'beforeprint' || event === 'afterprint') printing(event === 'beforeprint')
+    else if (event === 'drop') dropped()
+    else if (mac && (event === '+' || event === '-')) turn(event)
   })
   await Promise.all([page.debugger.sendCommand('Runtime.enable'), page.debugger.sendCommand('Page.enable')])
   if (page.isDestroyed()) return
@@ -22,11 +25,14 @@ async function macWheel(page: WebContents, turn: (key: string) => void) {
   if (page.isDestroyed()) return
   await page.debugger.sendCommand('Page.addScriptToEvaluateOnNewDocument', {
     worldName,
-    source: `addEventListener('wheel', event => {
+    // A frame that prints is the only one to hear of it, and its dialog holds the whole page.
+    source: `for (const type of ['beforeprint', 'afterprint', 'drop']) {
+      addEventListener(type, event => { if (event.isTrusted) jettoInput(type) }, true)
+    }` + (mac ? `addEventListener('wheel', event => {
       if (!event.isTrusted || !(event.ctrlKey || event.metaKey) || !event.deltaY) return
       event.preventDefault()
-      turnWheel(event.deltaY < 0 ? '+' : '-')
-    }, { capture: true, passive: false })`,
+      jettoInput(event.deltaY < 0 ? '+' : '-')
+    }, { capture: true, passive: false })` : ''),
   })
 }
 
@@ -36,10 +42,9 @@ function ours(key: string, ctrl: boolean, alt: boolean, shift: boolean) {
   return alt ? key === 'b' : !shift && /^[bfjklnw]$/.test(key)
 }
 
-export function input(win: BrowserWindow, page: WebContents, files: ProjectFiles, send: Send, seen: (line: string) => boolean,
-    visible: () => boolean) {
-  const owner = win.webContents
-  const step = historyButtons(win, page, visible)
+export function input(place: Display, page: WebContents, files: ProjectFiles, send: Send, seen: (line: string) => boolean) {
+  const { visible } = place
+  const { step, home } = historyButtons(place.win, page, visible)
   function tools(x?: number, y?: number) {
     if (seen('tools')) return
     if (!page.isDevToolsOpened()) openTools(page)
@@ -55,13 +60,15 @@ export function input(win: BrowserWindow, page: WebContents, files: ProjectFiles
     setImmediate(() => { wheel = false })
     zoom(key)
   }
-  function watchWheel() {
+  function watch(printing: (open: boolean) => void, dropped: () => void) {
     if (page.isDestroyed()) return
-    if (mac) return macWheel(page, turn)
-    page.on('zoom-changed', (_event, direction) => turn(direction === 'in' ? '+' : '-'))
+    // Chromium omits wheel zoom on macOS.
+    if (!mac) page.on('zoom-changed', (_event, direction) => turn(direction === 'in' ? '+' : '-'))
+    return watchPage(page, turn, printing, dropped)
   }
   if (drive) driveKeys(page)
   page.on('before-input-event', (event, e) => {
+    const { owner } = place
     if (e.type !== 'keyDown' || e.isComposing || page.isDestroyed() || owner.isDestroyed()) return
     const { shift, alt } = e, ctrl = mac ? e.meta || (e.control && e.key === 'Tab') : e.control
     // On a Mac Option+B can be the integral sign.
@@ -94,12 +101,12 @@ export function input(win: BrowserWindow, page: WebContents, files: ProjectFiles
     else {
       request = 0
       page.stopFindInPage('clearSelection')
-      if (focus === 'restore' && visible() && win.isFocused()) {
+      if (focus === 'restore' && visible() && place.win.isFocused()) {
         // The renderer can receive this script before it hears that its view has focus.
         page.focus()
         inPage('globalThis.beforeFind?.focus({preventScroll:true}); delete globalThis.beforeFind')
       } else if (text === undefined) inPage('delete globalThis.beforeFind')
     }
   }
-  return { find, tools, print, step, watchWheel }
+  return { find, tools, print, step, home, watch }
 }

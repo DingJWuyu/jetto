@@ -2,4 +2,5 @@
 import type * as Fs from 'node:fs'
 
 const fs = process.getBuiltinModule(process.versions.electron ? 'original-fs' : 'node:fs') as typeof Fs
-export const { copyFile, lstat, mkdir, mkdtemp, open, readlink, realpath, rename, rm, stat, unlink } = fs.promises
+export const { createReadStream, statSync } = fs
+export const { copyFile, link, lstat, mkdir, mkdtemp, open, readlink, realpath, rename, rm, stat, unlink } = fs.promises

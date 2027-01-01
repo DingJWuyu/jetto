@@ -151,3 +151,23 @@ export async function lineOf(top: string, path: string, tag: string, words: stri
     }
   } finally { await file.handle.close() }
 }
+
+// When the page's tools have no usable answer, try the HTML file at this address.
+export async function placeOf(top: string, said: unknown, url: string, tag: string, words: string) {
+  if (said && typeof said === 'object' && 'file' in said && typeof said.file === 'string') {
+    const file = await known(top, said.file)
+    if (file) {
+      const line = 'line' in said && typeof said.line === 'number' ? said.line : 0
+      return { file, line: Number.isInteger(line) && line > 0 && line < 10_000_000 ? line : null }
+    }
+  }
+  let path: string
+  try { path = decodeURIComponent(new URL(url).pathname) } catch { return null }
+  for (const name of [path, path.replace(/\/?$/, '/index.html'), 'public' + path]) {
+    const file = await known(top, name, true)
+    if (!file || !/\.html?$/.test(file)) continue
+    const line = await lineOf(top, file, tag, words)
+    if (line) return { file, line }
+  }
+  return null
+}

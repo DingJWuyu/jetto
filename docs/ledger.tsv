@@ -15,8 +15,8 @@ apps/desktop/src/browser/agent.rs::file_url_keeps_encoded_hashes_in_the_project_
 apps/desktop/src/browser/agent.rs::only_this_computer_and_this_project_open	M11	-	-	-
 apps/desktop/src/browser/agent.rs::the_console_becomes_lines	M11	-	-	-
 apps/desktop/src/browser/agent.rs::a_name_from_the_page_stays_a_name	M11	-	-	-
-apps/desktop/src/browser/ask.rs	M10	-	-	-
-apps/desktop/src/browser/marks.js	M10	-	-	-
+apps/desktop/src/browser/ask.rs	M10	apps/window/src/tab/asks.ts, wish.ts, download.ts and state.ts	Window on WML, tab-asks.test.ts, tab-asks.mjs and tab-guard.mjs. Linux also checks a second disk	-
+apps/desktop/src/browser/marks.js	M10	apps/window/src/tab/page/marks.js and tab/point.ts	Window on WML, tab-point.mjs points at both buttons and checks the pictures and notes	-
 apps/desktop/src/browser/site.rs	M10	apps/window/src/site.ts, tab/rules.ts and tab/project.ts	Window on WML, tab.test.ts, tab.mjs, tab-guard.mjs and tab-workers.mjs	-
 apps/desktop/src/browser/site.rs::only_this_computer_is_local	M10	apps/window/test/tab.test.ts	Window on WML, loopback addresses and lookalikes	-
 apps/desktop/src/browser/site.rs::a_very_large_file_only_comes_in_parts	M10	apps/window/test/tab.test.ts	Window on WML, the 64 MiB boundary and a partial read	-
@@ -26,8 +26,8 @@ apps/desktop/src/browser/site.rs::a_page_in_a_folder_only_gets_that_folder	M10	a
 apps/desktop/src/browser/site.rs::a_film_comes_in_pieces	M10	apps/window/test/tab.test.ts	Window on WML, a bounded open range and the bytes requested	-
 apps/desktop/src/browser/site.rs::the_address_of_a_file	M10	apps/window/test/tab.test.ts	Window on WML, task identity, punctuation and non-ASCII names	-
 apps/desktop/src/browser/site.rs::what_a_page_says_about_its_files_is_checked	M10	apps/window/test/tab.test.ts	Window on WML, real project names and unambiguous lines	-
-apps/desktop/src/browser/view.rs	M10	-	-	-
-apps/desktop/src/browser/where.js	M10	-	-	-
+apps/desktop/src/browser/view.rs	M10	apps/window/src/tab and apps/window/src/windows.ts	Window on WML, tab, tab-guard, tab-rest, tab-keys, tab-place, tab-asks, tab-life and tab-point in the real window	-
+apps/desktop/src/browser/where.js	M10	apps/window/src/tab/page/where.js, tab/point.ts and site.ts	Window on WML, tab-point.mjs and tab.test.ts check HTML and a React development source map	-
 apps/desktop/src/chats.rs	M7	apps/window/src/chats.ts, src/windows.ts and src/screen.ts	Window on WML, chats.test.ts, screen.test.ts, windows.mjs and chat-desktop.mjs	-
 apps/desktop/src/chats.rs::windows_come_back_as_they_were	M7	apps/window/src/chats.ts and src/screen.ts	Window on WML, chats.test.ts and chat-desktop.mjs, two places, size, pin and former width	-
 apps/desktop/src/chats.rs::a_chat_has_one_window_and_a_broken_file_none	M7	apps/window/src/chats.ts	Window on WML, chats.test.ts, repeated task, invalid names and partial file	-
@@ -407,7 +407,7 @@ ui/test/window/kit.mjs	M1	ui/test/window/electron.mjs and kit.mjs, CDP and priva
 ui/test/window/look.py	M1	ui/test/window/electron.mjs and kit.mjs, CDP and private profiles	Window on WML, open.mjs, real input and frames	-
 ui/test/window/mac-drive.m	M1	ui/test/window/electron.mjs and kit.mjs, CDP and private profiles	Window on WML, open.mjs, real input and frames	-
 ui/test/window/webkit.mjs	M1	ui/test/window/electron.mjs and kit.mjs, CDP and private profiles	Window on WML, open.mjs, real input and frames	-
-ui/test/window/windows.mjs	M7	ui/test/e2e/windows.mjs and chat-desktop.mjs (browser tab in M10)	Window on WML, two windows, one answer, draft, deletion, pin, restart and tray. Weston on Linux	-
+ui/test/window/windows.mjs	M7	ui/test/e2e/windows.mjs, chat-desktop.mjs and tab-life.mjs	Window on WML, two windows, one answer, draft, deletion, pin, restart, tray and the live browser tab. Weston on Linux	-
 ui/test/e2e/asks.mjs	M8	ui/test/e2e/asks.mjs and news.mjs	Window on WML, accept and decline, refusal by an ACP agent and one answer per notification button	-
 ui/test/e2e/autos.mjs	M8	ui/test/e2e/autos.mjs	Window on WML, automation fires once on the pretend clock and keeps its run	-
 ui/test/e2e/basics.mjs	M1	ui/test/e2e/open.mjs, first start and the visible answer	Window on WML, open.mjs	-

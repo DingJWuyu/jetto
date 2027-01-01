@@ -236,12 +236,16 @@ async function guard(t) {
   await go(t, 'site/check.html')
   const page = await t.w.page(x => x.url === site(task) + '/site/check.html')
   await t.wait(() => t.w.heard.includes('GET /begin'), 'the page began opening windows and downloads')
-  const begin = performance.now()
-  const ready = await t.run('!!document.querySelector(".web-a input") && !!document.querySelector("[data-tab=changes]")')
-  const elapsed = performance.now() - begin
-  assert.ok(ready)
-  fact(`The interface answered in ${elapsed.toFixed(1)} ms during the page test.`)
-  assert.ok(elapsed <= 50, 'the interface answers within 50 ms')
+  // A busy runner can hold up a single answer. A blocked interface holds up most of them.
+  const times = []
+  for (let i = 0; i < 9; i++) {
+    const begin = performance.now()
+    assert.ok(await t.run('!!document.querySelector(".web-a input") && !!document.querySelector("[data-tab=changes]")'))
+    times.push(performance.now() - begin)
+  }
+  times.sort((a, b) => a - b)
+  fact(`Half of the answers of the interface came within ${times[4].toFixed(1)} ms during the page test, the last within ${times[8].toFixed(1)} ms.`)
+  assert.ok(times[4] <= 50, 'the interface answers within 50 ms')
   const info = JSON.parse(await page.until('document.body.dataset.result', 'the attempts to leave the tab'))
   assert.deepEqual(info.exposed, [], 'the tab has no bridge, Node or file frame')
   assert.deepEqual(info.read, [[info.control, 200, true], [info.control, 206, true]], 'only the control file can be read')
@@ -250,6 +254,8 @@ async function guard(t) {
   assert.equal(info.frames, 4)
   await t.wait(() => t.w.outside().includes('A download was refused.'), 'a download reached the window and was refused')
   await sees(t, link + 'hostile', '.web-q')
+  await sees(t, 'wants to save unwanted.txt', '.web-q')
+  assert.equal(await t.run('document.querySelectorAll(".web-q").length'), 2, 'one line each for leaving and saving')
   assert.deepEqual(t.w.heard.filter(s => s.includes('/popup/')), [])
   assert.deepEqual(outside(t), [])
   assert.equal(await t.w.pages(), before + 1)

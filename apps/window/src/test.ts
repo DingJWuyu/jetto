@@ -13,6 +13,7 @@ function loginTest() {
 }
 
 export const drive = typeof TEST_BUILD !== 'undefined' && TEST_BUILD && process.argv.includes('--fake') && (!!process.env.JETTO_DATA || loginTest())
+export const fakeMedia = drive && process.env.JETTO_TEST_MEDIA === '1'
 export function trace(line: string) {
   if (drive && process.env.JETTO_TEST_LOG) appendFileSync(process.env.JETTO_TEST_LOG, line + '\n')
 }
@@ -27,6 +28,9 @@ const targets = new Map<number, WebContents>()
 export function driveKeys(page: WebContents) {
   const id = page.id
   targets.set(id, page)
+  page.on('did-finish-load', () => {
+    if (!page.isDestroyed() && page.getURL() !== 'about:blank') trace('Tab loaded in ' + page.getOSProcessId() + '.')
+  })
   page.once('destroyed', () => targets.delete(id))
 }
 

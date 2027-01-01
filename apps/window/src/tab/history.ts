@@ -23,14 +23,20 @@ export function historyButtons(win: BrowserWindow, page: WebContents, visible: (
     if (e.type === 'mouseUp') step(back)
   })
 
-  if (platform === 'win32') {
+  let leave = () => {}
+  // A page goes along when its chat moves to another window.
+  function home(to: BrowserWindow) {
+    leave()
+    if (platform !== 'win32') return
     function command(_event: Electron.Event, name: string) {
       if ((name !== 'browser-backward' && name !== 'browser-forward') || !visible() || !page.isFocused()) return
       const back = name === 'browser-backward'
       if (back !== fromMouse) step(back)
     }
-    win.on('app-command', command)
-    page.once('destroyed', () => { if (!win.isDestroyed()) win.off('app-command', command) })
+    to.on('app-command', command)
+    leave = () => { if (!to.isDestroyed()) to.off('app-command', command) }
   }
-  return step
+  home(win)
+  page.once('destroyed', () => leave())
+  return { step, home }
 }
