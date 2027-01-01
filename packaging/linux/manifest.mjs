@@ -1,8 +1,9 @@
 // The unsigned body of a Linux update list, shaped like windows-x64.txt. Uploads and signs nothing.
-//   node packaging/linux/manifest.mjs --archive <Jetto-linux-x64.tar.gz> --news <news.txt> --out <linux-x64.unsigned.json>
+//   node packaging/linux/manifest.mjs --archive <Jetto-linux-x64.tar.xz> --news <news.txt> --out <linux-x64.unsigned.json>
 // windows-x64.txt is one line of signature (hex) and then this JSON, signed as a whole by packaging/release.mjs with
-// the offline key. The Linux list will be linux-x64.txt in the same form, for the .tar.gz (as on Mac). This file holds
+// the offline key. The Linux list will be linux-x64.txt in the same form, for the .tar.xz (.tar.gz for Tauri). This file holds
 // exactly the bytes to sign. The updater does not read Linux lists yet.
+import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { basename, join, resolve } from 'node:path'
@@ -11,7 +12,8 @@ import { gunzipSync } from 'node:zlib'
 import { newsLines, workspaceVersion } from '../mac/manifest.mjs'
 
 const workspace = resolve(import.meta.dirname, '../..')
-export const FILE = 'Jetto-linux-x64.tar.gz'
+export const FILE = 'Jetto-linux-x64.tar.xz'
+export const TAURI_FILE = 'Jetto-linux-x64.tar.gz'
 
 /// The names of the files in a tar archive (ustar or GNU), in order. Only what the check below needs.
 export function tarNames(tar) {
@@ -33,12 +35,24 @@ export function tarNames(tar) {
 /// Returns the exact bytes to sign.
 export function manifest({ archive, bytes, cargoToml, news }) {
   const file = basename(archive)
-  if (file !== FILE) throw Error(`Expected ${FILE}, not ${file}.`)
-  if (bytes.length < 2 || bytes[0] !== 0x1f || bytes[1] !== 0x8b) throw Error('The archive is not gzip.')
-  const names = tarNames(gunzipSync(bytes))
-  for (const name of ['Jetto/jetto', 'Jetto/jetto-engine', 'Jetto/jetto-dictation'])
-    if (!names.includes(name)) throw Error(`The archive has no ${name}.`)
-  if (names.some((n) => !n.startsWith('Jetto/') && n !== 'Jetto')) throw Error('Everything belongs in Jetto/.')
+  const electron = file === FILE
+  if (!electron && file !== TAURI_FILE) throw Error(`Expected ${FILE} or ${TAURI_FILE}, not ${file}.`)
+  const programs = ['jetto', 'jetto-engine', 'jetto-dictation']
+  let names, required
+  if (electron) {
+    // Let tar read xz in a stream. The unpacked Electron program alone is over 200 MB.
+    if (!bytes.subarray(0, 6).equals(Buffer.from('fd377a585a00', 'hex'))) throw Error('The archive is not xz.')
+    names = execFileSync('tar', ['-tJf', '-'], { input: bytes, encoding: 'utf8' }).trimEnd().split('\n')
+    required = ['jetto', 'add-to-menu', 'LICENSE.txt', 'third-party.txt', 'app/portable.sh', 'app/resources/app.asar',
+      'app/LICENSE', 'app/LICENSES.chromium.html', ...programs.map(name => 'app/' + name)]
+  } else {
+    if (bytes[0] !== 0x1f || bytes[1] !== 0x8b) throw Error('The archive is not gzip.')
+    names = tarNames(gunzipSync(bytes))
+    required = programs
+  }
+  for (const name of required)
+    if (!names.includes('Jetto/' + name)) throw Error(`The archive has no Jetto/${name}.`)
+  if (names.some(n => (!n.startsWith('Jetto/') && n !== 'Jetto') || n.split('/').includes('..'))) throw Error('Everything belongs in Jetto/.')
   // Same keys in the same order as windows-x64.txt.
   return Buffer.from(JSON.stringify({
     what: 'jetto linux-x64', version: workspaceVersion(cargoToml), file, size: bytes.length,
@@ -49,7 +63,7 @@ export function manifest({ archive, bytes, cargoToml, news }) {
 if (import.meta.main) {
   try {
     const { values: v } = parseArgs({ options: { archive: { type: 'string' }, news: { type: 'string' }, out: { type: 'string' } } })
-    if (!v.archive || !v.news || !v.out) throw Error('Use --archive <tar.gz> --news <text file> --out <file>')
+    if (!v.archive || !v.news || !v.out) throw Error('Use --archive <tar.xz or tar.gz> --news <text file> --out <file>')
     const body = manifest({
       archive: v.archive, bytes: readFileSync(v.archive),
       cargoToml: readFileSync(join(workspace, 'Cargo.toml'), 'utf8'), news: readFileSync(v.news, 'utf8'),

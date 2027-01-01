@@ -1,6 +1,6 @@
 #!/bin/sh
 # Puts Jetto in the menu of your desktop, only for you. Changes nothing else and starts nothing.
-#   sh add-to-menu            next to the jetto of the .tar.gz
+#   sh add-to-menu            beside jetto in the unpacked archive
 #   sh add-to-menu --remove   takes it away again
 # The AppImage does the same with --add-to-menu and --remove-from-menu, see AppRun.
 set -eu

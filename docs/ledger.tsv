@@ -306,8 +306,8 @@ apps/desktop/src/update/unix.rs::what_curl_says_becomes_a_miss	M15	-	-	-
 apps/desktop/src/update/unix.rs::it_fetches_with_curl_and_tells_what_went_wrong	M15	-	-	-
 apps/desktop/tauri.conf.json	M1	apps/window/build.ts, src/main.ts, src/session.ts, src/window.ts and src/page.ts	Window on WML, pack and open.mjs, origin and first paint	-
 .github/workflows/checks.yml	M16	-	-	-
-.github/workflows/linux-build.yml	M13	-	-	-
-.github/workflows/linux-trial.yml	M13	-	-	-
+.github/workflows/linux-build.yml	M13	.github/workflows/window-packages.yml, linux and linux-start	Window packages on Linux, four sizes, two builds with matching sums and five clean installations	-
+.github/workflows/linux-trial.yml	M13	.github/workflows/window-packages.yml, linux-desktop and .github/workflows/window.yml	Window packages on Ubuntu, test-installed.mjs, speech.mjs check, open.mjs and startup.mjs	-
 .github/workflows/mac-build.yml	M12	.github/workflows/window-packages.yml	Window packages builds and installs the image and archive on Apple silicon and Intel	-
 .github/workflows/mac-free.yml	M12	-	-	Testing each native build requires its own processor. A free Mac of another kind cannot replace it.
 .github/workflows/mac-runner.yml	M12	-	-	Window packages requests macos-26 and macos-15-intel directly to run both native builds.
@@ -348,22 +348,22 @@ packaging/test-update.mjs	M15	-	-	-
 packaging/test-window-isolation.mjs	M12	-	-	It reads the Rust source for the order of the last draft check, the stop of the engine and an update. lifetime.mjs, windows.mjs and restart.mjs (M14b) try these ends in the real window. news.mjs reads the notices of a window off screen in outside.txt, and no desktop gets them.
 packaging/test-window-migration.mjs	M15	-	-	-
 packaging/test.mjs	M12	packaging/test.mjs, test-recovery.mjs, test-mend.rs and test-installed.mjs	Window packages on Windows, both stand-ins, installed normal Electron and open.mjs in the installed test build	-
-packaging/linux/AppRun	M13	-	-	-
-packaging/linux/bundle.sh	M13	-	-	-
-packaging/linux/manifest.mjs	M13	-	-	-
-packaging/linux/menu.sh	M13	-	-	-
-packaging/linux/older-git.sh	M13	-	-	-
-packaging/linux/package.py	M13	-	-	-
-packaging/linux/smoke_wayland.py	M13	-	-	-
-packaging/linux/smoke_x11.py	M13	-	-	-
-packaging/linux/test-manifest.mjs	M13	-	-	-
-packaging/linux/test-start.sh	M13	-	-	-
-packaging/linux/test_menu.py	M13	-	-	-
-packaging/linux/test_package.py	M13	-	-	-
-packaging/linux/test_wayland.py	M13	-	-	-
-packaging/linux/test_wayland_guard.py	M13	-	-	-
-packaging/linux/test_wayland_package.py	M13	-	-	-
-packaging/linux/test_x11.py	M13	-	-	-
+packaging/linux/AppRun	M13	packaging/linux/AppRun waits for its own mounted engine	Window packages on Linux, test-appimage.mjs quits during a turn and checks the mount before and after the engine stops	-
+packaging/linux/bundle.sh	M13	packaging/linux/bundle.sh --electron, launcher.sh and AppRun	Window packages on Linux, two matching builds, the size of every file and installation on five systems	-
+packaging/linux/manifest.mjs	M13	packaging/linux/manifest.mjs accepts the xz archive and the old gzip one	Window packages on Linux, test-manifest.mjs and linux-x64.unsigned.json from the real archive	-
+packaging/linux/menu.sh	M13	packaging/linux/menu.sh uses the archive launcher or the permanent AppImage path	Window packages on Linux, test_menu.py and desktop-file-validate in test-start.sh	-
+packaging/linux/older-git.sh	M13	-	-	The Git compatibility checks run the git, agents and engine crates only. They use no window or package.
+packaging/linux/package.py	M13	packaging/linux/package.py --electron and packaging/licences.mjs --electron --linux --texts	Window packages on Linux, test_package.py and the staged binaries, resources and third-party notices	-
+packaging/linux/smoke_wayland.py	M13	ui/test/window/linux.sh runs the Electron window under headless Weston	Window on Linux, place.mjs restores the window on native Wayland. The offline VM script stays with Tauri.	-
+packaging/linux/smoke_x11.py	M13	ui/test/e2e/lifetime.mjs and startup.mjs on Xvfb	Window on Linux checks quiet launches and restoring the original window. Window packages checks the installed XDG command.	-
+packaging/linux/test-manifest.mjs	M13	packaging/linux/test-manifest.mjs for both archive layouts	Window packages on Linux checks file names, compressed bytes, the news and missing programs	-
+packaging/linux/test-start.sh	M13	packaging/linux/test-start.sh --electron	Window packages on Ubuntu 22.04 and 24.04, Debian 12 and 13 and Fedora, engine lock, chat pictures and package removal	-
+packaging/linux/test_menu.py	M13	packaging/linux/test_menu.py for the shared menu and archive script	Window packages on Linux checks quoting, exact arguments, exit status and removal	-
+packaging/linux/test_package.py	M13	packaging/linux/test_package.py for both layouts	Window packages on Linux checks executables, omitted notices, extra resources, links and collisions	-
+packaging/linux/test_wayland.py	M13	-	-	The Sway tree parser and the check for window.name belong to the offline Tauri trial. Window on Linux uses Weston and reads the Electron page directly.
+packaging/linux/test_wayland_guard.py	M13	-	-	The checks guard a manual VM-only Tauri trial. The Electron tests start their own private displays on disposable runners.
+packaging/linux/test_wayland_package.py	M13	-	-	The eight-file VM allowlist belongs to the Tauri staging folder. test_package.py checks the Electron tree and its required files.
+packaging/linux/test_x11.py	M13	ui/test/e2e/lifetime.mjs and startup.mjs replace the simulated X11 recovery	Window on Linux checks both quiet starts, visibility and the live engine on a private display	-
 packaging/mac/bundle.mjs	M12	apps/window/build.ts and packaging/mac/bundle.mjs --electron	packaging/mac/test.mjs and Window packages compare files, permissions, helpers and links	-
 packaging/mac/install.sh	M12	packaging/mac/install.sh with the same options	Window packages on both Macs, installed.mjs installs with JETTO_FROM and replaces the first copy	-
 packaging/mac/licences.mjs	M12	packaging/mac/licences.mjs for the engine and speech, plus the Electron and Chromium notices	packaging/mac/test-notices.mjs and installed.mjs check the texts	-

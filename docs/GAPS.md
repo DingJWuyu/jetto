@@ -672,6 +672,12 @@ Retrying an interrupted upgrade with a smaller package can leave an empty folder
 
 The next setup handles an interruption. Starting that setup automatically and updating from a released copy belong to M15.
 
+### The Electron packages on Linux, 30 December 2026
+
+[Window packages](../packaging/linux/TESTING.md) uses Xvfb. A real desktop on Ubuntu 22.04 and 24.04, Debian 12 and 13 and Fedora still needs a trial, including Wayland, the desktop menu and a real sign-out and sign-in. The containers extract the AppImage. Only the Ubuntu host checks its FUSE mount during a turn. The Deb and archive tests start the command from a real XDG entry by hand. The AppImage uses the test entry. Removing a system package leaves the user's sign-in choice in place.
+
+Portable copies on a system that blocks user namespaces need the permission question in M13b. Signed updates belong to M14 and M15.
+
 ### The Electron downloads for Mac, 30 December 2026
 
 A Mac older than 13.3 still has to show the system message. The tests read the minimum in the installed app and check our three programs. They rely on Electron for the rest of its framework. The hosted Macs have developer tools. A Mac that has never seen Jetto, Gatekeeper after a browser download, and a real sign-out and sign-in still need trials. The downloads have ad hoc signatures and no notarization.
@@ -692,7 +698,7 @@ Windows returned HTMAXBUTTON across the height of the maximise button. The Windo
 
 The Linux tray tests use a private StatusNotifierWatcher and stalonetray on X11. If neither appears in the first half minute, Jetto looks again on Close. A real GNOME extension, Plasma and a native Wayland panel remain untested. Windows can put the tray icon in the overflow area. The test asks the shell for its rectangle, then sends the click to the registered owner. The notification flow checks the reminder on the first close and the same marker on the second.
 
-The sign-in tests read the actual entry with a system tool and start its command by hand with the pretend agent. A fresh home on Mac and Linux keeps the runner's normal files out of the test. An actual sign-out and sign-in, Windows policies, approval of background items in System Settings on a Mac and the installed Linux copy in M13 still need checks. The Linux AppImage tests use a file and mount path in a private folder.
+The sign-in tests read the actual entry with a system tool and start its command by hand with the pretend agent. A fresh home on Mac and Linux keeps the runner's normal files out of the test. An actual sign-out and sign-in, Windows policies and approval of background items in System Settings on a Mac still need checks. The unpacked Linux tests use a file and mount path in a private folder. See the package checks above for installed copies.
 
 The tray tests keep the images sent to the shell and the text given to the tooltip. They use real menus. A trial on the Windows runner showed that the taskbar takes a number at the moment a window shows, and lets go of it when every window is cleared. How Jetto's own overlay and tray icon look in Explorer, and on a Mac the Dock badge and a tooltip on hover, still need a check on the desktop. The Linux panel receives the icon and the Unity launcher count on a private bus. It clears the count when its sender leaves, as Dash to Dock does. The test checks the count after two seconds and after each answer. The display of the badge on a real dock still needs a check.
 

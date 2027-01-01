@@ -171,13 +171,13 @@ The order is the order of the pull requests. Putting packages together (M12a, M1
 - **Evidence:** `Jetto.app` for Apple silicon and for Intel, each as `.dmg` and `.tar.gz`, 142.5 MB at most. On a real Mac of each kind at GitHub (`packaging/mac`, jobs of **Window packages**): installed from the disk image and with `install.sh`, opened, a chat with a pretend agent, Quit, installed again over itself, a quiet start at sign-in, and removed with only its own entry. Signature and links are whole after unpacking and mounting. The bundle asks for macOS 13.3, and its name, identifier and file names are those of the Tauri version. Every job of **Window packages** is green. The pull request names the run and its commit. On GitHub the whole of **Window** is green at the last commit of its pull request, on Windows, X11, Wayland and an Intel Mac. The text there names the run and the numbers. Not shown: a macOS older than 13.3, the question of Gatekeeper after a browser's download, a real sign-out. It isn't notarised, as before.
 - **Review:** One round, `gpt-6.3-astra` high: passed, with one unlikely point: `xattr -d` in `install.sh` follows links, so a link with the mark of a download stopped the script. Repaired, and tried on a Mac with such an archive (run 52824657476).
 
-### [ ] M13a. The Linux packages
+### [x] M13a. The Linux packages
 
 - **Goal:** AppImage, `.deb`, `.rpm` and `.tar.xz`, with the same demands. The `.deb` and the `.rpm` bring their sandbox along.
 - **Rows:** S5 (installed, Linux).
 - **Depends on:** M12b.
-- **Evidence:**
-- **Review:**
+- **Evidence:** AppImage 156.1 MB, `.deb` 128.4 MB, `.rpm` 124.6 MB and `.tar.xz` 124.4 MB, and two packings of the same input are the same byte by byte. Each is installed, opened, used with a pretend agent and removed on Ubuntu 22.04 and 24.04, Debian 12 and 13 and Fedora, and the user's data stays (`packaging/linux`, jobs of **Window packages**). The installed `.deb` keeps its sandbox on an Ubuntu 24.04 that blocks user namespaces. Start at sign-in works for three kinds, the engine goes on after the window has closed, and the AppImage is unmounted at its end. Larger blocks make the AppImage 5.6 MB bigger and bring the time to type from 1.34 to 0.9 seconds. Every job of **Window packages** is green. The pull request names the run and its commit. On GitHub the whole of **Window** is green at the last commit of its pull request, on Windows, X11, Wayland and an Intel Mac. The text there names the run and the numbers. Not shown: a real GNOME or KDE desktop, a real sign-out.
+- **Review:** One round, `gpt-6.3-astra` high: passed, with one point: without NSS and NSPR on the system the two portable packages did nothing when opened from the menu. They look for missing libraries first now and say which (`portable.sh`, 12 ms).
 
 ### [ ] M13b. The question for the sandbox
 
