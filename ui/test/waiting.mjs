@@ -58,6 +58,30 @@ await withEdge(async (p) => {
     const turn = went.findIndex((x) => !x.all[0].waits), near = went.filter((x) => x.t <= went[turn].t + 250).map((x) => x.all[0].y)
     assert.ok(Math.max(...near) - Math.min(...near) <= 3, 'in place ' + str([...new Set(near)]))
   })
+  for (const count of [1, 2]) await test(`one bubble per message while the chat loads, ${count} sent`, async () => {
+    await p.size(1366, 820); await p.open('?full&still')
+    await until(p, () => document.querySelector('.nav.task') && document.documentElement.dataset.parts !== undefined, 'the tasks')
+    await p.run((n) => {
+      window.holdChats = true
+      if (n === 2) jettoDemo.put('Where do we', 'working')
+      document.querySelector('.nav.task[title^="Where do we"]').click()
+    }, count)
+    await until(p, () => typeof window.holdChats === 'function' && document.querySelector('.box textarea'), 'the box while the chat loads')
+    await send(WORDS)
+    if (count === 2) {
+      await send(WORDS)
+      await p.run(() => jettoDemo.reads('Where do we'))
+    }
+    await until(p, `given().messages.includes(${str(WORDS)})`, 'the agent read the first message')
+    await p.run(() => window.holdChats())
+    await until(p, () => document.querySelector('[data-chat] .row'), 'the chat')
+    const copies = () => p.run((words) => [...document.querySelectorAll('.r-me .bubble')].filter((x) => x.innerText.trim() === words).map((x) => !!x.closest('.waits')), WORDS)
+    assert.deepEqual(await copies(), count === 1 ? [false] : [false, true], 'one sent, only the second still waits')
+    if (count === 2) {
+      await p.run(() => jettoDemo.reads('Where do we'))
+      assert.deepEqual(await copies(), [false, false], 'both sent')
+    }
+  })
   await test('one bubble while the queue arrives late', async () => {
     await open(T, '?full&still&slowqueue')
     const frames = await film(async () => {

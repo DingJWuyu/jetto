@@ -162,10 +162,41 @@ await withEdge(async (p) => {
   const sideTop = () => p.run(() => document.querySelector('.side-l').scrollTop)
   const scrollSide = async (y) => { await p.run((y) => { document.querySelector('.side-l').scrollTop = y }, y); await wait(150); assert.equal(await sideTop(), y) }
   const toggleSide = () => p.key('b', { ctrl: true })
+  const inView = () => p.run(() => { const r = document.querySelector('.nav.task.on')?.getBoundingClientRect(), b = document.querySelector('.side-l').getBoundingClientRect(); return r && r.top >= b.top && r.bottom <= b.bottom })
+
+  await part('unmeasured rows', async () => {
+    await open('?full&still&emptyprojects', 1366, 640)
+    assert.equal(await n('.side-l .none'), 0, 'the empty projects start out of view')
+    await p.key('k', { ctrl: true }); await there('[role=dialog] input'); await p.type('Show cancelled lessons'); await sees('Show cancelled lessons'); await p.key('Enter')
+    await there('.nav.task.on'); await wait(300)
+    assert.equal(await title(), 'Show cancelled lessons')
+    assert.ok(await inView(), 'the open task stays in view after the rows above it are measured')
+  })
+
+  await part('sidebar text size', async () => {
+    await open('?tasks&still', 1440, 820)
+    await click('.nav.older[aria-expanded=false]'); await wait(300); await scrollSide(28_000)
+    const top = () => p.run(() => {
+      const b = document.querySelector('.side-l').getBoundingClientRect(), e = [...document.querySelectorAll('.nav.task')].find((e) => e.getBoundingClientRect().bottom > b.top)
+      return [e.title, e.getBoundingClientRect().top - b.top]
+    })
+    const resize = async (size) => {
+      const was = await top()
+      await p.key(',', { ctrl: true }); await there('.set-page'); await not('.side-l[aria-label="Your tasks"]')
+      await p.run((text) => { localStorage.setItem('settings', JSON.stringify({ ...JSON.parse(localStorage.getItem('settings') ?? '{}'), text })); dispatchEvent(new StorageEvent('storage', { key: 'settings' })) }, size)
+      await p.key('Escape'); await there('.side-l .nav.task'); await wait(300)
+      const now = await top()
+      assert.equal(now[0], was[0], 'the same first task')
+      assert.ok(Math.abs(now[1] - was[1]) < 1, `the same offset to the nearest pixel: ${was} now ${now}`)
+    }
+    await task('Task 1396 '); await resize(18)
+    assert.ok(await inView(), 'the open chat stays in view')
+    await scrollSide(21_985); await resize(13)
+    assert.ok(!(await inView()), 'a reader who scrolled away keeps that place too')
+  })
 
   await part('many tasks', async () => {
     await open('?tasks&still'); await wait(500); assert.ok(await n('.nav.task') < 90, `only what is near: ${await n('.nav.task')}`)
-    const inView = () => p.run(() => { const r = document.querySelector('.nav.task.on')?.getBoundingClientRect(), b = document.querySelector('.side-l').getBoundingClientRect(); return r && r.top >= b.top && r.bottom <= b.bottom })
     await p.key('j', { ctrl: true }); await wait(300); assert.ok(await inView(), 'the opened task is in view')
     // A project shows its newest under Older. Opened, all of its thousands are in the list, and that is what is scrolled here.
     await p.run(() => { document.querySelector('.side-l').scrollTop = 0; document.querySelector('.nav.older[aria-expanded=false]').click() }); await wait(300)

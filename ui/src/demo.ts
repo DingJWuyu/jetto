@@ -294,6 +294,13 @@ function story(t: Task, upTo: 'read' | 'fixed') {
 function full() {
   clock = Date.now() - 3 * 3600_000
   const docs = project('docs-site', 'C:\\Projects\\docs-site'), coach = project('coach-app', 'C:\\Projects\\coach-app')
+  if (on('emptyprojects')) {
+    pass(1)
+    for (let i = 0; i < 3; i++) project(`empty-${i}`, `C:\\Projects\\empty-${i}`)
+    pass(1)
+    const large = project('library', 'C:\\Projects\\library')
+    for (let i = 0; i < 60; i++) task(large, `Check part ${i}`)
+  }
   pass(60); const tide = project('tidepool', 'C:\\Projects\\tidepool'); if (on('copies')) localStorage.setItem('project', JSON.stringify(tide.id))
 
   const merged = task(tide, 'Faster photo upload'); story(merged, 'fixed'); ev(merged, { type: 'merge.waiting', data: { until: now(), into: 'main' } }); ev(merged, { type: 'merge.undone', data: {} }); pass(30); ev(merged, { type: 'merge.done', data: { commit: 'a1b2c3d', into: 'main', lines: lines(merged) } }); set(merged, { state: 'merged' })
