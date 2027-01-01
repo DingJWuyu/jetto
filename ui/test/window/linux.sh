@@ -14,7 +14,11 @@ xvfb-run -a -s '-screen 0 1600x1000x24' dbus-run-session -- bash -ec '
   node ui/test/e2e/run.mjs "$1" --electron --only "$2"
 ' bash "$1" "$2"
 
-if [[ ,$2, == *,place,* ]]; then
+wayland=()
+for flow in place chat-desktop; do
+  if [[ ,$2, == *,"$flow",* ]]; then wayland+=("$flow"); fi
+done
+if ((${#wayland[@]})); then
   unset DISPLAY
   export XDG_SESSION_TYPE=wayland WAYLAND_DISPLAY=jetto-test
   dbus-run-session -- bash -ec '
@@ -23,6 +27,6 @@ if [[ ,$2, == *,place,* ]]; then
     trap "kill $wm" EXIT
     for n in {1..200}; do [[ -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY" ]] && break; sleep 0.05; done
     test -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY"
-    E2E_OUT="$E2E_OUT/wayland" node ui/test/e2e/run.mjs "$1" --electron --only place
-  ' bash "$1"
+    E2E_OUT="$E2E_OUT/wayland" node ui/test/e2e/run.mjs "$1" --electron --only "$2"
+  ' bash "$1" "$(IFS=,; echo "${wayland[*]}")"
 fi

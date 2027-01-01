@@ -4,7 +4,7 @@ import { randomBytes } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { extname, join } from 'node:path'
 import { at } from '../../../ui/src/bridge.ts'
-import { Refusal, unavailable } from './contract.ts'
+import { interfaceUrl, Refusal, unavailable } from './contract.ts'
 import { opened, whole } from './files.ts'
 import type { Folders } from './folders.ts'
 import { pageBytes, rules } from './html.ts'
@@ -40,16 +40,16 @@ export function previews(folders: Folders, root: string, allowScripts: boolean) 
   const visit = (url: string) => pages.find(p => url.startsWith(p.here))
   let policy: Promise<string> | undefined, script: Promise<Buffer<ArrayBuffer>> | undefined
 
-  function file(args: unknown) {
+  function file(args: unknown, source: Folders) {
     if (!args || typeof args !== 'object' || !('task' in args) || typeof args.task !== 'string' ||
         !('path' in args) || typeof args.path !== 'string') throw unavailable
-    const top = folders.task(args.task)
+    const top = source.task(args.task)
     if (!top) throw gone()
     return { top, path: args.path, names: args.path.split('/') }
   }
 
-  async function see_file(args: unknown) {
-    const { top, path, names } = file(args)
+  async function see_file(args: unknown, source = folders) {
+    const { top, path, names } = file(args, source)
     const document = extname(path).toLowerCase() === '.pdf'
     if (!document && !plays(path)) throw new Refusal("Jetto can't show this kind of file.")
     const saved = await opened(top, names)
@@ -63,12 +63,12 @@ export function previews(folders: Folders, root: string, allowScripts: boolean) 
     } finally { await saved.handle.close() }
   }
 
-  async function see_page(args: unknown) {
+  async function see_page(args: unknown, source = folders) {
     if (!args || typeof args !== 'object' || !('scripts' in args) || typeof args.scripts !== 'boolean' ||
         !('net' in args) || typeof args.net !== 'boolean') throw unavailable
     const { scripts, net } = args
     if (scripts && !allowScripts) throw unavailable
-    const { top, path, names } = file(args)
+    const { top, path, names } = file(args, source)
     if (!['.html', '.htm'].includes(extname(path).toLowerCase())) throw new Refusal("This isn't a web page.")
     const saved = await opened(top, names)
     if (!saved) throw gone()
@@ -142,7 +142,7 @@ export function previews(folders: Folders, root: string, allowScripts: boolean) 
 
   // Only the interface can choose a different page. A script can navigate inside its own visit.
   function frame(url: string, from: string) {
-    if (from.split('#')[0] === at.page) return url === 'about:srcdoc' || url === pdf + 'frame.html' || !!visit(url)
+    if (interfaceUrl(from)) return url === 'about:srcdoc' || url === pdf + 'frame.html' || !!visit(url)
     const p = visit(from)
     return !!p && url.startsWith(p.here)
   }

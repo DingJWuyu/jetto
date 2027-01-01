@@ -1,7 +1,5 @@
 // window.json uses real pixels for the corner and unscaled units for the size, as in screen.rs.
 import type { BrowserWindow, Display, Point, Rectangle, Screen } from 'electron'
-import { join } from 'node:path'
-import { read, replace } from './save.ts'
 
 export type Kept = Rectangle & { maximised: boolean }
 type Monitor = { free: Rectangle; scale: number; origin: Point }
@@ -9,11 +7,13 @@ export const smallest = { minWidth: 480, minHeight: 400 }
 
 export function placement(text?: Buffer): Kept | undefined {
   if (!text) return
-  try {
-    const k = JSON.parse(text.toString())
-    if ((k.x | 0) === k.x && (k.y | 0) === k.y && Number.isFinite(k.width) && Number.isFinite(k.height) &&
-        typeof k.maximised === 'boolean') return k
-  } catch { /* A partial file opens like a first start. */ }
+  try { return rectangle(JSON.parse(text.toString())) }
+  catch { /* A partial file opens like a first start. */ }
+}
+
+export function rectangle(k: Kept | null | undefined): Kept | undefined {
+  if (k && (k.x | 0) === k.x && (k.y | 0) === k.y && Number.isFinite(k.width) && Number.isFinite(k.height) &&
+      typeof k.maximised === 'boolean') return { x: k.x, y: k.y, width: k.width, height: k.height, maximised: k.maximised }
 }
 
 // Enough of the bar must be in reach to drag it. A few pixels of invisible border can lie above the screen.
@@ -64,8 +64,22 @@ function corner(r: Point, { free, origin, scale }: Monitor) {
   return { x: free.x + Math.round((r.x - origin.x) * scale), y: free.y + Math.round((r.y - origin.y) * scale) }
 }
 
-export function place(data: string, screen: Screen, wayland: boolean, test?: Point) {
-  const file = join(data, 'window.json'), old = placement(read(file))
+// Keep the size of the last chat and leave both title bars in reach. A drag puts the title under the pointer.
+export function nextChat(screen: Screen, wayland: boolean, from: Rectangle, last: Kept | null | undefined, mouse: boolean): Kept {
+  const width = last ? Math.max(640, last.width) : 900, height = last?.height ?? 780
+  const size = { width, height, maximised: false }
+  if (wayland) return { ...size, x: 0, y: 0 }
+  if (mouse) {
+    const p = screen.getCursorScreenPoint()
+    return { ...size, ...corner({ x: p.x - 120, y: p.y - 20 }, monitor(screen, screen.getDisplayNearestPoint(p))) }
+  }
+  const here = monitor(screen, screen.getDisplayMatching(from))
+  const step = Math.trunc(40 * here.scale)
+  if (last) return { ...size, x: last.x + step, y: last.y + step }
+  return { ...size, ...corner({ x: from.x + Math.max(40, from.width - width - 40), y: from.y + 40 }, here) }
+}
+
+export function place(screen: Screen, wayland: boolean, old?: Kept, test?: Point) {
   const main = screen.getPrimaryDisplay()
   // Wayland places the window. Keep the old X11 corner for another session.
   const bounds = wayland ? {
@@ -88,13 +102,14 @@ export function place(data: string, screen: Screen, wayland: boolean, test?: Poi
     if (left || top) win.setBounds({ ...bounds, x: bounds.x + left, y: bounds.y + top })
   }
 
-  function remember(win: BrowserWindow) {
+  function remember(win: BrowserWindow, save: (kept: Kept) => void, change?: (kept: Kept) => void) {
     const moved = () => {
-      if (win.isMinimized() || win.isFullScreen()) return
+      if (win.isDestroyed() || win.isMinimized() || win.isFullScreen()) return
       const maximised = win.isMaximized()
       if (wayland) {
         if (!maximised) [kept.width, kept.height] = win.getContentSize()
         kept.maximised = maximised
+        change?.(kept)
         return
       }
       const r = win.getBounds(), here = monitor(screen, screen.getDisplayMatching(r))
@@ -105,16 +120,17 @@ export function place(data: string, screen: Screen, wayland: boolean, test?: Poi
         const [width, height] = win.getContentSize()
         kept = noted({ ...kept, maximised }, { ...corner({ x: r.x - left, y: r.y - top }, here), width, height }, here.scale, first)
       }
+      change?.(kept)
     }
     moved()
-    const save = () => replace(file, JSON.stringify(kept))
+    const keep = () => save(kept)
     win.on('move', moved)
     win.on('resize', moved)
     win.on('maximize', moved)
     win.on('unmaximize', moved)
-    win.on('blur', save)
-    win.on('close', save)
-    return save
+    win.on('blur', keep)
+    win.on('close', keep)
+    return keep
   }
   const size = () => ({ width: kept.width, height: kept.height })
   return { bounds, large, align, remember, size }

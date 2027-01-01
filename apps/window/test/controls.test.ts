@@ -10,7 +10,7 @@ test('only a whole colour and a size the interface can ask for reach the title b
     setTitleBarOverlay: (opts: { height: number }) => { height = opts.height },
     setWindowButtonPosition: ({ y }: { y: number }) => { height = 2 * y + 16 },
     setBackgroundColor: (s: string) => { back = s },
-    isFullScreen: () => full,
+    isFullScreen: () => full, isDestroyed: () => false,
     on: (event: string, f: () => void) => { if (event === 'leave-full-screen') redraw = f },
   } as unknown as BrowserWindow, () => {}, () => ({ x: 0, y: 0 }), () => ({ width: 880, height: 510 }))
   const bar = { height: 40, theme: 'system', back: '#212121', sign: '#F3F3F3' }

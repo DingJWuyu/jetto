@@ -1,4 +1,4 @@
-import { app, type BrowserWindow, dialog, Menu, powerMonitor } from 'electron'
+import { app, type BrowserWindow, dialog, Menu, powerMonitor, type WebContents } from 'electron'
 import { setTimeout as wait } from 'node:timers/promises'
 import type { Events } from '../../../ui/src/bridge.ts'
 import { tell } from './bridge.ts'
@@ -10,15 +10,16 @@ import { type Question, quit } from './quitting.ts'
 import { commands, drive, trace } from './test.ts'
 import { tray } from './tray.ts'
 import { waiting } from './waiting.ts'
+import type { windows } from './windows.ts'
 
 const mac = process.platform === 'darwin', linux = process.platform === 'linux'
 
-export function lifetime(win: BrowserWindow, data: string, link: Link, offscreen: boolean, visible: boolean,
+export function lifetime(win: BrowserWindow, data: string, link: Link, chats: ReturnType<typeof windows>, offscreen: boolean, visible: boolean,
     firstShow: () => () => void, over: () => void) {
-  const session = win.webContents.session
-  const drafts = new Drafts(() => win.isDestroyed() ? [] : [win.webContents])
+  const page = win.webContents, session = page.session
+  const drafts = new Drafts(() => [...chats.all.values()].filter(w => !w.page.isDestroyed()).map(w => w.page))
   const { note, firstClose } = outside(data, offscreen)
-  const icon = tray(win, front, () => app.quit(), offscreen)
+  const icon = tray(() => [...chats.all.values()].map(w => w.win), where => chats.go(where?.task ?? null, where), () => app.quit(), offscreen)
   link.observe = waiting(tasks => offscreen ? note('waiting ' + tasks.length) : icon.waiting(tasks))
   let painted = false, ending = false, change = 0
   let save: (() => void) | undefined, go: Events['jetto-go'] | undefined
@@ -44,7 +45,8 @@ export function lifetime(win: BrowserWindow, data: string, link: Link, offscreen
       else win.show()
     }
     if (!offscreen) win.focus()
-    if (go) { tell(win.webContents, 'jetto-go', go); go = undefined }
+    chats.begin()
+    if (go) { tell(page, 'jetto-go', go); go = undefined }
     if (drive && back && win.isVisible()) trace('Window back.')
   }
 
@@ -72,33 +74,33 @@ export function lifetime(win: BrowserWindow, data: string, link: Link, offscreen
     firstClose()
   }
 
-  // `drafts`: ask the page to save first. `now`: the system ends the program as soon as this returns.
-  function end(first?: 'drafts' | 'now') {
+  // `now`: the system ends the program as soon as this returns.
+  function end(now = false) {
     if (ending) return
     ending = true
     over()
+    chats.end()
     save?.()
     const leave = () => {
       session.flushStorageData()
-      link.close()
+      for (const one of chats.all.values()) one.link.close()
       icon.remove()
       trace('Window quitting.')
       // A hung page cannot be allowed to stop the choice to discard, or the end of a session.
       app.exit(0)
     }
-    if (!painted || first === 'now') return leave()
+    if (!painted || now) return leave()
     session.flushStorageData()
-    // The answer of the page can overtake what it wrote just before: the two go to Chromium's store by different ways.
-    const written = () => setTimeout(leave, 250)
-    // A signal can arrive while the last word is still in the composer's delayed save.
-    if (first === 'drafts') void drafts.ask(1000).then(written)
-    else written()
+    // The last word can still be in the composer's delayed save, also after the checks of Quit.
+    // The answer of a page can overtake what it wrote just before: the two go to Chromium's store by different ways.
+    void drafts.ask(1000, true).then(() => setTimeout(leave, 250))
   }
 
   async function ask({ title, message, buttons, line }: Question) {
     if (ending) return false
     // Without a window on the screen a Mac shows a question that holds the whole program, also when the session ends.
-    if (mac || title !== 'Quit without checking drafts?') front()
+    if (title === 'Jetto is still open') chats.allFront()
+    else if (mac || title !== 'Quit without checking drafts?') front()
     if (drive) trace('Question ' + JSON.stringify([title, ...buttons]))
     if (offscreen) {
       note(line)
@@ -144,7 +146,7 @@ export function lifetime(win: BrowserWindow, data: string, link: Link, offscreen
       // Electron routes the following terminate: through before-quit. Let that event wait for this one decision.
       deadline = setTimeout(() => end(), 25_000)
       void request(true)
-    } else end('drafts')
+    } else end()
   }
 
   win.on('close', event => {
@@ -170,14 +172,14 @@ export function lifetime(win: BrowserWindow, data: string, link: Link, offscreen
       // Electron can terminate the process as soon as this handler returns. The renderer and
       // Chromium's storage service run independently, but a promise on this thread cannot finish.
       const pause = new Int32Array(new SharedArrayBuffer(4))
-      void drafts.ask()
+      void drafts.ask(1000, true)
       Atomics.wait(pause, 0, 0, 500)
       session.flushStorageData()
       Atomics.wait(pause, 0, 0, 250)
-      end('now')
+      end(true)
     })
   } else {
-    for (const signal of ['SIGTERM', 'SIGINT', 'SIGHUP'] as const) process.on(signal, () => end('drafts'))
+    for (const signal of ['SIGTERM', 'SIGINT', 'SIGHUP'] as const) process.on(signal, () => end())
     // Electron counts who listens for `shutdown` just before it adds the first listener of any kind.
     // On Linux that one would hear nothing, so another has to come first. Sleep can end with an empty battery.
     powerMonitor.on('suspend', () => session.flushStorageData())
@@ -187,7 +189,16 @@ export function lifetime(win: BrowserWindow, data: string, link: Link, offscreen
       shutdown()
     })
   }
-  Menu.setApplicationMenu(mac ? Menu.buildFromTemplate(macMenu(front, () => app.quit())) : null)
+  let separate: boolean | undefined
+  function menus() {
+    const any = chats.any()
+    if (any === separate) return
+    separate = any
+    const actions = any ? { front: chats.allFront, back: chats.allBack } : undefined
+    icon.windows(actions)
+    Menu.setApplicationMenu(mac ? Menu.buildFromTemplate(macMenu(front, () => app.quit(), actions)) : null)
+  }
+  menus()
   if (drive) {
     win.on('hide', () => trace('Window hidden.'))
     if (mac) {
@@ -205,15 +216,15 @@ export function lifetime(win: BrowserWindow, data: string, link: Link, offscreen
   }
   void begin()
   return {
-    front,
+    front, menus, number: icon.number,
     colour: offscreen || mac ? undefined : icon.colour,
     ready() {
       painted = true
       if (visible) present()
       else trace('Quiet start.')
     },
-    updates(what: unknown) {
-      if (!what || typeof what !== 'object' || !('do' in what) || what.do !== 'state') drafts.reply(win.webContents, what)
+    updates(from: WebContents, what: unknown) {
+      if (!what || typeof what !== 'object' || !('do' in what) || what.do !== 'state') drafts.reply(from, what)
       return { version: app.getVersion(), can: false, on: false, doing: null, part: 0, ready: null, looked: null, problem: null, calm: null, done: null }
     },
   }

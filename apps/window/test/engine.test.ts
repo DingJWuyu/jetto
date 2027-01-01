@@ -210,6 +210,39 @@ test('an early snapshot comes first, in order, also after another attach. Privat
   } finally { link.close() }
 })
 
+test('two windows can use the same request number. Closing one leaves the other connected', { timeout: 5000 }, async t => {
+  let hellos = 0
+  const { data } = await listen(t, async socket => {
+    for await (const request of messages(socket)) {
+      const { cmd, id, args } = JSON.parse(request)
+      if (cmd === 'hello') {
+        hellos++
+        socket.write(Buffer.concat([frame(greet), frame(snapshot)]))
+      } else socket.write(frame(JSON.stringify({ t: 'reply', id, result: { ok: args } })))
+    }
+  })
+  const problems: string[] = [], a: string[] = [], b: string[] = []
+  const main = new Link(data, '0.2.0', text => problems.push(text)), chat = main.other()
+  const request = (link: Link, id: number, text: string) => link.send(JSON.stringify({ id, cmd: 'git.check', args: { text } }))
+  try {
+    assert.equal(main.quitting, chat.quitting)
+    main.attach(text => a.push(text))
+    chat.attach(text => b.push(text))
+    request(main, 1, 'apple')
+    request(chat, 1, 'pear')
+    while (a.length < 2 || b.length < 2) await wait(5, undefined, { signal: t.signal })
+    chat.close()
+    request(main, 2, 'plum')
+    while (a.length < 3) await wait(5, undefined, { signal: t.signal })
+    assert.equal(hellos, 2)
+    assert.equal(a[0], snapshot)
+    assert.equal(b[0], snapshot)
+    assert.deepEqual(a.slice(1).map(s => JSON.parse(s).result.ok.text), ['apple', 'plum'])
+    assert.deepEqual(b.slice(1).map(s => JSON.parse(s).result.ok.text), ['pear'])
+    assert.deepEqual(problems, [])
+  } finally { chat.close(); main.close() }
+})
+
 test('each lost request gets one reply before the next snapshot and none is sent again', { timeout: 5000 }, async t => {
   let connections = 0
   const sent: number[][] = []

@@ -22,6 +22,22 @@ test('only New Task and Settings navigate. Both menus send Quit to the same deci
   assert.ok(!menu.some(item => item.role === 'quit'))
 })
 
+test('the tray and the Mac Window menu bring chat windows forward and put the chats back', () => {
+  const calls: string[] = []
+  const chats = { front: () => calls.push('front'), back: () => calls.push('back') }
+  const bar = macMenu(() => {}, () => {}, chats)
+  const window = bar.find(item => item.label === 'Window')!.submenu as Item[]
+  for (const menu of [trayMenu(() => {}, () => {}, [], chats), window]) {
+    for (const name of ['All windows to the front', 'Put all chats back']) {
+      const items = menu.filter(item => item.label === name)
+      assert.equal(items.length, 1)
+      const click = items[0].click as () => void
+      click()
+    }
+  }
+  assert.deepEqual(calls, ['front', 'back', 'front', 'back'])
+})
+
 test('Needs you lists every waiting task by name and opens the chosen one by id', () => {
   const calls: unknown[] = []
   const menu = trayMenu(where => calls.push(where), () => {}, [{ id: 'a', title: 'A & B' }, { id: 'b', title: 'A & B' }])

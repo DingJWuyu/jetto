@@ -27,14 +27,14 @@ test('the main process ignores a child frame, another window, a foreign origin a
   let call!: (...args: unknown[]) => unknown, hear!: (text: string) => void
   const sent: unknown[] = [], calls: unknown[] = []
   const page = {
-    mainFrame: { origin, url: origin + '/' }, ipc, isDestroyed: () => false,
+    mainFrame: { origin, url: origin + '/' }, ipc, isDestroyed: () => false, isCrashed: () => false,
     send: (name: string, value: unknown) => sent.push([name, value]),
   }
   const link = { attach: (f: typeof hear) => { hear = f }, send: (text: string) => calls.push(text) }
   let full = false
-  const win = Object.assign(new EventEmitter(), { webContents: page, isFullScreen: () => full })
+  const win = Object.assign(new EventEmitter(), { webContents: page, isFullScreen: () => full, isDestroyed: () => false })
   const frame = win as unknown as BrowserWindow
-  bridge(frame, 'here', link as unknown as Link, {
+  bridge(frame, 'here', link as unknown as Link, 'main', {
     startup: () => false, set_startup: () => {},
     came_back: () => null, ...controls(frame, () => {}, () => ({ x: 0, y: 0 }), () => ({ width: 880, height: 510 })), clock_hours: async () => '24' as const, app_icon: () => {},
   })
@@ -81,7 +81,7 @@ test('only local interface files are served, with the same policy on the page an
   writeFileSync(join(root, 'index.html'), 'the interface')
   writeFileSync(join(root, 'assets', 'app.js'), 'script')
   const get = (url: string, method = 'GET') => serve(root, new Request(url, { method }))
-  for (const [path, type, body] of [['/', 'text/html', 'the interface'], ['/assets/app.js', 'text/javascript', 'script']]) {
+  for (const [path, type, body] of [['/', 'text/html', 'the interface'], ['/?chat=a1', 'text/html', 'the interface'], ['/assets/app.js', 'text/javascript', 'script']]) {
     const page = await get(origin + path)
     assert.equal(page.status, 200)
     assert.equal(page.headers.get('content-type'), type)

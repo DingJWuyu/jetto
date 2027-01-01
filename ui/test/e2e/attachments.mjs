@@ -10,7 +10,7 @@ const ready = t => t.until('!!document.querySelector(".start textarea") && !!doc
 const selected = t => t.until(`document.querySelector('button[data-folder]')?.ariaLabel === 'Folder: Orchard'`, 'the chosen folder')
 const pictures = (t, where, widths) => t.until(`JSON.stringify([...document.querySelectorAll('${where} .chip img')].filter(i => i.checkVisibility()).map(i => i.naturalWidth)) === ${str(str(widths))}`, 'the pictures in ' + where)
 
-async function drop(t, files, where = '.start') {
+export async function drop(t, files, where = '.start') {
   const at = await t.run(selector => {
     const r = document.querySelector(selector + ' textarea').getBoundingClientRect()
     return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
@@ -18,12 +18,12 @@ async function drop(t, files, where = '.start') {
   const drag = type => t.main.send('Input.dispatchDragEvent', { type, ...at, data: { items: [], files, dragOperationsMask: 1 } })
   await drag('dragEnter')
   await drag('dragOver')
-  if (where !== '.start') {
+  if (where.startsWith('[data-col=')) {
     await t.until(`!!document.querySelector('${where}.on')`, 'the chat under the pointer is active')
     await drag('dragOver')
   }
   await t.until(`!!document.querySelector('${where} .box.over textarea[placeholder="Let go to add the file"]')`, 'the hint over this box')
-  await t.shot(where !== '.start' ? 'A picture over the other chat' : files.length === 1 ? 'A folder over the box' : 'Pictures over the box')
+  await t.shot(where === '.chat' ? 'A picture over a separate window' : where !== '.start' ? 'A picture over the other chat' : files.length === 1 ? 'A folder over the box' : 'Pictures over the box')
   await drag('drop')
   await t.until('!document.querySelector(".box.over")', 'the hint is gone')
 }

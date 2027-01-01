@@ -29,17 +29,21 @@ const boxOf = (id: Id) => {
 }
 // The native close button can be pressed while a paste or a page capture is still saving.
 async function handOver(attempt: number) {
-  const send = shell()?.windows
+  const send = shell()?.windows, at = document.activeElement as HTMLElement | null
   if (!send || !mine) return
+  // A name that is being typed ends here, like with any other click beside it. Its file takes its text along, and that takes a moment.
+  at?.blur()
   try {
-    const [, saved] = await Promise.all([act.save?.(), saveBeforeMove(mine)])
-    if (saved) {
+    const { settled } = await import('./drafts')
+    const [, saved, files] = await Promise.all([act.save?.(), saveBeforeMove(mine), settled(mine)])
+    if (saved && files) {
       if (!readyToMove(mine)) return await send({ do: 'blocked', attempt })
       await send({ do: 'done', attempt, draft: boxOf(mine) })
       return
     }
   } catch { /* Leave the draft with this window. */ }
   await send({ do: 'blocked', attempt }).catch(() => {})
+  at?.focus()
   say('Couldn’t save your draft. Keep this window open and try again.', { bad: true })
 }
 export function hear(h: WinSaid) {
@@ -65,11 +69,11 @@ export function hear(h: WinSaid) {
     }
     editing.back(h.task, h.draft)
     try { for (const k of ['panel', 'panelW']) localStorage.removeItem(`${k}:${h.task}`) } catch { /* Optional layout preferences. */ }
-    const t = world.tasks.get(h.task)
+    const t = world.tasks.get(h.task), files = import('./drafts').then((d) => d.newer(h.task)).catch(() => {})
     if (t?.deleted) say(`“${short(t.title)}” is deleted`, { undo: () => void bringBack([t]) })
-    else if (h.then === 'beside') arrived(h.task)
+    else if (h.then === 'beside') void files.then(() => arrived(h.task))
     else if (h.then === 'nothing') noteShut([{ id: h.task, how: 'window' }])
-    else if (h.then === 'open') { go({ at: 'chat', task: h.task }); setTimeout(() => act.focus?.()) }
+    else if (h.then === 'open') void files.then(() => { go({ at: 'chat', task: h.task }); setTimeout(() => act.focus?.()) })
   } else {
     const { go: g } = h, t = g.task ? world.tasks.get(g.task) : undefined
     if (g.view) go(g.view); else if (g.search) { if (!search.open) toggle(true) } else if (t && !t.deleted) openTask(t); else if (g.auto) go({ at: 'auto', id: g.auto }); else if (g.new) { go({ at: 'new' }); setTimeout(() => act.focus?.()) }
@@ -84,6 +88,7 @@ export async function popOut(id: Id, mouse = false) {
   if (elsewhere(id)) return void w({ do: 'open', task: id })
   // First this window lets go of it, with everything that stands in its box. So the chat is never open twice.
   if (!(await saveBeforeMove(id)) || elsewhere(id) || !readyToMove(id)) return
+  if (!await import('./drafts').then((d) => d.settled(id), () => false)) return say('Couldn’t save the text of a file in this chat', { bad: true })
   wins.all = [...wins.all, { task: id, top: false, narrow: false }]
   const v = view(), was = v
   if (cols().includes(id)) remove(id, true)
@@ -124,9 +129,11 @@ export async function reopenKey() {
 export function OwnMenu({ close, more }: { close: () => void; more: () => void }) {
   useSignal(wins.s)
   const me = wins.all.find((w) => w.task === mine), w = shell()?.windows
+  const change = (what: 'top' | 'narrow') => void w?.({ do: what, on: !me?.[what] }).catch(e =>
+    say(e?.text ?? (typeof e === 'string' ? e : 'Couldn’t change this window'), { bad: true }))
   return <Menu className="end" style={{ minWidth: 'min(300rem, calc(100vw - 16px))' }} label="This window" close={close} items={[
     { t: 'Back to the main window', icon: 'undo-2', r: keyOf('own'), do: () => back('open') }, { t: 'Put beside the main chat', icon: 'panel-right', do: () => back('beside') }, null,
-    { t: 'Stay on top', icon: me?.top ? 'check' : 'pin', on: !!me?.top, do: () => void w?.({ do: 'top', on: !me?.top }) }, { t: me?.narrow ? 'Make wide' : 'Make narrow', icon: 'panel-left', do: () => void w?.({ do: 'narrow', on: !me?.narrow }) }, null,
+    { t: 'Stay on top', icon: me?.top ? 'check' : 'pin', on: !!me?.top, do: () => change('top') }, { t: me?.narrow ? 'Make wide' : 'Make narrow', icon: 'panel-left', do: () => change('narrow') }, null,
     { t: 'Next that needs you', icon: 'arrow-down', r: keyOf('next'), do: nextTask },
     { t: 'This task…', icon: 'ellipsis', do: more }, null, { t: 'Close window', icon: 'x', r: 'Ctrl W', do: () => void back('nothing') }]} />
 }
