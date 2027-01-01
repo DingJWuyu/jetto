@@ -3,7 +3,6 @@ import { readFileSync } from 'node:fs'
 import { connect } from 'node:net'
 import { join } from 'node:path'
 import { makePdf } from '../see-files.mjs'
-import { electron } from '../window/kit.mjs'
 import { assert, fact, root, sleep, str, windows } from './lib.mjs'
 import { answered, chat, drawn, listener, makePng, makeWav, makeWord, open, sees, shell, words } from './things.mjs'
 
@@ -75,7 +74,7 @@ go(() => open('${at}/open')); go(() => f.submit()); go(() => { top.location = '$
 export default [
   ['a PDF beside the chat', async (t) => {
     const dir = await chat(t, { 'Tides.pdf': makePdf(12), 'next.pdf': makePdf(15) })
-    if (electron) await beside(t)
+    await beside(t)
     await open(t, 'Tides.pdf')
     try { await shown(t) } catch (e) {
       // The frame has no console that a test can read, so it is asked what it got.
@@ -97,8 +96,8 @@ export default [
     // The agent puts another one in its place while you read: the new one is there, at the page where you were.
     const old = readFileSync(join(dir, 'Tides.pdf')).length
     // On a Mac the PDF could still get Enter after the message box had received the text.
-    await t.say(`serve: ${windows ? 'Copy-Item -Force next.pdf Tides.pdf' : 'cp next.pdf Tides.pdf'} || The new version is there.`, { send: !electron })
-    if (electron) await t.click('.chat button.send.full[aria-label=Send]')
+    await t.say(`serve: ${windows ? 'Copy-Item -Force next.pdf Tides.pdf' : 'cp next.pdf Tides.pdf'} || The new version is there.`, { send: false })
+    await t.click('.chat button.send.full[aria-label=Send]')
     await answered(t, /new version is there/, 2)
     assert.notEqual(readFileSync(join(dir, 'Tides.pdf')).length, old, 'the agent changed the file')
     await sees(t, '15 pages', '.fp footer', 30_000); await shown(t); await page(t, 9); await drawn(t, '.fp .see-f', BARS, 'the new version')
@@ -108,7 +107,7 @@ export default [
 
   ['a sound and a film', async (t) => {
     await chat(t, { 'Clip.mp4': readFileSync(join(import.meta.dirname, '../files/clip.mp4')), 'Sea.wav': makeWav(6),
-      ...(electron && { 'Long.wav': makeWav(1200) }) })
+      'Long.wav': makeWav(1200) })
     const film = `document.querySelector('.mp video')`, at = () => t.run(`${film}.currentTime`)
     for (const [name, time, end] of [['Sea.wav', '0:06', 6], ['Clip.mp4', '0:08', 8]]) {
       await open(t, name); await t.until(`(${film}?.readyState ?? 0) >= 1 && document.querySelector('.mp-t')?.innerText.includes('${time}')`, `${name} and how long it is`, 30_000)
@@ -116,27 +115,23 @@ export default [
       await t.click('.mp-c [aria-label^=Play]'); const from = await at(); await t.until(`${film}.currentTime > ${from + 0.7}`, `${name} plays`, 20_000)
       // Further on, for which it needs a part from the middle of the file.
       await t.run(`document.querySelector('.mp').focus()`); const was = await at(); await t.key('ArrowRight'); await t.until(`${film}.currentTime >= ${Math.min(end - 0.5, was + 4)}`, `${name} jumps`, 20_000); assert.equal(await t.run(`${film}.error?.message ?? ''`), '')
-      if (electron) {
-        assert.match(await t.run(`${film}.currentSrc`), /^doc:\/\/localhost\/play\//)
-        const part = t.w.outside().match(name === 'Sea.wav' ? /206 audio\/wav bytes \d+-\d+\/\d+/ : /206 video\/mp4 bytes \d+-\d+\/\d+/)
-        assert.ok(part, `${name} came in parts`)
-        fact(part[0])
-      }
+      assert.match(await t.run(`${film}.currentSrc`), /^doc:\/\/localhost\/play\//)
+      const part = t.w.outside().match(name === 'Sea.wav' ? /206 audio\/wav bytes \d+-\d+\/\d+/ : /206 video\/mp4 bytes \d+-\d+\/\d+/)
+      assert.ok(part, `${name} came in parts`)
+      fact(part[0])
       if (name === 'Clip.mp4') assert.ok(await t.run(`(() => { const v = ${film}, c = document.createElement('canvas'); c.width = 64; c.height = 36; const g = c.getContext('2d'); g.drawImage(v, 0, 0, 64, 36); try { return [...g.getImageData(0, 0, 64, 36).data].some((x, i) => i % 4 !== 3 && x > 24) } catch { return v.videoWidth > 0 } })()`), 'there is a picture in the film')
     }
-    if (electron) {
-      // Halfway through twenty minutes of sound lies beyond the first four megabytes.
-      await open(t, 'Long.wav')
-      await t.until(`${film}?.duration === 1200`, 'the long recording')
-      await t.click('.mp-r[aria-label=Place]')
-      await t.until(`${film}.currentTime > 550 && ${film}.readyState >= 2`, 'the middle of the recording')
-      await t.click('.mp-c [aria-label^=Play]')
-      const from = await at()
-      await t.until(`${film}.currentTime > ${from + 0.7}`, 'play from there')
-      const later = t.w.outside().match(/206 audio\/wav bytes [1-9]\d*-\d+\/9600044/)
-      assert.ok(later, 'the player asked for more than the first piece')
-      fact(later[0])
-    }
+    // Halfway through twenty minutes of sound lies beyond the first four megabytes.
+    await open(t, 'Long.wav')
+    await t.until(`${film}?.duration === 1200`, 'the long recording')
+    await t.click('.mp-r[aria-label=Place]')
+    await t.until(`${film}.currentTime > 550 && ${film}.readyState >= 2`, 'the middle of the recording')
+    await t.click('.mp-c [aria-label^=Play]')
+    const from = await at()
+    await t.until(`${film}.currentTime > ${from + 0.7}`, 'play from there')
+    const later = t.w.outside().match(/206 audio\/wav bytes [1-9]\d*-\d+\/9600044/)
+    assert.ok(later, 'the player asked for more than the first piece')
+    fact(later[0])
   }, { limit: 180 }],
 
   ['a web page that can reach nothing', async (t) => {
@@ -151,47 +146,36 @@ export default [
         'goes.html': `<!doctype html><p>Goes</p><script>setTimeout(() => { location = 'https://127.0.0.1:${https.port}/go' }, 200)</script>`, 'Tides.pdf': makePdf(3),
       })
       // Attach DevTools to subframes only after the busy page is gone. A debugger can keep a renderer alive.
-      if (electron) await busy(t)
+      await busy(t)
       for (const name of ['leaves.html', 'plain.html', 'safe.html']) {
         await open(t, name); await there(t)
-        if (electron) {
-          // Scripts are off. Wait for the document, its fonts and a paint.
-          // The same counters keep listening across all three pages and the scripted one.
-          const text = await t.main.frame('/page/', async () => {
-            if (document.readyState !== 'complete') await new Promise(done => addEventListener('load', done, { once: true }))
-            await document.fonts.ready
-            await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))
-            return document.body.innerText
-          })
-          if (name === 'leaves.html') assert.equal(text.trim(), 'Bye', 'the refresh stayed on the page')
-        } else await sleep(4000)
+        // Scripts are off. Wait for the document, its fonts and a paint.
+        // The same counters keep listening across all three pages and the scripted one.
+        const text = await t.main.frame('/page/', async () => {
+          if (document.readyState !== 'complete') await new Promise(done => addEventListener('load', done, { once: true }))
+          await document.fonts.ready
+          await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))
+          return document.body.innerText
+        })
+        if (name === 'leaves.html') assert.equal(text.trim(), 'Bye', 'the refresh stayed on the page')
         assert.equal(all(), none, `${name} connected to somewhere with everything off`)
         if (name !== 'leaves.html') { await sees(t, 'Scripts and the internet are off', '.see-l'); await drawn(t, '.fp .see-f', [BARS[0]], 'the page', 0.05); assert.equal(await t.main.frame('/page/', `document.querySelector('#o').textContent`), 'As it stands in the file', 'no script of it ran') }
       }
       // A link asks first, with the whole address.
       await t.main.frame('/page/', `document.querySelector('#out').click()`); await sees(t, 'example.org', '.dialog'); await t.key('Escape'); await t.until(`!document.querySelector('.dialog')`, 'the question closes'); assert.doesNotMatch(t.w.outside(), /example\.org/)
-      if (windows || electron) {
-        // Its scripts run when you say so. No browser stops a script from connecting, and the window says that first. But nothing
-        // may be asked or told there.
-        await open(t, 'plain.html'); await there(t); await sees(t, 'Once scripts run, the page can let a website know that you opened it.', '.see-l')
-        // Keep an observation interval for asynchronous attempts made by the script, including WebRTC.
-        await t.click('.see-l .b', 'Run scripts'); await t.until(`!document.querySelector('.see-l')?.innerText.includes('Scripts')`, 'only the internet is left'); await there(t); await sleep(4000)
-        assert.equal(await t.main.frame('/page/', `document.querySelector('#o').textContent`), 'Its script ran'); assert.deepEqual(http.asked(), [], 'with scripts it asked for something')
-        if (electron) assert.equal(all(), none, 'a page with scripts connected without permission')
-        fact(`A web page with scripts and without the internet connected ${all() - none} times, and asked for nothing`); await open(t, 'safe.html'); await there(t)
-      } else assert.ok(await t.run(`!!${t.find('.see-l .b', 'Open in your browser')} && !${t.find('.see-l .b', 'Run scripts')}`), 'scripts are only for the browser here')
+      // Its scripts run when you say so. No browser stops a script from connecting, and the window says that first. But nothing
+      // may be asked or told there.
+      await open(t, 'plain.html'); await there(t); await sees(t, 'Once scripts run, the page can let a website know that you opened it.', '.see-l')
+      // Keep an observation interval for asynchronous attempts made by the script, including WebRTC.
+      await t.click('.see-l .b', 'Run scripts'); await t.until(`!document.querySelector('.see-l')?.innerText.includes('Scripts')`, 'only the internet is left'); await there(t); await sleep(4000)
+      assert.equal(await t.main.frame('/page/', `document.querySelector('#o').textContent`), 'Its script ran'); assert.deepEqual(http.asked(), [], 'with scripts it asked for something')
+      assert.equal(all(), none, 'a page with scripts connected without permission')
+      fact(`A web page with scripts and without the internet connected ${all() - none} times, and asked for nothing`); await open(t, 'safe.html'); await there(t)
       // Only with the internet on it arrives, so the counter would have seen it before.
-      if (electron) assert.equal(all(), none, 'no late connection before allowing the internet')
+      assert.equal(all(), none, 'no late connection before allowing the internet')
       const before = https.count(); await t.click('.see-l .b', 'Allow internet'); await t.wait(() => https.count() > before, 'now it may', 20_000)
-      if (windows || electron) {
-        await open(t, 'goes.html'); await t.click('.see-l .b', 'Run scripts'); await sees(t, 'wanted to go to another address', '.fp', 20_000)
-        // A script that never ends: the window goes on, the page is closed, and a PDF after it is shown.
-        if (!electron) {
-          await open(t, 'hangs.html'); await t.click('.see-l .b', 'Run scripts'); await sleep(1500); const from = Date.now(); await t.run('1'); assert.ok(Date.now() - from < 1500, 'the window still answers')
-          await sees(t, 'stopped answering', '.fp', 40_000); fact(`A page whose script never ends is closed after ${Math.round((Date.now() - from) / 1000 + 1.5)} seconds`)
-        }
-        await open(t, 'Tides.pdf'); await shown(t); await drawn(t, '.fp .see-f', BARS, 'a PDF after that')
-      }
+      await open(t, 'goes.html'); await t.click('.see-l .b', 'Run scripts'); await sees(t, 'wanted to go to another address', '.fp', 20_000)
+      await open(t, 'Tides.pdf'); await shown(t); await drawn(t, '.fp .see-f', BARS, 'a PDF after that')
     } finally { http.close(); https.close() }
   }, { limit: 300 }],
 

@@ -217,7 +217,7 @@ if __name__ == '__main__':
     elif command == 'area':
         print(json.dumps(area(hwnd)))
     elif command in ('placement', 'border'):
-        # Tauri reads GetWindowRect for the corner and the client rectangle for the size.
+        # Use GetWindowRect for the corner and the client rectangle for the size.
         rect = w.RECT()
         assert user.GetWindowRect(hwnd, c.byref(rect))
         x, y, width, height = area(hwnd)

@@ -33,7 +33,7 @@ export function TaskTitle({ id }: { id: string }) {
       {inChat && <B k="gho" icon={mirrored ? 'panel-left' : 'panel-right'} lab={`${panels.n ? 'Hide' : 'Show'} the ${medium() || t.lines.files ? 'changes' : 'files'}, ${keyOf('panel')}`} data-shot="panel" onClick={togglePanel} />}
       <span className="drop down"><B k="gho" icon="ellipsis" lab="More for this task" aria-haspopup="menu" aria-expanded={!!menu} data-opens={menu ? 'on' : undefined} onClick={() => setMenu(menu ? false : mine ? 'window' : 'task')} />{menu === 'window' && <Suspense fallback={null}><OwnMenu close={() => setMenu(false)} more={() => setMenu('task')} /></Suspense>}{menu === 'task' && <Menu className="end" style={{ width: 'max-content' }} label="This task" close={() => setMenu(false)} items={taskItems([t], editor || !canEdit(t) ? undefined : () => act.editor?.())} />}{!editor && <Editor t={t} first={() => setMenu(false)} />}</span>{many && <Suspense fallback={null}><ColActs id={id} /></Suspense>}</>}>
       <AgentLogo a={t.agent} z={15} />
-      {edit ? <Rename t={t} done={() => setEdit(false)} /> : <h1 title={t.title} dir="auto" data-tauri-drag-region={many ? undefined : true} onPointerDown={many ? (e) => dragChat(e, id) : undefined} onMouseDown={(e) => {
+      {edit ? <Rename t={t} done={() => setEdit(false)} /> : <h1 title={t.title} dir="auto" data-drag-region={many ? undefined : true} onPointerDown={many ? (e) => dragChat(e, id) : undefined} onMouseDown={(e) => {
         // The second press would also maximise the window, because the title bar drags and does that too. So it stops here.
         if (e.button === 0 && e.detail === 2) { e.preventDefault(); e.stopPropagation(); setEdit(true) }
       }}>{t.title}</h1>}

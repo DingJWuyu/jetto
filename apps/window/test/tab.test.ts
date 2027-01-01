@@ -251,7 +251,7 @@ test('only this computer is local', () => {
   for (const no of ['http://example.com/', 'http://localhost.example.com/', 'http://notlocalhost/', 'http://localhost@example.com/',
     'http://example.com#localhost', 'http://me:pw@localhost/', 'http://127.0.0.1.nip.io/', 'http://192.168.1.5/', 'http://0.0.0.0/',
     'http://[::ffff:8.8.8.8]/', 'file:///C:/Windows/win.ini', 'file://localhost/C:/a', 'file://server/share', 'javascript:alert(1)',
-    'data:text/html,hi', 'edge://settings', 'tauri://localhost', 'ftp://localhost/', 'about:blank']) {
+    'data:text/html,hi', 'edge://settings', 'jetto://app/', 'ftp://localhost/', 'about:blank']) {
     assert.equal(local(new URL(no)), false, no)
   }
   assert.ok(mayGo('T1', new URL('about:blank')))

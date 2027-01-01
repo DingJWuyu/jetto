@@ -2,27 +2,17 @@
 
 Jetto started from Savrion 0.2.0 on 26 December 2026. What stands here with an earlier date was measured or tested there. Under the new name only what [the last section](#since-the-new-name) lists has been tried.
 
-The Windows version is a beta. Automated tests use temporary projects and simulated services. Checks with a command-line agent and a simulated model verify the integration, but cannot predict what a live model will do.
-
-On one busy Windows PC, opening a chat file took about 2 ms each, and the first start with 5,000 simulated chats and no index took a median of 24.7 s until the message box was ready, against 5.3 s with 5 chats. The start no longer opens chat files: it now takes 4.7 s with 5,000 chats and 4.9 s with 5 on the same PC. That PC was so busy that 5 chats also missed 2.5 s, so the goal of 2.5 s with 5,000 chats is unproven. Returning to a task took a median of 150 to 165 ms with 5,000 chats and 60 to 90 ms with 5, before and after the change. The hidden Windows accessibility test walks the whole window for each step, so part of that difference can be the test. Idle memory stayed about 288 MB with 5,000 chats. Some Windows accessibility calls during startup took about half a second, so the measurements include time spent waiting for Windows. Histories with many deletions still need timing because each removal shifts the later entries. The hidden Windows accessibility test also spends about two seconds invoking each task button. A direct click in that window is much faster. Screen reader behavior on a visible desktop remains unverified.
+Jetto has no published release yet. Automated tests use temporary projects and simulated services. Checks with a command-line agent and a simulated model verify the integration, but cannot predict what a live model will do.
 
 Soak test of the engine with the pretend agent, 21 December 2026: open chat files stay at 64 at most, and `engine.stop` ends the process in under a second (was about 40 s after 150 deleted tasks). Memory still grows while it runs, about 50 KB per deleted task (was about 120 KB), and is back after a restart: what still holds it is not found yet. `task.delete` replies within about 1 s on average, but can wait up to about 6 s behind a Git job of the same task that already runs.
 
-The private Windows build missed the startup and switching goals on a test PC. See [measurements for small and large chat histories](guide/what-changed.md#starting-with-many-chats). The installer verification workflow still needs a hosted run. Native macOS and Linux trials remain unverified.
+See the [current measurements](PARTS.md#light-and-fast) for Linux and Windows. With 5,000 tasks the Windows runner missed the switching goal.
 
 One screen-size run reported overlapping subagent rows in the chat at 1280 × 720 with 200% text. Six repeat runs with enlarged text and another full check of that screen passed. The cause remains unknown.
 
-The Windows upgrade rehearsal used a pretend agent and a temporary signing key. It checked cancellation and a draft in a separate chat. The revised restart prompt and the sidebar message have automated coverage and still need a native check in a build containing those changes.
-
 The headless editor test covers an invalid file entry alongside a good one and a malformed list. It checks confirmation and reopening. It does not cover broken JSON or a missing file on disk.
 
-Draft recovery tests simulate overlapping additions, edits and removals, failed storage and slow window discovery. Browser tests reopen an incomplete list and restore a storage snapshot taken before a first reply. They check a changed account and edited text. On Windows, a headless Edge test crashes the renderer before confirmation and again after refusing a text or attachment write. It checks two reopens with no automatic resend. The browser stays running. This does not cover a full native crash, loss of power or a failed rollback. If storage fills or the app stops between writes, the two messages can still appear together or more than once. Simultaneous native window writes and crashes during a save still need testing. Another window may need to reopen to see a change. The compatibility list stores a second copy, so storage can fill sooner. Older versions can show stale text after a conflict. Older drafts without revision keys still rely on the shared list. Test native window handoff and recovery on disposable data before upgrading. Keep copies of externally attached files and project folders alongside your backup.
-
-Hosted Linux and macOS checks passed on `daad340`. The Tauri build tested there requires Windows for its browser and automatic updates. Desktop use and installation on Mac and Linux remain unverified. Offline Linux tests check the X11 and Wayland trial scripts with simulated inputs. Both still need a disconnected Linux test machine. Linux package tests cover temporary inputs, including the three workspace licence fallbacks. Check the full notice file with the real Linux dependency graph before distribution. The picture bridge has synthetic coverage on Windows, Linux and Mac. Test real image drops, pastes and restored previews after reopening the app on WebKit. The Mac dependency collector has synthetic coverage. Review the real per-architecture output and the upstream objc2 Apple SDK warning before distribution.
-
-Notifications on Linux go through the desktop's notification service on D-Bus (`org.freedesktop.Notifications`), on Mac through the notification centre. Both have Allow and Decline where Windows has them, and a click opens the task. A button answers only the question it was shown with, once: tests on every system cover the words, the buttons, a question that was replaced at the moment of the click, a second click and a question that was taken back (`news::tests`). Nothing was shown on a real Linux desktop or Mac yet. Untested: GNOME, KDE and other services showing the buttons, a click on Wayland bringing the window forward (GNOME may only say that Jetto is ready), and whether macOS lets an ad-hoc signed bundle notify at all. When it doesn't, or there is no service, the old plain notification (`notify-send`, `osascript`) comes instead, without buttons. When the user says no on a Mac, or didn't answer yet, nothing shows (`news::Asked`); which error and status macOS gives after a no and to an ad-hoc signed bundle is from its documentation, not seen on a Mac. Notification sounds stay Windows-only.
-
-A .deb copy installs a new .deb after a click on Restart and the computer's password (docs/RELEASE.md). The part that runs as root checks the signature itself and installs its own copy of the file. That check, the detection and the command have tests on every system. The real flow (password window, apt-get, opening again) was not run on a Linux desktop. The first update that can use it is the one after 0.1.1, and only when `linux-x64-deb.txt` is signed with `sign-all`: without that list a .deb copy doesn't hear of a new version.
+Draft recovery tests simulate overlapping additions, edits and removals, failed storage and slow window discovery. Browser tests reopen an incomplete list and restore a storage snapshot taken before a first reply. They check a changed account and edited text. The headless test in `ui/test/first-crash.mjs` crashes the renderer before confirmation and again after refusing a text or attachment write. It checks two reopens with no automatic resend. The browser stays running. This does not cover a full native crash, loss of power or a failed rollback. If storage fills or the app stops between writes, the two messages can still appear together or more than once. Simultaneous native window writes and crashes during a save still need testing. Another window may need to reopen to see a change. The compatibility list stores a second copy, so storage can fill sooner. Older versions can show stale text after a conflict. Older drafts without revision keys still rely on the shared list. Test native window handoff and recovery on disposable data before upgrading. Keep copies of externally attached files and project folders alongside your backup.
 
 The first start shows one line above the box for the agent of the box when it needs you (install, sign in, check again), with every other agent behind Other agents, and examples under the box. A first message sent before that agent is ready stands in a chat of its own and goes by itself once it is ready. Only the window keeps it until then, on this computer: after a restart that chat is there again and goes on waiting, but the message doesn't go while Jetto is closed, and it has no window of its own. Headless demo tests cover it, but not a real window with real agents. The install links and the sign-in and payment facts per agent were not checked against the providers' current pages. The line about being offline comes from Windows' own network state, and whether a message waits from the engine (see below).
 
@@ -32,7 +22,7 @@ The first start shows one line above the box for the agent of the box when it ne
 
 Overview checks cover keyboard navigation, pointer targeting and the browser accessibility tree with simulated helpers. Spoken output with Windows Narrator and updates from real providers still need a manual check.
 
-`ui/test/a11y.mjs` checks every screen of the demo with axe (dark, light, 200% text) and walks each with Tab alone. Windows high contrast was only emulated in Edge. Overview rows are still read with the status before the title, and a toast with Retry goes after 10 seconds with no key of its own.
+`ui/test/a11y.mjs` checks every screen of the demo with axe (dark, light, 200% text) and walks each with Tab alone. The test emulates high contrast in Chromium. Overview rows are still read with the status before the title, and a toast with Retry goes after 10 seconds with no key of its own.
 
 See [what changed since the Windows beta](guide/what-changed.md) for the steps to try and precautions before upgrading.
 
@@ -43,9 +33,8 @@ See [what changed since the Windows beta](guide/what-changed.md) for the steps t
 - On Mac, Quit in the Dock asks the same questions as Command-Q, and signing out or shutting down waits at most 25 seconds for an answer. Written for the first update; a real sign-out hasn't been tried.
 - The automatic backup before the format change is tested on temporary folders. Not yet tried: the window waiting for a long real backup and closing after a failed one, Jetto running elevated (the owner check then also accepts the Administrators group), and on Windows a link named like a backup, because making one there needs extra rights in the test.
 
-
 ## Charts and visuals in answers
-- Tested in headless Edge with the policy of the real window. In the real window (`ui/test/e2e/visuals.mjs`, workflow Real window) it went well on Windows and Ubuntu on 22 December 2026, and hasn't run on a Mac yet. On Mac and Linux a heavy drawing may share the program of the app's page, so it could slow the app down; on Edge the frame has its own.
+- `ui/test/e2e/visuals.mjs` tests charts in the real window. A large drawing still competes with the rest of the interface for processor time.
 - No live agent was asked for a chart or a visual yet. Agents other than Claude Code and Codex only hear about it in Full access, and Codex on another computer or in the cloud never does.
 - A copied answer has a chart as its data, not as a picture or a table. **Copy the numbers** on the chart gives a table. Find in the chat finds the title of a chart or visual, not the words in it.
 - A page in an answer is as high as the agent said, or 320 pixels. It scrolls, and **Make it larger** gives it more room.
@@ -54,16 +43,13 @@ See [what changed since the Windows beta](guide/what-changed.md) for the steps t
 - Browser tests cover delayed chat controls, a restart during handoff and failed browser storage writes. Repeat these checks in native windows. If storage is full, copy unsaved changes somewhere safe before closing. A recovered draft may include a message that already went through. Check the conversation before sending again. The recovery card finds the task by its send ID. Copies from older versions, or tasks from an engine without send IDs, go by title and time: such a task renamed before you look, or a copy without a time, shows “Not confirmed as sent” without a task. Only tested with the pretend engine and the demo, not across a native crash.
 - Older unsent drafts lack project and account details. Check the destination before sending. A simulated file read covers switching projects and accounts mid-paste. Check slow storage and separate native windows before releasing. Verify Windows tray Quit and a waiting installer with both a full disk and an unresponsive chat.
 - The local preview tests cover encoded number signs in file URLs. A raw relative path still treats a number sign as a fragment.
-- Retest opening the first HTML file of a new chat with a real agent. The launcher fix covers an override equal to Jetto’s main WebView2 folder. Other overrides and managed Windows policies remain unverified.
+- Retest opening the first HTML file of a new chat with a real agent.
 - Compare the model picker with the visible models offered by the same Codex CLI account. Claude can omit plan percentages. Check the first reading, stopped tasks and switching accounts with real plans.
 - Windows x64 builds need testing on a separate PC with no developer tools, with old and current Git versions, and with a desktop chat app but no command-line agent. Discovery tests use temporary programs. An executable header check cannot establish that an agent starts or can sign in.
 - Save as writes the complete file before replacement. If another program edits that destination during the save, its changes may still be lost.
-1. The browser's menu on right click is switched off, but not yet checked in the real window. (The keys are proven.)
-2. Notifications, the number on the taskbar and the tray are built and tested through a seam. Not yet seen on a real screen: the look of a notification, Allow from it, the tray menu and the number.
-3. The maximise button has a snap target. Opening the Windows snap menu with a physical mouse still needs verification.
 
 ## Motion
-`ui/test/motion.mjs` checks the shooting star, sparks, rolling count, sunrise and pointer animation. Touch, graphics performance and the full range of window sizes need checks in the desktop app. The first sunrise animation can drop a frame in headless Edge.
+`ui/test/motion.mjs` checks the shooting star, sparks, rolling count, sunrise and pointer animation. Touch, graphics performance and the full range of window sizes need checks in the desktop app. The first sunrise animation once dropped a frame in a headless browser.
 
 ## Waiting for Codex
 1. Tests with Codex 0.144.4 and a simulated model cover a delayed answer after more than ten minutes and a cancelled question. Whether a live model waits for a long-running script is unverified. The integration uses experimental calls that can change between versions.
@@ -146,14 +132,14 @@ Built from the official types of the Claude Agent SDK, the schema of codex.exe a
 ## Working in your own folder, and chats without one
 
 A disk failure or concurrent change during a move can leave some files at the destination. Check both folders before retrying.
-The screens work in the demo, in Edge (test/folder.mjs, test/sizes.mjs), and with the real engine and its test agent (a script in Edge, not the app itself). Still open:
+The demo tests cover the folder screens and their layout. The `attachments` flow drops a folder into the real window and checks the new project with a pretend agent.
 - The line in a chat after bringing files back says "Brought back" only in the window where you did it: `files.undone` doesn't say which moment it went to. With a `from` in that event it would be right everywhere.
 - When Git doesn't know your name, the Commit window asks for it (`git.name`). A merge that stops on the same problem still only says so.
-- Not yet with a real Claude or Codex, and not seen in the real window: dropping a folder on it, the window of Save as, and a page that opens in the browser. The rules for what may open are tested.
-- Copying a picture and Save as for one are tested in Edge with the answers that the window gives, not in the real window. Copying a picture on macOS and Linux is untested.
+- The `attachments` flow supplies the answers to the file and folder dialogs. It checks the saved picture and chat on disk. Choosing a name in the native Save as dialog and using a real Claude or Codex still need a manual check.
+- The demo checks Copy in the picture viewer. The `writing` flow pastes a picture from the system clipboard. Copying from the viewer to another program still needs a check.
 - A file that Git ignores gets no card with Open and Save as in a project.
 - A copy can't be turned into "in the folder itself" from its menu: that would go around Review and Merge.
-- Review's Run it and the new Overview buttons are tried in the demo in Edge (test/review-keys.mjs), not with the real engine. Run it can't start a program the task did not start itself: there is no command for that yet.
+- Review's Run it and the new Overview buttons are covered by the demo test in `ui/test/review-keys.mjs`. They still need a check with the real engine. Run it can't start a program the task did not start itself: there is no command for that yet.
 - The lines for `keeping` and `step.unkept`, and the Undo window for files that can be yours, are only tried in the demo, not with the real engine. A file outside the folder can't be opened from Review in an editor.
 - "Use its own copy" on a task that already runs stops the agent for a moment, moves the task and goes on (`inplace.tsx`). If the window closes in between, the task stays stopped, and Continue goes on.
 
@@ -205,7 +191,7 @@ Tested with a Git that is hidden by a test (`JETTO_NO_GIT`), files held open by 
 
 ## Project setup, checks and settings
 1. From GitHub, Start from nothing, held messages, Move and the plan parts are in the window and tested with the fake agent; not yet seen with a real GitHub clone or a real Claude plan.
-2. Review, checks: what the agent ran itself comes as `task.checks`, and the engine runs the user's own checks in the copy on their click (`project.checks`, `project.checks.set`, `task.checks.run`, `task.checks.stop`, tested with the fake agent). The window has the list (Set up checks in Review, Checks before merging on the page of the project), Run checks and Stop in Review and next to Merge, and the checks as quiet steps in the chat; tested in Edge with the demo (test/chat.mjs, test/sizes.mjs). Still waiting: a run with the real engine in the real window.
+2. Review, checks: what the agent ran itself comes as `task.checks`, and the engine runs the user's own checks in the copy on their click (`project.checks`, `project.checks.set`, `task.checks.run`, `task.checks.stop`, tested with the fake agent). The window has the list (Set up checks in Review, Checks before merging on the page of the project), Run checks and Stop in Review and next to Merge, and the checks as quiet steps in the chat. The demo checks these controls in chat.mjs and sizes.mjs. Running the checks in the real window with the engine remains untested.
    Getting a new copy ready: built, tested with real small projects and the fake agent, not with a real agent. Open:
    - Commands run without a sandbox, with the user's rights. There is no trial run before the first task.
    - Secret detection is incomplete. Keep credentials out of the copy where possible and review all changes before sharing.
@@ -216,19 +202,19 @@ Tested with a Git that is hidden by a test (`JETTO_NO_GIT`), files held open by 
 3. Questions, a picture per answer: the engine fills `answer.picture` (only a picture really inside the copy) and `answer.preview` (Claude's text preview); Codex gives neither. Not yet seen with a real Claude question in the real window.
 4. Open in editor: the editors are found in the usual places too (tested with made-up folders) and chosen in Settings, General. Not yet seen with a real editor. Only the known ones can be chosen, not a program of your own. Visual Studio and JetBrains don't get project files.
 5. Some settings are unavailable, including language, device management, agent version selection and theme sharing. The existing settings have these limitations.
-   - Under **Settings → General → Notification sounds**, you can choose which alerts may play the Windows sound. Tests check the saved choices and notification instructions silently. Real playback, system mute and changes across open windows still need checking. That also goes for the sound of a message inside the window, which plays by itself and doesn't know about Do not disturb.
+   - Under **Settings, General, Notification sounds**, you can choose which alerts may play a sound. The `news-sound` flow checks the saved choices and sound requests on all three systems. Real playback, system mute and changes across open windows still need checking. The sound of a message inside the window plays independently of Do not disturb.
    - The page with help in Settings offers GitHub and feedback buttons when a repository is configured.
    - Saved resets: Codex tells them to Jetto (its count from 0.141, each one from 0.143), so they show and can be used here. Tested with a pretend Codex only: no real reset was ever used, so what OpenAI really answers, how fast its new numbers come and which limits one reset starts again still need a real account. Someone who gets one while Jetto is open sees it after a restart, Check again, a chat that reaches its limit, or opening the question.
      Claude Code gives other programs no way to see or use a saved reset ([Anthropic's help page](https://support.claude.com/en/articles/17007452-what-is-a-limit-reset)), so for Claude there is only a button to claude.ai. Jetto can't say whether you have one there. When you come back from that page it asks Claude Code for its limits once; not tested with a real Claude account.
    - Usage: no API prices. Use outside Jetto is only in the plan's own percentage. The numbers come from the chats: before the first change of model in a chat, its model isn't known.
    - Models: no public tests. A task that moved to another agent counts for the last one. Passed checks are from the last run, not the first.
-   - Storage and memory: no limits, sleep is always after 5 minutes, and copies of merged tasks can't be removed there. Memory and processor on a Mac and Linux are new and haven't run there yet. On a Mac the parts of WebKit that draw the window are found with a function that Apple doesn't document; without it they aren't counted.
+   - The **Storage and memory** page has no controls for setting limits or removing copies of merged tasks. Idle agents go to sleep after five minutes.
    - Privacy: no connection log, no offline switch and no amounts per connection. Chats can't be exported or all deleted at once.
    - Rules: an agent gets them as text in front of a message, so it can miss one. Jetto doesn't count how often one was broken and suggests none. Automations get them too. Not tested with the real Claude and Codex.
    - A project: its name, main branch, env files, account and the place of its copies are only shown or not there. What its new tasks start with is kept in the window, so a task that starts elsewhere (an automation) doesn't use it.
    - Glass effects were tested in a headless browser. Battery behaviour needs hardware testing.
-   - Windows may cache shortcut icons. Changes to the taskbar, tray and pinned icons still need testing on Windows, including changes in scaling and system colours.
-   The sidebar on the right is built and tested in Edge (test/sizes.mjs, test/motion.mjs); not yet seen in the real window: the snap menu over the maximise button in the sidebar, and dragging the window by the sidebar's top.
+   - Windows may cache shortcut icons. The pinned icon and changes in display scaling still need a manual check.
+   The demo checks the layout and motion of the right sidebar. The snap menu over its maximise button and dragging by its top still need checks in the real window.
 6. The title-bar clock now asks the window whether it is really full screen (`window.onFullScreen`). Not yet seen in the real window with a maximised window and a hidden taskbar.
 
 ## How much an agent may decide
@@ -244,8 +230,8 @@ Agents can't change Jetto's own files, such as the list of what may run without 
 - Question countdowns appear in the chat. A live agent’s handling of automatic choices and “Left for you” has not been verified.
 
 ## When something breaks, and keyboards
-- A page that hangs without crashing isn't noticed. Only a crash is. When all of WebView2 stops, what was typed in the last minutes can be gone, and it can open on New task instead of on your chat, because the browser writes those down later.
-- Shortcuts were tested with the signs that Russian, Ukrainian, Greek, Hebrew and Arabic keyboards send, not with such a keyboard.
+- The main window can reload after a renderer crash. A renderer that hangs without crashing may still need a restart.
+- Shortcuts were tested with the signs that Russian, Ukrainian, Greek, Hebrew and Arabic keyboards send. Only the Russian layout was tried as a layout of the system, on X11 and with a page of the browser tab in front.
 - `\(` and `$` formulas: a formula that can't be read shows as it was written. Macros of your own aren't there.
 - A table was not pasted in a real Excel or chat app.
 - `ui/test/back.mjs` (part "hand") fails on `claude/sidebar` too: Search ranks "Bring chats over" above "Hand over to another agent…" for the words "Hand over".
@@ -292,7 +278,7 @@ Agents can't change Jetto's own files, such as the list of what may run without 
 - The list of models of an added agent is asked once for each start of the engine, with an empty chat that some agents may keep in their own list.
 
 ## Message box
-Works in the demo, in Edge (test/box.mjs) and with the fake agent. Still open:
+The demo in `ui/test/box.mjs` and the pretend agent cover the message box. These cases remain open.
 - Live handling of quoted paths, unusual characters, skill selection and input methods remains unverified.
 - Skills and commands are known once an agent has started in the project. Before that the list has none. Codex's app-server has no list of commands, so for Codex only its skills and Jetto's own items are there, and the names of its other commands are written in `prompt.tsx`, taken from `codex-rs/tui/src/slash_command.rs` in December 2026: `does` has the ones that Jetto does itself (such as `/rename`, `/archive`, `/fork`, `/usage`), `CODEX_ELSE` says where to find it, and `CODEX_ONLY` says that only Codex's own apps have it. With words behind it only `/rename` is taken; other names with words go to the agent as a message, and Codex reads that as plain words. `/review` finds **Read the changes** and, once files changed, **Get a second opinion**; Codex's own review isn't used.
 - `/goal` doesn't work. Claude Code refuses it while `disableAllHooks` is set, which Jetto sets so that no hook of the user answers a question before the user does. Claude only sends `active_goal` with `CLAUDE_CODE_REMOTE`. Codex has `thread/goal/*` and `thread/goal/updated`, but its `goals` feature is off (`OFF` in `codex.rs`) because a goal starts turns by itself. Both show one line instead.
@@ -304,10 +290,9 @@ Works in the demo, in Edge (test/box.mjs) and with the fake agent. Still open:
 - Saved prompts belong to the local window profile. Sharing across projects or devices is limited.
 
 ## Speaking a message
-- `jetto-dictation` is in every installer, but only the Windows one was built, on one computer (22 December 2026): 4.6 MB, and it makes the installer 1.4 MB larger. The builds for Mac and Linux, the signature on a Mac, and an install, update and uninstall with the third program haven't run yet. The workflows do that, all but the start of the Intel program on a Mac.
+- The installed builds include `jetto-dictation`. The `speak` flows use a simulated microphone and a stand-in for the speech program.
 - On a Mac nobody has seen yet whether the system asks for the microphone, and whether it asks again after an update: the app has no Apple certificate, so each version is a new app to macOS.
-- Going back to a version from before speech leaves `jetto-dictation.exe` in the program folder. The old uninstaller doesn't know it.
-- To check in a real window: WebView2 asks for the microphone at every press, also after a restart (`SavesInProfile` is false), and pressing it in a second window closes the microphone of the first: the sign of Windows in the taskbar goes. While you speak, close the window, press F5, end its page in Task Manager, and quit Jetto: `jetto-dictation.exe` is gone from Task Manager each time.
+
 - Not yet run with a real model, a real voice or a real microphone on any system. The numbers for speed and mistakes are those of the makers.
 - A download that broke off starts again from the beginning.
 - The words come when you stop, not while you speak. Text of a long message is already being written down meanwhile.
@@ -345,7 +330,7 @@ Tests use a simulated `gh` and local repositories. Live device sign-in, lists, c
 - Content from other people is marked as untrusted. A live agent may still follow instructions in it. Restrict who can trigger an automation and avoid Full access for untrusted input.
 - Staying awake: Windows itself confirmed the request, and that it was gone afterwards and after a crash. Not tried: a whole night, a closed lid, and Modern Standby on the battery, where Windows can still let it sleep. A Mac (a power assertion) and Linux (`systemd-inhibit`) are new and haven't run there yet. Linux needs logind, a manual Suspend can be refused while it's held, and GNOME may not listen to it.
 - They only run while the engine does. It stays on as long as one is switched on. After a restart of the computer it starts by itself only when the user chose "Start Jetto with Windows"; otherwise a missed run waits until Jetto opens, and then says why it's late.
-- Start with Windows is only tested through its stand-in. Not yet tried: a real sign-in to Windows, the real Run key, starting in the tray, and the window that gets large again from there. Linux has an opt-in XDG autostart entry. Its behavior at login, including tray availability, still needs a native check. On a Mac it is a file in `~/Library/LaunchAgents`; a real sign-in still needs a check there.
+- The Windows test reads Jetto's entry in the current user's `Run` key and runs the command by hand. It checks that Jetto starts in the tray and that starting it again opens the window. A real sign-in still needs a check on all three systems, including tray availability on Linux.
 - The share of the plan is what the plan itself reports, so your own work at that moment counts too. Only tested with pretend numbers.
 - "Left for you" and the choices it made itself are read from what the agent writes under that heading. Whether a real agent keeps to it wasn't seen yet. The message of Windows about a run doesn't name them; the list, the run and the chat do.
 - Preliminary commands run with your permissions in the project folder. Concurrent file changes may be missed.
@@ -409,10 +394,10 @@ Tests use a simulated `gh` and local repositories. Live device sign-in, lists, c
 - In languages without spaces between words (Chinese, Japanese, Thai) search finds only the beginning of a run of letters.
 - "Until CI is done" looks at GitHub while the engine runs. When a pull request has no CI at all, the task comes back after ten looks.
 - Chats that are brought over while the same chat is busy in the other program: it gets what was saved at that moment.
-- Seen in a headless Edge with made-up chats and with the engine in tests, not in the real window.
+- The demo uses made-up chats. The engine has separate tests. The two still need a check together in the real window.
 - Importing large histories runs in the background. Search omits conversations until they have been copied.
 - Search can't run a project command directly: the engine has no call for one script, so a prompt or a skill goes into a new task's box, and checks only run all together. "Find in this chat" isn't offered from Search. A file found without an open task can only be mentioned in a new task, because the editor opens files of a task.
-- Older, nested clashes and Search's new groups are tested in headless Edge with the demo (`test/search-sidebar.mjs`), not in the real window with 5,000 real tasks. A clash with one task under Earlier stays on top instead of in the list.
+- Older, nested clashes and Search's new groups are covered by `ui/test/search-sidebar.mjs` in the demo. They still need a check in the real window with 5,000 real tasks. A clash with one task under Earlier stays on top instead of in the list.
 
 ## What an agent started goes on
 - A background program without a listening port or visible window normally ends with the turn. This includes many watchers and queue workers.
@@ -468,10 +453,10 @@ These parts show only what the engine already reports. Click tests: `node test/t
 
 Local previews filter known sensitive filenames. Keep private data outside the preview folder. Arbitrarily named files can contain secrets too.
 - A connection can close after a page action has already reached the browser. Check the page before trying the action again. Forced window closure during a slow attachment save still needs testing.
-- In the Tauri test on Windows and the Electron test, a page received all 50 keystrokes from the pretend agent even though the test switched tabs during typing. Live model behaviour on real projects remains unverified.
+- In the browser flow, a page received all 50 keystrokes from the pretend agent even though the test switched tabs during typing. Live model behaviour on real projects remains unverified.
 - A chat of Codex that began before this has no such tool: Codex only takes it when a chat begins. An ACP agent without http servers doesn't get it. OpenCode itself wasn't tried.
 - It needs Jetto's window. With the window closed the agent hears so and goes on.
-- In the Tauri window, while a page shows an `alert` or a `confirm`, the agent waits up to a minute and then hears that the page doesn't answer. Out of sight you only see such a question when you open the tab.
+
 - It can't read frames of another site, drawings (`canvas`) other than as a picture, or play something that needs dragging, hovering or trusted key events. A page that only listens to real clicks (`isTrusted`) ignores it.
 - Full access and Automatic allow page actions without asking. These actions can affect real data. Only open trusted pages and use test accounts where possible.
 - Text visible on a page may be shared with the agent or saved in a screenshot. Avoid displaying secrets. Pictures of page actions stay with the chat.
@@ -481,11 +466,10 @@ Local previews filter known sensitive filenames. Keep private data outside the p
 - Phone and tablet are only a width and a height. The page doesn't get touch, and it still says that it's a computer.
 - Pointing needs a mouse. With the keyboard alone you can't choose an element.
 - File and line are only found when the page says so (Svelte, Astro, Vue, React in development), or when the beginning of the tag stands once in an html file of the project.
-- When the page shows a window of its own (`alert`), Windows draws that one, not we.
+
 - The profile of a project stays on the disk after the project is removed from Jetto.
 - Html files are only looked for near the top, not in folders such as `dist`. Typing the name opens any of them.
 - Moving to a screen with other scaling follows `devicePixelRatio`. Not seen with two real screens.
-- The Tauri browser runs on Windows. Its `Find in the page` needs WebView2 from 2025 or later.
 
 ## More accounts, limits of the user, and what a project brings
 - Automated account switching tests use simulated services. Signing in to a second live account remains unverified.
@@ -503,15 +487,15 @@ Local previews filter known sensitive filenames. Keep private data outside the p
 ## Settings: Support, Models and usage meters
 - Support links to GitHub Discussions, the guide in `docs/guide/start.md` and Releases of the project. Whether Discussions is switched on for the repository wasn't checked.
 - Models compares only your own decided tasks. Prices and public test results aren't there, because Jetto has no such numbers.
-- The meters were checked in the demo in headless Edge, not yet in the real window with a real plan running out.
-- The usage graph (Settings, Usage) was checked with demo numbers in headless Edge only. With real plans the hourly numbers come from the chats (`usage.read`), so use in a terminal outside Jetto only shows up as the jump to the next number Jetto sees. Which account takes over assumes the same pace on every account; a bigger plan lasts longer than drawn. No graph for a plan without a reset time, or for limits other than 5 hours and Week. A small version in the sidebar or the model menu was left out: the ring and "out around" already say it, and a few points at 16 pixels can't be read.
+- The demo checks the meters. A real plan running out in the window still needs a check.
+- The usage graph (Settings, Usage) was checked with demo numbers. With real plans the hourly numbers come from the chats (`usage.read`), so use in a terminal outside Jetto only shows up as the jump to the next number Jetto sees. Which account takes over assumes the same pace on every account; a bigger plan lasts longer than drawn. No graph for a plan without a reset time, or for limits other than 5 hours and Week. A small version in the sidebar or the model menu was left out: the ring and "out around" already say it, and a few points at 16 pixels can't be read.
 
 ## Settings: Models, Rules and a project (redone 20 December 2026)
 - Models, per agent: the model and effort for new tasks are kept in the window (`agent-models`, `agent-efforts`), like the rest of the agent choices. A pick in the box where you write still wins for the next task with that agent, and the page says so. New task, Overview and GitHub starts now use that model too (before, a fresh New task box ignored it and took the agent's default); automations use it when they have no model of their own. The box's own model menu wasn't changed (another branch redesigns it).
 - Models: the turn time per effort is only there once the engine has enough turns of one effort (`estimates`). Which models an extra account has isn't shown per account. Subagent models only show when the engine sends `subagent_models`.
 - Rules: the CLAUDE.md and AGENTS.md of a project come from the file names the engine knows (`files.find`), so a file Git ignores isn't listed. Their text isn't shown, and they can't be opened in the editor from here: the window can only open a file of a task's copy (`openEditor` needs a task), so the page offers Show in folder. Rules in an agent's own settings (`~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`) aren't read, so they aren't shown; only an extra account says whether it has them (`AccountHas.rules`). How often a rule was broken isn't counted, and no rule is suggested.
 - A project: there is no command to rename it, so the name can't be changed here. Env files, the commit name (`git.name` only sets it) and the remote of a folder that isn't on GitHub aren't read. GitHub shows only what Jetto already knew (`github.read` with `kept`); it isn't asked for this page. Copies go where the engine keeps its data (`storage.read`, then `copies`); that place can't be chosen.
-- Checked in the demo in headless Edge (test/models-shots.mjs, test/settings-click.mjs, test/model-pages.mjs), not yet in the real window with real agents and real project files.
+- The demo covers model pages and settings. They still need a check in the window with real agents and project files.
 
 ## Plugins: skills, tool servers and plugins of the agents
 - Signing in to an online server from Jetto was tried on 22 December 2026 with Claude Code 2.1.206 and Codex 0.144.4 on a pretend service on this computer: yes, no and out again, without an account or a message to a model. `crates/agents/tests/plug_sign_in.rs` does the same and is for a GitHub machine. No real service was tried, and the services were only read about.
@@ -541,25 +525,13 @@ Local previews filter known sensitive filenames. Keep private data outside the p
 - Tool servers may inherit sensitive environment variables, especially through Claude. Review each server and limit the credentials available to it.
 - Newer versions of Codex than 0.144.4 weren't tried. The order in which rules of a company or of the user's own `deniedMcpServers` count together with ours isn't proved.
 - A switch counts from the next message. While subagents work, the agent that runs keeps what it had.
-- Seen in a headless Edge with made-up lists and with the engine in tests, not in the real window.
+- The demo uses made-up lists. The engine has separate tests. The two still need a check together in the real window.
 
 ## Files beside the chat
-- Seen in a headless Edge, with a test server that sends the real rules in the place of the window. The workflow Real window checks the points below in the real window (`files.mjs` and `frames.mjs` in `ui/test/e2e`). It went well on Windows and Ubuntu on 22 December 2026, and hasn't run on a Mac yet:
-  - `http://doc.localhost` answers inside a frame: the page of a PDF, its script, fonts and WebAssembly, and a web page with its own style and pictures.
-  - `see_file` gives the bytes of a PDF, and the PDF is drawn.
-  - Commands from a frame (a PDF and a web page with scripts). `window.__TAURI_INTERNALS__` is probably there, but has no `postMessage`, and `window.__TAURI_INTERNALS__.invoke('data_folder')` fails. The key isn't there: put your own `fetch`, `Headers` and `window.chrome.webview.postMessage` in place first, then call `invoke`, and look for `Tauri-Invoke-Key` or `__TAURI_INVOKE_KEY__` in what they get. A `POST` to `http://ipc.localhost/data_folder` and a message with `window.ipc.postMessage` get no answer and do nothing. The page itself still works: every command, and a command after its `fetch` was refused once. (`frames.mjs` tries all of this but the last.)
-  - The start script for the maximise button does nothing in a frame: a web page with a `[data-snap]` button doesn't move the snap layouts of the window. No flow does this yet.
-  - A drawing that a frame is sent to (`location = 'drawing.svg'`) isn't shown and nothing is saved in Downloads. No flow does this yet.
-  - A link on a page of ours that opens a new window still opens in the browser: `on_new_window` does that now, not the script of the opener plugin. Also with Ctrl and with the middle button. No flow does this yet.
-  - A web page whose script never ends leaves the window working, and is closed after about 12 seconds. This needs a frame with a process of its own (`http://run.localhost`). A PDF opened right after it still works.
-  - A film plays and jumps ahead from `http://doc.localhost/play/`, in parts.
-  - A link in a frame opens nothing by itself, and a page that sends itself elsewhere is closed.
-  - The same in a window with one chat (`chats.rs`). No flow does this yet.
-- A Mac was never seen: the frames for PDF and web pages, sound and film there follow the source of wry and what WebKit documents. If a frame fails there, a sentence and the file's own program stand in its place after 25 seconds (PDF).
-- Linux plays what GStreamer has. A bare installation often misses H.264 and AAC, and then the player says that it can't play the file. A film over 150 MB doesn't play there, because WebKitGTK gets the whole file at once.
-- MKV and MOV play when what is in them is known to the web view. AVI never does. HEVC depends on the computer. A film whose picture isn't known gives only its sound, and says so.
+- The [preview flows](../ui/test/e2e/README.md) exercise PDF, web pages and media inside the real window. Playback depends on the codecs Chromium and the system supply. A video can have playable sound and an unsupported picture.
+
 - A web page that is shown can't keep anything (`localStorage` forgets), can't start a download, and its forms do nothing. Files next to it count only for the kinds a web page needs, as in the browser tab.
-- With scripts and the internet both allowed, a page can send what it has to any `https:` site. With scripts alone every request is refused and it can't read other files, but no rule stops a browser from connecting to a site when a script asks for it. So a site can then learn that the page was opened, and the line above the page says so. Without scripts nothing goes out: measured in Edge with ten ways to try it (hints, refresh, frames).
+- With scripts and the internet both allowed, a page can send what it has to any `https:` site. With scripts alone every request is refused and it can't read other files, but no rule stops a browser from connecting to a site when a script asks for it. So a site can then learn that the page was opened, and the line above the page says so. With scripts off, ten checks in the browser found no outgoing requests, including hints, refresh and frames.
 - A PDF that names Helvetica or Arial without bringing them is drawn with the letters of the computer. A Linux without such letters shows others.
 - A PDF over 150 MB and a web page over 20 MB don't show. Forms in a PDF show and can't be filled in. Its attachments and signatures aren't named.
 - Word and PowerPoint show their text, lists and tables: no pictures, charts, comments or layout. Sheets show 60,000 cells at most and no colours or merged cells. Old Office files, OpenDocument, and files with a password only get a sentence.
@@ -573,47 +545,28 @@ Local previews filter known sensitive filenames. Keep private data outside the p
 - .doc, .xls, .ppt, Apple's and OpenDocument files only get a line with what to do.
 - The text of a PDF that you opened with its password stands in Jetto's data folder, as long as its task.
 - PDF page images and the optional HEIC decoder are Windows-only. A Mac makes the JPEG with macOS itself: that passed on macOS 15 and 26 with one test photo, not with real iPhone photos. Linux can't read HEIC. Codex CLI discovery was checked in simulated Windows installation folders. Real ChatGPT-only and CLI installations remain untested.
-- Dropping and picking real files wasn't seen in the real window. The engine, the reader and the interface are each tested by themselves.
+
 - Feedback is unavailable without a configured repository. If enabled, opening a prefilled issue shares its contents with GitHub before submission. Remove private information first. Live submission and image pasting are unverified.
 
 ## Installer and updates
 
-If setup falls back to an older version, that version still uses its own startup recovery logic. The first beta cannot benefit from later startup fixes until the new binaries are in place.
-- Going back to Jetto 0.1.1: a task that began at another branch than the project's own, or that runs on another computer, isn't in its list. It isn't gone. Its chat, copy and files stay, and after an update the task is back as it was. Checked with the code of 0.1.1 itself, not with an installed copy. If the newer Jetto was cut off instead of closed, 0.1.1 can remove files and pictures that such a task got since the last start.
-- The tests cover waiting for work to finish and warning about a running website separately. Starting a website during the final shutdown check still needs a combined test.
-- If a crash leaves an incomplete setup marker, setup can refuse to continue. Keep the staging folders until the contents have been checked. The empty-folder interval at the start and end of setup is difficult to reproduce.
-- The temporary installer passed 36 checks with stand-in files. These covered missing folders, retrying an interrupted first install, preserving unrelated or changed files and retrying recovery after a locked file was released.
-- The first beta passed 16 update checks with temporary app copies, simulated signing material, a local server and a pretend agent. Cancellation and typing in a detached chat passed. Retaining the automatic update setting across restarts still needs checking.
-- The detached chat’s native close button still needs testing with a failed save, a frozen page and a slow paste. A forced close can discard unsaved work. The native confirmation is suppressed in automated window tests.
-- The update screens were checked with the demo only. The real window still needs a look at a slow download, a failed install after a restart and being offline. The window tells failures apart by the words `update.rs` uses. A separate field for the kind of problem would be sturdier.
-- When setup refuses an update, it opens the old version again, and Jetto says why. Two cases stay closed on purpose until you open Jetto yourself: a folder that setup doesn't recognize, and a previous version that couldn't be put back completely. If setup finds out about the folder within two seconds, Jetto doesn't close at all. Setup itself was only compiled on the development PC; its test runs in the hosted checks (`packaging/test.mjs`).
-- Reopening the Tauri window while setup is replacing files can still delay or prevent an update. A normal Windows installation still needs verification, including Start menu entries, uninstall registration, startup settings, interactive setup and publisher warnings.
-- Measure opening a new task, sending the first message and restoring an existing chat on the Windows release build. Browser tests under load gave mixed results after deferring the chat screen. A one-second desktop start remains a goal.
-- The development build uses data format 2 to preserve scheduled messages and pending cancellations. The first beta uses format 1 and refuses to open a folder marked format 2. Before the change, Jetto backs up the data folder next to it, without project copies, Git snapshots, browser data or files moved aside. Keep a private backup of those and of your projects. The backup is tested in Rust with temporary folders: a backup made once, too little room, an interrupted copy and a restore by renaming. Seeded fuzz tests (`crates/store/tests/fuzz.rs`, `crates/engine/src/backup_fuzz.rs`) damage first-beta data in many ways and stop the change at every step that writes, as a crash would. They don't stop inside `Engine::open` or the store, only before and after it. A real disk that fills during the copy, a power cut (what the disk cache loses), the window's message and a restore with the real 0.1.0 installer still need testing. A `format.json` that is empty, zeros or cut off is written again from what the data holds: `format-copy.json` (written since this change), and for data without it the list of tasks (format 2 alone writes scheduled drafts, send IDs, pending cancellations and a few more). A copy that names a newer format always stops this version, also when `format.json` is gone or names an older one. Tested in Rust with temporary folders and the backup fuzz. When the copy is damaged too, disagrees with the list, or something can't be read, the start stops and the window shows what to do with Open data folder; that dialog hasn't been clicked in a real window yet. Data that a newer format without the copy wrote can't exist today; a future format should keep writing the copy.
-- Restarting while something runs that an agent started was tested in the interface and in the engine, each by itself.
-- Both public downloads for the first beta matched the verified files. Windows publisher signing, an upgrade through the public channel and proxy behavior still need verification. See [Release guide](RELEASE.md).
-- A disk that gets full halfway wasn't made. Too little room beforehand is tested, and so is a write that fails, each by itself.
+- The installed tests use two builds from one checkout. A published update, a Windows publisher signature and the Mac prompts after downloading through a browser still need separate checks.
+
 - Interrupting setup simulates a process crash. It does not reproduce the loss of pending disk writes during a power failure.
-- Installing after Quit uses the same steps, but nothing in a test can press Quit in the tray.
+
 - It doesn't look at whether the internet is paid by the megabyte. A download that broke off starts from the beginning.
-- The buttons of a Mac window over our title bar, loading a page again after a crash, and quitting with the draft kept are tested in the real window on machines of GitHub: an Intel Mac and Ubuntu with X11 (`ui/test/e2e/mac-linux-desktop.mjs`). A double click on the bar and full screen worked there once, on the Intel Mac. Not proven: dragging a Mac window by our bar (it moved in one of two tries on GitHub). Not yet tried on a computer of a user, on macOS 26, whose buttons are drawn differently, or under Wayland. Not yet seen or heard anywhere: the sound of a notification, the number in the Dock and in Linux docks, the tray, a real sign-in that starts Jetto, and opening a file in a real editor from `/Applications`, Flatpak or Toolbox.
-- Mac: Settings of Jetto doesn't see that Start at sign-in was switched off in System Settings, Login Items.
-- Linux: where no panel shows icons, as on plain GNOME, closing the last window quits, after the same questions as Quit. Under Wayland a chat that is dragged out opens where the system puts it, and Stay on top gives an error.
-- Mac shortcuts and browser routing passed simulated checks. Dock reopen, Command-Q while busy, Command shortcuts, detached chats and profile isolation still need a native Mac run. Custom data folders require macOS 14 or later. Moving such a folder changes its WebKit profile, so prior drafts may be unavailable.
-- macOS and Linux update themselves since 21 December 2026 (`update/swap.rs`). Tested on Windows with temporary folders: finding the kind of copy, unpacking beside, a broken download or signature, the rollback when the second rename fails, and the AppImage copy. Signature checks use a key made in the test and a Node-made signature. Not yet run on a real Mac or Linux machine: the one-step swap, `codesign`, the quarantine flag, `curl`, the helper waiting for Jetto to end, the restart, and an AppImage helper. The Linux .tar.gz layout is assumed (see [Release guide](RELEASE.md#sign-every-platform-at-once)). Without `curl` Linux says there is no connection. Reopening Jetto by hand while the helper swaps is untested.
-- Mac downloads: the manual workflow `mac-build.yml` builds ad-hoc signed `.dmg` and `.tar.gz` files for Apple Silicon and Intel, with `SHA256SUMS.txt` and an unsigned update list. Neither the workflow nor `packaging/mac/install.sh` has run on a Mac yet. `self-update.yml` starts the Intel build on an Intel Mac, and hasn't finished a run yet. The oldest macOS is 13.3, because the page needs the WebKit of Safari 16.4; nobody started Jetto on macOS 14 or older. The programs are made to start from macOS 11 on. On macOS 11 to 13.2 Jetto says before anything else: "Jetto needs macOS 13.3 or newer. This Mac has 12.7. It may not work well here.", with Quit and Open anyway. That is tested on a newer Mac that says it has macOS 12.7, and the names that the programs take from the system are held against Apple's headers, but no old Mac ran it. After Open anyway the window should open, but on macOS 11 to 13.2 chats most likely don't open; not tried on such a Mac. Overview, Automations and Changes most likely don't either. They all need `linked.tsx`, whose regular expression looks back, and only Safari 16.4 and newer can read that. Versions 0.1.1 and 0.1.2 have it too. Later: make that expression in a `try`, and do without the newer functions, such as `findLast` and `toSpliced`. After Quit, somebody who puts 0.1.2 back gets the new version offered again; Look for new versions in Settings → General stops that. When a later version starts only on a newer macOS, 0.2.0 looks first, keeps the version you have and says why, but only after a click on Restart. Follow `packaging/mac/TESTING.md`.
-- Linux downloads: `linux-build.yml` (by hand, and on pushes to `test/next`) builds an AppImage, a `.deb`, a `.rpm` and a `.tar.gz` with `SHA256SUMS.txt` and an unsigned update list. The AppImage uses the system's WebKitGTK. Version 0.1.1 needs glibc 2.39 (Ubuntu 24.04, Fedora 40 or newer). The workflow now builds in Ubuntu 22.04 for glibc 2.35 and starts every download in containers of Ubuntu 22.04 and 24.04, Debian 12 and 13 and the newest Fedora; that went well on 22 December 2026. None has run on somebody's own Linux desktop. The `.rpm` doesn't update itself, and there is nothing for ARM. Follow `packaging/linux/TESTING.md`. On Linux and macOS, Stop now ends what an agent started through process groups, and Codex can read in Plan first with plain POSIX commands. None of this has run on Linux or a Mac yet; the process-group tests run in the hosted checks.
+
 - The check of a release (`packaging/check-release.mjs`) and the commands in RELEASE.md were run with made-up builds, keys and GitHub, and the check also on the files of 0.1.2. The first real release with them is 0.2.0. The check compares an installer, AppImage, `.deb`, `.rpm` or `.dmg` with the sums of its build, and does not look inside it.
 - After an engine crash on a Mac, a small guard program ends the agents at once. It hasn't run on a Mac yet. When somebody ends the guard too, agents go on.
 - **Programs of your shell on a Mac and Linux** (`crates/computer/src/login.rs`), not seen on a real computer yet. A shell that needs more than 5 seconds makes the first look go without it; after 20 seconds it's ended. Then only the usual places count (Homebrew, nvm, fnm, mise, asdf, Volta, `~/.npm-global`). Only PATH is taken over, no other setting. An npm folder of your own that isn't in PATH isn't found.
 - After an engine crash on Linux, the next start ends the agents that Jetto had started itself (`leftovers.rs`). Only those: a browser, editor or tmux that an agent opened goes on, and so does anything the agent doesn't end when it is asked to stop. When the command of an agent is a small script around the real program (Codex from npm), the script gets the signal and has to pass it on. Needs Linux 5.3. The test with real programs runs in the hosted checks only.
 - After an engine crash on Windows, every agent and check ends with it: each runs in a job that Windows closes when the engine ends. Tested by killing a test process that stands for the engine. Not reached: Git that the engine itself started, which finishes what it was doing, a program that an agent started in the moment before it got its job, and what Windows starts for an agent through WMI, the task scheduler or a service.
-- The Tauri driver in `packaging/test-update.mjs` still runs by hand on `windows-2022`. On `windows-2025` it could not reach the WebView2 page on 22 December 2026 (actions/runner-images#14738). The Electron driver uses a separate test port on `windows-2025`.
-- The Windows release build workflow (`release.yml`) hasn't run on GitHub yet. Whether two builds give the same bytes is unknown until a run with the second build. A build on a personal computer differs from the GitHub build when its Visual C++ tools, Windows SDK or NSIS differ. See [Compare two builds](RELEASE.md#compare-two-builds).
+
+- **Release** can build Windows setup twice on separate machines and compare hashes. Whether a release build matches across different tool installations is unverified.
 - No "skip this version": only looking can be switched off.
 
 ## Small things of a chat
-- The window that asks where to save a chat, and the file it writes, weren't seen on a real computer: only the stand-in of the recording and a unit test for the name.
+
 - Keys and passwords are found by how they look or what they're called. A password in an ordinary sentence stays in a saved chat. Read it before you share it.
 - A saved chat has no pictures, only their names, and not what commands printed.
 - Edit and send again was only tried on the recording, not with a real agent.
@@ -624,8 +577,7 @@ If setup falls back to an older version, that version still uses its own startup
 - Layout presets are unavailable. Use “Back to the main window” or “Put beside the main chat” to return a chat.
 - Changes, Browser and Terminal cannot open as independent windows. The separate chat menu has no editor shortcut.
 - A chat window has no sidebar. It shows a plan-limit notice once the limit is reached.
-- The snap menu of Windows over the maximise button only works in the main window.
-- A file goes to the chat it is held over, also when you worked in the other one. Only tried in the test browser, not with a real file from Explorer.
+
 - Not seen by a person: dragging a chat out with a real mouse, two screens with another scaling, and a screen that is pulled out. The rules for the place are tested without a screen.
 
 ## A project that brings its own Git settings
@@ -652,16 +604,9 @@ Measure the first start without a chat index separately from later starts. The 5
 - After a start without an index, that background check opens every chat file once, at low priority. On a slow disk this can take a minute with 5,000 chats, and Search learns the same chats at the same time.
 - The first list the window gets is still about 7 MB for 5,000 tasks, and the window reads all of it.
 
-## Since the new name
+## Current desktop builds
 
-Tried on 26 December 2026, on one computer with CachyOS (Rust 1.101, Node 22.23, Git 2.98, WebKitGTK 2.54.6):
-
-- All Rust tests, the tests of the interface, the linter and the format check pass. The tests of `crates/proxy` need a system with a route to the internet, because an address that can't be checked counts as nearby. They pass in a network namespace with a made-up route.
-- The packaging tests that run on Linux pass, except `packaging/test-window-migration.mjs --self-test`, which needs the `LOCALAPPDATA` of Windows.
-- The release build starts, sends a message to the pretend agent, shows its answer and opens Settings. GTK drew into `broadwayd` instead of a screen, so the tray, notifications, the window's own buttons and drawing with a graphics card are untested.
-- The first run passed 152 of the 154 click tests in Chrome 159. The other two, `first-crash` and `edit-kept`, now pass with core dumps disabled just for the two test browsers on Linux. Both still wait for the renderer's crash event. A test that reads the words of Windows asks for them (`windows` in `ui/test/edge.mjs`), so those words of Linux are untested.
-
-Still untested in the Tauri version under the new name are Windows and macOS, every installer and package (`setup.exe`, `.deb`, `.rpm`, AppImage, `.dmg`), a real agent with a real account, moving the data of an installed Savrion (nothing does that: Jetto starts with its own empty folder), and updating itself, which is off.
+[Checks](../.github/workflows/checks.yml) runs the Rust and interface suites, click tests and size checks. [Window](../.github/workflows/window.yml) drives the unpacked app. [Window packages](../.github/workflows/window-packages.yml) tests installed copies and updates. [Release](../.github/workflows/release.yml) produces the unsigned downloads. A passing package test says nothing about a different release commit or a machine that never ran its job.
 
 ### Running from a Windows job, 31 December 2026
 
@@ -671,13 +616,15 @@ The trial created its own job. The launch paths in [Windows Terminal](https://gi
 
 ### The interface in Electron, 31 December 2026
 
-The `paid` flows use the pretend agent, a made-up key in the system store and a service on this computer. Real sign-ins, payments, local models, external installs and publishing to GitHub remain untested. [The guide rows](parity.md#actions-in-the-user-guide) distinguish the simulated steps from work in other programs. The older Tauri release and WebKit settings still have to be retired.
+The `paid` flows use the pretend agent, a made-up key in the system store and a service on this computer. Real sign-ins, payments, local models, external installs and publishing to GitHub remain untested. [The guide rows](https://github.com/DingJWuyu/jetto/blob/5f1b5fd1/docs/parity.md#actions-in-the-user-guide), as checked at the end of the move to Electron, distinguish the simulated steps from work in other programs.
 
 On Mac and Linux the window now checks a newly arrived name again during a second start. The corresponding check in `crates/engine/src/place.rs` can still refuse a private folder while another engine writes a file. The Linux package test retries `--stop` for three seconds. A lasting failure still fails the test.
 
+The click test `agent-disappears.mjs` lost the words that it typed right after it closed the menu of models, once on a Windows machine of GitHub. It didn't happen again in 64 tries here, also with a page forty times slower. The test now waits until the menu has closed, and says what had the focus if the words go missing again.
+
 ### The Electron installer on Windows, 30 December 2026
 
-The Windows Server 2025 runner has development tools. A clean Windows 10 installation and interference by a virus scanner still need a trial. Silent setup refuses an older version. Choosing to go back to Tauri by hand leaves Electron's extra files behind because Tauri knows only its six names. If Windows locks an obsolete file during removal, it can stay behind because the new inventory no longer names it.
+The Windows Server 2025 runner has development tools. A clean Windows 10 installation and interference by a virus scanner still need a trial. Silent setup refuses an older version. An older installer that knows only six names can leave extra files behind on a manual downgrade. If Windows locks an obsolete file during removal, it can stay behind because the new inventory no longer names it.
 
 If someone replaces a file between an interruption and a retry, setup can remove the replacement without checking its contents when the new package omits that name.
 Retrying an interrupted upgrade with a smaller package can leave an empty folder in the installation.
@@ -700,7 +647,7 @@ The test release is local and uses a temporary key. The ordinary build has no ad
 
 The restart flows use a real engine, a local website and a second window. They advance the page's date past the minute of recent input, use a shorter update interval and simulate availability of the tray. They pause a page in the debugger to miss a draft reply and make the store refuse a draft write. The sign-out test sends the Windows session messages or the shutdown event. The test build can also ask to sign out as a Mac does during a restart. A real Mac sign-out during a restart is untried. Starting Jetto in the last second of a quiet restart can leave it in the tray, and a second click opens it. When an edited file can't be saved, for example on a full disk, Quit anyway in that question ends the window at once: agents go on without a second question, and a message that fails to save while the question is open isn't mentioned. An image dragged from another program in the moment before a restart, usually milliseconds, isn't kept.
 
-The restart tests use a stand-in that records permission and can refuse. On Windows a same-user process can still write the file between verification and start. The release workflows still build Tauri. The Electron release builds must provide `programs/app.asar` and its checksum on Windows and Linux.
+The restart tests use a stand-in that records permission and can refuse. On Windows a same-user process can still write the file between verification and start.
 
 ### Installing an Electron update on Windows, 31 December 2026
 
@@ -708,7 +655,7 @@ The Windows Server 2025 trials use two test builds, a temporary key and a local 
 
 The GitHub trials used the user's RunOnce key only with an administrator account, and [Microsoft KB 2021405](https://learn.microsoft.com/en-us/troubleshoot/windows-client/shell-experience/standard-user-cannot-run-commnad-via-runonce) says Windows may skip it for a standard user. A RunOnce command longer than 260 characters is left out. In either case the next start of Jetto asks for repair if the window can load. Otherwise, run setup again by hand. The window and the engine can still be ended with the terminal job that started them on Windows. A change of signing key across two consecutive installed upgrades remains untried.
 
-The draft and attachment checks cover two Electron versions. Drafts in the old window's WebView2 local storage stay in that profile. The Windows recovery trial uses a separate `JETTO_DATA` with a test installer built for the runner's private `LOCALAPPDATA`. When a start passes its request to a running setup, the window opens with setup's profile even if that start supplied a different `JETTO_DATA`. An upgrade of a published build with that override remains untested.
+The draft and attachment checks cover two Electron versions. Drafts in an earlier browser profile stay in that profile. The Windows recovery trial uses a separate `JETTO_DATA` with a test installer built for the runner's private `LOCALAPPDATA`. When a start passes its request to a running setup, the window opens with setup's profile even if that start supplied a different `JETTO_DATA`. An upgrade of a published build with that override remains untested.
 
 On Windows, a setup that you start by hand looks for another running setup after its first page. If that other one is a background update, the page can say that Jetto is still open after you quit it. Setup can also end because another one is running, and then Jetto stays closed until you open it. Nothing is lost.
 
@@ -726,7 +673,7 @@ The Window workflow uses a fresh folder and the pretend agent on Windows, macOS 
 
 The backup tests make a real copy and a real failure. They supply the progress file separately so both stages stay on screen long enough to check. The driver reads the dialog text and button names under `JETTO_POS`. Opening the file manager from that native dialog still needs a check. The older engine in the tests speaks the protocol over a real pipe and holds a real lock. No previous release runs in that test.
 
-The main window tests kill the renderer, reload from the plain page and quit normally after typing. A crash of the plain page itself, a real out-of-memory failure, the native fallback dialog and a crash while the dialog about a failed backup is open remain untested in the real window. A crash of the renderer can take the last 0.4 seconds of typing, as in the Tauri window. Killing the entire window process from outside can lose the last few seconds. The Tauri fixture checks the attachment bytes, their chat entries and a picture in the message. Drafts and appearance settings in the Tauri web view stay there.
+The main window tests kill the renderer, reload from the plain page and quit normally after typing. A crash of the plain page itself, a real out-of-memory failure, the native fallback dialog and a crash while the dialog about a failed backup is open remain untested in the real window. A crash of the renderer can take the last 0.4 seconds of typing. Killing the entire window process from outside can lose the last few seconds. The saved profile from `c2d56bd0` checks the attachment bytes, their chat entries and a picture in the message. Drafts and appearance settings in the original browser profile stay there.
 
 The Window run has one display per system. Windows and X11 reopen a window at 100% and 150% display scale. Locally Xvnc and Openbox ran with two 800 by 960 displays and with one removed, including while maximised. Unit tests cover several displays with different scales. Moving a live window between two such displays, unplugging one, and a Retina display still need a physical test. Native Wayland ran with headless Weston for size, maximising and full screen. In a separate trial under XWayland, a nested Weston placed the window at (0, 0) despite the saved corner. Other compositors and the first visible Wayland frame remain untested.
 
@@ -736,11 +683,9 @@ Windows returned HTMAXBUTTON across the height of the maximise button. The Windo
 
 The Linux tray tests use a private StatusNotifierWatcher and stalonetray on X11. If neither appears in the first half minute, Jetto looks again on Close. A real GNOME extension, Plasma and a native Wayland panel remain untested. Windows can put the tray icon in the overflow area. The test asks the shell for its rectangle, then sends the click to the registered owner. The notification flow checks the reminder on the first close and the same marker on the second.
 
-The sign-in tests read the actual entry with a system tool and start its command by hand with the pretend agent. A fresh home on Mac and Linux keeps the runner's normal files out of the test. An actual sign-out and sign-in, Windows policies and approval of background items in System Settings on a Mac still need checks. The unpacked Linux tests use a file and mount path in a private folder. See the package checks above for installed copies.
+The sign-in tests read the actual entry with a system tool and start its command by hand with the pretend agent. A fresh home on Mac and Linux keeps the runner's normal files out of the test. On a Mac Jetto reads its file in `~/Library/LaunchAgents`. If you turn off Jetto's background item in System Settings, the file stays in place and Jetto still shows the switch as on. An actual sign-out and sign-in, Windows policies and approval of background items on a Mac still need checks. The unpacked Linux tests use a file and mount path in a private folder. See the package checks above for installed copies.
 
 The tray tests keep the images sent to the shell and the text given to the tooltip. They use real menus. A trial on the Windows runner showed that the taskbar takes a number at the moment a window shows, and lets go of it when every window is cleared. How Jetto's own overlay and tray icon look in Explorer, and on a Mac the Dock badge and a tooltip on hover, still need a check on the desktop. The Linux panel receives the icon and the Unity launcher count on a private bus. It clears the count when its sender leaves, as Dash to Dock does. The test checks the count after two seconds and after each answer. The display of the badge on a real dock still needs a check.
-
-On Windows the engine starts inside the job of the terminal or editor that Jetto was started from. The Tauri window asked Windows to start it outside, which Node can't do. A terminal that ends everything it started when it closes would take the engine and its agents along. A start from the Start menu, the taskbar or at sign-in has no such job. M16 tries it with a real one.
 
 The session tests leave the hosts signed in. They send Windows session messages to the test window, announce a shutdown on a private system bus on Linux and emit Electron's shutdown event on a Mac. They also send real signals on Mac and Linux. A system sign-out or power-off, the time the system allows for a reply, and cancellation by the Mac login window remain untested. A nested niri was ended by hand under an open window. Its real sign-out, Sway, Hyprland, GNOME and Plasma weren't. A frozen page can only keep what reached storage before it stopped. Chromium gives no completion event for the Windows storage flush. A disk stall longer than the remaining time can still lose a write. Quit checks all the open chats. The session end tests type in the main window only. The engine reports websites kept after a turn on Windows. The other platforms currently have no such list.
 
@@ -764,11 +709,11 @@ The Electron notification flow runs on a disposable desktop. On X11 it presses A
 
 On Windows the test reads the toast history, shortcut and registry. UI Automation found no visible Allow button in the Windows shell. A real press there still needs checking. One Intel Mac runner refused notifications for the ad hoc signed bundle. Another accepted both requests. Acceptance alone says nothing about whether a banner appeared. The test checks that only a copy outside the bundle calls `osascript`. A click on a real Mac notification and Allow on a locked Mac remain untested. The runner checks the unlocked console with `ioreg`. The tests simulate a lock before startup, a missing reading and a question withdrawn during the check.
 
-An automation pause without a new run has no event id. If a reconnect repeats that transition it can sound again, as in the Tauri window.
+An automation pause without a new run has no event id. If a reconnect repeats that transition it can sound again.
 
 The sound tests check the saved choices, the options passed to each service and what Jetto would play. The Windows toast sound, a changed or empty Windows sound, system mute and actual player fallback on Linux remain untested.
 
-Packages and updates have later milestones. The [ledger](ledger.tsv) lists them.
+### Light and fast
 
 The [release comparison](PARTS.md#light-and-fast) uses the editor and chat buttons in the page. It checks the editor after two animation frames and waits for the system to show the native window. Wayland measurements currently require niri to report the window. The time from a physical key press to a change on the monitor remains unmeasured. The 0.5% idle limit is for an unfocused window or a window hidden in the tray. The focused editor has a blinking cursor.
 

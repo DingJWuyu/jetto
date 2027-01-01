@@ -76,7 +76,8 @@ export default [
       await t.click('.side .nav', 'New task'); await t.until(`!!${t.find('.start textarea')}`, 'the start screen'); await t.mode('Ask me'); await t.say('make: {"prompt":"a fox"}'); await t.until(card('Make this?'), 'the question', 40_000)
       await sees(t, 'costs money', 'section.card'); await sleep(1500); assert.equal(services.pictures().length, 0, 'nothing was asked before the yes')
       await t.click('section.card .acts button', 'Allow'); await t.until(`(() => { const i = document.querySelector('.mk-img img'); return !!i && i.complete && i.naturalWidth > 0 })()`, 'the picture', 40_000)
-      assert.equal(services.pictures().length, 1); assert.ok(services.pictures()[0].with_key, 'with the key'); assert.match(JSON.stringify(services.pictures()[0].body), /a fox/)
+      // The service tells of a request a moment after its answer.
+      await t.wait(() => services.pictures().length, 'the service heard of it'); assert.equal(services.pictures().length, 1); assert.ok(services.pictures()[0].with_key, 'with the key'); assert.match(JSON.stringify(services.pictures()[0].body), /a fox/)
       // And after a no it hears nothing at all.
       await t.wait(() => t.events().some((e) => e.type === 'turn.done'), 'the end of the turn', 40_000); await t.say('make: {"prompt":"a boat"}'); await t.until(card('Make this?'), 'the question again', 40_000); await sleep(1000); await t.click('section.card .acts button', 'Decline')
       await t.wait(() => t.events().some((e) => e.type === 'question.answered' && e.data.given[0].answers[0] === 'deny'), 'the no'); await sleep(2000); assert.equal(services.pictures().length, 1, 'a no costs nothing')

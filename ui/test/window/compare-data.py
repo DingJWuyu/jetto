@@ -12,7 +12,7 @@ import psutil
 
 
 def history(folder, count):
-    # Start with a turn saved by the Tauri window. Only the fields of a finished chat are needed.
+    # Start with a turn from the old data folder of the fixtures. Only the fields of a finished chat are needed.
     fixture = Path(__file__).resolve().parents[3] / 'fixtures' / 'tauri'
     sample = next(row['task'] for row in map(json.loads, (fixture / 'list.jsonl').read_text(encoding='utf8').splitlines())
                   if row.get('task', {}).get('task', {}).get('state') == 'answered')
@@ -137,7 +137,7 @@ def shown():
 
 
 def unfocus(pid):
-    # The taskbar may already be active while WebView2 still has the keyboard.
+    # The taskbar may already be active while the page still has the keyboard.
     # Give it to a separate window that stays open throughout the sample.
     from ctypes import wintypes as w
     user = ctypes.windll.user32
@@ -165,34 +165,6 @@ def unfocus(pid):
         user.DispatchMessageW(ctypes.byref(message))
 
 
-def programs(pid):
-    root = psutil.Process(pid)
-    found = [root, *root.children(recursive=True)]
-    if sys.platform == 'darwin' and not root.exe().endswith('.app/Contents/MacOS/jetto'):
-        # launchd starts WebKit. A command-line application and its helpers can share the
-        # launcher's responsible PID. Exclude helpers that were there before this launch.
-        owner = ctypes.CDLL(None).responsibility_get_pid_responsible_for_pid
-        owners, start = (pid, owner(pid)), root.create_time()
-        content = False
-        for p in psutil.process_iter(['ppid']):
-            if p.info['ppid'] != 1:
-                continue
-            by = owner(p.pid)
-            if by <= 1 or by not in owners:
-                continue
-            try:
-                # The short process name can end at "com.apple.WebKi".
-                name = Path(p.exe()).name
-                if p.create_time() >= start and name.startswith('com.apple.WebKit.'):
-                    found.append(p)
-                    content |= name.startswith('com.apple.WebKit.WebContent')
-            except (psutil.NoSuchProcess, psutil.AccessDenied):
-                pass
-        if not content:
-            raise RuntimeError('Missing WebKit WebContent process for the Tauri window')
-    return found
-
-
 def memory(p):
     if sys.platform == 'darwin':
         # rusage_info_v2 starts with a UUID and eight counters ending in ri_phys_footprint.
@@ -208,7 +180,8 @@ def memory(p):
 
 def sample(pid, ram):
     values = {}
-    for p in programs(pid):
+    root = psutil.Process(pid)
+    for p in [root, *root.children(recursive=True)]:
         try:
             t = p.cpu_times()
             values[p.pid] = dict(name=p.name(), cpu=t.user + t.system, bytes=memory(p) if ram else 0)

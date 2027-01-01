@@ -6,7 +6,7 @@ import { buildPrivacy } from './build-privacy.mjs'
 import { cmake, speechArgs, speechEnv } from './speech.mjs'
 
 const root = resolve(import.meta.dirname, '..')
-export function buildRust(tauri) {
+export function buildRust() {
   if (process.platform !== 'win32') throw Error('Build the Windows programs on Windows.')
   const tool = cmake()
   if (!tool) throw Error('CMake is missing. It comes with the C++ tools of Visual Studio, or set CMAKE to cmake.exe.')
@@ -18,8 +18,8 @@ export function buildRust(tauri) {
   const cargo = (args, env) => execFileSync('cargo', args, {
     cwd: root, stdio: 'inherit', windowsHide: true, env: { ...process.env, CARGO_ENCODED_RUSTFLAGS: flags.join('\x1f'), ...env },
   })
-  cargo(['build', '--release', '--locked', '-j', '4', '-p', 'engine', ...(tauri ? ['-p', 'jetto'] : [])])
+  cargo(['build', '--release', '--locked', '-j', '4', '-p', 'engine'])
   cargo(speechArgs(), { ...speechEnv(), CMAKE: tool })
 }
 
-if (import.meta.main) buildRust(false)
+if (import.meta.main) buildRust()

@@ -30,10 +30,10 @@ for side in before after; do
       cp target/release/jetto-{engine,dictation}.exe "$programs/"
     fi
     node apps/window/build.ts --test --setup
-    cp target/release/jetto-dictation.exe target/window-test/
+    cp target/release/jetto-dictation.exe target/test-app/
     # One file that belongs only to the old installation must go too.
-    if [[ $side == before ]]; then echo test > target/window-test/resources/retired.pak; fi
-    node packaging/build.mjs --electron --with target/window-test --try "$RUNNER_TEMP/jetto-trial/Jetto" --runonce
+    if [[ $side == before ]]; then echo test > target/test-app/resources/retired.pak; fi
+    node packaging/build.mjs --with target/test-app --try "$RUNNER_TEMP/jetto-trial/Jetto" --runonce
     for file in target/packaging/Jetto-*-setup-try.exe; do
       name=${file##*/}
       mv "$file" "$dir/downloads/${name/-try/}"
@@ -47,15 +47,15 @@ for side in before after; do
   if [[ ! -f target/release/jetto-dictation ]]; then node packaging/speech.mjs build; fi
   if [[ $RUNNER_OS == macOS ]]; then
     node apps/window/build.ts --unsigned --test
-    cp target/release/jetto-dictation target/window-test/
-    node packaging/mac/bundle.mjs build --electron --reviewed --applications --with target/window-test --out "$dir/Jetto.app"
+    cp target/release/jetto-dictation target/test-app/
+    node packaging/mac/bundle.mjs build --reviewed --applications --with target/test-app --out "$dir/Jetto.app"
     bash packaging/mac/sign.sh "$dir/Jetto.app"
     bash packaging/mac/package.sh "$dir/Jetto.app" "$ARCH" "$dir/downloads" --signed
   else
     version=$(sed -n '/^\[workspace.package\]/,/^$/s/^version = "\(.*\)"/\1/p' Cargo.toml)
     node apps/window/build.ts --test
-    python3 -I -B -S packaging/linux/package.py --electron target/window-test target/release/jetto-dictation "$dir/Jetto"
-    bash packaging/linux/bundle.sh --electron --fast "$dir/Jetto" "$version" "$RUNNER_TEMP/runtime" "$dir/downloads"
+    python3 -I -B -S packaging/linux/package.py target/test-app target/release/jetto-dictation "$dir/Jetto"
+    bash packaging/linux/bundle.sh --fast "$dir/Jetto" "$version" "$RUNNER_TEMP/runtime" "$dir/downloads"
     mv "$dir/downloads/jetto_${version}_amd64.deb" "$dir/downloads/Jetto-linux-x64.deb"
   fi
 done

@@ -25,51 +25,38 @@ Install the agents you want separately. [Setup steps per agent](docs/guide/agent
 
 ## Build
 
-There are no downloads. You need:
+Jetto has no published downloads yet. Install Git 2.45.1 or newer, Node.js 24 (`.node-version`) and Rust 1.97 or newer. With rustup, `rust-toolchain.toml` chooses the release toolchain.
 
-- Git 2.45.1 or newer, Node.js 24 (`.node-version`) and Rust 1.97 or newer. With rustup, `rust-toolchain.toml` picks the version by itself.
-- **Linux** (x64, glibc 2.35 or newer): WebKitGTK 4.1, GTK 3 and librsvg, with their development files. On Arch: `sudo pacman -S --needed base-devel webkit2gtk-4.1 gtk3 librsvg libayatana-appindicator`. On Ubuntu and Debian: `sudo apt install build-essential libssl-dev libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev libayatana-appindicator3-dev`.
-- **macOS 13.3 or newer:** the command line tools of Xcode.
-- **Windows 10 1809 or newer, x64:** see [below](#build-on-windows).
+- **Linux** on x64 needs glibc 2.35 or newer, a C and C++ toolchain, OpenSSL development files, GTK 3, NSS, ALSA, GBM, `flock` from util-linux and a working Chromium sandbox. See the [Linux instructions](packaging/linux/README.md).
+- **macOS 13.3 or newer** needs the command line tools of Xcode.
+- **Windows 10 1809 or newer** on x64 needs Build Tools for Visual Studio with the **Desktop development with C++** workload, including the Windows SDK.
+
+Run these commands at the repository root.
 
 ```sh
 npm --prefix ui ci
-npm --prefix ui run build        # before every cargo build: the page is built into the program
-cargo build --release --locked -p engine -p jetto
-./target/release/jetto
+npm --prefix apps/window ci
+npm --prefix apps/window run build
 ```
 
-Keep `jetto-engine` beside `jetto`. Jetto keeps its chats and settings in `~/.jetto`, on Windows in `%LOCALAPPDATA%\Jetto`. To try a build with separate chats, give it another folder:
+Open `jetto` on Linux, `Jetto.app` on a Mac or `jetto.exe` on Windows in `target/window`. Keep the entire folder together. The window loads the interface from `app.asar` and starts `jetto-engine` beside it. To try a build with separate chats, set `JETTO_DATA` to an empty folder before starting the app. The usual folder is `~/.jetto` or, on Windows, `%LOCALAPPDATA%\Jetto`.
 
-```sh
-JETTO_DATA="$HOME/.jetto-development" ./target/release/jetto
-```
-
-The microphone button needs a third program, built with CMake: `node packaging/speech.mjs build`. Packages for each system: [Linux](packaging/linux/README.md), [Mac](packaging/mac/README.md) and [Windows](docs/RELEASE.md#build-and-test).
-
-### Build on Windows
-
-Also install Build Tools for Visual Studio with the **Desktop development with C++** workload (it includes the Windows SDK) and Microsoft Edge WebView2.
-
-```powershell
-$env:JETTO_DATA = Join-Path $env:LOCALAPPDATA 'Jetto-Development'
-if ($env:JETTO_DATA) { .\target\release\jetto.exe }
-```
+The microphone also needs `jetto-dictation`. The [Linux](packaging/linux/README.md), [Mac](packaging/mac/README.md) and [Windows](docs/RELEASE.md#build-and-test) packages include it. See [the window](apps/window/README.md) for development builds.
 
 ## Check a change
 
+Run the window and click tests on a private desktop. The Linux tests need a display and a session bus.
+
 ```sh
 npm --prefix ui test
+npm --prefix apps/window test
 cargo fmt --all --check
 cargo clippy --workspace --all-targets --locked -- -D warnings
-cargo build --workspace --examples --locked        # the pretend agents for the tests
+cargo build --workspace --examples --locked
 cargo test --workspace --locked
-npm --prefix apps/window ci                        # the Chromium version Jetto uses
-npm --prefix ui run test:click                     # the interface in a hidden Electron window
-npm --prefix ui run sizes                          # and in every window size
+npm --prefix ui run test:click
+npm --prefix ui run sizes
 ```
-
-Run `node packaging/test.mjs --real` only on a machine you can throw away: it removes the data of Jetto.
 
 More in [AGENTS.md](AGENTS.md), which coding agents read too.
 
@@ -78,7 +65,7 @@ More in [AGENTS.md](AGENTS.md), which coding agents read too.
 - **Full access is selected on first start.** An agent can then run commands, read private files and change files outside your project without asking. Pick **Ask me** in the button with the model to approve each step. A project copy keeps edits apart but doesn’t isolate the agent.
 - Jetto keeps chats, attachments and settings on your computer without encrypting them. Your agent can send prompts, files and command output to its provider. There is no telemetry.
 - Jetto itself doesn’t look for new versions. It does keep Claude Code and Codex up to date: it asks npm once a day which version is newest. [How it works, and how to turn it off](docs/guide/agents.md#staying-up-to-date).
-- The built-in browser tab works on Windows only.
+- The built-in browser tab works on Windows, macOS and Linux. On Linux it needs the Chromium sandbox.
 - Everything that isn’t verified yet is listed in [Known limitations](docs/GAPS.md).
 
 ## Documentation

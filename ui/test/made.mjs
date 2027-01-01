@@ -89,7 +89,7 @@ await withEdge(async (p) => {
   })
 
   for (const theme of ['dark', 'light']) await test(`a picture can be copied and saved, ${theme}`, async () => {
-    // What the window sends back, in the browser that also draws the real one: the same address, type and rules (main.rs).
+    // The demo supplies the same picture types and rules as pictures.ts on its own local origin.
     const evil = [], png = Buffer.from(await (async () => { await p.open('?full&still'); return p.run(() => { const c = document.createElement('canvas'); c.width = 64; c.height = 32; c.getContext('2d').fillStyle = '#2F72E0'; c.getContext('2d').fillRect(0, 0, 64, 32); return c.toDataURL('image/png').split(',')[1] }) })(), 'base64')
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="300" height="100" viewBox="0 0 300 100"><script>new Image().src='http://evil.example/script'</script><image href="http://evil.example/image.png" width="9" height="9"/><style>@import url(http://evil.example/style.css);</style><rect width="300" height="100" fill="#fff" onload="new Image().src='http://evil.example/onload'"/><text x="20" y="60" font-size="30">Safe</text></svg>`
     p.on('Fetch.requestPaused', ({ requestId, request }) => {

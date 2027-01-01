@@ -1,4 +1,4 @@
-// The names in update/state.json are shared with the Tauri window.
+// Keep the names in update/state.json across versions.
 import { lstatSync, unlinkSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Kind, New } from '../../../ui/src/updates.ts'

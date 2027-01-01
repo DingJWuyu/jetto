@@ -42,7 +42,7 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           npm --prefix ui audit --audit-level=moderate && found=0 || found=1
-          npm --prefix apps/window audit --audit-level=moderate && exit $found
+          npm --prefix apps/window audit --audit-level=moderate && exit "$found"
       - name: Weaknesses in Rust packages
         if: ${{ !cancelled() }}
         working-directory: ${{ runner.temp }}

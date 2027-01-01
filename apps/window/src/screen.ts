@@ -91,7 +91,7 @@ export function place(screen: Screen, wayland: boolean, old?: Kept, test?: Point
   let kept = { ...first }
   let left = 0, top = 0
 
-  // Tauri saves GetWindowRect and the client size. Electron leaves the resize border out of its
+  // window.json records GetWindowRect and the client size. Electron leaves the resize border out of its
   // bounds. Measure the difference before showing the window, at the scale of its own display.
   function align(win: BrowserWindow, outer: unknown) {
     if (process.platform !== 'win32' || !outer || typeof outer !== 'object' || !('x' in bounds)) return

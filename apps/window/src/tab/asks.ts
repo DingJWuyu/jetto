@@ -12,6 +12,7 @@ import { wish } from './wish.ts'
 type Answer = Extract<Do, { do: 'answer' }>
 type Ask = Pick<Line, 'name' | 'size'> & { what: string; from: string }
 type Reply = (answer?: Answer) => void
+type Transfer = NonNullable<ReturnType<typeof download>>
 type Details = Electron.MediaAccessPermissionRequest & Electron.FilesystemPermissionRequest
 export type Choose = (args: { name: string }) => Promise<string | null>
 
@@ -69,12 +70,16 @@ function needsPress(kind: string) {
 
 export function questions(page: WebContents, data: string, send: Send, pressed: () => boolean, visible: () => boolean,
     downloading: (active: boolean) => void, asking: () => void) {
-  const waiting = new Map<number, { ask: Ask; reply: Reply; choosing?: boolean }>()
+  const waiting = new Map<number, { ask: Ask; reply: Reply; choosing?: boolean; transfer?: Transfer }>()
   let grants = new Set<string>(), refused = new Set<string>(), used = false
   const folders = new Map<string, Promise<boolean>>()
-  let login: { key: string; replies: Reply[] } | undefined
+  // The next document and the one on screen can wait for the same sign-in.
+  let login: { key: string; replies: Reply[]; next: boolean; here: boolean } | undefined
+  // The address that the page itself is on its way to, as opposed to a frame in it.
+  let going: string | undefined
   let untilLogin = new AbortController()
-  let saving: ReturnType<typeof download> | undefined
+  // All of them, and those with a place to go.
+  const transfers = new Set<Transfer>(), accepted = new Set<Transfer>()
 
   function over(id: number, answer?: Answer) {
     const pending = waiting.get(id)
@@ -83,10 +88,10 @@ export function questions(page: WebContents, data: string, send: Send, pressed: 
     send({ is: 'over', id })
     pending.reply(answer)
   }
-  function ask(ask: Ask, reply: Reply) {
+  function ask(ask: Ask, reply: Reply, transfer?: Transfer) {
     for (const other of waiting.values()) if (other.ask.what === ask.what) { reply(); return }
     const id = ++next
-    waiting.set(id, { ask, reply })
+    waiting.set(id, { ask, reply, transfer })
     asking()
     send({ is: 'asks', id, ...ask })
     return id
@@ -169,13 +174,16 @@ export function questions(page: WebContents, data: string, send: Send, pressed: 
       if (a?.yes && a.name !== undefined && a.password !== undefined) done(a.name, a.password)
       else done()
     }
+    const next = details.isRequestForNavigation && page.isLoadingMainFrame() && details.url === going
+    // The next document goes before what the one on screen still loads.
+    if (next && login && login.key !== key) stopLogin()
     if (login) {
-      if (login.key === key) login.replies.push(reply)
+      if (login.key === key) { login.replies.push(reply); login.next ||= next; login.here ||= !next }
       else done()
       return
     }
     const replies = [reply]
-    login = { key, replies }
+    login = { key, replies, next, here: !next }
     // Only a sign-in for the next document holds the debugger. A background request leaves the page usable.
     if (page.isLoadingMainFrame()) untilLogin.abort()
     ask({ what: 'login', from: url.origin }, answer => {
@@ -188,8 +196,12 @@ export function questions(page: WebContents, data: string, send: Send, pressed: 
     grants = new Set()
     refused = new Set()
     used = false
-    for (const id of [...waiting.keys()]) over(id)
-    saving?.cancel()
+    if (login) login.here = false
+    // A download goes on while another page loads, and so does the question about it. A busy page can arrive after the user
+    // has typed the next address. The sign-in for that one stays.
+    for (const [id, { ask }] of [...waiting]) {
+      if (ask.what !== 'save' && !(ask.what === 'login' && login?.next)) over(id)
+    }
   }
   function stopLogin() {
     for (const [id, { ask }] of waiting) if (ask.what === 'login') over(id)
@@ -200,7 +212,16 @@ export function questions(page: WebContents, data: string, send: Send, pressed: 
   // An address can turn into a download. Only a committed document replaces the old one.
   page.on('did-navigate', reset)
   page.on('did-start-navigation', event => {
-    if (event.isMainFrame && !event.isSameDocument) stopLogin()
+    if (!event.isMainFrame || event.isSameDocument) return
+    stopLogin()
+    going = event.url
+  })
+  page.on('did-redirect-navigation', event => { if (event.isMainFrame) going = event.url })
+  // Back to another place in the same document ends a visit without starting one.
+  page.on('did-stop-loading', () => {
+    if (!login?.next || page.isLoadingMainFrame()) return
+    if (login.here) login.next = false
+    else stopLogin()
   })
 
   const tab = {
@@ -211,39 +232,48 @@ export function questions(page: WebContents, data: string, send: Send, pressed: 
     get login() { return !!login },
     get untilLogin() { return untilLogin.signal },
     repeat() { for (const [id, { ask }] of waiting) send({ is: 'asks', id, ...ask }) },
+    // One question about a file at a time, so that a page can't flood the panel. Accepted files arrive side by side.
     download(item: DownloadItem) {
-      if (saving || page.isDestroyed()) return false
+      if (page.isDestroyed() || [...waiting.values()].some(({ ask }) => ask.what === 'save')) return false
       const name = item.getFilename(), size = item.getTotalBytes()
       const from = URL.parse(item.getURL())?.origin
       const source = from && from !== 'null' ? from : URL.parse(page.getURL())?.origin ?? ''
       let id: number | undefined
-      saving = download(data, item, saved => {
-        saving = undefined
-        downloading(false)
+      const transfer = download(data, item, saved => {
+        transfers.delete(transfer!)
+        accepted.delete(transfer!)
+        downloading(!!accepted.size)
         if (id) over(id)
         if (saved !== undefined) send({ is: 'saved', name: saved || name, ok: !!saved })
       })
-      if (!saving) { send({ is: 'saved', name, ok: false }); return false }
+      if (!transfer) { send({ is: 'saved', name, ok: false }); return false }
+      transfers.add(transfer)
       id = ask({ what: 'save', name, size, from: source }, a => {
-        if (!a?.yes) saving?.cancel()
-      })
+        if (!a?.yes) transfer.cancel()
+      }, transfer)
       return true
     },
     async answer(a: Answer, choose: Choose) {
       const pending = waiting.get(a.id)
       if (!pending || (pending.choosing && a.yes)) return
-      if (a.yes && pending.ask.what === 'save') {
+      if (a.yes && pending.transfer) {
         pending.choosing = true
         const path = await choose({ name: pending.ask.name! }).catch(() => null)
         if (path && waiting.has(a.id)) {
+          accepted.add(pending.transfer)
           downloading(true)
-          await saving?.save(path)
+          await pending.transfer.save(path)
           over(a.id, a)
         }
         pending.choosing = false
       } else over(a.id, a)
     },
-    close() { requests.delete(page); reset() },
+    close() {
+      requests.delete(page)
+      stopLogin()
+      reset()
+      for (const transfer of [...transfers]) transfer.cancel()
+    },
   }
   requests.set(page, tab)
   return tab

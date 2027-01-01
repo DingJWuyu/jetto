@@ -210,13 +210,22 @@ if (args[0] === 'key') {
 } else if (args[0] === 'trust') {
   const hex = args[1] ?? '', text = readFileSync(source, 'utf8')
   try { if (!/^[0-9a-f]{128}$/.test(hex)) throw 0; opened(hex) } catch { stop('this isn’t the public half of a key. It has 128 letters and digits.') }
-  if (hex === OLD) stop('this is the first key.')
+  const current = KEYS.exec(text)?.[2]
+  if (hex === OLD || hex === current) stop('this key is already in use.')
   if (!OLD && text.includes(NONE)) {
     writeFileSync(source, text.replace(NONE, () => `export const KEYS: readonly string[] = ['${hex}']`))
     console.log(`The next version trusts only ${hex}\nSet RELEASES beside it too, and REPO in ui/src/repo.ts.`); process.exit(0)
   }
   // A third key needs a third name for its lists.
-  if (KEYS.exec(text)?.[2] !== OLD || LIST.exec(text)?.[2] !== '.txt') stop('source.ts doesn’t have the first key anymore.')
+  if (!current || (OLD && current !== OLD) || LIST.exec(text)?.[2] !== '.txt') stop('source.ts doesn’t have the first key anymore.')
+  if (!OLD) {
+    try { opened(current) } catch { stop('the first key in source.ts isn’t a public key.') }
+    // Save the first key before changing the window. A retry can use the same saved key.
+    const tool = readFileSync(import.meta.filename, 'utf8')
+    const saved = tool.replace(/^(const OLD = )''$/m, `$1'${current}'`)
+    if (saved === tool) stop('couldn’t save the first key in packaging/release.mjs.')
+    writeFileSync(import.meta.filename, saved)
+  }
   writeFileSync(source, text.replace(KEYS, (_, a, b, c) => a + hex + c).replace(LIST, (_, a, b, c) => a + '.2.txt' + c))
   console.log(`The next version trusts only ${hex}`)
 } else stop('key, trust, sign, sign-all or which? The first lines of packaging/release.mjs say how.')

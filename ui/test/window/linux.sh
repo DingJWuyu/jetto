@@ -16,7 +16,7 @@ xvfb-run -a -s '-screen 0 1600x1000x24' dbus-run-session -- bash -ec '
   openbox --sm-disable &
   wm=$!
   trap "kill $wm" EXIT
-  node ui/test/e2e/run.mjs "$1" --electron --only "$2"
+  node ui/test/e2e/run.mjs "$1" --only "$2"
 ' bash "$1" "$2"
 
 wayland=()
@@ -32,6 +32,6 @@ if ((${#wayland[@]})); then
     trap "kill $wm" EXIT
     for n in {1..200}; do [[ -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY" ]] && break; sleep 0.05; done
     test -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY"
-    E2E_OUT="$E2E_OUT/wayland" node ui/test/e2e/run.mjs "$1" --electron --only "$2"
+    E2E_OUT="$E2E_OUT/wayland" node ui/test/e2e/run.mjs "$1" --only "$2"
   ' bash "$1" "$(IFS=,; echo "${wayland[*]}")"
 fi

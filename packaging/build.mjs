@@ -1,13 +1,12 @@
 // Builds interface, engine, window and the program for speech, and makes the installer for Windows: target/packaging/Jetto-<version>-setup.exe
 // node packaging/build.mjs
-//   --electron         packs the Electron window instead of the Tauri window
-//   --with <folder>    use the three programs from there, and for Electron the whole unpacked application
+//   --with <folder>    use the unpacked application and speech program from there
 //   --try <folder>     an installer for tests: no registry, no start menu, and that folder in place of the user's chats
-//   --runonce          with --electron --try on a disposable GitHub runner, exercise the real RunOnce entry
+//   --runonce          with --try on a disposable GitHub runner, exercise the real RunOnce entry
 //   --version <1.2.3>  with --try: another version than the one in Cargo.toml
 //   --sign <command>   signs the three programs, the uninstaller and the installer: this command gets the file at its end
 // SOURCE_DATE_EPOCH (seconds) gives every file in the installer that time, so two builds of one commit can match byte for byte.
-// Needs Rust, Node, CMake (Visual Studio has it), and NSIS: set MAKENSIS, or have the copy that Tauri keeps. It downloads nothing but packages of the lock files.
+// Needs Rust, Node, CMake (Visual Studio has it), and NSIS: set MAKENSIS if it is outside Program Files (x86).
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs'
@@ -18,8 +17,8 @@ import { answers } from './speech.mjs'
 import { buildRust } from './windows-rust.mjs'
 import { filesIn, inventoryName, needsVisualCpp, payload } from './windows-files.mjs'
 
-const electron = process.argv.includes('--electron'), trying = givenFolder('--try')
-const LIMIT = electron ? 160e6 : 40e6
+const trying = givenFolder('--try')
+const LIMIT = 160e6
 const PROGRAMS = ['jetto.exe', 'jetto-engine.exe', 'jetto-dictation.exe']
 const root = join(import.meta.dirname, '..'), out = join(root, 'target/packaging'), app = join(out, trying ? 'app-try' : 'app')
 function givenFolder(name) { const i = process.argv.indexOf(name); return i > 0 ? resolve(process.argv[i + 1]) : undefined }
@@ -34,7 +33,7 @@ if (process.platform !== 'win32') stop('the installer is for Windows and is made
 const told = process.argv.indexOf('--version') > 0 && trying ? process.argv[process.argv.indexOf('--version') + 1] : null
 const version = told ?? /\[workspace\.package\][^[]*?\nversion = "(.+?)"/.exec(readFileSync(join(root, 'Cargo.toml'), 'utf8').replace(/\r/g, ''))?.[1]
 const numbers = /^\d+\.\d+\.\d+/.exec(version ?? '')?.[0] ?? stop('Cargo.toml has no version like 1.2.3.')
-const makensis = [process.env.MAKENSIS, join(process.env.LOCALAPPDATA ?? '', 'tauri/NSIS/makensis.exe'), 'C:/Program Files (x86)/NSIS/makensis.exe'].find((f) => f && existsSync(f))
+const makensis = [process.env.MAKENSIS, 'C:/Program Files (x86)/NSIS/makensis.exe'].find((f) => f && existsSync(f))
 if (!makensis) stop('NSIS is missing. Set MAKENSIS to makensis.exe.')
 
 let from = givenFolder('--with')
@@ -49,13 +48,11 @@ if (!from) {
   const npm = (what, line) => run(what, process.env.ComSpec ?? 'cmd.exe', ['/d', '/s', '/c', `npm --prefix ${line}`])
   if (process.env.CI || !existsSync(join(root, 'ui/node_modules'))) npm('Packages of the interface', 'ui ci --no-audit --no-fund')
   npm('Interface', 'ui run build')
-  buildRust(!electron)
-  if (electron) {
-    if (process.env.CI || !existsSync(join(root, 'apps/window/node_modules'))) npm('Packages of the window', 'apps/window ci --no-audit --no-fund')
-    npm('Window', 'apps/window run pack -- --setup')
-    from = join(root, 'target/window')
-    copyFileSync(join(target, 'release/jetto-dictation.exe'), join(from, 'jetto-dictation.exe'))
-  } else from = join(target, 'release')
+  buildRust()
+  if (process.env.CI || !existsSync(join(root, 'apps/window/node_modules'))) npm('Packages of the window', 'apps/window ci --no-audit --no-fund')
+  npm('Window', 'apps/window run pack -- --setup')
+  from = join(root, 'target/window')
+  copyFileSync(join(target, 'release/jetto-dictation.exe'), join(from, 'jetto-dictation.exe'))
 }
 
 rmSync(app, { recursive: true, force: true })
@@ -63,7 +60,7 @@ mkdirSync(app, { recursive: true })
 for (const name of PROGRAMS) {
   if (!existsSync(join(from, name))) stop(`${name} doesn't exist in the build folder.`)
 }
-for (const name of electron ? filesIn(from) : PROGRAMS) {
+for (const name of filesIn(from)) {
   const file = join(from, name), dest = join(app, name)
   // A test may use a quick build of the programs. Neither archive needs a path from the build computer.
   if (/\.asar$/i.test(name)) checkPaths(name, readFileSync(file))
@@ -89,12 +86,12 @@ for (const name of PROGRAMS) {
 copyFileSync(join(root, 'LICENSE'), join(app, 'LICENSE.txt'))
 const notices = join(app, 'third-party.txt')
 if (trying && existsSync(join(from, 'third-party.txt'))) copyFileSync(join(from, 'third-party.txt'), notices)
-else run('Licence texts', process.execPath, [join(import.meta.dirname, 'licences.mjs'), '--texts', notices, ...(electron ? ['--electron'] : [])])
+else run('Licence texts', process.execPath, [join(import.meta.dirname, 'licences.mjs'), '--texts', notices])
 
-const { header, names, inventory } = payload(filesIn(app), electron)
+const { header, names, inventory } = payload(filesIn(app))
 const list = app + '.nsh'
 writeFileSync(list, header)
-if (electron) writeFileSync(join(app, inventoryName), inventory)
+writeFileSync(join(app, inventoryName), inventory)
 
 // NSIS keeps the time of each file it packs, and a checkout or copy gets a new one.
 const epoch = process.env.SOURCE_DATE_EPOCH
@@ -105,11 +102,11 @@ if (epoch) {
 
 const setup = join(out, `Jetto-${version}-setup${trying ? '-try' : ''}.exe`)
 // Windows starts this server for a notification. The window registers it, and uninstall removes it again.
-const clsid = electron && /activator = '(\{[\dA-F-]{36}\})'/.exec(readFileSync(join(root, 'apps/window/src/notify-win.ts'), 'utf8'))[1]
-const set = { FILES: app, LIST: list, ...(electron && { ELECTRON: 1, CLSID: clsid }), VERSION: version, NUMBERS: `${numbers}.0`, ICON: join(root, 'apps/desktop/icons/icon.ico'), OUT: setup, ...(signer && { SIGN: signer }), ...(trying && { TRY: 1, TRYDATA: trying }) }
+const clsid = /activator = '(\{[\dA-F-]{36}\})'/.exec(readFileSync(join(root, 'apps/window/src/notify-win.ts'), 'utf8'))[1]
+const set = { FILES: app, LIST: list, CLSID: clsid, VERSION: version, NUMBERS: `${numbers}.0`, ICON: join(root, 'apps/window/icons/icon.ico'), OUT: setup, ...(signer && { SIGN: signer }), ...(trying && { TRY: 1, TRYDATA: trying }) }
 if (process.argv.includes('--runonce')) {
-  if (!trying || !electron || process.env.GITHUB_ACTIONS !== 'true' || process.env.RUNNER_ENVIRONMENT !== 'github-hosted')
-    stop('RunOnce tests need a disposable Windows runner and an Electron test installer.')
+  if (!trying || process.env.GITHUB_ACTIONS !== 'true' || process.env.RUNNER_ENVIRONMENT !== 'github-hosted')
+    stop('RunOnce tests need a disposable Windows runner and a test installer.')
   set.TESTUPDATE = 1
 }
 run('Installer', makensis, ['/V2', '/WX', '/NOCONFIG', '/INPUTCHARSET', 'UTF8', ...Object.entries(set).map(([k, v]) => `/D${k}=${v}`), join(import.meta.dirname, 'setup.nsi')])

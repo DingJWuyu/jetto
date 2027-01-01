@@ -5,7 +5,7 @@ import { recentInput } from './link'
 import { demo, EXAMPLE, REPO } from './repo'
 import { mine, Signal, useSignal, withShell } from './store'
 
-/// New versions of Jetto itself, as the desktop window says it (apps/desktop/src/update.rs). Read after the first screen.
+/// New versions of Jetto itself, as the desktop window says it (apps/window/src/updates.ts). Read after the first screen.
 
 export type New = { version: string; news: string[] }
 export type Updates = {
@@ -17,7 +17,7 @@ export type Updates = {
   /** Installing asks for the computer's password (a Linux .deb), so it waits for a restart you start. */ admin?: boolean
   /** This copy can't replace itself, such as an .rpm: it only tells. Missing: a desktop window older than this field. */ manual?: boolean
 }
-/// The kinds of apps/desktop/src/update.rs `Kind`.
+/// The kinds of apps/window/src/updates.ts `Kind`.
 export type Kind = 'offline' | 'pending' | 'unlisted' | 'broken' | 'unsigned' | 'room' | 'save' | 'install' | 'drafts' | 'engine' | 'quitting' | 'gone' | 'changed' | 'start' | 'uninstalled' | 'manual'
 export type UpdateDo = { do: 'state' | 'look' | 'cancel' | 'seen' } | { do: 'on'; on: boolean } | { do: 'install'; anyway: boolean } | { do: 'typed'; probe?: number; any: boolean; now: boolean; saving?: boolean; file?: string }
 
@@ -52,12 +52,12 @@ export const asked = { open: false, s: new Signal() }
 export const openNew = (open = true) => { asked.open = open; asked.s.fire() }
 
 const releases = `https://github.com/${demo ? EXAMPLE : REPO}/releases`
-/// Where the notes of one version are. The same repository the desktop window looks in (apps/desktop/src/update/source.rs). The buttons
+/// Where the notes of one version are. The same repository the desktop window looks in (apps/window/src/source.ts). The buttons
 /// that open these show only while the window has a place to look.
 export const notesOf = (version: string) => `${releases}/tag/v${version.replace(/^v/, '')}`
 /// Where an installed copy comes from.
 export const installerAt = `${releases}/latest`
-/// What went wrong, from the desktop window's `kind` (update.rs), or from its words when an older window sends none.
+/// What went wrong, from the desktop window's `kind` (updates.ts), or from its words when an older window sends none.
 /// `text`: the reason in plain words. `step`: the one safe thing to do next. `calm`: nothing is wrong with this computer, it only has to wait.
 export type Why = { kind: Kind | 'other'; title: string; text: string; step: { t: string; do: 'look' | 'install' } | null; calm: boolean }
 /// `on: false`: Jetto doesn't look by itself, so no text may promise that it tries again.

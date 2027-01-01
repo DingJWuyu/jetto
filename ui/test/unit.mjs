@@ -1095,7 +1095,7 @@ test('every update state has one meaning, and each failure one safe step', async
   assert.equal(phase({ doing: 'looking' }), 'looking'); assert.equal(phase({ doing: 'getting', part: 40 }), 'getting'); assert.equal(phase({ ready }), 'ready')
   assert.equal(phase({ ready, doing: 'waiting' }), 'waiting'); assert.equal(phase({ ready, doing: 'installing', problem: 'x' }), 'installing', 'a restart outranks an old problem')
   assert.equal(phase({ done: ready }), 'installed'); assert.equal(phase({ ready, problem: 'x' }), 'failed')
-  // The kinds of apps/desktop/src/update.rs, each with its words. The kind decides; the words only for a window older than `kind`.
+  // The kinds of apps/window/src/updates.ts, each with its words. The kind decides; the words only for a window older than `kind`.
   const said = {
     offline: 'There is no connection to the list of versions now. Jetto tries it again later.',
     pending: 'The installer isn’t available yet. Jetto will try again later.',

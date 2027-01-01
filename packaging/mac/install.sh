@@ -50,7 +50,7 @@ cleanup() {
 main() {
     [ "$(uname -s)" = "Darwin" ] || fail "this script is for macOS."
 
-    # The first macOS whose WebKit can show Jetto.
+    # The minimum version in the application bundle.
     system="$(sw_vers -productVersion)"
     major="${system%%.*}"
     minor="${system#*.}"

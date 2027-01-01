@@ -64,13 +64,11 @@ fi
 check_app() {
   local target=$1 where=$2 details link copy
   codesign --verify --deep --strict --verbose=2 "$target" || fail "signature check failed ($where)"
-  if [[ -f "$app/Contents/Resources/app.asar" ]]; then
-    [[ -L "$target/Contents/Frameworks/Electron Framework.framework/Versions/Current" ]] || fail "missing framework link ($where)"
-    while IFS= read -r -d '' link; do
-      copy=$target/${link#"$app/"}
-      [[ -L $copy && -e $copy && $(readlink "$copy") == "$(readlink "$link")" ]] || fail "changed link ($where): $copy"
-    done < <(find "$app/Contents/Frameworks" -type l -print0)
-  fi
+  [[ -L "$target/Contents/Frameworks/Electron Framework.framework/Versions/Current" ]] || fail "missing framework link ($where)"
+  while IFS= read -r -d '' link; do
+    copy=$target/${link#"$app/"}
+    [[ -L $copy && -e $copy && $(readlink "$copy") == "$(readlink "$link")" ]] || fail "changed link ($where): $copy"
+  done < <(find "$app/Contents/Frameworks" -type l -print0)
   for bin in "$target/Contents/MacOS/"{jetto,jetto-engine,jetto-dictation} "$target"; do
     details=$(codesign --display --verbose=4 "$bin" 2>&1)
     grep -q '^Signature=adhoc$' <<<"$details" || fail "not ad-hoc signed: $bin ($where)"
@@ -120,12 +118,10 @@ check_app "$mounted/Jetto.app" "inside $name.dmg"
 hdiutil detach "$mounted" -quiet
 mounted=""
 
-if [[ -f "$app/Contents/Resources/app.asar" ]]; then
-  for file in "$out/$name.tar.gz" "$out/$name.dmg"; do
-    size=$(wc -c < "$file")
-    (( size > 0 && size <= 160000000 )) || fail "$(basename "$file") has $size bytes (limit 160000000)"
-  done
-fi
+for file in "$out/$name.tar.gz" "$out/$name.dmg"; do
+  size=$(wc -c < "$file")
+  (( size > 0 && size <= 160000000 )) || fail "$(basename "$file") has $size bytes (limit 160000000)"
+done
 
 (cd "$out" && shasum -a 256 "$name.tar.gz" "$name.dmg") >"$out/SHA256SUMS-$arch.txt"
 (cd "$out" && shasum -a 256 --check --strict "SHA256SUMS-$arch.txt")

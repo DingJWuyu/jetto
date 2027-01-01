@@ -11,7 +11,7 @@ export class WindowInUse extends StartupError {}
 // The helper of an update holds this one in its own folder.
 export const working = 'working.lock'
 
-// Chromium keeps two Electron windows out of one profile. Setup and the Tauri window use window.lock.
+// Chromium keeps two Electron windows out of one profile. Windows setup also checks window.lock.
 export function windowLock(data: string, name = 'window.lock') {
   let fd: number
   try {
@@ -32,6 +32,19 @@ export function windowLock(data: string, name = 'window.lock') {
     }
   }
   return fd
+}
+
+// A start takes Chromium's lock and then window.lock. Two starts in the same moment could each get one of them, and both ended.
+// So they take turns. After ten seconds a start goes on without its turn.
+export function turn(folder: string): () => void {
+  const pause = new Int32Array(new SharedArrayBuffer(4))
+  for (const end = performance.now() + 10_000; performance.now() < end; Atomics.wait(pause, 0, 0, 25)) {
+    try {
+      const fd = windowLock(folder, 'start.lock')
+      return () => closeSync(fd)
+    } catch (e) { if (!(e instanceof WindowInUse)) throw e }
+  }
+  return () => {}
 }
 
 export function engineLives(data: string) {

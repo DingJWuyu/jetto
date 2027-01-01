@@ -16,7 +16,8 @@ await withEdge(async (p) => {
     await wait(60)
   }
   const named = (t) => p.run(`[...document.querySelectorAll('.nav.task')].findIndex((b) => b.title.startsWith(${str(t)}))`)
-  const task = async (t, how) => { await until(p, `[...document.querySelectorAll('.nav.task')].some((b) => b.title.startsWith(${str(t)}))`, `${t} in the sidebar`); await click('.nav.task', await named(t), how); await wait(150) }
+  /// After Undo the rows still move, and a click at the place of this one would land on the one above.
+  const task = async (t, how) => { await p.run(`window.rowAt = null`); await until(p, `(() => { const at = [...document.querySelectorAll('.nav.task')].find((b) => b.title.startsWith(${str(t)}))?.getBoundingClientRect().y, still = at !== undefined && at === window.rowAt; window.rowAt = at; return still })()`, `${t} in its place in the sidebar`); await click('.nav.task', await named(t), how); await wait(150) }
   const menu = () => p.run(`[...document.querySelectorAll('.menu .mi')].map((b) => b.innerText.split('\\n')[0])`)
   const choose = async (t) => { const i = (await menu()).indexOf(t); assert.ok(i >= 0, `${t} is in the menu: ${await menu()}`); await click('.menu .mi', i); await wait(100) }
   const title = () => text('.title h1')
@@ -81,8 +82,8 @@ await withEdge(async (p) => {
 
   await part('title', async () => {
     await open('?full&still'); await task('Where do we')
-    // Tauri listens the same way, and would maximise the window.
-    await p.run(() => { window.max = 0; document.addEventListener('mousedown', (e) => { if (e.target.closest('[data-tauri-drag-region]') && e.detail === 2) window.max++ }) })
+    // A double press on the name edits it, without reaching the title bar.
+    await p.run(() => { window.max = 0; document.addEventListener('mousedown', (e) => { if (e.target.closest('[data-drag-region]') && e.detail === 2) window.max++ }) })
     await click('.title h1', 0, { times: 2 }); await there('.rename'); assert.equal(await p.run('window.max'), 0)
     await p.type('Prices'); await p.key('Enter'); await until(p, `document.querySelector('.title h1')?.innerText === 'Prices'`, 'the new name')
     await click([await p.run(() => { const r = document.querySelector('.title-l').getBoundingClientRect(); return r.right - 10 }), 20], 0, { times: 2 }); assert.equal(await p.run('window.max'), 1, 'next to the name it still maximises')

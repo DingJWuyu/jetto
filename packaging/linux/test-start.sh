@@ -1,16 +1,10 @@
 #!/usr/bin/env bash
 # Installs the Linux downloads in a clean container and starts each on a virtual screen, with the pretend agent.
 # Leaves a picture of every window. The workflows run it in the systems that Jetto promises to work on.
-#   bash packaging/linux/test-start.sh [--electron] <folder with the downloads> <out folder>
+#   bash packaging/linux/test-start.sh <folder with the downloads> <out folder>
 # Only as root in a container that is thrown away: it installs packages and adds a user.
 set -euo pipefail
-archive=Jetto-linux-x64.tar.gz
-input=()
-if [[ ${1:-} == --electron ]]; then
-  archive=Jetto-linux-x64.tar.xz
-  input=(xdotool xclip)
-  shift
-fi
+archive=Jetto-linux-x64.tar.xz
 from=$(readlink -f "$1")
 out=$(readlink -f "$2")
 [ -e /.dockerenv ] || { echo 'Only in a container.' >&2; exit 1; }
@@ -20,7 +14,7 @@ echo "== $PRETTY_NAME, $(ldd --version 2>&1 | head -1)"
 
 mkdir -p "$out"; chmod 777 "$out"
 portable_first=false
-if [[ $archive == *.xz && ( $ID == fedora || $ID:$VERSION_ID == debian:12 ) ]]; then
+if [[ $ID == fedora || $ID:$VERSION_ID == debian:12 ]]; then
   portable_first=true
   # The host unpacked the archive. Neither the test tools nor Jetto has installed any libraries yet.
   tools=$(mktemp -d)
@@ -45,13 +39,21 @@ DIALOG
   done
 fi
 
+# The engine opens it only when a service needs a key, so neither the start nor ldd would miss it.
+has_keyring_library() {
+  ldconfig -p | grep -F libsecret-1.so.0 || { echo 'libsecret is missing'; exit 1; }
+}
+
 install_package() {
   if command -v apt-get >/dev/null; then
     apt-get install --yes --no-install-recommends "$from"/jetto_*_amd64.deb
   else
     dnf install --assumeyes "$from"/jetto-*.x86_64.rpm
     rpm --verify jetto
+    # On Fedora it came with the portable copies already. The package has to ask for it itself.
+    rpm -q --requires jetto | grep '^libsecret' || { echo 'The package does not ask for libsecret'; exit 1; }
   fi
+  has_keyring_library
 }
 
 if command -v apt-get >/dev/null; then
@@ -61,10 +63,11 @@ fi
 if $portable_first; then
   # Use the packages from README.md alone. The uninstall entry point loads the window without a display.
   if [[ $ID == fedora ]]; then
-    dnf install --assumeyes --setopt=install_weak_deps=False gtk3 nss nspr alsa-lib mesa-libgbm cups-libs util-linux xdg-utils
+    dnf install --assumeyes --setopt=install_weak_deps=False gtk3 nss nspr alsa-lib mesa-libgbm cups-libs libsecret util-linux xdg-utils
   else
-    apt-get install --yes --no-install-recommends libgtk-3-0 libnss3 libnspr4 libasound2 libgbm1 libcups2 util-linux xdg-utils
+    apt-get install --yes --no-install-recommends libgtk-3-0 libnss3 libnspr4 libasound2 libgbm1 libcups2 libsecret-1-0 util-linux xdg-utils
   fi
+  has_keyring_library
   for copy in "${copies[@]}"; do
     home=$(runuser -u nobody -- mktemp -d)
     runuser -u nobody -- touch "$home/startup.txt"
@@ -77,9 +80,9 @@ else
 fi
 if command -v apt-get >/dev/null; then
   apt-get install --yes --no-install-recommends xvfb xauth imagemagick dbus procps desktop-file-utils fonts-dejavu-core xz-utils \
-    libegl1 libgl1 libgles2 libgl1-mesa-dri "${input[@]}"
+    libegl1 libgl1 libgles2 libgl1-mesa-dri xdotool xclip
 else
-  dnf install --assumeyes xorg-x11-server-Xvfb xorg-x11-xauth ImageMagick dbus-daemon procps-ng desktop-file-utils dejavu-sans-fonts util-linux tar gzip xz "${input[@]}"
+  dnf install --assumeyes xorg-x11-server-Xvfb xorg-x11-xauth ImageMagick dbus-daemon procps-ng desktop-file-utils dejavu-sans-fonts util-linux tar gzip xz xdotool xclip
 fi
 useradd --create-home tester
 install -m 755 "$from/Jetto-linux-x64.AppImage" /home/tester/
@@ -90,7 +93,7 @@ chown -R tester /home/tester
 
 cat > /home/tester/start.sh <<'START'
 set -euo pipefail
-name=$1 out=$2 archive=$3; shift 3
+name=$1 out=$2; shift 2
 top=$(mktemp -d /tmp/jetto.XXXXXX)
 mkdir -m 700 "$top/data" "$top/run"
 # 0,0 is on the virtual screen. JETTO_DATA keeps it apart from any other Jetto.
@@ -154,7 +157,7 @@ for _ in $(seq 60); do
     colours=$(identify -format %k "$out/$name.png")
     test "$colours" -gt 200
     echo "ok   $name: the engine runs and the page is drawn ($colours colours)"
-    if [[ $archive == *.xz ]]; then answer; fi
+    answer
     exit 0
   fi
 done
@@ -164,7 +167,7 @@ START
 failed=0
 try() { # <name> <program>
   runuser -u tester -- xvfb-run --auto-servernum --server-args='-screen 0 1280x800x24' \
-    dbus-run-session -- bash /home/tester/start.sh "$1-$ID-$VERSION_ID" "$out" "$archive" "$2" || failed=1
+    dbus-run-session -- bash /home/tester/start.sh "$1-$ID-$VERSION_ID" "$out" "$2" || failed=1
 }
 try appimage /home/tester/Jetto-linux-x64.AppImage
 try folder /home/tester/Jetto/jetto
@@ -172,11 +175,9 @@ try folder /home/tester/Jetto/jetto
 if $portable_first; then install_package; fi
 test "$(readlink -f /usr/bin/jetto)" = /opt/jetto/jetto
 desktop-file-validate /usr/share/applications/dev.jetto.desktop
-if [[ $archive == *.xz ]]; then
-  test "$(stat -c '%u:%g:%a' /opt/jetto/chrome-sandbox)" = 0:0:4755
-  for file in jetto jetto-engine jetto-dictation chrome_crashpad_handler; do test -x "/opt/jetto/$file"; done
-  for file in LICENSE LICENSES.chromium.html resources/app.asar locales/en-US.pak; do test -s "/opt/jetto/$file"; done
-fi
+test "$(stat -c '%u:%g:%a' /opt/jetto/chrome-sandbox)" = 0:0:4755
+for file in jetto jetto-engine jetto-dictation chrome_crashpad_handler; do test -x "/opt/jetto/$file"; done
+for file in LICENSE LICENSES.chromium.html resources/app.asar locales/en-US.pak; do test -s "/opt/jetto/$file"; done
 try package /usr/bin/jetto
 
 runuser -u tester -- env HOME=/home/tester bash /home/tester/Jetto/add-to-menu

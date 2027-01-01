@@ -1,4 +1,4 @@
-// The browser tab, with a pretend page that lies above everything like the real one. The real one: test/window/browser.mjs.
+// The browser tab, with a pretend page that lies above everything like the real one. The real one: test/e2e/tab.mjs.
 import assert from 'node:assert/strict'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -185,7 +185,7 @@ await withEdge(async (p) => {
 
   // What the page asks. Very long names, and small windows.
   await open('site&asks&saves&leaves&long', 1000, 760); await click('.runs .b', 'Open'); await sees('wants to use your camera', '.web'); assert.equal(await n('.web-q'), 3); await wait(300); await shot('asks')
-  await click('.web-q .b', 'No'); await until(p, `window.browsed.some((x) => x.do === 'answer' && x.yes === false)`, 'no'); await click('.web-q .b', 'Save as'); await until(p, `window.browsed.some((x) => x.do === 'answer' && x.path?.includes('Desktop'))`, 'save')
+  await click('.web-q .b', 'No'); await until(p, `window.browsed.some((x) => x.do === 'answer' && x.yes === false)`, 'no'); await click('.web-q .b', 'Save as'); await until(p, `window.browsed.some((x) => x.do === 'answer' && x.yes === true && x.id === 2 && !('path' in x) && !document.querySelector('.web-qs').innerText.includes('Save as'))`, 'save')
   await open('site', 480, 640); await click('.runs .b', 'Open'); await until(p, fits, 'small'); await wait(300); await shot('small'); assert.ok(await p.run('document.documentElement.scrollWidth <= innerWidth'))
   await p.media({ 'prefers-color-scheme': 'light' }); await open('site'); await click('.runs .b', 'Open'); await until(p, fits, 'light'); await wait(300); await shot('light')
   assert.deepEqual(p.errors, []); console.log('ok  questions, small and light')

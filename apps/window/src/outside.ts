@@ -1,4 +1,4 @@
-// JETTO_POS keeps the system desktop untouched. These are the same lines as the Tauri window wrote.
+// JETTO_POS keeps the system desktop untouched.
 import { appendFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Events } from '../../../ui/src/bridge.ts'

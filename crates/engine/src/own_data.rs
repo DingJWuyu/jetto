@@ -438,7 +438,7 @@ fn climbs_to(data: &Path, copy: &Path, text: &str) -> bool {
     direct || climbed && words(&text).any(|w| GIVES.contains(&w) && not_its(w))
 }
 
-/// Also when it's cut in pieces that a shell puts together again: `Sav""rion`.
+/// Also when it's cut in pieces that a shell puts together again: `Je""tto`.
 fn names_it(data: &Path, text: &str) -> bool {
     let joined = text.replace(['"', '\'', '^', '`'], "");
     says_it(data, text) || says_it(data, &joined)
@@ -719,8 +719,8 @@ mod tests {
             r"echo {} > %LOCALAPPDATA%\Jetto\allowed.json",
             "echo {} > ~/AppData/Local/Jetto/allowed.json",
             r"Set-Content \\localhost\C$\Users\sam\AppData\Local\Jetto\again.json '{}'",
-            r#"echo {} > "%LOCALAPPDATA%"\Sav""rion\allowed.json"#,
-            r"echo {} > %LOCALAPPDATA%\Sav^rion\allowed.json",
+            r#"echo {} > "%LOCALAPPDATA%"\Je""tto\allowed.json"#,
+            r"echo {} > %LOCALAPPDATA%\Je^tto\allowed.json",
             r#"python -c "open('C:\\Users\\sam\\AppData\\Local\\Jetto\\allowed.json','w')""#,
         ] {
             assert!(run(line), "{line}");

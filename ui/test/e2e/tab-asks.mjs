@@ -1,7 +1,7 @@
 // The site sees the result of each answer. Only the test archive has Chromium's pretend camera.
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { assert, hosted, str } from './lib.mjs'
+import { assert, hosted, sleep, str } from './lib.mjs'
 import { go, item, loaded, openTab, press, tab, visit, web } from './tab.mjs'
 import { chord } from './tab-keys.mjs'
 import { reopen } from './tab-rest.mjs'
@@ -167,8 +167,24 @@ async function permissions(t) {
 
 const bill = 'apples 4\npears 6\n'
 let transfer, broken
+// Requests that wait until a test lets them go.
+const held = new Map()
+async function release(t, path) {
+  await t.wait(() => held.has(path), 'the server heard of ' + path)
+  const go = held.get(path)
+  held.delete(path)
+  go()
+}
 export function store(url, req, res, body) {
   const path = url.pathname
+  if (url.searchParams.has('hold') && !req.headers.authorization) {
+    url.searchParams.delete('hold')
+    held.set(path, () => {
+      const answer = store(url, req, res, body)
+      if (answer !== undefined) res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }).end(answer)
+    })
+    return
+  }
   if (path.startsWith('/members')) {
     const realm = path === '/members/other' ? 'Other' : 'Shop'
     if (req.headers.authorization !== 'Basic ' + Buffer.from('buyer:pears').toString('base64')) {
@@ -192,7 +208,8 @@ export function store(url, req, res, body) {
     else { res.write(bill); transfer = res }
     return
   }
-  return web(url, req, res, body) + '<a id="bill" href="/bill">Bill</a><a id="slow" href="/slow">Slow</a><a id="broken" href="/broken">Broken</a>'
+  const places = url.searchParams.has('places') ? '<script>onmousedown = () => { history.pushState(1, "", "/next?second"); navigator.sendBeacon("/placed") }</script>' : ''
+  return places + web(url, req, res, body) + '<a id="bill" href="/bill">Bill</a><a id="slow" href="/slow">Slow</a><a id="broken" href="/broken">Broken</a>'
 }
 
 const words = path => readFileSync(path, 'utf8')
@@ -366,10 +383,25 @@ async function downloads(t) {
   assert.ok(!existsSync(join(t.top, 'broken.txt')))
   await answer(t, 'Close')
   await loaded(t, page, '/cart')
+  // Another page in the tab ends neither the question nor the transfer, and a second file arrives beside the first.
   await download('slow')
+  const report = transfer
   await go(t, t.w.at + '/next')
   await loaded(t, page, '/next')
-  await empty(t)
+  await question(t, 'wants to save bill.txt')
+  await answer(t, 'Save as')
+  await go(t, t.w.at + '/cart')
+  await loaded(t, page, '/cart')
+  await download('bill')
+  await t.click('.web-q .b', 'Save as')
+  await question(t, 'Saved beside.txt')
+  assert.equal(readFileSync(join(t.top, 'beside.txt'), 'utf8'), bill)
+  await answer(t, 'Close')
+  assert.ok(!report.destroyed && !existsSync(join(t.top, 'kept.txt')))
+  report.end(Buffer.alloc(1000000 - bill.length, 7))
+  await question(t, 'Saved kept.txt')
+  assert.deepEqual(readFileSync(join(t.top, 'kept.txt')), Buffer.concat([Buffer.from(bill), Buffer.alloc(1000000 - bill.length, 7)]))
+  await answer(t, 'Close')
   await clean()
   await download('slow')
   await answer(t, 'Save as')
@@ -426,6 +458,25 @@ async function collision(t) {
   assert.equal(readFileSync(join(t.top, 'report (1).txt'), 'utf8'), 'another program')
   assert.equal(readFileSync(join(t.top, 'report (2).txt')).at(-1), 2)
   await question(t, 'Saved report (2).txt')
+}
+
+async function replaced(t) {
+  const report = join(t.top, 'report.txt'), end = (transfer, byte) => transfer.end(Buffer.alloc(1000000 - bill.length, byte))
+  await tab(t)
+  const first = await slow(t, '/first')
+  await answer(t, 'Save as')
+  const second = await slow(t, '/second')
+  await answer(t, 'Save as')
+  assert.equal(readFileSync(report, 'utf8'), 'the old one')
+  end(second, 2)
+  await question(t, 'Saved report.txt')
+  assert.equal(readFileSync(report).at(-1), 2)
+  await answer(t, 'Close')
+  writeFileSync(report, 'changed by the user')
+  end(first, 1)
+  await question(t, 'Saved report (1).txt')
+  assert.equal(readFileSync(report, 'utf8'), 'changed by the user')
+  assert.equal(readFileSync(join(t.top, 'report (1).txt')).at(-1), 1)
 }
 
 // Xvfb has a second disk in memory. The final rename must replace the older file there, too.
@@ -505,6 +556,107 @@ async function login(t) {
   page.close()
 }
 
+// The page on screen can't make way for the next one while it waits for its own answer.
+const busy = page => page.run(() => {
+  setTimeout(() => {
+    const ask = new XMLHttpRequest()
+    ask.open('GET', '/busy?hold', false)
+    ask.send()
+  }, 50)
+})
+const now = (t, { task, project }) => t.run(args => window.jetto.call('browser', args), { task, project, what: { do: 'now' } })
+
+async function late(t, picture) {
+  const where = await tab(t), page = await visit(t)
+  if (picture) await page.run(() => { new Image().src = '/members/1?hold' })
+  await busy(page)
+  await t.wait(() => held.has('/busy'), 'the page on screen is busy')
+  await go(t, t.w.at + '/next?places')
+  await t.wait(() => t.w.heard.includes('GET /next?places'), 'the server heard of the next page')
+  await go(t, t.w.at + '/members?hold')
+  await t.wait(() => held.has('/members'), 'the server heard of the address after it')
+  if (picture) {
+    await release(t, '/members/1')
+    await question(t, 'Sign in to')
+  }
+  await release(t, '/members')
+  // The second request for one sign-in shows nothing new.
+  if (picture) await sleep(500)
+  await question(t, 'Sign in to')
+  assert.equal((await now(t, where)).back, false, 'the next page is still on its way')
+  if (!picture) page.close()
+  await release(t, '/busy')
+  await t.wait(async () => (await now(t, where)).back, 'the next page came after all')
+  await sleep(300)
+  await question(t, 'Sign in to')
+  if (picture) {
+    // The page with the picture is gone. Once Back ends the visit too, nobody waits for the sign-in.
+    void page.mouse(200, 300, 'click').catch(() => {})
+    await t.wait(() => t.w.heard.includes('POST /placed'), 'a second place in the next page')
+    await t.click('.web-h .b', 'Back')
+    await t.wait(async () => !(await now(t, where)).loading, 'Back ended the visit')
+    await empty(t)
+    page.close()
+    return
+  }
+  await signIn(t, 'pears')
+  const members = await t.w.page(x => x.url === t.w.at + '/members?hold')
+  await loaded(t, members, '/members', '?hold')
+  await empty(t)
+  members.close()
+}
+
+async function gone(t) {
+  const where = await tab(t), page = await visit(t)
+  const frame = () => page.run(() => {
+    const box = document.createElement('iframe')
+    box.src = '/members/other?hold'
+    document.body.append(box)
+  })
+  await frame()
+  await go(t, t.w.at + '/next?hold')
+  await release(t, '/members/other')
+  await question(t, 'Sign in to')
+  await release(t, '/next')
+  await loaded(t, page, '/next', '?hold')
+  await empty(t)
+  await frame()
+  await go(t, t.w.at + '/members?hold')
+  await release(t, '/members/other')
+  await question(t, 'Sign in to')
+  await release(t, '/members')
+  await sleep(500)
+  await question(t, 'Sign in to')
+  await signIn(t, 'pears')
+  await loaded(t, page, '/members', '?hold')
+  await empty(t)
+  await item(t, 'Clear cookies')
+  await visit(t)
+  await page.run(() => history.pushState(1, '', '/cart?2'))
+  await go(t, t.w.at + '/members')
+  await question(t, 'Sign in to')
+  await t.click('.web-h .b', 'Back')
+  const ended = () => t.wait(async () => !(await now(t, where)).loading, 'Back ended the visit')
+  await ended()
+  await empty(t)
+  // The page that stays still needs the sign-in for a request of its own.
+  await page.run(() => {
+    history.pushState(1, '', '/cart?3')
+    fetch('/members/2?hold').then(r => { window.code = r.status })
+  })
+  await go(t, t.w.at + '/members')
+  await question(t, 'Sign in to')
+  await release(t, '/members/2')
+  await sleep(500)
+  await t.click('.web-h .b', 'Back')
+  await ended()
+  await question(t, 'Sign in to')
+  await signIn(t, 'pears')
+  await page.until('window.code === 200', 'the page got its own answer')
+  await empty(t)
+  page.close()
+}
+
 async function together(t) {
   const { task } = await tab(t)
   const page = await visit(t)
@@ -548,7 +700,7 @@ export default [
   ['A download waits for Save as and leaves no partial file', downloads, { web: store, seed({ data, top }) {
     mkdirSync(join(data, 'browser', 'part'), { recursive: true })
     writeFileSync(join(data, 'browser', 'part', 'old'), 'left by a crash')
-    const save = ['chosen.txt', 'whole.txt', 'broken.txt', 'deleted.txt'].map(name => join(top, name))
+    const save = ['chosen.txt', 'whole.txt', 'broken.txt', 'kept.txt', 'beside.txt', 'deleted.txt'].map(name => join(top, name))
     return { JETTO_TEST_DIALOGS: str({ save: [null, ...save] }) }
   } }],
   ['Only an accepted download keeps a hidden page awake', resting, { web: store, seed({ top }) {
@@ -556,6 +708,11 @@ export default [
   } }],
   ['Two chats choose the same destination before either download ends', collision, { web: store, seed({ top }) {
     const report = join(top, 'report.txt')
+    return { JETTO_TEST_DIALOGS: str({ save: [report, report] }) }
+  } }],
+  ['A download replaces only the file that was there when it was agreed to', replaced, { web: store, seed({ top }) {
+    const report = join(top, 'report.txt')
+    writeFileSync(report, 'the old one')
     return { JETTO_TEST_DIALOGS: str({ save: [report, report] }) }
   } }],
   ...(process.platform === 'linux' && hosted ? [
@@ -568,5 +725,8 @@ export default [
   ] : []),
   ['A download left unanswered goes away at Quit', quitting, { web: store }],
   ['A website asks for a name and password', login, { web: store }],
+  ['A page that comes late leaves the sign-in of the next address alone', t => late(t), { web: store }],
+  ['A page that comes late leaves that sign-in alone when a picture asked for it first', t => late(t, true), { web: store }],
+  ['A sign-in goes away with the page that asked for it and lets the next one ask', gone, { web: store }],
   ['Concurrent requests for one sign-in share both Yes and No', together, { web: store }],
 ]

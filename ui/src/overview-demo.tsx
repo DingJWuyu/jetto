@@ -96,7 +96,7 @@ const none = () => {}
 const link: Link = {
   attach(f) { send = (p) => queueMicrotask(() => f(structuredClone(p))); send({ t: 'snapshot', snapshot: world }) },
   send(r) { const ok = answer(r); setTimeout(() => send({ t: 'reply', id: r.id, result: { ok } }), 30) },
-  pickFolder: async () => null, pickFiles: async () => [], picture: () => null, openUrl: none, showFolder: async () => {}, openEditor: async () => {}, startup: async () => null, setStartup: async () => {}, saveAs: async () => null, window: { minimise: none, maximise: none, close: none, fullScreen: none, drag: none, zoom: none, onFullScreen: () => none }, onDrop: none,
+  pickFolder: async () => null, pickFiles: async () => [], picture: () => null, openUrl: none, showFolder: async () => {}, openEditor: async () => {}, startup: async () => null, setStartup: async () => {}, saveAs: async () => null, window: { minimise: none, maximise: none, close: none, fullScreen: none, zoom: none, onFullScreen: () => none }, onDrop: none,
 }
 // For the tests: change a task from outside, as the engine does.
 Object.assign(window, { overviewDemo: { set, world, live, merge: (id: string) => void answer({ id: 0, cmd: 'task.merge', args: { task: id, seen: 's1', message: null } }) } })

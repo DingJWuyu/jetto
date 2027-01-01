@@ -1,5 +1,5 @@
 // Chats next to each other and in a window of their own, with the real mouse and the real keys of Edge. What only the desktop window can
-// do is in test/window/windows.mjs; here `asked` has what it was asked, and `fromWindow` says what it would say.
+// do is in test/e2e/windows.mjs; here `asked` has what it was asked, and `fromWindow` says what it would say.
 // Run one part with: node test/windows.mjs drag      Pictures too: SHOTS=<folder> node test/windows.mjs shots
 import assert from 'node:assert/strict'
 import { writeFileSync } from 'node:fs'

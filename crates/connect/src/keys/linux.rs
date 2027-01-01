@@ -1,5 +1,4 @@
-//! The Secret Service, through libsecret. The part of the system that shows Jetto's window (WebKitGTK) needs that library
-//! too, so it's there. It is only loaded when somebody uses a connection.
+//! The Secret Service, through libsecret. Load it only when somebody uses a connection.
 
 use std::ffi::{CStr, CString, c_char, c_int, c_void};
 use std::ptr::{null, null_mut};

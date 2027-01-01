@@ -1,7 +1,6 @@
 // The engine dies: while the agent works, and while a message is on its way. And a 0.1.0 data folder is backed up first.
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { electron } from '../window/kit.mjs'
 import { assert, shop, sleep, str } from './lib.mjs'
 
 /// The one engine of this test, by its id. Never another one.
@@ -52,13 +51,11 @@ export default [
     // Now it is as 0.1.0 left it: the window is held, the engine ends, the marker says format 1.
     await t.w.pause(t.w.pid, 'suspend')
     try {
-      if (electron) {
-        // While the parent is suspended a dead child can still have a pid. The lock is released at death.
-        const { engineLives } = await import('../../../apps/window/src/locks.ts')
-        assert.ok(engineLives(t.data))
-        process.kill(await engine(t), 'SIGKILL')
-        await t.wait(() => !engineLives(t.data), 'the engine released the data')
-      } else await kill(t, await engine(t))
+      // While the parent is suspended a dead child can still have a pid. The lock is released at death.
+      const { engineLives } = await import('../../../apps/window/src/locks.ts')
+      assert.ok(engineLives(t.data))
+      process.kill(await engine(t), 'SIGKILL')
+      await t.wait(() => !engineLives(t.data), 'the engine released the data')
       for (const s = Date.now(); ; await sleep(100)) { try { writeFileSync(join(t.data, 'format.json'), str({ format: 1, by: '0.1.0' })); break } catch (e) { if (Date.now() - s > 5000) throw e } }
     } finally { t.w.pause(t.w.pid, 'resume') }
     // The window starts the engine again, and that backs it up first.

@@ -16,13 +16,13 @@ The containers use `APPIMAGE_EXTRACT_AND_RUN=1`. The workflow allows user namesp
 
 ## Get the ordinary downloads
 
-Use the artifact **jetto-linux-x64-electron** from the run for the commit you are checking. The separate **linux-window-tests** artifact enables the test driver and is only for the workflow. The old [Linux downloads workflow](../../.github/workflows/linux-build.yml) builds Tauri, with a `.tar.gz` and WebKitGTK.
+Use **jetto-linux-x64-<commit>** for the commit you are checking. The separate **linux-window-tests** artifact enables the driver and is only for the workflow.
 
 Use a disposable VM or a new test account with a desktop on each system listed above. The account should have no existing Jetto, credentials, personal projects or other work. Start the test from its own directory. Download the ordinary artifact through GitHub or set `run_id` to the number at the end of the run's URL and use these commands.
 
 ```sh
 mkdir -p ~/jetto-test && cd ~/jetto-test
-gh run download "${run_id:?Set run_id to the GitHub run number}" --repo DingJWuyu/jetto --name jetto-linux-x64-electron --dir files
+gh run download "${run_id:?Set run_id to the GitHub run number}" --repo DingJWuyu/jetto --name "jetto-linux-x64-${commit:?Set commit to the full commit id}" --dir files
 cd files
 sha256sum --check --strict SHA256SUMS.txt
 . /etc/os-release && echo "$PRETTY_NAME"
@@ -31,7 +31,7 @@ ldd --version | head -1
 echo "$XDG_SESSION_TYPE"
 ```
 
-Expect four matching sums, x86_64 and glibc 2.35 or newer. Record the desktop, session type and display scale too. For manual trials use `--fake` with a new private data folder. A test of the real sign-in switch needs both `JETTO_DATA` and `JETTO_POS` unset in the disposable account.
+Expect five matching sums (four downloads and `programs/app.asar`), x86_64 and glibc 2.35 or newer. Record the desktop, session type and display scale too. For manual trials use `--fake` with a new private data folder. A test of the real sign-in switch needs both `JETTO_DATA` and `JETTO_POS` unset in the disposable account.
 
 ## 1. Install the system package
 

@@ -14,10 +14,10 @@ function fixture(t) {
     mkdirSync(dirname(path), { recursive: true })
     writeFileSync(path, typeof value === 'string' ? value : JSON.stringify(value))
   }
-  const rust = ['objc2-web-kit', 'shared', 'intel-only', 'objc2', 'webkit2gtk', 'alloc-stdlib', 'transcribe-cpp-sys']
+  const rust = ['objc2-foundation', 'shared', 'intel-only', 'objc2', 'ts-rs', 'transcribe-cpp-sys']
   const rows = rust.map(n => [n, '1.0.0', 'MIT'])
   rows[3][1] = '0.6.5'
-  rows[5] = ['alloc-stdlib', '0.3.0', 'BSD-3-Clause']
+  rows[4] = ['ts-rs', '12.0.1', 'MIT']
   const ui = [['react', '2.0.0', 'MIT'], ['@fontsource-variable/geist', '3.0.0', 'OFL-1.1'], ['pdfjs-dist', '6.0.0', 'Apache-2.0']]
   function section(title, rows) {
     return ['### ' + title, '**In the Windows app: ' + rows.length + '**',
@@ -36,7 +36,7 @@ function fixture(t) {
   for (const file of ['cmaps/LICENSE', 'iccs/LICENSE', 'standard_fonts/LICENSE_FOXIT', 'standard_fonts/LICENSE_LIBERATION', 'wasm/LICENSE_QCMS', 'wasm/LICENSE_QUICKJS'])
     put('ui/node_modules/pdfjs-dist/' + file, 'fixture pdf ' + file)
   put('ui/package-lock.json', { packages })
-  const ids = ['engine', 'jetto', 'dictation']
+  const ids = ['engine', 'dictation']
   const calls = []
   const edge = (pkg, kind = null) => ({ pkg, dep_kinds: [{ kind }] })
   function graph(target) {
@@ -46,9 +46,9 @@ function fixture(t) {
         manifest_path: join(root, name, 'Cargo.toml') }))]
     const nodes = packages.map(({id}) => ({ id, deps: [] }))
     nodes[0].deps.push(edge('shared'), edge('test-only', 'dev'), edge('build-only', 'build'))
-    nodes[1].deps.push(edge('objc2-web-kit'))
-    nodes[2].deps.push(edge('transcribe-cpp-sys'))
-    if (target === 'x86_64-apple-darwin') nodes[3].deps.push(edge('intel-only'))
+    nodes[0].deps.push(edge('objc2-foundation'))
+    nodes[1].deps.push(edge('transcribe-cpp-sys'), edge('shared'))
+    if (target === 'x86_64-apple-darwin') nodes[2].deps.push(edge('intel-only'))
     return { packages, workspace_members: ids, resolve: { nodes } }
   }
   for (const n of rust) put(n + '/Cargo.toml', '[package]')
@@ -71,7 +71,7 @@ test('union uses the exact Darwin targets, shared dependencies once and embedded
   assert.match(all, /fixture @fontsource-variable\/geist/)
   for (const part of ['cmaps/LICENSE', 'iccs/LICENSE', 'standard_fonts/LICENSE_FOXIT', 'wasm/LICENSE_QCMS']) assert.ok(all.includes('fixture pdf ' + part), part)
   assert.doesNotMatch(all, /LIBERATION|QUICKJS|vite/)
-  assert.match(all, /https:\/\/crates.io\/crates\/objc2-web-kit\/1\.0\.0/)
+  assert.match(all, /https:\/\/crates.io\/crates\/objc2-foundation\/1\.0\.0/)
   assert.match(all, /https:\/\/www.npmjs.com\/package\/react\/v\/2\.0\.0/)
 })
 
@@ -80,7 +80,7 @@ test('the recogniser comes with the licences of what it brings along, and can\'t
   for (const part of ['ggml/', 'src/third_party/miniz/', 'src/third_party/silero_vad/', 'credits'])
     assert.ok(text.includes('fixture speech ' + part), part)
   const g = f.graph('arm')
-  g.resolve.nodes[2].deps = []
+  g.resolve.nodes[1].deps = []
   assert.throws(() => macNotices(f.root, ['arm64'], () => g), /recogniser/)
   rmSync(join(f.root, 'transcribe-cpp-sys/ggml'), { recursive: true })
   assert.throws(() => macNotices(f.root, ['arm64'], f.graph))
@@ -96,19 +96,20 @@ test('missing objc2 attribution blocks the package even when the Rust source say
 
 test('fallback text applies to the exact reviewed release only', t => {
   const f = fixture(t), g = f.graph('arm')
-  f.put('packaging/attribution/alloc-stdlib.txt', 'fixture fallback')
-  g.resolve.nodes[1].deps.push(f.edge('alloc-stdlib'))
+  f.put('packaging/attribution/ts-rs.txt', 'fixture fallback')
+  g.resolve.nodes[1].deps.push(f.edge('ts-rs'))
   assert.match(macNotices(f.root, ['arm64'], () => g), /fixture fallback/)
-  const p = g.packages.find(p => p.name === 'alloc-stdlib')
-  p.version = '0.3.1'
+  const p = g.packages.find(p => p.name === 'ts-rs')
+  p.version = '12.0.2'
   assert.throws(() => macNotices(f.root, ['arm64'], () => g), /Unreviewed/)
 })
 
 test('wrong graph, missing dependency, changed licence and changed UI stop generation', t => {
   const f = fixture(t), run = g => macNotices(f.root, ['arm64'], () => g)
-  for (const name of ['webkit2gtk','absent']) {
+  for (const name of ['absent', 'unreviewed']) {
     const g = f.graph('arm')
-    g.resolve.nodes[1].deps.push(f.edge(name))
+    if (name === 'unreviewed') g.packages[2].source = 'local'
+    else g.resolve.nodes[1].deps.push(f.edge(name))
     assert.throws(() => run(g), /metadata|dependency/)
   }
   const g = f.graph('arm')
@@ -138,13 +139,8 @@ test('verified objc2 terms accompany the matching release and altered text is re
   }
 })
 
-test('Electron takes the Mac engine, recogniser and interface licences without the Tauri window', t => {
-  const f = fixture(t)
-  const notices = macNotices(f.root, ['arm64', 'x86_64'], f.graph, true)
-  // In this graph the Intel-only dependency belongs to WebKit.
-  assert.doesNotMatch(notices, /objc2-web-kit|intel-only|test-only|build-only/)
-  for (const part of ['fixture shared', 'fixture speech credits', 'fixture react']) assert.ok(notices.includes(part), part)
-  const graph = f.graph('arm')
-  graph.resolve.nodes[0].deps.push(f.edge('objc2-web-kit'))
-  assert.throws(() => macNotices(f.root, ['arm64'], () => graph, true), /Mac dependency graph/)
+test('an engine for another platform cannot supply the Mac notices', t => {
+  const f = fixture(t), graph = f.graph('arm')
+  graph.resolve.nodes[0].deps = [f.edge('shared')]
+  assert.throws(() => macNotices(f.root, ['arm64'], () => graph), /Mac dependency graph/)
 })

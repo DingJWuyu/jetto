@@ -1,4 +1,4 @@
-//! The only place that starts programs. The tests and `apps/desktop` use this file too.
+//! The only place that starts programs.
 
 use std::ffi::OsStr;
 use std::process::Command;
@@ -51,7 +51,6 @@ mod tests {
         let engine = Path::new(env!("CARGO_MANIFEST_DIR"));
         let mut found = vec![];
         look(engine, &mut found);
-        look(&engine.join("../../apps/desktop"), &mut found);
         assert!(found.is_empty(), "use `hidden::command`: {found:#?}");
     }
 }

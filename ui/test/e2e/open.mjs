@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { open } from '../../../apps/window/src/pipe.ts'
 import { frame } from '../../../apps/window/src/frames.ts'
 import { engineLives, windowLock } from '../../../apps/window/src/locks.ts'
-import { withWindow } from '../window/kit.mjs'
+import { withWindow } from '../window/launch.mjs'
 import { assert, fact, helpers, str, windows } from './lib.mjs'
 
 const box = 'textarea[aria-label="New chat"]'
@@ -238,7 +238,7 @@ export default [
   ['Electron gives the bridge only to its own page', async t => {
     await ready(t)
     assert.deepEqual(await t.run('Object.keys(window.jetto).sort()'), ['call', 'can', 'drop', 'on', 'send'])
-    assert.deepEqual(await t.run('[typeof require, typeof process, typeof window.ipcRenderer, typeof window.__TAURI_INTERNALS__]'), Array(4).fill('undefined'))
+    assert.deepEqual(await t.run('[typeof require, typeof process, typeof window.ipcRenderer, typeof window.contextBridge]'), Array(4).fill('undefined'))
     assert.equal(await t.run('origin'), 'jetto://app')
     assert.equal(await t.run('window.jetto.call("startup")'), false)
     const refused = await t.run(async () => {

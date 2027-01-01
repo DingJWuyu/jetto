@@ -1,15 +1,12 @@
-// The tools of the flows and the driver of WebKit, against made-up other ends. No window: `node --test ui/test/e2e/things.test.mjs`
+// The tools of the flows, against made-up other ends. No window: `node --test ui/test/e2e/things.test.mjs`
 import assert from 'node:assert/strict'
-import { checkTime } from '../timing.mjs'
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
-import { createServer as http } from 'node:http'
-import { connect, createServer } from 'node:net'
+import { existsSync, mkdtempSync, rmSync } from 'node:fs'
+import { connect } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { runInNewContext } from 'node:vm'
 import { deflateSync } from 'node:zlib'
-import { driven, passed } from '../window/webkit.mjs'
+import { signer } from './test-release.mjs'
 import { listener, makePng, makeWav, makeWord, readPng, share } from './things.mjs'
 
 test('a picture is read back, and its colours are found', () => {
@@ -47,52 +44,13 @@ test('whoever connects is counted, also without a word', async () => {
   await new Promise((r) => connect(l.port, '127.0.0.1').on('error', () => {}).on('close', r)); assert.equal(l.count(), 1); l.close()
 })
 
-/// A page without a browser: enough for what the driver runs in it.
-const page = () => { const window = {}; return { window, JSON, Error, String, Promise, Node: class {}, document: { title: 'Made up', execCommand: (a, b, text) => { window.typed = (window.typed ?? '') + text } }, addEventListener: () => {} } }
-
-test('Linux: a session of WebDriver, its frames, keys and what goes wrong', async () => {
-  const asked = [], main = page(), inner = { ...page(), document: { title: 'The frame' } }; let where = main
-  const server = http((q, a) => {
-    let body = ''; q.on('data', (d) => (body += d)); q.on('end', async () => {
-      const b = body && JSON.parse(body), path = q.url.replace('/session/one', ''); asked.push([q.method, path, b])
-      const answer = async () => {
-        if (path === '/session') return { sessionId: 'one', capabilities: {} }
-        if (path === '/execute/sync') return b.args[0] === '/page/' ? { 'element-6066-11e4-a52e-4f735466cecf': 'f1' } : null
-        if (path === '/frame') { where = b.id ? inner : main; return null }
-        if (path === '/execute/async') return new Promise((r) => runInNewContext(`(function () { ${b.script} })`, where)(r))
-        if (path === '/screenshot') return Buffer.from('a picture').toString('base64')
-        return null
-      }
-      a.end(JSON.stringify({ value: JSON.parse(JSON.stringify((await answer()) ?? null)) }))
-    })
-  })
-  await new Promise((r) => server.listen(0, '127.0.0.1', r))
-  const p = await driven(`http://127.0.0.1:${server.address().port}`, '/x/jetto'); assert.deepEqual(asked[0][2].capabilities.alwaysMatch, { 'webkitgtk:browserOptions': { binary: '/x/jetto', args: ['--fake'] } })
-  assert.equal(await p.run('document.title'), 'Made up'); assert.equal(await p.run((a, b) => a + b, 2, 3), 5); assert.equal(await p.run('undefined'), null)
-  const both = await Promise.all([p.frame('/page/', () => document.title), p.run('document.title')]); assert.deepEqual(both, ['The frame', 'Made up'], 'the page isn\'t asked while it looks in a frame')
-  await assert.rejects(p.run(() => { throw new Error('went wrong') }), /went wrong/); await assert.rejects(p.frame('elsewhere', '1'), /no frame at elsewhere/)
-  await p.key('s', { ctrl: true }); assert.deepEqual(asked.at(-1)[2].actions[0].actions.map((x) => [x.type, x.value]), [['keyDown', '\uE009'], ['keyDown', 's'], ['keyUp', 's'], ['keyUp', '\uE009']])
-  await p.key('Enter'); assert.equal(asked.at(-1)[2].actions[0].actions[0].value, '\uE006'); await p.mouse(10.4, 20); assert.deepEqual(asked.at(-1)[2].actions[0].actions.map((x) => x.type), ['pointerMove', 'pointerDown', 'pointerUp'])
-  const top = mkdtempSync(join(tmpdir(), 'jetto-things-')); try { await p.shot(join(top, 'a.png')); assert.equal(readFileSync(join(top, 'a.png'), 'utf8'), 'a picture') } finally { rmSync(top, { recursive: true }) }
-  server.close(); server.closeAllConnections()
-})
-
-test('Mac: questions and answers over a socket, also in pieces', async () => {
-  const main = page(), asked = [], server = createServer((s) => {
-    let rest = '', last = Promise.resolve(); s.setEncoding('utf8'); s.on('error', () => {})
-    s.on('data', (d) => { const lines = (rest + d).split('\n'); rest = lines.pop(); for (const l of lines) void (async () => {
-      const m = JSON.parse(l); asked.push(m); let said
-      if (m.frame) said = { id: m.id, wrong: `no frame at ${m.frame}` }
-      else if (m.do === 'shot') said = { id: m.id, value: m.file }
-      else try { said = { id: m.id, value: await runInNewContext(`(async function () { ${m.code} })`, main)() } } catch (e) { said = { id: m.id, wrong: String(e) } }
-      const text = Buffer.from(JSON.stringify(said) + '\n'); last = last.then(async () => { s.write(text.subarray(0, 7)); await new Promise((r) => setTimeout(r, 5)); s.write(text.subarray(7)) })
-    })() })
-  })
-  await new Promise((r) => server.listen(0, '127.0.0.1', r))
-  const socket = connect(server.address().port, '127.0.0.1'); await new Promise((r) => socket.once('connect', r)); const p = passed(socket)
-  assert.deepEqual(await Promise.all([p.run('document.title'), p.run((x) => ({ x }), 'é')]), ['Made up', { x: 'é' }])
-  await assert.rejects(p.run(() => { throw new Error('went wrong') }), /went wrong/); await assert.rejects(p.frame('/pdf/', '1'), /no frame/)
-  await p.type('Hello'); assert.equal(main.window.typed, 'Hello'); await p.shot('/tmp/a.png'); assert.deepEqual({ ...asked.at(-1), id: 0 }, { id: 0, do: 'shot', file: '/tmp/a.png' })
-  // A window that is gone says so at once, and not after the 30 seconds of a slow answer.
-  const gone = new Promise((r) => socket.once('close', r)); p.close(); await gone; server.close(); const from = Date.now(); await assert.rejects(p.run('1'), /the window closed/); checkTime(Date.now() - from < 2000, 'A call after closing took at least two seconds.')
+// A program with another release key asks for lists of another name, so the flows need those.
+test('the release of a flow has the lists that the program asks for, also after a new key', () => {
+  for (const list of ['.txt', '.2.txt']) {
+    const top = mkdtempSync(join(tmpdir(), 'jetto-signer-'))
+    try {
+      const out = signer(top, 'owner', list).release('0.2.9')
+      for (const system of ['linux-x64', 'windows-x64', 'macos-arm64']) assert.ok(existsSync(join(out, system + list)), system + list)
+    } finally { rmSync(top, { recursive: true, force: true }) }
+  }
 })

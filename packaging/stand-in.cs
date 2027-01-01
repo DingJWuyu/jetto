@@ -27,7 +27,7 @@ static class StandIn {
     }
     // The line that starts Jetto with Windows goes. In a test that is a file.
     if (args.Length == 1 && args[0] == "--uninstall") {
-      // An inherited test position would make startup::kept skip the real startup entry.
+      // A test position must not leak into the uninstall command.
       if (Environment.GetEnvironmentVariable("JETTO_POS") != null) return 7;
       File.Delete(Path.Combine(Environment.GetEnvironmentVariable("JETTO_DATA"), "startup.txt")); return 0;
     }

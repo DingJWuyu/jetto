@@ -24,7 +24,7 @@ const vc = studio && existsSync(vcFile) ? readFileSync(vcFile, 'utf8').trim() : 
 // The Windows SDK that cargo finds: the newest one under Windows Kits 10.
 const kits = /KitsRoot10\s+REG_SZ\s+(.+)/.exec(output('reg', ['query', 'HKLM\\SOFTWARE\\Microsoft\\Windows Kits\\Installed Roots', '/v', 'KitsRoot10']))?.[1]?.trim()
 const sdk = kits && existsSync(join(kits, 'Lib')) ? newest(readdirSync(join(kits, 'Lib'))) : 'unknown'
-const makensis = [process.env.MAKENSIS, join(process.env.LOCALAPPDATA ?? '', 'tauri/NSIS/makensis.exe'), 'C:/Program Files (x86)/NSIS/makensis.exe'].find((f) => f && existsSync(f))
+const makensis = [process.env.MAKENSIS, 'C:/Program Files (x86)/NSIS/makensis.exe'].find((f) => f && existsSync(f))
 
 const cmakeTool = cmake()
 

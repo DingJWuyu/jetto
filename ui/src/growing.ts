@@ -1,4 +1,4 @@
-/// A text box that grows with its text, for a WebKit without `field-sizing: content` (Safari before 26.2, and WebKitGTK of that
+/// A text box that grows with its text, for a WebKit without `field-sizing: content` (Safari before 26.2, and Linux WebKit of that
 /// time). main.tsx reads this only there. The build marks each box that has that style with `--grows` (vite.config.ts), because a
 /// browser that doesn't know a style forgets it. The smallest and largest height stay in the styles.
 

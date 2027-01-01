@@ -13,18 +13,35 @@ export const hash = (bytes) => createHash('sha256').update(bytes).digest('hex')
 export const git = (root, ...args) => execFileSync('git', ['-C', root, '-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', '-c', 'core.autocrlf=false', ...args], { encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'], env: { ...process.env, GIT_CONFIG_GLOBAL: join(root, 'none'), GIT_CONFIG_NOSYSTEM: '1' } }).trim()
 export const commit = (root) => { git(root, 'add', '--all'); git(root, 'commit', '-q', '--allow-empty', '-m', 'A test'); return git(root, 'rev-parse', 'HEAD') }
 
+const tool = (root, ...args) => execFileSync(process.execPath, [join(root, 'packaging/release.mjs'), ...args], {
+  env: { ...process.env, JETTO_KEY_PASSWORD: 'only for this test' }, stdio: 'pipe', windowsHide: true,
+})
+const publicKey = keys => readFileSync(join(keys, 'new-public.txt'), 'utf8').trim()
+function testSource(text, key, releases = 'http://127.0.0.1:9/') {
+  return text.replace(/^(export const KEYS: readonly string\[\] = ).*$/m, key ? `$1['${key}']` : '$1[]')
+    .replace(/^export const RELEASES = .*$/m, `export const RELEASES = '${releases}'`)
+}
+// Both builds in this disposable checkout use one test key, even when a real release needs two.
+export function prepareUpdate(root, keys) {
+  mkdirSync(keys, { recursive: true, mode: 0o700 })
+  tool(root, 'key', join(keys, 'new.pem'))
+  const file = join(root, 'apps/window/src/source.ts')
+  writeFileSync(file, testSource(readFileSync(file, 'utf8'), publicKey(keys)))
+}
+export function signUpdate(root, keys, input, news, folder) {
+  tool(root, 'sign-all', input, join(keys, 'new.pem'), news, '--public', publicKey(keys), '--out', folder)
+}
+
 /// A checkout with only what a release reads: its version, and the real scripts and source.ts with the first key made up.
-export function checkout(root, version, first, releases = 'http://127.0.0.1:9/', list = '.txt') {
+/// `list`: how the names of its lists end, which changes with each key.
+export function checkout(root, version, first, releases, { old = '', list = '.txt' } = {}) {
   mkdirSync(join(root, 'packaging'), { recursive: true })
   for (const f of ['owner.mjs', 'release-file.mjs', 'pick.ps1', 'NEW-KEY.cmd', 'check-release.mjs']) copyFileSync(join(from, 'packaging', f), join(root, 'packaging', f))
   put(join(root, 'packaging/mac/install.sh'), '#!/bin/sh\necho install\n')
-  // A numbered list can stand on its own once the first key has been retired.
-  const old = list === '.txt' ? first : ''
-  put(join(root, 'packaging/release.mjs'), ours('packaging/release.mjs').replace(/const OLD = '(?:[0-9a-f]{128})?'/, () => `const OLD = '${old}'`))
+  put(join(root, 'packaging/release.mjs'), ours('packaging/release.mjs').replace(/^const OLD = '(?:[0-9a-f]{128})?'$/m, () => `const OLD = '${old}'`))
   numbered(root, version)
-  put(join(root, 'apps/window/src/source.ts'), ours('apps/window/src/source.ts')
-    .replace(/^(export const KEYS: readonly string\[\] = ).*$/m, `$1['${first}']`)
-    .replace(/^export const LIST = .*$/m, `export const LIST = '${list}'`).replace(/^export const RELEASES = .*$/m, `export const RELEASES = '${releases}'`))
+  put(join(root, 'apps/window/src/source.ts'), testSource(ours('apps/window/src/source.ts'), first, releases)
+    .replace(/^export const LIST = .*$/m, `export const LIST = '${list}'`))
   git(root, 'init', '-q'); commit(root)
   return root
 }

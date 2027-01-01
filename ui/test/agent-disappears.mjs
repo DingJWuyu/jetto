@@ -11,6 +11,8 @@ await withEdge(async (p) => {
     await p.run((name) => [...document.querySelectorAll('.model[role=option] b')].find(b => b.innerText === name).click(), name)
     await until(p, `document.querySelector('[aria-label^="Model:"]').innerText.includes(${JSON.stringify(name)})`, 'chosen model')
     await p.key('Escape')
+    // Closing gives the focus back to the box. Typing waits for that, as a user does.
+    await until(p, () => !document.querySelector('.model[role=option]') && document.activeElement?.matches('.box textarea'), 'the box after the menu')
   }
   const frames = () => p.run(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true)))))
   const send = async () => {
@@ -46,6 +48,8 @@ await withEdge(async (p) => {
   const writeDraft = async text => {
     await p.run(() => document.querySelector('.box textarea').focus())
     await p.type(text)
+    const [value, focus] = await p.run(() => [document.querySelector('.box textarea').value, document.activeElement?.outerHTML.slice(0, 160)])
+    if (value !== text) console.log(`Typed ${JSON.stringify(text)}, the box has ${JSON.stringify(value)}, the focus is in ${focus}`)
     await until(p, `JSON.parse(localStorage.getItem('draft:new')) === ${JSON.stringify(text)}`, 'saved draft')
   }
   // `looking`: the engine still looks for the ones that aren't in its list.

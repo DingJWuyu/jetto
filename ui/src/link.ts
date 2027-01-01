@@ -15,13 +15,12 @@ let typed = 0
 globalThis.addEventListener?.('input', () => { typed = Date.now() }, true)
 export const recentInput = () => Date.now() - typed < 60_000
 
-/// WebView2 sends just the list.
-export type Spelling = string[] | Events['jetto-spelling']
+export type Spelling = Events['jetto-spelling']
 export type Then = 'nothing' | 'open' | 'beside'
 export type WinDo = { do: 'list' } | { do: 'open'; task: string; mouse?: boolean } | { do: 'go'; task: string | null; go: object } | { do: 'leave'; task?: string; then: Then } | { do: 'blocked'; attempt: number } | { do: 'done'; attempt: number; draft: Record<string, string> } | { do: 'top' | 'narrow'; on: boolean } | { do: 'title'; text: string }
 export type WinSaid = { is: 'list'; all: Win[] } | { is: 'left'; task: string; draft: Record<string, string> | null; then: Then } | { is: 'close'; attempt: number } | { is: 'news'; news: News } | { is: 'go'; go: { task?: string; auto?: string; new?: boolean; search?: boolean; view?: View } }
 
-/// Everything the interface needs from outside. The two windows and the recording in `npm run dev` each supply one.
+/// Everything the interface needs from outside. The window and the recording in `npm run dev` each supply one.
 export interface Link {
   /// Starts listening. The first message is a snapshot.
   attach(on: (p: Push) => void): void
@@ -38,13 +37,13 @@ export interface Link {
   /** `own`: in the program that belongs to the file, such as the browser for a page. */ openEditor(at: { task: string; path: string; own?: boolean; /** Counted from 1. A window from before 21 December 2026 opens only the file. */ line?: number; column?: number }): Promise<void>
   /// Where the window can load a picture from. Null: it may not. `task`: `file` is a step's file in the copy of that task.
   picture(file: string, task?: string): string | null
-  /// Files of a task that aren't text or a picture (`see.rs`). Not there: this window can't show them. `bytes` and `page` refuse with a
+  /// Files of a task that aren't text or a picture (`see.ts`). Not there: this window can't show them. `bytes` and `page` refuse with a
   /// Problem. `play`: where a player gets sound and film. `page`: a new address for the frame of a web page, with what the user allows it.
   /// `frame`: the page that draws a PDF. `alone`: a frame has a program of its own, so scripts in one can't hold up the window.
   see?: { bytes(task: string, path: string): Promise<ArrayBuffer>; page(task: string, path: string, scripts: boolean, net: boolean): Promise<string>; play(task: string, path: string): string; frame: string; alone: boolean; streams?: boolean }
   /// `onFullScreen` says whether the window is really full screen (F11), at once and after each change. It gives back
   /// what ends the listening.
-  window: { minimise(): void; maximise(): void; close(): void; fullScreen(): void; paste?(): void; drag(): void; zoom(by: number): void; onFullScreen(f: (full: boolean) => void): () => void }
+  window: { minimise(): void; maximise(): void; close(): void; fullScreen(): void; paste?(): void; zoom(by: number): void; onFullScreen(f: (full: boolean) => void): () => void }
   /// Files that are dropped on the window. `over` is true while they hang above it.
   /// `folder`: only one folder was dropped, and this is its path.
   onDrop(f: (files: string[] | null, over: boolean, folder?: string, at?: [number, number]) => void): void
@@ -71,7 +70,7 @@ export interface Link {
   onBrowser?(f: (h: Heard) => void): void
   /// Said once: the page crashed and was loaded again just now, or the whole window was.
   cameBack?(): Promise<'page' | 'window' | null>
-  /// Windows with one chat: what should happen, and what did. Not there: this is the only window. See chats.rs.
+  /// Windows with one chat: what should happen, and what did. Not there: this is the only window. See chats.ts.
   windows?(what: WinDo): Promise<unknown>
   onWindows?(f: (h: WinSaid) => void): void | Promise<void>
   /// New versions appear in main. Every chat window answers typing checks.
@@ -79,7 +78,7 @@ export interface Link {
   onUpdates?(f: (u: Updates | null, probe?: number) => void): void
   /// While the engine backs up the chats before a new version changes how they are saved. See backing-up.ts.
   onBackup?(f: (b: BackingUp) => void): void
-  /// Speaking a message (dictation.rs). Not there: a desktop window from before it.
+  /// Speaking a message (dictation.ts).
   dictation?(what: DictationDo, run?: number): Promise<Dictation>
   /// A model is on its way, came or went. Every window hears it.
   onDictation?(f: (d: Dictation) => void): void
@@ -91,7 +90,7 @@ export interface Link {
   onSpelling?(f: (reply: Spelling) => void): void
 }
 
-function electron(b: Bridge): Link {
+function desktop(b: Bridge): Link {
   let listening: { run: number; hear: (h: Dictated) => void } | undefined
   b.on('dictation-heard', ({ run, heard }) => { if (listening?.run === run) listening.hear(heard) })
   void b.call('data_folder').then(home)
@@ -151,7 +150,7 @@ function electron(b: Bridge): Link {
     } satisfies Pick<Link, 'browser' | 'onBrowser'>),
     window: {
       minimise: () => action({ do: 'minimise' }), maximise: () => action({ do: 'maximise' }), close: () => action({ do: 'close' }), paste: () => action({ do: 'paste' }),
-      fullScreen: () => action({ do: 'full_screen' }), zoom: to => action({ do: 'zoom', to }), drag: unavailable,
+      fullScreen: () => action({ do: 'full_screen' }), zoom: to => action({ do: 'zoom', to }),
       onFullScreen: f => b.on('full_screen', f),
     },
     // A drop can still reach a frozen page. Clear the drag hint without accepting the files.
@@ -186,7 +185,7 @@ function electron(b: Bridge): Link {
 
 export const connect = (): Promise<Link> =>
   // The recording is left out of the real app by the build, so it can never show up there.
-  import.meta.env.MODE === 'demo' ? import('./demo').then((m) => m.demo()) : window.jetto ? Promise.resolve(electron(window.jetto)) : import('./link-tauri').then((m) => m.tauri())
+  import.meta.env.MODE === 'demo' ? import('./demo').then((m) => m.demo()) : Promise.resolve(desktop(window.jetto!))
 
 export function watchWindows(l: Link, load: () => Promise<{ hear: (event: WinSaid) => void }>) {
   // Register before asking. A later broadcast wins even while the screen is loading.

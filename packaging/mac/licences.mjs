@@ -31,13 +31,11 @@ function inventory(root) {
 
 // Exact shared attributions reviewed in packaging/licences.mjs. Fail closed on new versions.
 const fallback = new Map([
-  ['alloc-stdlib 0.3.0 BSD-3-Clause', 'alloc-stdlib'],
   ['ts-rs 12.0.1 MIT', 'ts-rs'],
   ['ts-rs-macros 12.0.1 MIT', 'ts-rs'],
   ['adobe-cmap-parser 0.4.1 MIT', 'pdf-parsers'],
   ['pdf-extract 0.12.1 MIT', 'pdf-parsers'],
   ['type1-encoding-parser 0.1.1 MIT', 'pdf-parsers'],
-  ['selectors 0.41.0 MPL-2.0', 'MPL-2.0'],
 ])
 
 // Folders in a package with the licence of what it brings along, and credits that only its source files have.
@@ -49,22 +47,11 @@ export const credits = new Map([['temml', 'temml'], ['@xterm/xterm', 'xterm'], [
 
 // The locked archives omit the workspace LICENSE.md. The original manifest
 // of each package matches the Git blob at its .cargo_vcs_info.json revision.
-// All five upstream files are byte-identical and offer MIT for these packages.
+// The upstream files are byte-identical and offer MIT for these packages.
 const objc2 = new Map([
-  ['block2 0.6.2 MIT', 'b4167b582b2f75f9a1be75495c41b765344fd03c'],
-  ['dispatch2 0.3.1 Zlib OR Apache-2.0 OR MIT', '8852b424193ca41602281b3d7540d7c8ed51e49a'],
   ['objc2 0.6.5 MIT', 'd7d2fa23ceaa5e6096c923b081040e5d81b3b9df'],
-  ['objc2-app-kit 0.3.2 Zlib OR Apache-2.0 OR MIT', '7b1abfd750a2cacaea71d6a56ecfb83cb7de560b'],
-  ['objc2-core-foundation 0.3.2 Zlib OR Apache-2.0 OR MIT', '7b1abfd750a2cacaea71d6a56ecfb83cb7de560b'],
-  ['objc2-core-graphics 0.3.2 Zlib OR Apache-2.0 OR MIT', '7b1abfd750a2cacaea71d6a56ecfb83cb7de560b'],
   ['objc2-encode 4.1.0 MIT', '8d214f5477365ffcbcbb7de058c86ed9a518efb7'],
-  ['objc2-exception-helper 0.1.1 Zlib OR Apache-2.0 OR MIT', '8d214f5477365ffcbcbb7de058c86ed9a518efb7'],
   ['objc2-foundation 0.3.2 MIT', '7b1abfd750a2cacaea71d6a56ecfb83cb7de560b'],
-  ['objc2-io-surface 0.3.2 Zlib OR Apache-2.0 OR MIT', '7b1abfd750a2cacaea71d6a56ecfb83cb7de560b'],
-  ['objc2-quartz-core 0.3.2 Zlib OR Apache-2.0 OR MIT', '7b1abfd750a2cacaea71d6a56ecfb83cb7de560b'],
-  ['objc2-uniform-type-identifiers 0.3.2 Zlib OR Apache-2.0 OR MIT', '7b1abfd750a2cacaea71d6a56ecfb83cb7de560b'],
-  ['objc2-user-notifications 0.3.2 Zlib OR Apache-2.0 OR MIT', '7b1abfd750a2cacaea71d6a56ecfb83cb7de560b'],
-  ['objc2-web-kit 0.3.2 Zlib OR Apache-2.0 OR MIT', '7b1abfd750a2cacaea71d6a56ecfb83cb7de560b'],
 ])
 
 function objc2Texts(root, label) {
@@ -85,11 +72,11 @@ function objc2Texts(root, label) {
   ]
 }
 
-function collect(graph, add, electron) {
+function collect(graph, add) {
   const packages = new Map(graph.packages.map(p => [p.id, p]))
   const nodes = new Map(graph.resolve.nodes.map(n => [n.id, n]))
   const local = new Set(graph.workspace_members)
-  const programs = electron ? ['engine', 'dictation'] : ['engine', 'jetto', 'dictation']
+  const programs = ['engine', 'dictation']
   const todo = programs.map(name => graph.workspace_members.find(id => packages.get(id)?.name === name))
   const seen = new Set(), found = new Set()
   while (todo.length) {
@@ -106,13 +93,11 @@ function collect(graph, add, electron) {
     found.add(p.name)
     add('Rust', p, dirname(p.manifest_path))
   }
-  const wrongWindow = electron ? found.has('tauri') || found.has('objc2-web-kit') : !found.has('objc2-web-kit')
-  if (wrongWindow || found.has('webkit2gtk') || found.has('webview2-com'))
-    throw Error('Expected a Mac dependency graph.')
+  if (!found.has('objc2-foundation')) throw Error('Expected a Mac dependency graph.')
   if (!found.has('transcribe-cpp-sys')) throw Error('Expected the recogniser in the dependency graph.')
 }
 
-export function macNotices(root, architectures, readGraph = metadata, electron = false) {
+export function macNotices(root, architectures, readGraph = metadata) {
   const groups = inventory(root), entries = new Map(), missing = []
   function add(kind, {name, version, license}, folder) {
     const label = [name, version, license].join(' ')
@@ -124,7 +109,7 @@ export function macNotices(root, architectures, readGraph = metadata, electron =
   if (!architectures.length) throw Error('Missing Mac architecture.')
   for (const arch of architectures) {
     if (!Object.hasOwn(targets, arch)) throw Error('Unknown Mac architecture.')
-    collect(readGraph(targets[arch], root), add, electron)
+    collect(readGraph(targets[arch], root), add)
   }
   const lock = JSON.parse(text(join(root, 'ui/package-lock.json')))
   const ui = new Set()

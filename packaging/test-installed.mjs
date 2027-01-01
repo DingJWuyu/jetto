@@ -56,7 +56,7 @@ export function installedFiles(dir) {
   }
   const notices = readFileSync(join(dir, 'third-party.txt'), 'utf8')
   for (const part of ['transcribe-cpp-sys ', 'tokio ', 'react-dom ', 'LICENSES.chromium.html']) assert(notices.includes(part), part)
-  assert.doesNotMatch(notices, /WebView2 loader|\btauri \d+\./)
+  assert.doesNotMatch(notices, /\b(?:objc2|linux-raw-sys) \d+\./)
   if (names.some(name => name.endsWith('.bdic'))) assert.match(notices, /resources\/dictionaries \(COPYING, .*LICENSE\)/)
 
   const version = /^version = "([^"]+)"/m.exec(readFileSync(join(root, 'Cargo.toml'), 'utf8'))[1]
@@ -73,7 +73,7 @@ export function installedFiles(dir) {
   const { NtExecutable, NtExecutableResource, Data, Resource } = createRequire(join(root, 'apps/window/package.json'))('resedit')
   const { entries } = NtExecutableResource.from(NtExecutable.from(readFileSync(program), { ignoreCert: true }))
   const [group] = Resource.IconGroupEntry.fromEntries(entries)
-  const icons = group.getIconItemsFromEntries(entries), wanted = Data.IconFile.from(readFileSync(join(root, 'apps/desktop/icons/icon.ico')))
+  const icons = group.getIconItemsFromEntries(entries), wanted = Data.IconFile.from(readFileSync(join(root, 'apps/window/icons/icon.ico')))
   assert.equal(icons.length, wanted.icons.length)
   for (const [i, icon] of icons.entries()) assert(Buffer.from(icon.bin).equals(Buffer.from(wanted.icons[i].data.bin)), 'icon ' + i)
 

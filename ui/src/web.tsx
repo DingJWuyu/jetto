@@ -99,7 +99,7 @@ export default function Web({ task }: { task: Task }) {
   // ---------- what to show first
   const go = (at: At) => {
     setPoint(false); setTyped(null)
-    p.open(at, window.jetto && !p.alive && frame.current ? area(frame.current) : undefined)
+    p.open(at, !p.alive && frame.current ? area(frame.current) : undefined)
   }
   const want = wanted.get(task.id)
   useEffect(() => {
@@ -153,7 +153,7 @@ export default function Web({ task }: { task: Task }) {
   const looks: MenuItem[] = [['jetto', 'Page like Jetto'], ['light', 'Light page'], ['dark', 'Dark page']].map(([s, t]) => ({ t, icon: s === 'light' ? 'sun' : s === 'dark' ? 'moon' : 'monitor', radio: true, on: p.scheme === s, do: () => p.set({ scheme: s as Page['scheme'] }) }))
   const none = !p.alive
   const more: MenuItem[] = [
-    { t: 'Find in the page', icon: 'search', r: shortcutLabel('Ctrl F'), off: none, do: none ? undefined : () => window.jetto ? p.startFind() : void ask(task, { do: 'find' }) },
+    { t: 'Find in the page', icon: 'search', r: shortcutLabel('Ctrl F'), off: none, do: none ? undefined : () => p.startFind() },
     { t: 'Zoom in', icon: 'plus', r: `${Math.round(p.zoom * 100)}%`, off: none, do: () => p.zoomBy(1) }, { t: 'Zoom out', icon: 'minus', off: none, do: () => p.zoomBy(-1) }, ...(p.zoom !== 1 ? [{ t: 'Back to 100%', icon: 'undo-2', do: () => p.zoomBy(0) } as const] : []), null,
     ...looks, null,
     { t: 'Load everything again', icon: 'refresh-cw', off: none, do: none ? undefined : () => void ask(task, { do: 'reload', fresh: true }) },
@@ -178,10 +178,7 @@ export default function Web({ task }: { task: Task }) {
     <div className="web-qs">{p.lines.map((l) => l.what === 'login' ? <Login key={l.key} p={p} l={l} /> : <div key={l.key} className="web-q" role="alert">
       <span>{l.is === 'leaves' ? <>This page wants to open <b>{shownText(l.url!)}</b></> : l.is === 'saved' ? (l.ok ? <>Saved <b>{shownText(l.name!)}</b></> : <><b>{shownText(l.name!)}</b> wasn’t saved</>) : l.is === 'stuck' ? 'The page doesn’t react.' : l.what === 'save' ? <>This page wants to save <b>{shownText(l.name!)}</b>{l.size ? `, ${size(l.size)}` : ''}, from {hostOf(l.from!)}</> : l.name ? <>{hostOf(l.from!)} wants to {FILES[l.what!]} <b>{shownText(l.name)}</b>{l.what === 'file' && '. Allow it, then save there again.'}</> : <>{hostOf(l.from!)} wants to {WISH[l.what!] ?? 'use something of this computer'}</>}</span>
       {l.is === 'leaves' && <B h={26} icon="external-link" onClick={() => { p.drop(l); shell()?.openUrl(l.url!) }}>Open in your browser</B>}
-      {l.is === 'asks' && l.what === 'save' && <B h={26} onClick={() => {
-        if (window.jetto) p.answer(l, true)
-        else void shell()!.saveAs(l.name!).then(path => { if (path) p.answer(l, true, { path }) })
-      }}>Save as</B>}
+      {l.is === 'asks' && l.what === 'save' && <B h={26} onClick={() => p.answer(l, true)}>Save as</B>}
       {l.is === 'asks' && l.what !== 'save' && <B h={26} title="Until the page loads again" onClick={() => p.answer(l, true)}>Allow once</B>}
       {l.is === 'stuck' && <B h={26} onClick={() => { p.drop(l); void ask(task, { do: 'close' }).then(() => go(p.file ? { path: p.file } : { url: p.url })) }}>Start it again</B>}
       <B k="gho" h={26} {...(l.is === 'asks' ? { children: 'No' } : { icon: 'x', lab: 'Close' })} onClick={() => (l.is === 'asks' ? p.answer(l, false) : p.drop(l))} />

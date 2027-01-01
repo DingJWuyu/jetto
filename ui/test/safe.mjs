@@ -179,7 +179,7 @@ await withEdge(async (p) => {
   })
   await test('menu: spelling comes first, and replaces the word', async () => {
     await open('?full&still', 'Upgrade to Vite 8'); await focus('.box textarea'); await p.type('This is teh word'); await p.run(() => { const e = document.querySelector('.box textarea'); e.setSelectionRange(9, 9) })
-    const [x, y] = await spot('.box textarea'); await p.run((x, y) => { document.querySelector('.box textarea').dispatchEvent(new MouseEvent('contextmenu', { clientX: x, clientY: y, bubbles: true, cancelable: true })); setTimeout(() => window.spelled?.(['the', 'tea']), 20) }, x, y)
+    const [x, y] = await spot('.box textarea'); await p.run((x, y) => { document.querySelector('.box textarea').dispatchEvent(new MouseEvent('contextmenu', { clientX: x, clientY: y, bubbles: true, cancelable: true })); setTimeout(() => window.spelled?.({ x, y, word: 'teh', suggestions: ['the', 'tea'] }), 20) }, x, y)
     await there('[role=menu]'); await photo('spelling'); await pick('the'); assert.equal(await text(), 'This is the word')
     // Without an answer the menu still comes.
     await p.run((x, y) => { document.querySelector('.box textarea').dispatchEvent(new MouseEvent('contextmenu', { clientX: x, clientY: y, bubbles: true, cancelable: true })) }, x, y); await there('[role=menu]'); assert.ok(await has('Paste'))

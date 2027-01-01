@@ -1,11 +1,11 @@
 // The commands go to the main process, so Quit and the user's answer also work with a frozen page.
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
-import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:net'
 import { join } from 'node:path'
 import { desktop, mac, win32 } from '../window/desktop.mjs'
-import { engineLives } from '../../../apps/window/src/locks.ts'
+import { engineLives, turn } from '../../../apps/window/src/locks.ts'
 import { crash } from './crash.mjs'
 import { assert, fact, shop, sleep, str, windows } from './lib.mjs'
 
@@ -117,6 +117,35 @@ export default [
     await hear(t, 'Window back.', 3)
     assert.equal(line(t, 'still here'), 1)
   }, asks],
+
+  ['Starts in the same moment leave one window in front', async t => {
+    await ready(t)
+    // Starts seldom meet in the wrong place, so one of them first waits for a turn that this test has.
+    const folder = join(t.top, 'its-turn'), webview = join(folder, 'webview'), log = join(t.top, 'at-once-0.log')
+    mkdirSync(webview, { recursive: true, mode: 0o700 })
+    const done = turn(webview), start = t.w.atOnce(folder, [[]])
+    await sleep(4000)
+    const early = existsSync(log) ? readFileSync(log, 'utf8') : ''
+    done()
+    assert.match((await start).log, /Window shown\./)
+    assert.doesNotMatch(early, /Started window/, 'it waits for its turn')
+    for (let n = 0; n < 6; n++) {
+      // At sign-in the quiet start can meet a click of the user.
+      const { codes, log } = await t.w.atOnce(join(t.top, 'at-once-' + n), n % 2 ? [[], [], []] : [['--tray'], [], ['--tray']])
+      assert.deepEqual(codes, [0, 0], log)
+      for (const once of ['Window shown.', 'Started window']) assert.equal(log.split(once).length, 2, once + '\n' + log)
+    }
+  }],
+
+  ['A click while a quiet start makes its window still shows it', async t => {
+    await ready(t)
+    // Windows hands over the second start in the middle of the work on the window. At these distances half of them met it.
+    for (const apart of [7, 21, 35, 49, 63, 77, 91, 105]) {
+      const { codes, log } = await t.w.atOnce(join(t.top, 'apart-' + apart), [['--tray'], []], apart)
+      assert.deepEqual(codes, [0], apart + ' ms\n' + log)
+      assert.ok(log.includes('Window shown.'), apart + ' ms\n' + log)
+    }
+  }],
 
   ['A quiet start waits in the tray until a regular second start', async t => {
     await hear(t, 'Quiet start.')

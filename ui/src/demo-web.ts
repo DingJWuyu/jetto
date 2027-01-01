@@ -25,6 +25,7 @@ export function webDemo(on: (k: string) => boolean, long: (s: string) => string)
       const load = () => { say(task, { loading: true }); setTimeout(() => { const t = window as { up?: boolean }, down = on('down') && !file && !t.up; say(task, down ? { error: 'nobody' } : {}); if (down) return; if (on('asks')) tell({ task, is: 'asks', id: ++asks, what: 'camera', from: url }); if (on('saves')) tell({ task, is: 'asks', id: ++asks, what: 'save', from: url, name: long('invoice.pdf'), size: 248_000 }); if (on('leaves')) tell({ task, is: 'leaves', url: long('https://example.com/pay?order=12') }) }, 120) }
       switch (what.do) {
         case 'open': file = what.path ?? null; url = what.url ?? `http://t.files.localhost/${what.path}`; if (url === 'http://localhost:5173') url += '/'; past = [...past.slice(0, seen + 1), url]; seen = past.length - 1; scrolled = 0; load(); return null
+        case 'answer': tell({ task, is: 'over', id: what.id }); return null
         case 'back': url = past[--seen]; named(); load(); return null
         case 'forward': url = past[++seen]; named(); load(); return null
         case 'reload': load(); return null

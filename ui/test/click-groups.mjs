@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 const tests = [
-  'agentpage', 'chat', 'follow', 'box', 'safe', 'frame',
+  'chat', 'follow', 'box', 'safe', 'frame',
   'click', 'spots-click', 'panel', 'panel-once', 'interm', 'subagents', 'merge', 'clash', 'runs',
   'web', 'folder', 'computer', 'autos', 'pulls', 'settings-click',
   'ready', 'pays', 'agents', 'plugins', 'connections', 'accounts', 'chats',
@@ -21,7 +21,7 @@ const tests = [
   'plugins-attention', 'addskill', 'slash-known', 'old-models', 'typing-starts', 'startup-chat', 'gitfacts', 'branches', 'resets', 'numbers',
   'detached-close', 'schedule-destination', 'schedule-returned', 'startup-stall', 'glass-contrast',
   'palette-draft', 'goes', 'search-sidebar', 'follow-clear', 'first-quota', 'first-accepted', 'first-navigation', 'first-send', 'first-enter', 'appearance-search', 'subagent-model-attachment', 'account-attachment', 'access-folder', 'sa-providers', 'recovery-width', 'send-restart', 'overview-handoff', 'overview-owner', 'low-chat', 'clock', 'first-press', 'chat-loading', 'chat-news', 'large-text', 'schedule-retry', 'back', 'motion', 'first-crash', 'schedule-damaged', 'recovery-design', 'review-keys', 'ai-review-click',
-  'keyboard', 'a11y', 'update-looks', 'as-webkit',
+  'keyboard', 'a11y', 'update-looks',
   'news', 'copy', 'errors', 'waiting', 'waiting-scroll', 'motion-off', 'sense', 'speak', 'usage-meter', 'firstrun', 'settle', 'aside', 'see', 'smallchat', 'edit-kept', 'links-click', 'exact', 'menus', 'agents-new', 'mac-lights', 'logo-room', 'no-gap', 'edge-limit', 'second-press', 'plain-words', 'side-hover',
   'agent-found', 'backup-screen', 'chat-states', 'copy-undo', 'motion-feel',
   'offline', 'offline-send', 'plugsign-look', 'quiet', 'work',

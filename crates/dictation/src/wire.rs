@@ -1,4 +1,4 @@
-//! What the window and the program that listens say to each other. `apps/desktop` uses this file too.
+//! What the window and the program that listens say to each other.
 //!
 //! The window writes parts to its standard input: a kind, a length, and then so many bytes. The program answers with one line
 //! of JSON for each thing it has to say. When its input closes it ends, whatever it was doing.

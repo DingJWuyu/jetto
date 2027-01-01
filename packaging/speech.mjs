@@ -8,8 +8,7 @@ import { join, resolve } from 'node:path'
 
 export const SPEECH = 'jetto-dictation'
 const root = join(import.meta.dirname, '..')
-/// Its C++ calculates with parts of Accelerate that came with this macOS. The window starts from an older one on, and then leaves
-/// this program alone (apps/desktop/src/older_mac.rs).
+// Speech uses parts of Accelerate available from this macOS version.
 export const OLDEST_MAC = '13.3'
 
 /// What cargo gets. Apart from the engine and the window, so that these stay the same with or without it.

@@ -5,7 +5,7 @@ import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realp
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { cdp, exe, gone, hosted, screen, sleep, windows } from './kit.mjs'
+import { cdp, exe, gone, hosted, sleep, windows } from './kit.mjs'
 
 const mac = process.platform === 'darwin'
 const read = file => {
@@ -14,7 +14,8 @@ const read = file => {
 }
 const alive = pid => { try { process.kill(pid, 0); return true } catch { return false } }
 
-export async function withElectron(web, use, env, seed, { programs, lost }) {
+// A flow can supply other programs, seed the data folder and collect logs if the window cannot open.
+export async function withWindow(web, use, env = {}, seed, { programs = process.argv[2], lost } = {}) {
   let bin, program, engine
   function select(folder) {
     bin = resolve(folder, mac ? (existsSync(join(folder, 'Contents/MacOS/jetto')) ? 'Contents/MacOS' : 'Jetto.app/Contents/MacOS') : '.')
@@ -116,10 +117,6 @@ export async function withElectron(web, use, env, seed, { programs, lost }) {
       get pid() { return child.pid },
       get exitCode() { return child.exitCode },
       shot: file => w.main.shot(file), page: ok => cdp(port, ok), pages: async () => (await pages()).length,
-      screen: file => {
-        if (!hosted || windows) throw new Error('A desktop picture needs a disposable Mac or Linux runner.')
-        screen(file)
-      },
       pause: (pid, how = 'suspend') => {
         if ((pid !== child.pid || child.exitCode !== null || child.signalCode) && !engines().includes(pid)) throw new Error('Unknown process')
         if (!['suspend', 'resume'].includes(how)) throw new Error('Unknown process action')
@@ -164,6 +161,25 @@ export async function withElectron(web, use, env, seed, { programs, lost }) {
           return { code, signal, ms: Math.round(performance.now() - start), log: read(path) }
         } finally {
           short.kill('SIGKILL')
+          spawnSync(engine, ['--stop'], { env: { ...all, JETTO_DATA: folder }, windowsHide: true, timeout: 20_000, stdio: 'ignore' })
+        }
+      },
+      // Several starts on a folder of their own, in the same moment or `apart` ms from each other. All but one should end.
+      atOnce: async (folder, starts, apart = 0) => {
+        const copies = []
+        for (const [i, args] of starts.entries()) {
+          const path = join(top, `at-once-${i}.log`)
+          rmSync(path, { force: true })
+          if (i && apart) await sleep(apart)
+          copies.push({ path, child: spawn(program, ['--fake', ...args], { env: { ...all, JETTO_DATA: folder, JETTO_TEST_LOG: path }, windowsHide: !hosted, stdio: 'ignore' }) })
+        }
+        const ended = () => copies.filter(({ child }) => child.exitCode !== null || child.signalCode)
+        const words = () => copies.map(({ path }) => read(path)).join('')
+        try {
+          for (const t = Date.now(); Date.now() - t < 30_000 && !(ended().length >= starts.length - 1 && words().includes('Window shown.')); await sleep(25));
+          return { codes: ended().map(({ child }) => child.exitCode), log: words() }
+        } finally {
+          for (const { child } of copies) if (child.exitCode === null && !child.signalCode) { const exit = once(child, 'exit'); child.kill('SIGKILL'); await exit }
           spawnSync(engine, ['--stop'], { env: { ...all, JETTO_DATA: folder }, windowsHide: true, timeout: 20_000, stdio: 'ignore' })
         }
       },

@@ -10,7 +10,7 @@ import { rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test, { after } from 'node:test'
-import { checkout as madeUp, commit, released, releaseFolder as builtFolder, serve } from './made-up-release.mjs'
+import { checkout as madeUp, commit, prepareUpdate, released, releaseFolder as builtFolder, serve, signUpdate } from './made-up-release.mjs'
 
 // With a space, a letter outside ASCII and a percent sign, as a real folder can have.
 const top = mkdtempSync(join(tmpdir(), 'jetto owner é 5% '))
@@ -22,7 +22,7 @@ const WORD = 'pretend Password 42', WRONG = 'another Password 17'
 
 /// What is out now, for the question whether this version is newer.
 const site = join(top, 'site'), server = (mkdirSync(site), await serve(site)); released(site, '0.1.2')
-const checkout = (name, version, first) => madeUp(join(top, name), version, first, server.at), releaseFolder = (name, root) => builtFolder(root, join(top, name))
+const checkout = (name, version, first, options) => madeUp(join(top, name), version, first, server.at, options), releaseFolder = (name, root) => builtFolder(root, join(top, name))
 const source = (root) => readFileSync(join(root, 'apps/window/src/source.ts'), 'utf8')
 function node(root, script, args, pick, word = WORD) {
   const r = spawnSync(process.execPath, [join(root, 'packaging', script), ...args], { encoding: 'utf8', windowsHide: true, input: '', env: { ...process.env, JETTO_KEY_PASSWORD: word, JETTO_PICK: pick ?? '' } })
@@ -107,6 +107,24 @@ function during(name, version) {
 }
 const both = `${old.file}|${fresh.file}`
 
+for (const [stage, start, list] of [
+  ['before release', name => madeUp(join(top, name), '0.2.0', '', ''), '.txt'],
+  ['with the first key', name => madeUp(join(top, name), '0.2.0', old.half, 'https://github.com/example/jetto/releases/latest/download/'), '.txt'],
+  ['after a key change', name => during(name, '0.2.1'), '.2.txt'],
+]) test(`the update test uses its own address and key ${stage}`, () => {
+  const root = start('update ' + stage)
+  const tool = join(root, 'packaging/release.mjs')
+  const before = readFileSync(tool, 'utf8'), keys = join(top, stage + ' keys')
+  prepareUpdate(root, keys)
+  const key = readFileSync(join(keys, 'new-public.txt'), 'utf8').trim()
+  assert.equal(readFileSync(tool, 'utf8'), before)
+  assert.ok(source(root).includes("export const RELEASES = 'http://127.0.0.1:9/'"))
+  assert.ok(source(root).includes(`export const KEYS: readonly string[] = ['${key}']`))
+  const dir = releaseFolder(stage + ' builds', root)
+  signUpdate(root, keys, join(dir, 'sign-in'), join(dir, 'news.txt'), join(dir, 'signed'))
+  assert.ok(signedBy(dir, key, 'windows-x64' + list))
+})
+
 test('a new key: locked with the password, and only its public half is shown', () => {
   const text = readFileSync(fresh.file, 'utf8')
   assert.match(text, /^-----BEGIN ENCRYPTED PRIVATE KEY-----/)
@@ -154,7 +172,7 @@ test('typed in a real console, the password is never on the screen', { skip }, (
 
 test('a release that isn’t whole gets no SIGN.cmd, and one that changed later isn’t signed', () => {
   // `trust` was forgotten: this version would still ask for the first key.
-  const before = checkout('before', '0.2.1', old.half), b = releaseFolder('before release', before)
+  const before = checkout('before', '0.2.1', old.half, { old: old.half }), b = releaseFolder('before release', before)
   assert.equal(node(before, 'release.mjs', ['which']).said, '0.2.1 key\n')
   for (const what of ['ready', 'sign']) { const r = node(before, 'owner.mjs', [what, b], old.file); assert.ok(!r.good); assert.match(r.said, /still trusts the first key/); assert.match(r.last, /^NOT SIGNED\./) }
   const root = during('whole', '0.2.0'), d = releaseFolder('whole release', root), file = join(d, 'sign-in/Jetto-macos-x64.tar.gz'), bytes = readFileSync(file)
@@ -255,22 +273,38 @@ test('the old key can stop, and then only the new list is made', () => {
   const d = releaseFolder('later release', root)
   const r = node(root, 'owner.mjs', ['sign', d], fresh.file)
   assert.ok(r.good, r.said); assert.ok(signedBy(d, fresh.half, 'windows-x64.2.txt')); assert.ok(!existsSync(join(d, 'signed/windows-x64.txt')))
+  assert.match(node(root, 'release.mjs', ['trust', stranger.half]).said, /doesn’t have the first key anymore/)
+  assert.equal(node(root, 'release.mjs', ['which']).said, '0.3.0 key\n')
 })
 
 test('trust takes only a real key, once, and leaves nothing of the old key in the program', () => {
   const root = checkout('trust', '0.2.0', old.half), before = source(root)
+  const tool = () => readFileSync(join(root, 'packaging/release.mjs'), 'utf8'), original = tool()
+  assert.match(original, /^const OLD = ''$/m)
   for (const bad of ['', fresh.half.slice(1), 'ab'.repeat(64), (fresh.half[0] === '1' ? '2' : '1') + fresh.half.slice(1), old.half]) {
     assert.ok(!node(root, 'release.mjs', ['trust', bad]).good, bad); assert.equal(source(root), before)
+    assert.equal(tool(), original)
   }
   assert.ok(node(root, 'release.mjs', ['trust', fresh.half]).good)
+  assert.equal(tool(), original.replace(/^const OLD = ''$/m, `const OLD = '${old.half}'`))
   assert.equal(source(root), before.replace(old.half, fresh.half).replace("LIST = '.txt'", "LIST = '.2.txt'")); assert.ok(!source(root).includes(old.half))
   assert.match(node(root, 'release.mjs', ['trust', stranger.half]).said, /doesn’t have the first key anymore/)
   assert.equal(node(root, 'release.mjs', ['which']).said, '0.2.0 OLD key, NEW key\n')
 })
 
+test('trust can finish after saving the first key, but cannot replace a different saved key', () => {
+  const root = checkout('resume', '0.2.0', old.half, { old: old.half })
+  assert.ok(node(root, 'release.mjs', ['trust', fresh.half]).good)
+  assert.equal(node(root, 'release.mjs', ['which']).said, '0.2.0 OLD key, NEW key\n')
+  const other = checkout('mismatch', '0.2.0', old.half, { old: stranger.half }), before = source(other)
+  assert.ok(!node(other, 'release.mjs', ['trust', fresh.half]).good)
+  assert.equal(source(other), before)
+  assert.ok(readFileSync(join(other, 'packaging/release.mjs'), 'utf8').includes(stranger.half))
+})
+
 test('a key and a name of the list that don’t belong together stop before a password is asked', () => {
   for (const [i, change] of [(s) => s.replace(old.half, fresh.half), (s) => s.replace("'.txt'", "'.2.txt'"), (s) => s.replace(`'${old.half}'`, `'${old.half}', '${fresh.half}'`)].entries()) {
-    const root = checkout(`bad${i}`, '0.2.0', old.half), after = change(source(root))
+    const root = checkout(`bad${i}`, '0.2.0', old.half, { old: old.half }), after = change(source(root))
     assert.notEqual(after, source(root)); writeFileSync(join(root, 'apps/window/src/source.ts'), after)
     assert.match(node(root, 'release.mjs', ['which']).said, /^Stopped: KEYS and LIST/)
   }
@@ -279,9 +313,7 @@ test('a key and a name of the list that don’t belong together stop before a pa
 })
 
 test('trust puts in the first key of all, and a release then has one kind of list', () => {
-  const root = checkout('none yet', '0.2.0', old.half), none = (s) => s.replace(`['${old.half}']`, '[]'), f = join(root, 'packaging/release.mjs')
-  writeFileSync(f, readFileSync(f, 'utf8').replace(/const OLD = '[0-9a-f]{128}'/, "const OLD = ''"))
-  const before = none(source(root)); assert.notEqual(before, source(root)); writeFileSync(join(root, 'apps/window/src/source.ts'), before)
+  const root = checkout('none yet', '0.2.0', ''), before = source(root)
   assert.match(node(root, 'release.mjs', ['which']).said, /^Stopped: this version has no update key yet/)
   assert.ok(!node(root, 'release.mjs', ['trust', 'ab'.repeat(64)]).good); assert.equal(source(root), before)
   assert.ok(node(root, 'release.mjs', ['trust', fresh.half]).good)

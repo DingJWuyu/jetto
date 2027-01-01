@@ -111,7 +111,7 @@ export default [
     const [engine] = t.w.engines()
     t.w.pause(engine, 'suspend')
     try {
-      // Without the kept list, as on the first start with the data of the Tauri version.
+      // Without the kept list, as on the first start with an older data folder.
       await t.w.again({ before: () => gone(join(t.data, 'webview/chromium')) })
       await t.wait(() => t.w.outside().split('Window shown.').length === 3, 'the window beside the message', 30_000)
       assert.match(t.w.outside(), /Jetto's engine doesn't answer\./)

@@ -5,7 +5,7 @@ import { join, win32 } from 'node:path'
 export const inventoryName = 'jetto-files.txt'
 const heading = 'Jetto files 1'
 
-// The Tauri window can put these back on its own. Keep their order in step with update/mend.rs.
+// Installations without an inventory own only these files and the window.
 const original = ['jetto-engine.exe', 'uninstall.exe', 'LICENSE.txt', 'third-party.txt', 'jetto-dictation.exe']
 
 export function filesIn(folder) {
@@ -24,20 +24,17 @@ export function filesIn(folder) {
   return files.sort()
 }
 
-export function payload(files, electron) {
+export function payload(files) {
   const rest = new Set(files)
   for (const name of [...original, 'jetto.exe']) {
     if (name !== 'uninstall.exe' && !rest.delete(name)) throw Error('Missing setup file: ' + name)
   }
   if (rest.has('uninstall.exe') || rest.has(inventoryName) || rest.has('installing') || rest.has('copy'))
     throw Error('The build folder contains a name reserved for setup.')
-  if (!electron && rest.size) throw Error('Unexpected files in the Tauri setup.')
-  if (electron) {
-    for (const name of ['resources\\app.asar', 'LICENSE', 'LICENSES.chromium.html']) {
-      if (!rest.has(name)) throw Error('Missing Electron file: ' + name)
-    }
+  for (const name of ['resources\\app.asar', 'LICENSE', 'LICENSES.chromium.html']) {
+    if (!rest.has(name)) throw Error('Missing Electron file: ' + name)
   }
-  const names = [...original, ...rest, ...(electron ? [inventoryName] : []), 'jetto.exe']
+  const names = [...original, ...rest, inventoryName, 'jetto.exe']
   const folders = new Set()
   for (const file of names) {
     for (let dir = win32.dirname(file); dir !== '.'; dir = win32.dirname(dir)) folders.add(dir)
@@ -45,10 +42,11 @@ export function payload(files, electron) {
 
   // Keep the list available if opening a later file interrupts extraction.
   const unpack = names.filter(name => name !== 'jetto.exe' && name !== 'uninstall.exe' && name !== inventoryName)
-  if (electron) unpack.unshift(inventoryName)
+  unpack.unshift(inventoryName)
   // One character per destination, independent of the length of its name.
   const header = [
-    ...(electron ? ['!define INVENTORY "' + inventoryName + '"', '!define HEADING "' + heading + '"'] : []),
+    '!define INVENTORY "' + inventoryName + '"',
+    '!define HEADING "' + heading + '"',
     `!if ${names.length} >= \${NSIS_MAX_STRLEN}`,
     '  !error "Too many files for the list of checked destinations."',
     '!endif',
@@ -56,7 +54,7 @@ export function payload(files, electron) {
     ...names.flatMap((name, index) => [
       '  StrCpy $R0 "' + name + '"',
       '  StrCpy $WasHere $Accepted 1 ' + index,
-      ...(electron ? ['  StrCpy $FromTauri ' + Number(original.includes(name) || name === 'jetto.exe')] : []),
+      '  StrCpy $BaseFile ' + Number(original.includes(name) || name === 'jetto.exe'),
       '  Call ${how}',
     ]),
     '!macroend',
@@ -74,7 +72,7 @@ export function payload(files, electron) {
     '  SetOutPath "$Base"',
     '!macroend',
   ].join('\n') + '\n'
-  const inventory = electron ? [heading, ...names, ''].join('\r\n') : undefined
+  const inventory = [heading, ...names, ''].join('\r\n')
   return { header, names, inventory }
 }
 
