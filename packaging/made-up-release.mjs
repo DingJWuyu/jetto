@@ -33,14 +33,15 @@ export function signUpdate(root, keys, input, news, folder) {
 }
 
 /// A checkout with only what a release reads: its version, and the real scripts and source.ts with the first key made up.
-export function checkout(root, version, first, releases, { old = '' } = {}) {
+/// `list`: how the names of its lists end, which changes with each key.
+export function checkout(root, version, first, releases, { old = '', list = '.txt' } = {}) {
   mkdirSync(join(root, 'packaging'), { recursive: true })
   for (const f of ['owner.mjs', 'release-file.mjs', 'pick.ps1', 'NEW-KEY.cmd', 'check-release.mjs']) copyFileSync(join(from, 'packaging', f), join(root, 'packaging', f))
   put(join(root, 'packaging/mac/install.sh'), '#!/bin/sh\necho install\n')
   put(join(root, 'packaging/release.mjs'), ours('packaging/release.mjs').replace(/^const OLD = '(?:[0-9a-f]{128})?'$/m, () => `const OLD = '${old}'`))
   numbered(root, version)
   put(join(root, 'apps/window/src/source.ts'), testSource(ours('apps/window/src/source.ts'), first, releases)
-    .replace(/^export const LIST = .*$/m, "export const LIST = '.txt'"))
+    .replace(/^export const LIST = .*$/m, `export const LIST = '${list}'`))
   git(root, 'init', '-q'); commit(root)
   return root
 }

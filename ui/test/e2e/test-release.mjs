@@ -45,14 +45,15 @@ export function installed(top, mark = true) {
   return put('Jetto/app/jetto')
 }
 
-export function signer(top, name) {
+// `list` is how the lists of the program under test end. That changes with each new release key.
+export function signer(top, name, list = LIST) {
   const folder = join(top, name), privateKey = join(top, name + '.pem')
   const tool = (repo, ...args) => execFileSync(process.execPath, [join(repo, 'packaging/release.mjs'), ...args], {
     windowsHide: true, stdio: 'pipe', env: { ...process.env, JETTO_KEY_PASSWORD: 'a test password only' },
   })
   tool(root, 'key', privateKey)
   const key = readFileSync(join(top, name + '-public.txt'), 'utf8').trim()
-  checkout(folder, current, key, undefined, LIST)
+  checkout(folder, current, key, undefined, { list })
   return {
     key,
     release(version, large) {

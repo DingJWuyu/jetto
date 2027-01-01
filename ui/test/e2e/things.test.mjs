@@ -1,8 +1,12 @@
 // The tools of the flows, against made-up other ends. No window: `node --test ui/test/e2e/things.test.mjs`
 import assert from 'node:assert/strict'
+import { existsSync, mkdtempSync, rmSync } from 'node:fs'
 import { connect } from 'node:net'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { test } from 'node:test'
 import { deflateSync } from 'node:zlib'
+import { signer } from './test-release.mjs'
 import { listener, makePng, makeWav, makeWord, readPng, share } from './things.mjs'
 
 test('a picture is read back, and its colours are found', () => {
@@ -38,4 +42,15 @@ test('the made-up files are what they say', () => {
 test('whoever connects is counted, also without a word', async () => {
   const l = await listener(); assert.equal(l.count(), 0)
   await new Promise((r) => connect(l.port, '127.0.0.1').on('error', () => {}).on('close', r)); assert.equal(l.count(), 1); l.close()
+})
+
+// A program with another release key asks for lists of another name, so the flows need those.
+test('the release of a flow has the lists that the program asks for, also after a new key', () => {
+  for (const list of ['.txt', '.2.txt']) {
+    const top = mkdtempSync(join(tmpdir(), 'jetto-signer-'))
+    try {
+      const out = signer(top, 'owner', list).release('0.2.9')
+      for (const system of ['linux-x64', 'windows-x64', 'macos-arm64']) assert.ok(existsSync(join(out, system + list)), system + list)
+    } finally { rmSync(top, { recursive: true, force: true }) }
+  }
 })
