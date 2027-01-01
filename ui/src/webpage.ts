@@ -16,7 +16,7 @@ export type Do =
 /// What the page did or asks. Its words come from the page or from another site: only ever shown as text.
 export type Line = { key: number; is: 'asks' | 'leaves' | 'saved' | 'stuck'; id?: number; what?: string; from?: string; name?: string; size?: number; url?: string; ok?: boolean }
 export type Heard = { task: Id } & (
-  | { is: 'page'; url: string; file: string | null; title: string; loading: boolean; ready?: boolean; error: string | null; back: boolean; forward: boolean }
+  | { is: 'page'; url: string; file: string | null; title: string; loading: boolean; ready?: boolean; error: string | null; back: boolean; forward: boolean; asks?: boolean }
   | { is: 'found'; at: number; of: number }
   | { is: 'agent'; url: string; file: string | null }
   | { is: 'zoom'; to: number } | { is: 'key'; key: string; ctrl: boolean; alt: boolean; shift: boolean } | { is: 'rests' | 'crashed' } | { is: 'over'; id: number } | Omit<Line, 'key'>)
@@ -61,7 +61,8 @@ export class Page {
   /// Takes over a page that the agent opened before this tab was there. False: there is none.
   async adopt(): Promise<boolean> {
     const n = await ask<Extract<Heard, { is: 'page' }> | null>(this.task, { do: 'now' })
-    if (!n?.url || n.url === 'about:blank' || this.alive || this.opening) return !!this.alive || this.opening
+    // A first visit can be a download. Loading the blank page again would cancel the Save question.
+    if (!n?.url || (n.url === 'about:blank' && !n.asks) || this.alive || this.opening) return !!this.alive || this.opening
     this.hear({ ...n, task: this.task.id, is: 'page' }); this.set({ alive: true }); return true
   }
   /// The page as it looks now. Two at once share one.
@@ -105,7 +106,7 @@ export class Page {
         if (!h.error && (!h.loading || h.ready)) setLast(this.task.id, h.file ? { path: h.file } : { url: h.url })
         return
       // The agent made the page, or used it. It's the same one that you see.
-      case 'agent': this.set({ alive: true, opening: false, url: h.url, file: h.file, error: this.error === 'crashed' ? null : this.error }); return
+      case 'agent': this.set({ alive: true, opening: false, url: h.url === 'about:blank' ? '' : h.url, file: h.file, error: this.error === 'crashed' ? null : this.error }); return
       case 'zoom': { const z = h.to / this.fit; if (Math.abs(z - this.zoom) > 0.01) this.set({ zoom: Math.round(z * 100) / 100 }); return }
       case 'found': if (this.find) this.set({ match: { at: h.at, of: h.of } }); return
       case 'key':

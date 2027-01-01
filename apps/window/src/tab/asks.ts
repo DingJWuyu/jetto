@@ -68,11 +68,12 @@ function needsPress(kind: string) {
 }
 
 export function questions(page: WebContents, data: string, send: Send, pressed: () => boolean, visible: () => boolean,
-    downloading: (active: boolean) => void) {
+    downloading: (active: boolean) => void, asking: () => void) {
   const waiting = new Map<number, { ask: Ask; reply: Reply; choosing?: boolean }>()
   let grants = new Set<string>(), refused = new Set<string>(), used = false
   const folders = new Map<string, Promise<boolean>>()
   let login: { key: string; replies: Reply[] } | undefined
+  let untilLogin = new AbortController()
   let saving: ReturnType<typeof download> | undefined
 
   function over(id: number, answer?: Answer) {
@@ -86,6 +87,7 @@ export function questions(page: WebContents, data: string, send: Send, pressed: 
     for (const other of waiting.values()) if (other.ask.what === ask.what) { reply(); return }
     const id = ++next
     waiting.set(id, { ask, reply })
+    asking()
     send({ is: 'asks', id, ...ask })
     return id
   }
@@ -174,8 +176,11 @@ export function questions(page: WebContents, data: string, send: Send, pressed: 
     }
     const replies = [reply]
     login = { key, replies }
+    // Only a sign-in for the next document holds the debugger. A background request leaves the page usable.
+    if (page.isLoadingMainFrame()) untilLogin.abort()
     ask({ what: 'login', from: url.origin }, answer => {
       login = undefined
+      untilLogin = new AbortController()
       for (const reply of replies) reply(answer)
     })
   })
@@ -203,6 +208,8 @@ export function questions(page: WebContents, data: string, send: Send, pressed: 
     get used() { return used },
     use() { used = true },
     get pending() { return !!waiting.size },
+    get login() { return !!login },
+    get untilLogin() { return untilLogin.signal },
     repeat() { for (const [id, { ask }] of waiting) send({ is: 'asks', id, ...ask }) },
     download(item: DownloadItem) {
       if (saving || page.isDestroyed()) return false

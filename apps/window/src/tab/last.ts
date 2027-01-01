@@ -26,10 +26,23 @@ export function last(data: string, task: string) {
   return null
 }
 
+// The first capture after moving a view to the hidden window can lose its surface while
+// Chromium is replacing the document. Ask for the frame of the new document once.
+// While a view changes windows it can have nothing to show. What the page says still counts then.
+export async function capture(page: WebContents) {
+  async function again(error: unknown) {
+    if (!(error instanceof Error) || error.message !== 'UnknownVizError') return null
+    await wait(50)
+    return page.capturePage().catch(() => null)
+  }
+  const image = await page.capturePage().catch(again)
+  if (page.isDestroyed()) throw new Error('The page is gone')
+  return image && !image.isEmpty() ? image : null
+}
+
 export async function picture(page: WebContents) {
-  const image = await page.capturePage()
-  if (image.isEmpty()) return null
-  return 'data:image/jpeg;base64,' + image.toJPEG(88).toString('base64')
+  const image = await capture(page)
+  return image && 'data:image/jpeg;base64,' + image.toJPEG(88).toString('base64')
 }
 
 export async function remember(data: string, task: string, page: WebContents,
