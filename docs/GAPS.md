@@ -616,7 +616,7 @@ The trial created its own job. The launch paths in [Windows Terminal](https://gi
 
 ### The interface in Electron, 31 December 2026
 
-The `paid` flows use the pretend agent, a made-up key in the system store and a service on this computer. Real sign-ins, payments, local models, external installs and publishing to GitHub remain untested. [The guide rows](parity.md#actions-in-the-user-guide) distinguish the simulated steps from work in other programs.
+The `paid` flows use the pretend agent, a made-up key in the system store and a service on this computer. Real sign-ins, payments, local models, external installs and publishing to GitHub remain untested. [The guide rows](https://github.com/DingJWuyu/jetto/blob/5f1b5fd1/docs/parity.md#actions-in-the-user-guide), as checked at the end of the move to Electron, distinguish the simulated steps from work in other programs.
 
 On Mac and Linux the window now checks a newly arrived name again during a second start. The corresponding check in `crates/engine/src/place.rs` can still refuse a private folder while another engine writes a file. The Linux package test retries `--stop` for three seconds. A lasting failure still fails the test.
 

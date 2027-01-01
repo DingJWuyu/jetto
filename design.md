@@ -1,4 +1,4 @@
-> For the implementation, see [Decisions](task.md#decisions) 6, 8, 14, 16, 17, 19, 21 to 24, 26, 27 and 29 to 32, including Windows updates by file list, the Linux folder layout, the bridge and website permissions.
+> For the implementation, see [Decisions](https://github.com/DingJWuyu/jetto/blob/5f1b5fd1/task.md#decisions) 6, 8, 14, 16, 17, 19, 21 to 24, 26, 27 and 29 to 32, including Windows updates by file list, the Linux folder layout, the bridge and website permissions.
 
 # Design: the Electron window
 
@@ -134,7 +134,7 @@ No prototype: the screens stay as they are, and the current version is the refer
 
 ## Nothing is lost
 
-[docs/parity.md](docs/parity.md) lists what the Tauri window can do. The list can miss something, so it is a floor and three checks stand beside it:
+[docs/parity.md](https://github.com/DingJWuyu/jetto/blob/5f1b5fd1/docs/parity.md) listed what the Tauri window could do until the move was finished. The list can miss something, so it is a floor and three checks stand beside it:
 
 1. **Every source file and every unit test of the old window has a line in a ledger**: where its behaviour lives now and what shows it, or why it isn't needed anymore. A script compares the ledger with commit `c2d56bd0` and fails when a line is missing.
 2. **The reviewer looks without the list.** Before reading it, they compare the old source with the new one and write down what is missing.
