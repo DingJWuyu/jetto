@@ -115,8 +115,9 @@ chmod 4755 "$deb/opt/jetto/chrome-sandbox"
 depends=$(cd "$work/shlibs" && dpkg-shlibdeps -O "-l$deb/opt/jetto" "${programs[@]/#/$deb/opt/jetto/}" | sed -n 's/^shlibs:Depends=//p')
 [ -n "$depends" ] || stop "dpkg-shlibdeps found no libraries"
 [[ $depends == *libgtk-3-0* ]] || depends+=', libgtk-3-0'
-# The tray and the dark mode of the desktop are read with gdbus.
-depends+=', xdg-utils, util-linux, libglib2.0-bin'
+# The tray and the dark mode of the desktop are read with gdbus. The engine opens libsecret for the keys of services when it needs it,
+# so dpkg-shlibdeps and rpm can't see it.
+depends+=', xdg-utils, util-linux, libglib2.0-bin, libsecret-1-0'
 size=$(du -sk --exclude=DEBIAN "$deb" | cut -f1)
 cat > "$deb/DEBIAN/control" <<EOF
 Package: jetto
@@ -148,7 +149,7 @@ Release: 1
 Summary: Desktop app that runs coding agents side by side
 License: Apache-2.0
 AutoProv: no
-Requires: gtk3, xdg-utils, util-linux
+Requires: gtk3, xdg-utils, util-linux, libsecret
 # libffmpeg.so is private to Electron. AutoProv is off so RPM cannot satisfy that dependency itself.
 %global __requires_exclude ^libffmpeg[.]so
 $rpm_payload

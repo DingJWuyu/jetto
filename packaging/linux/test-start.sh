@@ -39,6 +39,11 @@ DIALOG
   done
 fi
 
+# The engine opens it only when a service needs a key, so neither the start nor ldd would miss it.
+has_keyring_library() {
+  ldconfig -p | grep -F libsecret-1.so.0 || { echo 'libsecret is missing'; exit 1; }
+}
+
 install_package() {
   if command -v apt-get >/dev/null; then
     apt-get install --yes --no-install-recommends "$from"/jetto_*_amd64.deb
@@ -46,6 +51,7 @@ install_package() {
     dnf install --assumeyes "$from"/jetto-*.x86_64.rpm
     rpm --verify jetto
   fi
+  has_keyring_library
 }
 
 if command -v apt-get >/dev/null; then
@@ -55,10 +61,11 @@ fi
 if $portable_first; then
   # Use the packages from README.md alone. The uninstall entry point loads the window without a display.
   if [[ $ID == fedora ]]; then
-    dnf install --assumeyes --setopt=install_weak_deps=False gtk3 nss nspr alsa-lib mesa-libgbm cups-libs util-linux xdg-utils
+    dnf install --assumeyes --setopt=install_weak_deps=False gtk3 nss nspr alsa-lib mesa-libgbm cups-libs libsecret util-linux xdg-utils
   else
-    apt-get install --yes --no-install-recommends libgtk-3-0 libnss3 libnspr4 libasound2 libgbm1 libcups2 util-linux xdg-utils
+    apt-get install --yes --no-install-recommends libgtk-3-0 libnss3 libnspr4 libasound2 libgbm1 libcups2 libsecret-1-0 util-linux xdg-utils
   fi
+  has_keyring_library
   for copy in "${copies[@]}"; do
     home=$(runuser -u nobody -- mktemp -d)
     runuser -u nobody -- touch "$home/startup.txt"
