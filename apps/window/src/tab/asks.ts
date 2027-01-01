@@ -73,7 +73,8 @@ export function questions(page: WebContents, data: string, send: Send, pressed: 
   const waiting = new Map<number, { ask: Ask; reply: Reply; choosing?: boolean; transfer?: Transfer }>()
   let grants = new Set<string>(), refused = new Set<string>(), used = false
   const folders = new Map<string, Promise<boolean>>()
-  let login: { key: string; replies: Reply[]; next: boolean } | undefined
+  // The next document and the one on screen can wait for the same sign-in.
+  let login: { key: string; replies: Reply[]; next: boolean; here: boolean } | undefined
   // The address that the page itself is on its way to, as opposed to a frame in it.
   let going: string | undefined
   let untilLogin = new AbortController()
@@ -177,12 +178,12 @@ export function questions(page: WebContents, data: string, send: Send, pressed: 
     // The next document goes before what the one on screen still loads.
     if (next && login && login.key !== key) stopLogin()
     if (login) {
-      if (login.key === key) { login.replies.push(reply); login.next ||= next }
+      if (login.key === key) { login.replies.push(reply); login.next ||= next; login.here ||= !next }
       else done()
       return
     }
     const replies = [reply]
-    login = { key, replies, next }
+    login = { key, replies, next, here: !next }
     // Only a sign-in for the next document holds the debugger. A background request leaves the page usable.
     if (page.isLoadingMainFrame()) untilLogin.abort()
     ask({ what: 'login', from: url.origin }, answer => {
@@ -216,7 +217,11 @@ export function questions(page: WebContents, data: string, send: Send, pressed: 
   })
   page.on('did-redirect-navigation', event => { if (event.isMainFrame) going = event.url })
   // Back to another place in the same document ends a visit without starting one.
-  page.on('did-stop-loading', () => { if (login?.next && !page.isLoadingMainFrame()) stopLogin() })
+  page.on('did-stop-loading', () => {
+    if (!login?.next || page.isLoadingMainFrame()) return
+    if (login.here) login.next = false
+    else stopLogin()
+  })
 
   const tab = {
     permission, allowed, granted, grant, wants, stopLogin, visible,
