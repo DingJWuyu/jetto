@@ -156,17 +156,14 @@ function Head({ l, tab, it }: { l: Line & { k: 'head' }; tab: boolean; it: Do })
 
 // Reading scrollTop when a chat button gets focus makes the browser lay out the outgoing chat.
 // Each list saves its own position only when React takes it off the page.
-let taskPlace: { top: number; task: Id | null } | undefined, projectTop = 0
+const estimate = { head: 42, task: 30, none: 28, fold: 32, pins: 32, later: 32, older: 30, clash: 30, less: 30 }
+let taskPlace: { task: Id | null; row: string; offset: number; top: number; tall: typeof estimate } | undefined, projectTop = 0
 
 function List({ it, cur, setCur }: { it: Do; cur: string; setCur: (key: string) => void }) {
-  const v = useView(), u = useUi(), now = 'task' in v ? v.task : null, lines = useLines(now), sel = picks.all
+  const v = useView(), now = 'task' in v ? v.task : null, lines = useLines(now), sel = picks.all
   useSignal(sPicks); drawn.all = lines
-  const el = useRef<HTMLElement>(null), [tall, setTall] = useState({ head: 42, task: 30, none: 28, fold: 32, pins: 32, later: 32, older: 30, clash: 30, less: 30 }), [r, setR] = useState({ from: 0, to: 60 }), [tick, setTick] = useState(0)
-  const last = useRef(now), opening = useRef(true)
-  useLayoutEffect(() => {
-    const list = el.current!
-    return () => { taskPlace = { top: list.scrollTop, task: last.current } }
-  }, [])
+  const el = useRef<HTMLElement>(null), [tall, setTall] = useState(taskPlace?.tall ?? estimate), [r, setR] = useState({ from: 0, to: 60 }), [tick, setTick] = useState(0)
+  const opening = useRef(true)
   const [text, setText] = useState(drafts)
   useEffect(() => { const i = setInterval(() => setTick((n) => n + 1), 30_000); return () => clearInterval(i) }, [])
   useEffect(() => setText(drafts()), [v])
@@ -177,15 +174,19 @@ function List({ it, cur, setCur }: { it: Do; cur: string; setCur: (key: string) 
   const rise = performance.now() - seen.current.at < 400 ? seen.current.fresh : null
   const n = lines.length, pos = useMemo(() => { const p = new Float64Array(n + 1); for (let i = 0; i < n; i++) p[i + 1] = p[i] + tall[lines[i].k]; return p }, [lines, tall])
   const find = (y: number) => { let a = 0, b = n; while (a < b) { const m = (a + b) >> 1; if (pos[m + 1] <= y) a = m + 1; else b = m } return a }
+  // Settings can change the height of every row. Keep the first one in view and how far into it we were.
+  const save = useRef(() => {}); save.current = () => {
+    const top = el.current!.scrollTop, i = find(top)
+    taskPlace = { task: now, row: lines[i]?.key, offset: top - pos[i], top, tall }
+  }
+  useLayoutEffect(() => () => save.current(), [])
   const show = (key: string) => { const i = lines.findIndex((l) => l.key === key), b = el.current!; if (i < 0) return; const y = pos[i], h = pos[i + 1] - y, edge = tall.task; if (y - edge < b.scrollTop) b.scrollTop = Math.max(0, y - edge); else if (y + h + edge > b.scrollTop + b.clientHeight) b.scrollTop = y + h + edge - b.clientHeight }
   const there = !!now && lines.some((l) => l.key === now)
   useLayoutEffect(() => {
-    last.current = now
     if (!now || !there) return
-    // Only a change of task height should bring the task back when more rows are measured.
-    if (!opening.current) show(now)
+    opening.current = true
     setCur(now)
-  }, [now, there, u.side, tall.task])
+  }, [now, there])
   const look = useRef(() => {}); look.current = () => {
     const b = el.current!
     for (const k of Object.keys(tall) as (keyof typeof tall)[]) {
@@ -196,17 +197,20 @@ function List({ it, cur, setCur }: { it: Do; cur: string; setCur: (key: string) 
     // A deep position can be beyond the first estimate. Keep it until the rows there are measured too.
     if (opening.current) {
       if (now && now !== taskPlace?.task) show(now)
-      else if (taskPlace) b.scrollTop = taskPlace.top
+      else if (taskPlace) {
+        const { row, offset, top } = taskPlace, i = lines.findIndex((l) => l.key === row)
+        b.scrollTop = i < 0 ? top : Math.min(pos[i] + offset, pos[i + 1] - 1)
+      }
     }
     // The edges fade only where there is more to scroll to.
     b.classList.toggle('less', b.scrollTop > 2); b.classList.toggle('more', b.scrollTop + b.clientHeight < b.scrollHeight - 2)
     const step = (i: number) => Math.floor(i / AHEAD) * AHEAD, from = Math.max(0, step(find(b.scrollTop)) - AHEAD), to = Math.min(n, step(find(b.scrollTop + b.clientHeight)) + 2 * AHEAD)
     if (from !== r.from || to !== r.to) setR({ from, to })
-    else opening.current = false
+    else { opening.current = false; taskPlace = undefined }
   }
   // Measuring lays out the whole window. While an agent writes, only measure again when the lines,
   // their height or the visible range changed. Resizing and scrolling call look themselves.
-  useLayoutEffect(() => look.current(), [lines, tall, r])
+  useLayoutEffect(() => look.current(), [lines, tall, r, now])
   useEffect(() => {
     const f = () => look.current(), b = el.current!, ro = new ResizeObserver(f)
     ro.observe(b); b.addEventListener('scroll', f, { passive: true })
