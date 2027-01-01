@@ -52,6 +52,22 @@ test('the first image takes its folder from the committed page even before the n
   assert.equal(folder.forPage(site), undefined)
 })
 
+test('a request waits only for the document that is on its way', () => {
+  const folder = new PageFolder('T'), one = address('T', 'first/page.html'), script = address('T', 'first/app.js').href
+  const site = 'http://localhost:8080/'
+  assert.equal(folder.coming(script, site), false)
+  folder.open(one)
+  assert.equal(folder.coming(script, site), true)
+  assert.equal(folder.coming(one.href, site), false, 'the document itself')
+  assert.equal(folder.coming(script, one.href + '#part'), false, 'it is there')
+  folder.arrived(one.href)
+  assert.equal(folder.coming(script, one.href), false)
+  folder.open(address('T', 'second/index.html'))
+  assert.equal(folder.coming(script, one.href), true)
+  folder.open(new URL(site))
+  assert.equal(folder.coming(script, one.href), false, 'a website brings no files')
+})
+
 test('only the last page use can start cleanup, including after reconnecting', () => {
   for (const [first, last] of [['old', 'new'], ['new', 'old']]) {
     const uses = new PageUses()

@@ -4,12 +4,17 @@ import { flow } from './lib.mjs'
 
 const rest = process.argv.slice(3), only = rest.indexOf('--only')
 const requested = only < 0 ? 'open' : rest.splice(only, 2)[1]
-// A new file is a flow unless it is accounted for here. A missing default export fails below.
+// Every file of flows by its name, so that one that goes missing is noticed. A new file belongs in one of these two lists.
+const flowFiles = `asks attachments autos backup bars basics chat-desktop controls crash dialogs drag edits file-actions files
+  frames icon keys lifetime mac-linux-engine mac-linux-page news news-of-jetto news-sound notifications open paid
+  paint place recovery restart return review speak spelling startup stays tab tab-agent tab-asks tab-guard
+  tab-keys tab-life tab-place tab-point tab-rest tab-workers tauri texts tray visuals waiting windows writing`.split(/\s+/)
+const others = ['run', 'lib', 'things', 'things.test', 'test-release', 'ordinary-window', 'update-proxy', 'update-helper']
 function windowFiles() {
-  const helpers = ['run', 'lib', 'things', 'things.test', 'test-release', 'ordinary-window', 'update-proxy', 'update-helper']
-  const skip = new Set(helpers)
-  if (process.platform === 'win32') { skip.add('mac-linux-engine'); skip.add('mac-linux-page') }
-  return readdirSync(import.meta.dirname).filter(f => f.endsWith('.mjs')).map(f => f.slice(0, -4)).filter(f => !skip.has(f)).sort()
+  const there = readdirSync(import.meta.dirname).filter(f => f.endsWith('.mjs')).map(f => f.slice(0, -4))
+  const lost = flowFiles.filter(f => !there.includes(f)), unknown = there.filter(f => !flowFiles.includes(f) && !others.includes(f))
+  if (lost.length || unknown.length) throw new Error(`The flows don't fit the list in run.mjs. Missing: ${lost.join(', ') || 'none'}. Not in it: ${unknown.join(', ') || 'none'}.`)
+  return flowFiles.filter(f => process.platform !== 'win32' || !['mac-linux-engine', 'mac-linux-page'].includes(f))
 }
 const files = requested === 'all' ? windowFiles() : requested?.split(',')
 if (!files?.every(file => /^[a-z][a-z0-9-]*$/.test(file))) throw new Error('Name the flow files after --only.')

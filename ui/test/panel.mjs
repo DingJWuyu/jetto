@@ -169,4 +169,19 @@ await withEdge(async (p) => {
     await click('[data-tab=term]'); await click('.sh-none .b'); await there('.panel.over .sh-x'); await wait(200); await p.key('Escape'); await there('.panel.over')
     await open('?full&still&noshell'); await task('Fix double'); await click('[data-tab=term]'); await click('.sh-none .b'); await sees('Jetto can’t open a terminal.')
   })
+
+  await part('Mac files', async () => {
+    await p.cdp('Emulation.setUserAgentOverride', { userAgent: await p.run('navigator.userAgent'), platform: 'MacIntel' })
+    await open('?full&still'); await task('Fix double'); await click('[data-tab=files]')
+    await row('package.json'); await there('.fp[data-path="package.json"]')
+    await p.run(() => document.querySelector('.ft-r').addEventListener('click', e => { window.keys = [e.metaKey, e.ctrlKey] }, { once: true }))
+    await row('vite.config.ts', { mod: 4 })
+    assert.deepEqual(await p.run('window.keys'), [true, false], 'Command alone')
+    assert.equal(await n('.tr.on'), 2, 'Command adds the file to the selection')
+    assert.equal(await n('.fp[data-path="package.json"]'), 1, 'the first file stays open')
+    const [x, y] = await spot('.tr', await index('.tr', 'vite.config.ts')), press = { button: 'left', clickCount: 1, modifiers: 4 }
+    await send('mousePressed', x, y, press); await send('mouseMoved', x + 12, y, { ...press, buttons: 1 })
+    assert.equal(await n('.ft-ghost'), 0, 'moving a little with Command held does not drag the files')
+    await send('mouseReleased', x + 12, y, press); await until(p, `document.querySelectorAll('.tr.on').length === 1`, 'Command removes the file again')
+  })
 })

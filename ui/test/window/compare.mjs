@@ -6,6 +6,7 @@ import { once } from 'node:events'
 import { appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { loadavg, tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
+import { createInterface } from 'node:readline'
 import { setTimeout as wait } from 'node:timers/promises'
 
 // The ordinary Electron build deliberately has no debugging port. Give both release pages the same
@@ -43,10 +44,18 @@ async function measure() {
     await twoFrames()
     if (box.value !== 'x' || !visible(box) || document.hidden) throw Error('the typed letter')
     const typed = Date.now()
+    await tell('typed ' + typed + ' ' + Number(document.hasFocus()))
+    // Offscreen, Show in folder checks the path without opening a file manager.
+    // The controller creates this file only after the system has shown the window.
+    while (!await call('show_in_folder', { project: 'P0', path: 'shown' }).then(() => true, () => false)) {
+      if (Date.now() - typed > 40000) throw Error('the window observer')
+      await new Promise(done => setTimeout(done, 25))
+    }
+    if (box.value !== 'x' || !visible(box) || document.hidden) throw Error('the letter in the open window')
     box.select()
     document.execCommand('delete')
     if (box.value) throw Error('clearing the draft')
-    await tell('typed ' + typed + ' ' + Number(document.hasFocus()))
+    await tell('cleared ' + Date.now())
     // Give the controller time to measure an idle window before the chat view and its scripts load.
     const quick = data.includes('jetto-compare-quick')
     if (!quick) {
@@ -163,7 +172,8 @@ async function turn(top, name, count, warm) {
     mkdirSync(data, { mode: 0o700 })
     cpSync(join(top, 'seed'), data, { recursive: true })
   }
-  for (const f of [outside, join(data, 'closed.once')]) rmSync(f, { force: true })
+  const marker = join(top, 'Project 1', 'shown')
+  for (const f of [outside, join(data, 'closed.once'), marker]) rmSync(f, { force: true })
   const env = {
     ...process.env, JETTO_POS: '20,40', JETTO_DATA: data, HOME: home, USERPROFILE: home,
     XDG_CONFIG_HOME: join(home, 'config'), XDG_CACHE_HOME: join(home, 'cache'),
@@ -173,8 +183,13 @@ async function turn(top, name, count, warm) {
   if (process.platform === 'linux' && env.WAYLAND_DISPLAY && name === 'Electron') args.push('--ozone-platform=wayland')
   // Restore Xvfb's initial PointerRoot focus. The previous idle sample set it to None.
   if (process.platform === 'linux' && !env.WAYLAND_DISPLAY) run('xdotool', 'windowfocus', '1')
+  // A hidden page can draw two frames before the system shows the window.
+  const observer = spawn(python, ['-I', counter, 'shown', '', ''], { stdio: ['pipe', 'pipe', 'inherit'], windowsHide: true, timeout: 45000 })
+  const messages = createInterface({ input: observer.stdout })[Symbol.asyncIterator]()
+  assert.equal((await messages.next()).value, 'ready', 'The window observer did not start')
   const load = loadavg()[0], start = Date.now()
   const child = spawn(file, args, { env, stdio: 'ignore' })
+  observer.stdin.end(String(child.pid) + '\n')
   const exit = once(child, 'exit')
   let other
   let failed = false
@@ -197,12 +212,16 @@ async function turn(top, name, count, warm) {
   const sample = kind => helper('sample', child.pid, kind)
   try {
     const typed = await until('the typed letter. Did both builds use --prepare?', log => /save compare typed (\d+) (\d)/.exec(log))
-    const first = +typed[1] - start
-    assert(first > 0)
-    console.log(name, count, warm ? 'warm-up' : 'start', first, 'ms, load', load, 'focused', typed[2])
+    const drawn = +typed[1] - start, shown = Number((await messages.next()).value) - start
+    assert(drawn > 0 && shown > 0, name + ' did not show its window')
+    const first = Math.max(drawn, shown)
+    writeFileSync(marker, '')
+    const cleared = await until('the cleared draft', log => /save compare cleared (\d+)/.exec(log))
+    assert(+cleared[1] >= start + first, name + ' cleared the letter too soon')
+    console.log(name, count, warm ? 'warm-up' : 'start', first, 'ms, drawn', drawn, 'shown', shown, 'cleared', +cleared[1] - start, 'load', load, 'focused', typed[2])
     if (warm) {
-      sample('memory')
-      await until('the full chat index', () => helper('indexed', data, count), 500, 180000)
+      if (!quick) sample('memory')
+      await until('the full chat index', () => helper('indexed', data, count), 500, 480000)
       return
     }
     let memory, open, tray
@@ -212,7 +231,7 @@ async function turn(top, name, count, warm) {
       else if (windows) {
         await wait(1000)
         other = spawn(python, ['-I', counter, 'unfocus', String(child.pid), ''], { windowsHide: true, stdio: 'inherit' })
-      } else if (niri) { await wait(1000); away(child.pid) }
+      } else if (niri || mac) { await wait(1000); away(child.pid) }
       else if (typed[2] === '1') away(child.pid)
       const state = await until('an open window', log => /save compare idle (\d)/.exec(log))
       if (other && other.exitCode !== null) throw Error('The comparison window closed')
@@ -221,13 +240,13 @@ async function turn(top, name, count, warm) {
       const used = sample('memory')
       memory = Object.values(used.processes).reduce((n, p) => n + p.bytes, 0) / 1048576
       console.log(name, 'memory', memory.toFixed(2), 'MiB', Object.values(used.processes).map(p => p.name + '=' + (p.bytes / 1048576).toFixed(1)).join(' '))
-      await wait(Math.max(0, +typed[1] + 30000 - Date.now()))
+      await wait(Math.max(0, +cleared[1] + 30000 - Date.now()))
       const before = sample('cpu')
       await wait(60000)
       open = cpu(before, sample('cpu'))
       assert(!read().includes('save compare round'), 'A switch fell inside the open sample')
       assert(!read().includes('save compare changed focus'), 'Focus changed during the sample')
-      if (focus) return { first, memory, open, switches: [], load }
+      if (focus) return { first, drawn, shown, memory, open, switches: [], load }
       other?.kill()
       showForSwitches(child.pid)
     }
@@ -245,11 +264,12 @@ async function turn(top, name, count, warm) {
       tray = cpu(hidden, sample('cpu'))
       read()
     }
-    return { first, change, memory, open, tray, switches, load }
+    return { first, drawn, shown, change, memory, open, tray, switches, load }
   } catch (error) {
     failed = true
     throw error
   } finally {
+    observer.kill()
     other?.kill()
     child.kill('SIGKILL')
     await exit
@@ -259,8 +279,8 @@ async function turn(top, name, count, warm) {
 }
 
 const output = resolve('compare' + mode.slice(1) + '.tsv')
-const columns = ['first', 'change', 'memory', 'open', 'tray']
-const labels = ['start_ms', 'switch_ms', 'MiB', focus ? 'focus_pct' : 'open_pct', 'tray_pct']
+const columns = ['first', 'change', 'memory', 'open', 'tray', 'drawn', 'shown']
+const labels = ['start_ms', 'switch_ms', 'MiB', focus ? 'focus_pct' : 'open_pct', 'tray_pct', 'drawn_ms', 'shown_ms']
 writeFileSync(output, ['tasks', 'window', 'turn', ...labels, 'load', 'switches_ms'].join('\t') + '\n')
 const result = []
 for (const count of which ? [+which] : focus ? [5] : [5, 5000]) {

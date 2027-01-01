@@ -32,9 +32,12 @@ export function waiting(task: Task, chat: Chat): Mine[] {
     // Sent without internet: it stood there as sent, and now it waits.
     if (m.id && task.queue.some((q) => q.id === m.id && q.offline)) m.waits = true
     if (m.id || m.failed) continue
-    const q = task.queue.find((q) => !m.queued?.includes(q.id) && !chat.mine.some((x) => x.id === q.id) && q.text === m.text && q.files.join('\n') === m.files.join('\n'))
+    const q = task.queue.find((q) => !m.queued?.includes(q.id) && !chat.keys.has(q.id) && q.text === m.text && q.files.join('\n') === m.files.join('\n'))
     if (q) { m.id = q.id; chat.keys.set(q.id, m.key); if (q.offline) m.waits = true }
   }
+  // A reply can beat the frame that shows the queue. Retire the temporary row only when
+  // its replacement has the same key, or it would fade out beside a second copy.
+  if (chat.mine.some((m) => m.waits && m.id)) chat.mine = chat.mine.filter((m) => !m.waits || !m.id)
   // A message that already stands in the chat isn't waiting anymore. One that couldn't be sent is another message.
   const first = firstOf(task, chat), order = orders.get(chat), run = busy(task) || task.state === 'question'
   let all = task.queue.filter((q) => q !== first && !chat.rows.got.has(q.id) && !chat.mine.some((m) => !m.waits && !m.failed && m.id === q.id))

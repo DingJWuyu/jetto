@@ -37,6 +37,9 @@ await withEdge(async (p) => {
 
   await part('send back', async () => {
     await open('?full&still'); await task('Fix double charge'); await there('.review .num')
+    const line = (i) => p.run(`(() => { const e = [...document.querySelectorAll('.review .num')][${i}].closest('.dl'); return e.closest('.sect').dataset.path + ':' + e.dataset.l })()`)
+    const marked = () => p.run(() => [...document.querySelectorAll('.review .dl.cur')].map((e) => e.closest('.sect').dataset.path + ':' + e.dataset.l).join())
+    const lines = [await line(3), await line(6)]; assert.notEqual(lines[0], lines[1])
     await press(await nth('.review .num', 3)); await there('.review textarea'); await p.type('Why twice?'); await p.key('Enter'); await wait(150)
     await click('.review .comment [role=radio]', 'Answer only')
     await press(await nth('.review .num', 6)); await there('.review textarea'); await p.type('One place for the key'); await p.key('Enter'); await wait(150)
@@ -46,7 +49,9 @@ await withEdge(async (p) => {
     assert.equal(await text('.tray-p .tray-only'), 'Only an answer, nothing changes')
     assert.doesNotMatch(await text('.tray-p'), /```|^> /m, 'the message is drawn, not shown as raw text'); assert.ok(await p.run(() => !!document.querySelector('.tray-p .codebox pre')), 'the code there in the style of code')
     await click('.tray .more', 'Show the list'); await click('.tray-c', 'retry.ts'); await wait(250)
-    await p.run(() => document.activeElement?.blur()); await p.key('N', { shift: true }); await wait(200)
+    await p.run(() => document.activeElement?.blur()); await wait(50)
+    assert.equal(await marked(), lines[0], 'the comment you clicked in the list')
+    for (const next of [lines[1], lines[0]]) { await p.key('N', { shift: true }); await wait(200); assert.equal(await marked(), next, 'Shift N goes to the next comment, and after the last to the first') }
     await asked(); await click('.review .bar .b', 'Send back', 2); await wait(400)
     const sent = (await asked()).filter((r) => r.cmd === 'task.send'); assert.equal(sent.length, 1, 'two fast clicks send once')
     assert.match(sent[0].args.text, /retry\.ts, removed line 19[\s\S]*Why twice\?\nOnly answer this, don’t change anything\.[\s\S]*One place for the key/)

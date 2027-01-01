@@ -41,6 +41,7 @@ for (const name of tests.filter((_, n) => n % count === index)) {
     rmSync(mark, { force: true })
     const result = spawnSync(process.execPath, [join(import.meta.dirname, name + '.mjs')], { windowsHide: true, stdio: 'inherit', env: { ...process.env, NO_ROOM: mark } })
     if (result.error) throw result.error
+    if (result.status !== 0) console.error(`${file} failed with ${result.signal ?? 'exit code ' + result.status}`)
     return result.status === 0
   }
   if (run()) continue

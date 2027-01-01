@@ -32,7 +32,7 @@ export function NotSent({ m, chat }: { m: Mine; chat: Chat }) {
     chat.unsent(null, it)
     const r = await tell({ cmd: 'task.send', args: { task: chat.task, text: it.text, files: it.files, when, until: null, limit: null } }, undefined, (p) => { why = p })
     setGoing(false)
-    if (r) { setTimeout(off, when === 'now' ? 5000 : 400); speak('Sent'); return }
+    if (r) { setTimeout(off, 5000); speak('Sent'); return }
     const no = why as Problem | null, unsure = unanswered(no), now = new Date().toISOString()
     chat.unsent({ ...shown, waits: false, when: it.when, failed: { why: no?.text ?? it.failed!.why, tries: it.failed!.tries + 1, last: now, ...(unsure && { unsure }) } }, shown)
     speak(unsure ? 'Not confirmed as sent. Jetto restarted' : 'Not sent again. ' + (no?.text ?? ''))

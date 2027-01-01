@@ -88,6 +88,7 @@ export class ProjectFiles {
   private readonly page: WebContents
   private watching = false
   private turn = 0
+  private arriving?: Promise<void>
   readonly folder: PageFolder
 
   constructor(location: Location, data: string, task: string, page: WebContents) {
@@ -184,10 +185,31 @@ export class ProjectFiles {
     await page.debugger.sendCommand('Target.setDiscoverTargets', { discover: true, filter: [{ type: 'shared_worker' }, { exclude: true }] })
   }
 
+  // The visit can also end without a new document.
+  private arrival() {
+    const page = this.page
+    return this.arriving ??= new Promise<void>(done => {
+      const end = () => {
+        clearTimeout(timer)
+        page.off('did-navigate', end)
+        page.off('did-stop-loading', end)
+        this.arriving = undefined
+        done()
+      }
+      const timer = setTimeout(end, 2000)
+      page.on('did-navigate', end)
+      page.on('did-stop-loading', end)
+    })
+  }
+
   private async serve({ requestId, resourceType, request }: Paused, worker?: string) {
     const page = this.page
     if (page.isDestroyed() || !addresses.has(page)) return
     const url = new URL(request.url), document = resourceType === 'Document'
+    // On a busy computer a new document asks for its files before this process hears that it has arrived. Until then the
+    // old document would count, and a website gets no files.
+    if (this.folder.coming(request.url, page.getURL()) && page.isLoadingMainFrame()) await this.arrival()
+    if (page.isDestroyed() || !addresses.has(page)) return
     // A first image can need its folder before the navigation notice. getURL reports the committed document.
     const base = this.folder.forPage(document ? request.url : page.getURL())
     const { top } = this

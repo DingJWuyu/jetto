@@ -131,7 +131,11 @@ async function drive(use, how) {
         })])
       } finally { clearTimeout(timer) }
     }
-    const ask = async (method, params = {}, at = session, where = '') => { if (hung) throw hung; return inTime(cdp(method, params, at), () => `${method} ${where}${params.expression ?? JSON.stringify(params)}`) }
+    // The demo runs with the keys of Windows. On a Mac, Chromium takes a click with Ctrl for the right button, so there it goes with Command, and the page reads Ctrl.
+    const mac = process.platform === 'darwin'
+    const ask = async (method, params = {}, at = session, where = '') => { if (hung) throw hung
+      if (mac && /^mouse(Pressed|Released)$/.test(params.type) && params.modifiers & 2) params = { ...params, modifiers: params.modifiers ^ 6 }
+      return inTime(cdp(method, params, at), () => `${method} ${where}${params.expression ?? JSON.stringify(params)}`) }
     // The very first start on GitHub's Linux takes 15 to 22 seconds, and now and then more than 30. After that it's about one.
     const late = setTimeout(() => { console.error(`Electron did not start in 90 s. It said last: ${heard.trim().split(/\r?\n/).slice(-8).join('\n') || 'nothing'}`); process.exit(1) }, 90_000)
     let page
@@ -148,7 +152,10 @@ async function drive(use, how) {
     await ask('Emulation.setLocaleOverride', { locale: 'en-GB' })
     // The demo tests send Ctrl, including in scripts that make their own keyboard events.
     // The Mac tests set MacIntel themselves. The real window flows use the native keys on each system.
-    if (process.platform === 'darwin' || (how.windows && process.platform !== 'win32')) {
+    if (mac) await ask('Page.addScriptToEvaluateOnNewDocument', { source: `for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click', 'auxclick']) addEventListener(type, (e) => {
+      if (navigator.platform === 'Win32' && e.metaKey) Object.defineProperties(e, { ctrlKey: { value: true }, metaKey: { value: false } })
+    }, true)` })
+    if (mac || (how.windows && process.platform !== 'win32')) {
       await ask('Emulation.setUserAgentOverride', {
         userAgent: (await run('navigator.userAgent')).replace(/\((X11|Macintosh)[^)]*\)/, '(Windows NT 10.0; Win64; x64)'),
         platform: 'Win32', userAgentMetadata: { platform: 'Windows', platformVersion: '15.0.0', architecture: 'x86', model: '', mobile: false },
@@ -237,8 +244,9 @@ async function drive(use, how) {
       key: async (key, mod = {}) => {
         const modifiers = (mod.alt ? 1 : 0) + (mod.ctrl ? 2 : 0) + (mod.shift ? 8 : 0), text = key === 'Enter' ? '\r' : key.length === 1 && !mod.ctrl && !mod.alt ? key : undefined
         const code = { Enter: 13, Escape: 27, ArrowUp: 38, ArrowDown: 40, Tab: 9, F2: 113, F6: 117, F7: 118, PageUp: 33, PageDown: 34, End: 35, Home: 36, Backspace: 8 }[key] ?? key.toUpperCase().charCodeAt(0)
-        // Emulating the Windows platform leaves the Mac text editor's Ctrl+A (start of line) intact.
-        const commands = process.platform === 'darwin' && modifiers === 2 && code === 65 ? ['selectAll'] : undefined
+        // Emulating the Windows platform leaves the keys of the Mac's own text editor as they are. There these do something else, or nothing.
+        const edit = { 'Ctrl a': 'selectAll', 'Ctrl End': 'moveToEndOfDocument', 'Ctrl Home': 'moveToBeginningOfDocument', End: 'moveToEndOfLine', Home: 'moveToBeginningOfLine' }[(modifiers === 2 ? 'Ctrl ' : modifiers ? 'more ' : '') + (key.length === 1 ? key.toLowerCase() : key)]
+        const commands = mac && edit ? [edit] : undefined
         await ask('Input.dispatchKeyEvent', { type: 'keyDown', key, text, modifiers, commands, windowsVirtualKeyCode: code }); await ask('Input.dispatchKeyEvent', { type: 'keyUp', key, modifiers, windowsVirtualKeyCode: code })
       },
       type: (text) => ask('Input.insertText', { text }),

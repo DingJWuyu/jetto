@@ -66,7 +66,7 @@ The browser tab loads `apps/window/src/tab` on its first call. The engine suppli
 
 Chromium loads a blank document before the debugger can intercept requests for `http://<task>.files.localhost/`. The window keeps that first document out of the history and its loading notices out of the interface. A blank document after Stop, an external redirect or a 204 ends the pending visit. The address stays editable and Load again retries the requested address. The session checks the task before interception and stops a missed request before its headers go out. The tab answers from the same checked handle as a preview in Files. Electron sets `devToolsWebContents` only after the tools load. Only the remote view created during `openDevTools` gets to load `devtools://devtools/`. Shared and service workers have debugger sessions of their own, which answer for their requests. A service worker waits at its start until its session intercepts. One left from an earlier view hung when the debugger attached during its start, and Chromium's own check for a newer service worker passes the debugger and fails. So a new view, and every visit or reload that the user asks for, first removes the service workers of its project files. The page registers them again. A shared worker that starts again after a reload would wait for the session of the one before, so that session ends with its worker. Workers wait like this only while the tab holds project files. The service worker of a website also belongs to the tabs of other chats, and with two debuggers waiting at its start it hung in both. A page that comes back leaves its old picture one second after its document is ready, although a file may still be on its way. `executeJavaScript` of `webContents` waits for the end of loading, so its scroll position goes through the main frame. Only the user gets the question about leaving a page with unsaved changes. A command from a menu, the address bar, the history buttons or a shortcut counts even while an agent works. Chromium asks before it reports the navigation. If the agent tries to leave, the form stays and the agent hears why the visit failed. Plain HTTP keeps its own redirects, form headers, event streams and WebSockets. The test waits for the first event before it sends the second.
 
-The folder for an asset comes from the last committed document. Delaying the navigation notice in a trial made a project's first image get a 404. Checking the committed address lets that image use the folder Jetto chose while the old page keeps its own access. The picture test checks both response codes and saves two different pictures with the same name.
+The folder for an asset comes from the last committed document. Delaying the navigation notice in a trial made a project's first image get a 404. Checking the committed address lets that image use the folder Jetto chose while the old page keeps its own access. The picture test checks both response codes and saves two different pictures with the same name. On a busy computer even the committed address can be late: the `app.js` of a file that followed a website got a 404 in 5 of 300 visits on two or three processor cores. A request that arrives while another document is on its way waits for that document, for at most two seconds, and only then the folder is chosen. In 180 visits with the change one request had to wait and none failed.
 
 The interface measures the four edges of the tab in physical pixels. The window converts each edge into display units. Before a menu covers the page, `capturePage` supplies its picture. The view stays alive but invisible until the menu closes. A page out of sight keeps its size in a window that has never been shown. Electron 45 only sets its dialog preference at creation. The tab wraps Electron's internal `-run-dialog` listener so a hidden page continues after `alert` and gets no for `confirm`. Visible pages keep Electron's dialog and repeated dialog protection. A site dialog suspends the response deadline. Electron can cancel the dialog without calling its answer callback, so Jetto waits for its promise to settle before checking the page again. The Print command, Ctrl P and a site's own `print()` all send trusted `beforeprint` and `afterprint` events. An isolated world uses them to suspend the same deadline until the dialog closes or the document changes. A wider layout could shorten the document and lose its scroll position. On return, a new view gets the panel size before its first navigation, just outside the window until the picture comes down. A view created invisible gave the first script a zero width and height. A view without a panel starts at 1280 by 800. Hiding a window that was visible stops captures there. After five minutes out of sight the view closes. A download with a chosen destination holds the view open. Its five minutes begin again when the transfer ends. An unanswered question leaves the clock alone. The next visit uses the address, scroll position and last picture saved under `browser/last`. The test changes the colour behind the menu and holds up a real request across a restart to see which picture is on screen.
 
@@ -174,36 +174,40 @@ The helper reopens the installed version after success or failure, in the tray f
 
 ### Light and fast
 
-The [Window comparison](../.github/workflows/window-compare.yml) runs on request. It builds the baseline at `c2d56bd0` in its own worktree and Cargo target directory, including the interface and engine of that revision. Both builds use the release window and the pretend agent. Immediately after each Vite build, `node ui/test/window/compare.mjs --prepare <ui/dist>` adds the same small measuring script to that copy of the interface. This keeps the debugging port closed. Use a fresh Vite build for distribution.
+The [Window comparison](../.github/workflows/window-compare.yml) measures one version of Jetto against another when you start it by hand. You name a commit, a tag or a branch. The workflow builds that one in its own worktree, with its own interface and engine, next to the commit it runs on. Both are ordinary builds with the pretend agent. Immediately after each Vite build, `node ui/test/window/compare.mjs --prepare <ui/dist>` adds the same small measuring script to that copy of the interface. This keeps the debugging port closed. Use a fresh Vite build for distribution.
 
-With Python 3 and psutil installed, run `node ui/test/window/compare.mjs <baseline release> <window folder>`. The table and `compare.tsv` give five starts of each program in turn and their medians. On a private Linux display, set `JETTO_COMPARE_DISPLAY=1` and use a session bus. X11 also needs xdotool. A final `5` or `5000` selects one history. Add `--once` for a single pair, `--times` for five pairs without the idle measurements, or `--focus` on Xvfb for one pair with a blinking cursor. Each option writes its own file.
+With Python 3 and psutil installed, run `node ui/test/window/compare.mjs <window folder before> <window folder now>`. The table and `compare.tsv` give five starts of each program in turn and their medians. On a private Linux display, set `JETTO_COMPARE_DISPLAY=1` and use a session bus. A bare Xvfb server also needs xdotool and python-xlib. The Wayland test uses niri. A final `5` or `5000` selects one history. Add `--once` for a single pair, `--times` for five pairs without the idle measurements, or `--focus` on Xvfb for one pair with a blinking cursor. Each option writes its own file.
 
-Each window gets a copy of the same chats and opens it once to finish indexing. The larger history has 20 projects and 5,000 tasks. Each has 12 to 60 events except one with 2,000. Start ends two frames after the editor takes an `x`. The script inserts the letter in the active editor and checks that the box containing it is visible. This measures the page without the delay of a physical keyboard.
+Each window gets a copy of the same chats and opens it once to finish indexing. The larger history has 20 projects and 5,000 tasks. Each has 12 to 60 events except one with 2,000.
+
+Start ends when both the letter and the window are visible. The script inserts an `x` in the active editor, waits two animation frames and checks that the editor and the letter are there. A separate process watches for the launched program's window. It checks `IsWindowVisible` on Windows, the on-screen list from Core Graphics on macOS, the map state on Xvfb and window events from niri on Wayland. Once the observer has seen the window, the page checks that the letter is still visible and then clears it. Each start takes the later of `drawn_ms` and `shown_ms` before computing the median. A page can draw while its window is still hidden. With the first picture refused on Xvfb, Electron drew the letter at 325 ms and showed the window at 1,316 ms. The Mac figures below were measured before the page kept the letter. They are the later of two observations made apart from each other: the letter was drawn, and the window was visible.
 
 A mouse press in Chromium gave the chat button focus before the click. Calling `click()` alone left focus in the editor that React removed. The script starts the clock before giving the button focus and clicking it. It waits for the chosen chat's final answer, waits two animation frames, then checks that the answer is visible. It discards the first round of five chats and takes the median of the next 20 clicks.
 
 Memory includes the window, renderer, engine and helpers 30 seconds after launch. The counters are proportional set size on Linux, private working set on Windows and physical footprint on macOS. Processor use is the percentage of one core over 60 seconds after 30 seconds at rest, first without focus, then hidden in the tray. The test uses the window's ordinary hide action with its offscreen stand-in for the tray icon.
 
+The numbers below are from the move from Tauri to Electron. The script measured both windows then, the old one built from `c2d56bd0`. Its part for the old window is in the history of Git.
+
 **31 December 2026, Linux.** The machine ran CachyOS with Linux 7.4.0-6-cachyos on an Intel Core Ultra 7 255HX with 20 logical processors and 14 GiB of memory. Xvfb drew in software at 1600 by 1000. The Wayland desktop used niri at 2560 by 1600, 165 Hz and 150% scale.
 
-The times in the table come from separate runs of `--times` that began at one-minute loads of 1.77 on Xvfb and 1.46 on Wayland. Each time is the median of five alternating starts or five sets of 20 clicks. The memory and processor readings on Xvfb come from five pairs per history on separate displays, with the two histories staggered by one launch. On Wayland they come from one pair per history.
+The times in the table come from separate runs of `--times` that began at one-minute loads of 0.36 on Xvfb and 1.61 on Wayland. Each time is the median of five alternating starts or five sets of 20 clicks. The memory and processor readings on Xvfb come from five pairs per history on separate displays, with the two histories staggered by one launch. On Wayland they come from one pair per history.
 
 | Display | Tasks | Window | Start (ms) | Switch (ms) | Memory (MiB) | Open (%) | Tray (%) |
 | --- | ---: | --- | ---: | ---: | ---: | ---: | ---: |
-| Xvfb | 5 | Baseline | 474 | 32.50 | 317.37 | 0.083 | 0.083 |
-| Xvfb | 5 | Electron | 310 | 33.05 | 343.46 | 0.216 | 0.116 |
-| Xvfb | 5,000 | Baseline | 523 | 39.00 | 490.20 | 0.183 | 0.200 |
-| Xvfb | 5,000 | Electron | 367 | 33.35 | 480.80 | 0.299 | 0.249 |
-| Wayland | 5 | Baseline | 453 | 32.50 | 307.99 | 0.083 | 0.100 |
-| Wayland | 5 | Electron | 414 | 36.50 | 375.21 | 0.183 | 0.100 |
-| Wayland | 5,000 | Baseline | 498 | 38.50 | 479.25 | 0.133 | 0.083 |
-| Wayland | 5,000 | Electron | 471 | 42.10 | 500.13 | 0.250 | 0.200 |
+| Xvfb | 5 | Tauri | 477 | 32.00 | 317.37 | 0.083 | 0.083 |
+| Xvfb | 5 | Electron | 315 | 33.00 | 343.46 | 0.216 | 0.116 |
+| Xvfb | 5,000 | Tauri | 529 | 47.00 | 490.20 | 0.183 | 0.200 |
+| Xvfb | 5,000 | Electron | 366 | 33.10 | 480.80 | 0.299 | 0.249 |
+| Wayland | 5 | Tauri | 500 | 33.50 | 307.99 | 0.083 | 0.100 |
+| Wayland | 5 | Electron | 562 | 35.60 | 375.21 | 0.183 | 0.100 |
+| Wayland | 5,000 | Tauri | 608 | 46.50 | 479.25 | 0.133 | 0.083 |
+| Wayland | 5,000 | Electron | 602 | 42.40 | 500.13 | 0.250 | 0.200 |
 
-On Xvfb, Electron used 1.08 times the baseline’s memory with five tasks and 0.98 times with 5,000. Switching took 0.55 ms longer with five tasks and 5.65 ms less with 5,000. The longer runs that included the idle samples began at loads of 0.41 and 0.44. In those runs the baseline took 1,282 and 1,297 ms to start, and Electron took 334 and 351 ms. Switching took 32.00 and 39.00 ms at baseline and 33.10 and 33.80 ms in Electron.
+On Xvfb, Electron used 1.08 times Tauri's memory with five tasks and 0.98 times with 5,000. Switching took 1.00 ms longer with five tasks and 13.90 ms less with 5,000. The earlier runs that included the idle samples began at loads of 0.41 and 0.44. Those runs measured the editor alone. Tauri took 1,282 and 1,297 ms to draw the letter and Electron took 334 and 351 ms. Switching took 32.00 and 39.00 ms in Tauri and 33.10 and 33.80 ms in Electron.
 
-On Wayland, Electron used 1.22 times the baseline’s memory with five tasks and 1.04 times with 5,000. Switching took 4.0 and 3.6 ms longer respectively.
+On Wayland, Electron used 1.22 times Tauri's memory with five tasks and 1.04 times with 5,000. Switching took 2.10 ms longer with five tasks and 4.10 ms less with 5,000. On all ten Electron starts niri reported the window after the letter was drawn. The letter alone took 488 and 511 ms. Load rose to 5.38 during the larger history. One Tauri start took 7,622 ms and is included in the five readings.
 
-In a separate Xvfb sample with five tasks and the cursor blinking in the focused editor, the baseline used 1.446% of one core and Electron 0.532%. The 0.5% limit applies with focus elsewhere and in the tray.
+In a separate Xvfb sample with five tasks and the cursor blinking in the focused editor, Tauri used 1.446% of one core and Electron 0.532%. The 0.5% limit applies with focus elsewhere and in the tray.
 
 The main process reads the engine's list for folders, notifications and the tray, and sends the same JSON to the interface. With 5,000 chats on Linux, `performance.now()` around those steps gave a median of 10.16 ms in five starts. Parsing took 6.21 ms. A task absent from the previous list now supplies just its starting state to `News`. Only a task seen before needs the comparison that can produce a notification. The five starts then gave 9.60 ms for the whole list, including 6.20 ms for parsing.
 
@@ -221,18 +225,63 @@ The [Linux x64 AppImage](https://github.com/DingJWuyu/jetto/actions/runs/5300548
 | `ko-3-0.bdic` | 11.48 | `el-GR-3-0.bdic` | 6.45 |
 | `icudtl.dat` | 10.82 | `LICENSES.chromium.html` | 5.61 |
 
-**31 December 2026, Windows.** The [Windows Server 2025 comparison](https://github.com/DingJWuyu/jetto/actions/runs/53025986764) used a separate x64 machine for each history. Five tasks ran on an AMD EPYC 9V74 and 5,000 on an AMD EPYC 7763. Each pair used the same machine. A small tool window held the keyboard during the open sample. Each row gives the medians of five runs.
+**31 December 2026, Windows.** Each pair used one Windows Server 2025 x64 machine with an AMD EPYC processor. The [final timings](https://github.com/DingJWuyu/jetto/actions/runs/53039677716) include native window visibility. Memory and processor use come from the [full comparison](https://github.com/DingJWuyu/jetto/actions/runs/53025986764) on the same processor models before the changes to chat switching. A small tool window held the keyboard during the open sample. Each number is the median of five runs.
+
+| EPYC | Tasks | Window | Start (ms) | Switch (ms) | Memory (MiB) | Open (%) | Tray (%) |
+| --- | ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| 9V74 | 5 | Tauri | 670 | 43.55 | 209.82 | 0.182 | 0.078 |
+| 9V74 | 5 | Electron | 390 | 45.10 | 155.70 | 0.182 | 0.104 |
+| 7763 | 5,000 | Tauri | 886 | 61.35 | 294.31 | 0.286 | 0.156 |
+| 7763 | 5,000 | Electron | 595 | 62.05 | 240.29 | 0.312 | 0.104 |
+| 9V45 | 5,000 | Tauri | 570 | 45.00 | | | |
+| 9V45 | 5,000 | Electron | 383 | 46.45 | | | |
+
+Electron used 0.74 and 0.82 times Tauri's private working set. The 9V45 ran only the timing test. Both windows switched in under 50 ms on the 9V74 and 9V45 in the final comparison. On the slower 7763 both took over 50 ms and were level within the variation of repeated runs. The gap was 0.70 ms (1.1%). The five Tauri medians ranged from 60.25 to 62.35 ms and Electron's from 61.75 to 64.85 ms.
+
+These are the earlier switch times in milliseconds. Each pair ran on a separate machine.
+
+| Run | EPYC | Tasks | Tauri | Electron |
+| --- | --- | ---: | ---: | ---: |
+| [Original](https://github.com/DingJWuyu/jetto/actions/runs/53025986764) | 9V74 | 5 | 43.20 | 45.00 |
+| Original | 7763 | 5,000 | 57.00 | 62.85 |
+| [First repeat](https://github.com/DingJWuyu/jetto/actions/runs/53034617489) | 9V74 | 5,000 | 46.40 | 57.60 |
+| [Second repeat](https://github.com/DingJWuyu/jetto/actions/runs/53037288803) | 9V45 | 5,000 | 44.35 | 47.90 |
+| Second repeat | 9V45 | 5,000 | 45.55 | 47.05 |
+| [Remembered chat height](https://github.com/DingJWuyu/jetto/actions/runs/53038009394) | 9V74 | 5 | 45.05 | 45.70 |
+| Remembered chat height | 9V74 | 5,000 | 47.30 | 49.85 |
+| Remembered chat height | 9V74 | 5,000 | 47.90 | 49.40 |
+
+The other machine in the first repeat ran out of time while Tauri indexed the chats. The comparison now gives this preparation eight minutes and still waits for every chat. The largest original differences on the 7763 came from the two longest chats. Across 20 returns to each, the 14-exchange chat took 59.15 ms in Tauri and 74.10 ms in Electron, and the 12-exchange chat took 60.55 and 78.60 ms. In the final comparison those pairs were 64.80 and 65.05 ms, and 64.70 and 64.50 ms.
+
+The [timing by stage](https://github.com/DingJWuyu/jetto/actions/runs/53035266787) used a 1920 by 1080 desktop. Both windows fitted on it and used the Microsoft Basic Render Driver through Direct3D 11. WebView2 used Chromium 158 and Electron used 156. The table gives milliseconds since the click on the chat with 14 exchanges, before the two changes below. Each entry is a median over five first visits or 20 returns.
+
+| Stage | Tauri first | Electron first | Tauri return | Electron return |
+| --- | ---: | ---: | ---: | ---: |
+| Click | 0 | 0 | 0 | 0 |
+| Page requests the chat | 1.20 | 0.60 | Cached | Cached |
+| Engine receives it | 6.27 | 1.31 | | |
+| Reply reaches the window's main process | 12.58 | 13.11 | | |
+| Reply reaches the page | 71.80 | 51.60 | | |
+| Page finishes parsing | 72.60 | 51.70 | | |
+| React first commits the chat | 82.20 | 60.60 | 37.80 | 44.95 |
+| Last answer appears in the page | 110.30 | 138.40 | 50.80 | 71.45 |
+| First animation frame | 121.00 | 140.50 | 62.45 | 78.55 |
+| Second animation frame | 147.40 | 151.10 | 71.70 | 86.85 |
+
+All 100 returns in each window used the chat cache. The engine sent only replies during these switches. On all 40 returns to the two longest chats each window drew 32 rows, measured 698 pixels of space instead of the initial guess of 600, then drew 34 rows. For the 14-exchange chat, the time between the two measurements of the rows was 11.60 ms in Tauri and 25.75 ms in Electron. The chat now remembers its last viewport height alongside the row heights. At the same size it starts with 34 rows. It measures again on each visit and resize.
+
+[Timing the click itself](https://github.com/DingJWuyu/jetto/actions/runs/53038140007) showed that saving the sidebar position before each switch cost Electron 11.80 ms with five tasks and 12.80 ms with 5,000. Reading `scrollTop` after the button took focus forced a layout of the outgoing chat. React saves the position of each list when it removes it and restores it after measuring the rows, unless a different task opened while the sidebar was away. With 5,000 tasks, hiding and showing the sidebar restored the same 540-pixel scroll position. Seven views of a chat, including returns after resizing and scrolling, matched the earlier pictures pixel for pixel.
+
+**31 December 2026, macOS.** The [comparison](https://github.com/DingJWuyu/jetto/actions/runs/53042969670) ran on one of GitHub's virtual Apple M1 machines with macOS 26. Each number is the median of five alternating pairs.
 
 | Tasks | Window | Start (ms) | Switch (ms) | Memory (MiB) | Open (%) | Tray (%) |
 | ---: | --- | ---: | ---: | ---: | ---: | ---: |
-| 5 | Baseline | 604 | 43.20 | 209.82 | 0.182 | 0.078 |
-| 5 | Electron | 417 | 45.00 | 155.70 | 0.182 | 0.104 |
-| 5,000 | Baseline | 891 | 57.00 | 294.31 | 0.286 | 0.156 |
-| 5,000 | Electron | 594 | 62.85 | 240.29 | 0.312 | 0.104 |
+| 5 | Tauri | 3521 | 49.00 | 126.54 | 0.222 | 0.295 |
+| 5 | Electron | 1589 | 33.60 | 171.69 | 0.304 | 0.126 |
+| 5,000 | Tauri | 2699 | 66.00 | 306.23 | 0.337 | 0.505 |
+| 5,000 | Electron | 1567 | 41.50 | 301.89 | 0.416 | 0.241 |
 
-Electron used 0.74 and 0.82 times the baseline’s private working set. Switching took 1.80 ms longer with five tasks. With 5,000, all five Electron runs (60.35 to 63.55 ms) took longer than all five baseline runs (55.30 to 57.90 ms). This misses both the 50 ms target and the comparison with the baseline. The largest differences came from the two longest of the five chats. Across 20 visits to each, the median rose from 59.15 to 74.10 ms for 14 exchanges and from 60.55 to 78.60 ms for 12 exchanges.
-
-**31 December 2026, macOS.** The [macOS 26 comparison](https://github.com/DingJWuyu/jetto/actions/runs/53025560268) was waiting for a machine at 20:35 UTC. Both histories still need measurements.
+Electron used 1.36 times Tauri's physical footprint with five tasks and 0.99 times with 5,000. Neither window opened within one second there. While it was open, Electron went over 0.5% of a core in one of five samples with five tasks (0.580%) and in two of five with 5,000 (0.510 and 0.633%). In the tray one sample was over it (0.516%). The same run first took the times alone, while the machine was still busy at loads between 72 and 20: with five tasks Tauri started in 3,106 ms and switched in 69.00 ms, Electron in 1,479 and 48.50 ms. With 5,000 it was 3,559 and 97.50 ms against 2,703 and 83.25 ms.
 
 ## Desktop platform checks
 
@@ -240,7 +289,7 @@ Electron used 0.74 and 0.82 times the baseline’s private working set. Switchin
 
 `ui/test/edge.mjs` starts the Electron installed in `apps/window` with a temporary profile. The demo gets one hidden, sandboxed page. DevTools talks over two pipes. The tests give the page focus and draw off screen so keyboard shortcuts, timers and wheel input work. The native drawing surface covers a 1920 × 1080 desktop. At 800 pixels wide it received wheel events further right but the chat did not scroll. Emulated sizes change the viewport independently of the display so the clock appears at full screen and goes away in a small window.
 
-**Checks** runs the click scripts in four groups on each system. Each group also checks two eighths of the screens, with separate profiles. The demo uses Ctrl for shortcuts, including on a Mac, where the driver also asks the editor to select all on Ctrl+A. **Window** runs the packed app with the keys of the system, a fresh data folder and a pretend agent for each flow. [The guide checks](parity.md#actions-in-the-user-guide) cover the first task through upgrades and recovery.
+**Checks** runs the 162 click scripts in four groups on Windows and Linux. Each group also checks two eighths of the screens, with separate profiles. On a Mac both run when the workflow is started by hand. GitHub's Macs draw in software, and a few scripts that watch every frame fail there, other ones each time. [The last run of all of them](https://github.com/DingJWuyu/jetto/actions/runs/53047988015) had four red: `follow`, `subagents`, `frame` and `clash`. The last three passed in earlier runs, and so did every part of `follow`, but not all of them in one run. The demo uses Ctrl for shortcuts, including on a Mac, where the driver also asks the editor to select all on Ctrl+A. **Window** runs the packed app with the keys of the system, a fresh data folder and a pretend agent for each flow. [The guide checks](parity.md#actions-in-the-user-guide) cover the first task through upgrades and recovery.
 
 On 31 December 2026, on Linux with Xvfb, Chrome 159 and Electron 45.8.2 (Chromium 156) drew the same demo build. For this comparison the two ran with the same starting clock, without emulated focus. The picture run took every screen of `sizes.mjs` at 480 × 400 dark and 1366 × 768 light, plus the three sets of looks. Both measured 682 layouts without an error. A script compared all 934 pairs. 817 were byte for byte the same. [The other 117 pictures](interface-pictures.tsv) list the changed pixels and the largest difference in any red, green or blue value. Looking at each changed area showed these differences.
 
@@ -907,6 +956,7 @@ All in `crates/protocol/src/lib.rs`, and so in `ui/src/protocol.ts`. Window and 
 - `apps/window/src/crash.ts` reloads the page after renderer failures. After three retries a plain page offers recovery.
 - `ui/src/safe.tsx` `Safe`: around every screen, the sidebar, the title bar, Settings and each small part apart. A mistake in one leaves the rest. Put a new part in `Extras` or in a `Safe` of its own in `main.tsx`.
 - `ui/src/latin.ts`: on a keyboard without Latin letters `e.key` is the Latin letter of that key, with Ctrl or Alt. Read `e.key` as always, never `e.code`.
+- When a message waits, `ui/src/queue.tsx` gives its bubble's React key to the matching queue entry. The reply can arrive before the queue appears on screen. Removing the first bubble on a timer let it fade beside a second copy. The `slowqueue` demo in `ui/test/waiting.mjs` checks every frame.
 - `ui/src/undo.ts`: earlier versions of a message box, for after a look at another chat.
 - `apps/window/src/editors.ts`: which editors are here. The page only knows their ids, and keeps the choice as `editor`.
 - `crates/agents/src/signin.rs`, `agent.signin`, `agent.signin.code`, `agent.signin.stop` and the change `agent_signin`: the agent's own sign-in, without a window. Only the address of the page goes to the window; the rest of what it says is thrown away, and a code is passed on and never kept. `ui/src/signin.tsx` has the button `SignB`, the line `SignHow` and the link and code `SignMore`. Take them from `signs.tsx` in the first script.

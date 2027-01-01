@@ -2,6 +2,7 @@
 import ctypes
 from datetime import datetime, timedelta, timezone
 import json
+import os
 from pathlib import Path
 import sqlite3
 import sys
@@ -67,6 +68,74 @@ def indexed(folder, count):
         return db.execute('SELECT count(*) FROM chats WHERE seq > 0').fetchone()[0] == count
 
 
+def shown():
+    # Wait for the controller to launch the window, after the observer has started.
+    print('ready', flush=True)
+    pid = int(input())
+    if sys.platform == 'darwin':
+        os.execl('/usr/bin/osascript', 'osascript', '-l', 'JavaScript', '-e', '''
+            ObjC.import('CoreGraphics')
+            function run(args) {
+                const pid = Number(args[0])
+                for (;;) {
+                    const all = ObjC.deepUnwrap(ObjC.castRefToObject($.CGWindowListCopyWindowInfo(1, 0)))
+                    if (all.some(w => w.kCGWindowOwnerPID === pid && w.kCGWindowLayer === 0
+                        && w.kCGWindowBounds.Width > 1 && w.kCGWindowBounds.Height > 1)) return String(Date.now())
+                    delay(0.003)
+                }
+            }''', str(pid))
+    elif sys.platform == 'win32':
+        from ctypes import wintypes as w
+        user = ctypes.windll.user32
+        owner, box = w.DWORD(), w.RECT()
+        found = False
+
+        @ctypes.WINFUNCTYPE(w.BOOL, w.HWND, w.LPARAM)
+        def check(handle, _):
+            nonlocal found
+            h = w.HWND(handle)
+            user.GetWindowThreadProcessId(h, ctypes.byref(owner))
+            found = (owner.value == pid and user.IsWindowVisible(h) and not user.IsIconic(h)
+                     and user.GetWindowRect(h, ctypes.byref(box)) and box.right > box.left + 1 and box.bottom > box.top + 1)
+            return not found
+
+        while user.EnumWindows(check, 0):
+            time.sleep(0.003)
+        if not found:
+            raise ctypes.WinError()
+    elif os.environ.get('WAYLAND_DISPLAY'):
+        import socket
+        with socket.socket(socket.AF_UNIX) as stream:
+            stream.connect(os.environ['NIRI_SOCKET'])
+            stream.sendall(b'"EventStream"\n')
+            for line in stream.makefile():
+                event = json.loads(line)
+                windows = event.get('WindowsChanged', {}).get('windows', [])
+                opened = event.get('WindowOpenedOrChanged', {}).get('window')
+                if any(w.get('pid') == pid for w in windows) or (opened and opened.get('pid') == pid):
+                    break
+            else:
+                raise RuntimeError('The compositor stopped reporting windows')
+    else:
+        from Xlib import X, Xatom, display, error
+        server = display.Display()
+        root, owner = server.screen().root, server.intern_atom('_NET_WM_PID')
+
+        def visible(window):
+            try:
+                prop = window.get_full_property(owner, Xatom.CARDINAL)
+                if prop and prop.value[0] == pid and window.get_attributes().map_state == X.IsViewable:
+                    box = window.get_geometry()
+                    return box.width > 1 and box.height > 1
+            except error.BadWindow:
+                pass
+            return False
+
+        while not any(map(visible, root.query_tree().children)):
+            time.sleep(0.003)
+    print(time.time_ns() // 1_000_000)
+
+
 def unfocus(pid):
     # The taskbar may already be active while WebView2 still has the keyboard.
     # Give it to a separate window that stays open throughout the sample.
@@ -99,14 +168,28 @@ def unfocus(pid):
 def programs(pid):
     root = psutil.Process(pid)
     found = [root, *root.children(recursive=True)]
-    if sys.platform == 'darwin':
-        # WebKit helpers are launched by the system. Use the same ownership test as engine/src/load.rs.
-        owner = getattr(ctypes.CDLL(None), 'responsibility_get_pid_responsible_for_pid', None)
-        for p in psutil.process_iter(['ppid', 'name']):
-            if p.info['ppid'] == 1 and 'WebKit' in (p.info['name'] or '') and owner and owner(p.pid) == pid:
-                found.append(p)
-        if not root.exe().endswith('.app/Contents/MacOS/jetto') and not any('WebKit' in p.name() for p in found):
-            raise RuntimeError('Missing WebKit processes for the Tauri window')
+    if sys.platform == 'darwin' and not root.exe().endswith('.app/Contents/MacOS/jetto'):
+        # launchd starts WebKit. A command-line application and its helpers can share the
+        # launcher's responsible PID. Exclude helpers that were there before this launch.
+        owner = ctypes.CDLL(None).responsibility_get_pid_responsible_for_pid
+        owners, start = (pid, owner(pid)), root.create_time()
+        content = False
+        for p in psutil.process_iter(['ppid']):
+            if p.info['ppid'] != 1:
+                continue
+            by = owner(p.pid)
+            if by <= 1 or by not in owners:
+                continue
+            try:
+                # The short process name can end at "com.apple.WebKi".
+                name = Path(p.exe()).name
+                if p.create_time() >= start and name.startswith('com.apple.WebKit.'):
+                    found.append(p)
+                    content |= name.startswith('com.apple.WebKit.WebContent')
+            except (psutil.NoSuchProcess, psutil.AccessDenied):
+                pass
+        if not content:
+            raise RuntimeError('Missing WebKit WebContent process for the Tauri window')
     return found
 
 
@@ -140,7 +223,9 @@ def sample(pid, ram):
 
 if __name__ == '__main__':
     action, arg, n = sys.argv[1:]
-    if action == 'make':
+    if action == 'shown':
+        shown()
+    elif action == 'make':
         history(Path(arg), int(n))
     elif action == 'indexed':
         print(json.dumps(indexed(Path(arg), int(n))))

@@ -105,6 +105,32 @@ class Menu(unittest.TestCase):
                         fcntl.flock(held, fcntl.LOCK_UN)
                     self.assertEqual(child.communicate(timeout=5)[0], b'new\n')
 
+    @unittest.skipUnless(shutil.which('flock'), 'needs flock')
+    def test_a_start_from_the_folder_that_the_update_exchanges_opens_the_new_program(self):
+        import fcntl
+        lock = self.home / '.jetto/update/working.lock'
+        lock.parent.mkdir(parents=True)
+        for command in ['./jetto', None]:
+            with self.subTest(command=command):
+                place, old = self.archive(), self.top / 'old'
+                launcher, program = place / 'jetto', place / 'app/jetto'
+                launcher.chmod(0o755)
+                program.write_text('#!/bin/sh\necho old\n')
+                program.chmod(0o755)
+                with lock.open('w') as held:
+                    fcntl.flock(held, fcntl.LOCK_EX)
+                    with subprocess.Popen([command or launcher], cwd=place, env={'HOME': str(self.home), 'PATH': os.environ['PATH']},
+                                          stdout=subprocess.PIPE, stderr=subprocess.PIPE) as child:
+                        with self.assertRaises(subprocess.TimeoutExpired):
+                            child.wait(timeout=0.3)
+                        place.rename(old)
+                        shutil.copytree(old, place)
+                        program.write_text('#!/bin/sh\nreadlink -f . && echo new\n')
+                        shutil.rmtree(old)
+                        fcntl.flock(held, fcntl.LOCK_UN)
+                        self.assertEqual(child.communicate(timeout=5)[0], b'/\nnew\n')
+                shutil.rmtree(place)
+
     def portable(self, folder):
         script = (HERE / 'portable.sh').read_text()
         script = script.replace('/proc/sys/kernel/apparmor_restrict_unprivileged_userns', '"$HOME/restrict"')
