@@ -44,6 +44,15 @@ await withEdge(async (p) => {
   await search(); await p.type('retry')
   await until(p, () => document.querySelector('[aria-label=Files] .hit'), 'files')
   assert.ok((await groups()).indexOf('Files') < (await groups()).indexOf('In chats'), 'files before what was said')
+  // Ctrl Enter opens the file in the editor instead. The panel stays as it is.
+  for (let i = 0; i < 30 && !await p.run(() => !!document.querySelector('[aria-label=Files] .hit.on')); i++) await p.key('ArrowDown')
+  const name = await p.run(() => document.querySelector('[aria-label=Files] .hit.on .hit-t').title)
+  assert.match(await p.run(() => document.querySelector('.find-f').innerText), /Open in editor\s*Ctrl Enter/)
+  await p.key('Enter', { ctrl: true })
+  await until(p, () => !document.querySelector('.find-h') && window.edited?.length === 1, 'the file goes to the editor')
+  assert.deepEqual(await p.run(() => window.edited), [{ task: 't113', path: 'payments/retry.ts' }]); assert.equal(name, 'retry.ts')
+  await search(); await p.type('retry')
+  await until(p, () => document.querySelector('[aria-label=Files] .hit'), 'files again')
   await p.run(() => document.querySelector('[aria-label=Files] .hit').click())
   await until(p, () => !document.querySelector('.find-h') && document.querySelector('[data-part=panel]')?.getAttribute('aria-label') === 'Files', 'file shown in the panel')
 
