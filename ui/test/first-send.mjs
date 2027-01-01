@@ -36,7 +36,7 @@ await withEdge(async p => {
     })
     await p.type('Open a synthetic task')
     await p.key('Enter')
-    await until(p, () => window.buffered.length && !document.querySelector('.start.leaving'), 'delayed demo transport')
+    await until(p, () => window.buffered.length && document.querySelector('.box.waits') && !document.querySelector('.start.leaving'), 'delayed demo transport')
     assert.deepEqual(await p.run(() => window.commands), ['task.start'])
     assert.equal(await p.run(() => document.activeElement.matches('.box.waits textarea')), true)
     if (outcome === 'quota') await p.run(() => {
