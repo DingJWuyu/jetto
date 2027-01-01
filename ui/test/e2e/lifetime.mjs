@@ -13,7 +13,11 @@ const draft = 'Three pears, 三个苹果 and a plum'
 const said = 'The last apple is green.'
 const line = (t, text) => t.w.outside().split('\n').filter(s => s === text).length
 const hear = (t, text, n = 1) => t.wait(() => line(t, text) === n, text)
-const ready = t => t.until('!!document.querySelector(".start textarea")', 'the composer')
+// Until the window has been shown, Quit ends at once and asks nobody. Nobody can have typed by then, except a test.
+const ready = async t => {
+  await t.until('!!document.querySelector(".start textarea")', 'the composer')
+  await t.wait(() => t.w.outside().split('Started window').at(-1).includes('Window shown.'), 'the window on the screen')
+}
 const close = t => t.run('window.jetto.call("window", { do: "close" })')
 const waitForExit = (t, limit = 10_000) => t.wait(() => t.w.exitCode === 0, 'a normal exit', limit)
 const restored = t => t.until(`${t.find('textarea')}?.value === ${str(draft)}`, 'the whole draft in the composer')
@@ -388,8 +392,9 @@ export default [
     }
     fact('A starting Jetto ended ' + times.join(', ') + ' ms after its signal.')
     // The page can still say something while its window goes. That error once opened a message which held a Jetto without a window.
-    const { code, log } = await t.w.cutShort(join(t.top, 'short-error'), 250, { JETTO_TEST_ERROR: 'end' })
-    assert.equal(code, 0, 'an error during the end leaves the end alone: ' + log)
+    // Before its page is there, a slow Mac may not listen for signals yet, and then the system ends it.
+    const { code, signal, log } = await t.w.cutShort(join(t.top, 'short-error'), 0, { JETTO_TEST_ERROR: 'end' }, 'Interface loaded')
+    assert.deepEqual([code, signal], [0, null], 'an error during the end leaves the end alone: ' + log)
   }]]),
 
   ...(mac ? [['A Mac sign-out asks only about work, accepts cancellation and ends even without an answer', async t => {
