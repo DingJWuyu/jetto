@@ -15,7 +15,7 @@ import { icons, lightTaskbar } from './icons.ts'
 import { waitForUpdate } from './install.ts'
 import { lifetime } from './lifetime.ts'
 import { Link } from './link.ts'
-import { WindowInUse, windowLock } from './locks.ts'
+import { WindowInUse, turn, windowLock } from './locks.ts'
 import { logError } from './log.ts'
 import { appId, setActivator } from './notify-win.ts'
 import { recover } from './recover.ts'
@@ -219,24 +219,27 @@ function begin() {
     setActivator(app, existsSync(join(dirname(process.execPath), 'uninstall.exe')))
   }
   if (process.platform === 'linux') app.setDesktopName(appId)
-  // Chromium also says no when it cannot create its own lock. A running Jetto holds both.
-  const primary = app.requestSingleInstanceLock()
-  // A window in the tray can still have cleanup pending. Only the first instance needs to start repair.
-  if (primary && pending) {
-    app.releaseSingleInstanceLock()
-    pending()
-    process.exit(0)
-  }
   let lock: number
-  try { lock = windowLock(data) }
-  catch (e) {
-    if (!primary && e instanceof WindowInUse) return app.quit()
-    throw e
-  }
-  if (!primary) {
-    closeSync(lock)
-    throw new StartupError("Jetto can't open its window profile. Check that its lock file can be created.")
-  }
+  const done = turn(dirname(here))
+  try {
+    // Chromium also says no when it cannot create its own lock. A running Jetto holds both.
+    const primary = app.requestSingleInstanceLock()
+    // A window in the tray can still have cleanup pending. Only the first instance needs to start repair.
+    if (primary && pending) {
+      app.releaseSingleInstanceLock()
+      pending()
+      process.exit(0)
+    }
+    try { lock = windowLock(data) }
+    catch (e) {
+      if (!primary && e instanceof WindowInUse) return app.quit()
+      throw e
+    }
+    if (!primary) {
+      closeSync(lock)
+      throw new StartupError("Jetto can't open its window profile. Check that its lock file can be created.")
+    }
+  } finally { done() }
   if (drive) {
     trace('Started window ' + process.pid + '.')
     app.commandLine.appendSwitch('remote-debugging-port', '0')

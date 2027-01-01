@@ -164,6 +164,23 @@ export async function withWindow(web, use, env = {}, seed, { programs = process.
           spawnSync(engine, ['--stop'], { env: { ...all, JETTO_DATA: folder }, windowsHide: true, timeout: 20_000, stdio: 'ignore' })
         }
       },
+      // Several starts in the same moment on a folder of their own. All but one should end.
+      atOnce: async (folder, starts) => {
+        const copies = starts.map((args, i) => {
+          const path = join(top, `at-once-${i}.log`)
+          rmSync(path, { force: true })
+          return { path, child: spawn(program, ['--fake', ...args], { env: { ...all, JETTO_DATA: folder, JETTO_TEST_LOG: path }, windowsHide: !hosted, stdio: 'ignore' }) }
+        })
+        const ended = () => copies.filter(({ child }) => child.exitCode !== null || child.signalCode)
+        const words = () => copies.map(({ path }) => read(path)).join('')
+        try {
+          for (const t = Date.now(); Date.now() - t < 30_000 && !(ended().length >= starts.length - 1 && words().includes('Window shown.')); await sleep(25));
+          return { codes: ended().map(({ child }) => child.exitCode), log: words() }
+        } finally {
+          for (const { child } of copies) if (child.exitCode === null && !child.signalCode) { const exit = once(child, 'exit'); child.kill('SIGKILL'); await exit }
+          spawnSync(engine, ['--stop'], { env: { ...all, JETTO_DATA: folder }, windowsHide: true, timeout: 20_000, stdio: 'ignore' })
+        }
+      },
       // Where each program of this window waits, when its page doesn't answer. Only a machine of GitHub lets us look inside.
       waits: file => {
         if (!hosted || process.platform !== 'linux') return

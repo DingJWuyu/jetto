@@ -118,6 +118,16 @@ export default [
     assert.equal(line(t, 'still here'), 1)
   }, asks],
 
+  ['Starts in the same moment leave one window in front', async t => {
+    await ready(t)
+    for (let n = 0; n < 6; n++) {
+      // At sign-in the quiet start can meet a click of the user.
+      const { codes, log } = await t.w.atOnce(join(t.top, 'at-once-' + n), n % 2 ? [[], [], []] : [['--tray'], [], ['--tray']])
+      assert.deepEqual(codes, [0, 0], log)
+      for (const once of ['Window shown.', 'Started window']) assert.equal(log.split(once).length, 2, once + '\n' + log)
+    }
+  }],
+
   ['A quiet start waits in the tray until a regular second start', async t => {
     await hear(t, 'Quiet start.')
     assert.equal(line(t, 'Window shown.'), 0)

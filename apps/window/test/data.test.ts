@@ -1,13 +1,16 @@
 import assert from 'node:assert/strict'
+import { spawn } from 'node:child_process'
+import { once } from 'node:events'
 import fs, { chmodSync, closeSync, existsSync, linkSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { syncBuiltinESMExports } from 'node:module'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test, type TestContext } from 'node:test'
+import { setTimeout } from 'node:timers/promises'
 import { dataFolder, localSocket, profile } from '../src/data.ts'
 import { logError } from '../src/log.ts'
-import { windowLock } from '../src/locks.ts'
+import { turn, windowLock } from '../src/locks.ts'
 
 function temp(t: TestContext) {
   const top = mkdtempSync(join(realpathSync.native(tmpdir()), 'j-'))
@@ -49,6 +52,20 @@ test('only one copy holds the window lock and closing it lets another in', t => 
     closeSync(windowLock(check(join(top, 'other'))))
   } finally { closeSync(lock) }
   closeSync(windowLock(data))
+})
+
+test('starts take turns', async t => {
+  const folder = temp(t), done = turn(folder)
+  const other = spawn(process.execPath, ['-e', `import(${JSON.stringify(new URL('../src/locks.ts', import.meta.url).href)}).then(({ turn }) => { console.log('waits'); turn(${JSON.stringify(folder)})(); console.log('mine') })`], { stdio: ['ignore', 'pipe', 'inherit'] })
+  let said = ''
+  other.stdout.on('data', bytes => { said += bytes })
+  const end = once(other, 'exit')
+  while (!said) await once(other.stdout, 'data')
+  await setTimeout(150)
+  assert.equal(said.trim(), 'waits')
+  done()
+  assert.deepEqual(await end, [0, null])
+  assert.match(said, /mine/)
 })
 
 test('an invalid address stops before it creates a parent', { skip: !unix }, t => {

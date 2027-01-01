@@ -34,6 +34,19 @@ export function windowLock(data: string, name = 'window.lock') {
   return fd
 }
 
+// A start takes Chromium's lock and then window.lock. Two starts in the same moment could each get one of them, and both ended.
+// So they take turns. After ten seconds a start goes on without its turn.
+export function turn(folder: string): () => void {
+  const pause = new Int32Array(new SharedArrayBuffer(4))
+  for (const end = performance.now() + 10_000; performance.now() < end; Atomics.wait(pause, 0, 0, 25)) {
+    try {
+      const fd = windowLock(folder, 'start.lock')
+      return () => closeSync(fd)
+    } catch (e) { if (!(e instanceof WindowInUse)) throw e }
+  }
+  return () => {}
+}
+
 export function engineLives(data: string) {
   const file = join(data, 'engine.lock')
   if (process.platform !== 'linux') {
