@@ -2,7 +2,7 @@
 // made up and on this computer. The key is made up too, but it stands in the real key store of this system, and is gone at the end.
 import { spawn, spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync } from 'node:fs'
 import { join } from 'node:path'
 import { createInterface } from 'node:readline'
 import { assert, exe, sleep, windows } from './lib.mjs'
@@ -11,16 +11,28 @@ import { card, chat, sees, words } from './things.mjs'
 
 /// The name under which this test's key stands in the store: it can never be a key of a user.
 const named = (data) => `Jetto test ${createHash('sha256').update(windows ? data : realpathSync(data)).digest('hex').slice(0, 12)}: OpenAI`
+/// A Mac looks for its keychains in the home folder, and the window gets an empty one. Without a keychain there macOS asks for one on the
+/// screen, and the engine waits for that answer. So that folder gets its own, and the keychain of the user stays out of the test.
+let home = process.env
+function keychain({ top }) {
+  const HOME = join(top, 'home'), name = 'tests.keychain'; home = { ...process.env, HOME }
+  for (const folder of ['Keychains', 'Preferences']) mkdirSync(join(HOME, 'Library', folder), { recursive: true })
+  // Its password is no secret: it only exists in this folder.
+  for (const args of [['create-keychain', '-p', 'made-up', name], ['set-keychain-settings', name], ['unlock-keychain', '-p', 'made-up', name], ['list-keychains', '-d', 'user', '-s', name], ['default-keychain', '-d', 'user', '-s', name]]) {
+    const r = spawnSync('security', args, { env: home, encoding: 'utf8', timeout: 20_000 }); assert.equal(r.status, 0, `security ${args[0]}: ${r.error?.message ?? r.stderr}`)
+  }
+}
 /// Whether it's there, and taking it out. Never prints what is kept.
 const store = (name, what) => {
   const [program, args] = windows ? ['cmdkey', what === 'has' ? ['/list'] : [`/delete:${name}`]]
     : process.platform === 'darwin' ? ['security', [what === 'has' ? 'find-generic-password' : 'delete-generic-password', '-s', name]] : ['secret-tool', [what === 'has' ? 'lookup' : 'clear', 'entry', name]]
-  const r = spawnSync(program, args, { encoding: 'utf8', windowsHide: true, timeout: 20_000 }); if (r.error) throw new Error(`${program}: ${r.error.message}`)
+  const r = spawnSync(program, args, { env: home, encoding: 'utf8', windowsHide: true, timeout: 20_000 }); if (r.error) throw new Error(`${program}: ${r.error.message}`)
   return windows ? r.stdout.includes(name) : r.status === 0
 }
 let services = null
 /// crates/connect/examples/pretend-services.rs, until this ends.
-async function pretend({ bin }) {
+async function pretend({ bin, top }) {
+  if (process.platform === 'darwin') keychain({ top })
   // The Mac app has its own MacOS folder. The examples stay outside the bundle.
   const program = [bin, process.argv[2], join(process.argv[2], 'examples')]
     .map(dir => join(dir, 'pretend-services' + exe)).find(existsSync)

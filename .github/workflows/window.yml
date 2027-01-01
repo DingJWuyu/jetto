@@ -122,14 +122,6 @@ jobs:
           E2E_KEEP: '1'
           E2E_OUT: window-results
         run: |
-          if [[ "$RUNNER_OS" == macOS && ( "$FLOWS" == all || ",$FLOWS," == *,paid,* ) ]]; then
-            security create-keychain -p made-up tests.keychain
-            trap 'security delete-keychain tests.keychain' EXIT
-            security set-keychain-settings tests.keychain
-            security unlock-keychain -p made-up tests.keychain
-            security list-keychains -d user -s tests.keychain
-            security default-keychain -d user -s tests.keychain
-          fi
           if [[ "$RUNNER_OS" == Linux ]]; then
             sudo chown root:root target/window{,-test}/chrome-sandbox
             sudo chmod 4755 target/window{,-test}/chrome-sandbox
