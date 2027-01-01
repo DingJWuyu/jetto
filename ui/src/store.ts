@@ -196,7 +196,7 @@ export class Chat {
       const last = r.events.at(-1)?.seq ?? -1
       this.events = [...r.events, ...this.early.filter((e) => e.seq > last)]
       this.more = r.more; this.problem = null; this.state = 'ready'
-      this.rebuild(); this.back(); this.settle(began); ok = true
+      this.rebuild(); this.mine = this.mine.filter((m) => m.failed || !m.id || !this.rows.got.has(m.id)); this.back(); this.settle(began); ok = true
     } catch (p) { if (first) { this.state = 'new'; this.problem = p as Problem } } finally { this.early = []; this.reading = false }
     this.signal.fire()
     return ok
@@ -255,13 +255,16 @@ export class Chat {
   add(e: Event) {
     if (!this.mineIs(e)) return
     if (this.reading) this.early.push(e)
-    if (this.state !== 'ready' || e.seq <= (this.events.at(-1)?.seq ?? -1)) return
+    const ready = this.state === 'ready'
+    if (ready && e.seq <= (this.events.at(-1)?.seq ?? -1)) return
     if (e.type === 'message.user') {
       // A message that couldn't be sent stays until you send it again: the same words sent later are another message.
       const m = this.mine.find((x) => x.id === e.data.id) ?? (this.keys.has(e.data.id) ? undefined : this.mine.find((x) => !x.failed && !x.id && x.text === e.data.text))
       // It keeps its name in the list, so the bubble you see stays the same one and nothing moves.
-      if (m) { this.mine = this.mine.filter((x) => x !== m); this.keys.set(e.data.id, m.key) }
+      // While the chat still loads only its id is noted, and it goes when what was said is there.
+      if (m) { this.keys.set(e.data.id, m.key); if (ready) this.mine = this.mine.filter((x) => x !== m); else m.id = e.data.id }
     }
+    if (!ready) return
     this.events.push(e); this.rows.add(e); touched.add(this.signal)
     if (e.type === 'message.user' || e.type === 'message.unsent') this.settle()
   }
