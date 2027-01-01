@@ -16,7 +16,8 @@ await withEdge(async (p) => {
     await wait(60)
   }
   const named = (t) => p.run(`[...document.querySelectorAll('.nav.task')].findIndex((b) => b.title.startsWith(${str(t)}))`)
-  const task = async (t, how) => { await until(p, `[...document.querySelectorAll('.nav.task')].some((b) => b.title.startsWith(${str(t)}))`, `${t} in the sidebar`); await click('.nav.task', await named(t), how); await wait(150) }
+  /// After Undo the rows still move, and a click at the place of this one would land on the one above.
+  const task = async (t, how) => { await p.run(`window.rowAt = null`); await until(p, `(() => { const at = [...document.querySelectorAll('.nav.task')].find((b) => b.title.startsWith(${str(t)}))?.getBoundingClientRect().y, still = at !== undefined && at === window.rowAt; window.rowAt = at; return still })()`, `${t} in its place in the sidebar`); await click('.nav.task', await named(t), how); await wait(150) }
   const menu = () => p.run(`[...document.querySelectorAll('.menu .mi')].map((b) => b.innerText.split('\\n')[0])`)
   const choose = async (t) => { const i = (await menu()).indexOf(t); assert.ok(i >= 0, `${t} is in the menu: ${await menu()}`); await click('.menu .mi', i); await wait(100) }
   const title = () => text('.title h1')
