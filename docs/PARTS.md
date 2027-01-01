@@ -955,7 +955,7 @@ All in `crates/protocol/src/lib.rs`, and so in `ui/src/protocol.ts`. Window and 
 
 - `apps/window/src/crash.ts` reloads the page after renderer failures. After three retries a plain page offers recovery.
 - `ui/src/safe.tsx` `Safe`: around every screen, the sidebar, the title bar, Settings and each small part apart. A mistake in one leaves the rest. Put a new part in `Extras` or in a `Safe` of its own in `main.tsx`.
-- `ui/src/latin.ts`: on a keyboard without Latin letters `e.key` is the Latin letter of that key, with Ctrl or Alt. Read `e.key` as always, never `e.code`.
+- `ui/src/latin.ts`: on a keyboard without Latin letters `e.key` is the Latin letter of that key, with Ctrl or Alt. Read `e.key` as always, never `e.code`. `latin-key.ts` has the rule itself, which the browser tab uses too (`apps/window/src/tab/input.ts`).
 - When a message waits, `ui/src/queue.tsx` gives its bubble's React key to the matching queue entry. The reply can arrive before the queue appears on screen. Removing the first bubble on a timer let it fade beside a second copy. The `slowqueue` demo in `ui/test/waiting.mjs` checks every frame. A message that the agent reads while its chat is still loading gets its ID at once, and its bubble goes when the history has it.
 - `ui/src/undo.ts`: earlier versions of a message box, for after a look at another chat.
 - `apps/window/src/editors.ts`: which editors are here. The page only knows their ids, and keeps the choice as `editor`.

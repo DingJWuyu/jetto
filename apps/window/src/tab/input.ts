@@ -1,5 +1,6 @@
 // A text box in the site keeps its editing keys. Jetto gets the same commands as when the chat has focus.
 import type { WebContents } from 'electron'
+import { latin } from '../../../../ui/src/latin-key.ts'
 import type { Do } from '../../../../ui/src/webpage.ts'
 import { drive, driveKeys } from '../test.ts'
 import type { Display } from './display.ts'
@@ -76,7 +77,8 @@ export function input(place: Display, page: WebContents, files: ProjectFiles, se
     if (e.type !== 'keyDown' || e.isComposing || page.isDestroyed() || owner.isDestroyed()) return
     const { shift, alt } = e, ctrl = mac ? e.meta || (e.control && e.key === 'Tab') : e.control
     // On a Mac Option+B can be the integral sign.
-    const key = alt && ctrl && e.code === 'KeyB' ? 'b' : e.key.length === 1 ? e.key.toLowerCase() : e.key
+    const said = latin({ key: e.key, code: e.code, ctrlKey: ctrl, altKey: alt, shiftKey: shift })
+    const key = alt && ctrl && e.code === 'KeyB' ? 'b' : said.length === 1 ? said.toLowerCase() : said
     if (ours(key, ctrl, alt, shift)) {
       owner.focus()
       send({ is: 'key', key, ctrl, alt, shift })

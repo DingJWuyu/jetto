@@ -139,8 +139,8 @@ async function browserKeys(t) {
   page.close()
 }
 
-// On X11 the window sees a command at the press and the page sees the button at release.
-async function native(t) {
+// The system's own pointer and keyboard on X11. `box` puts the pointer in the text box of the page.
+async function real(t) {
   await tab(t)
   const page = await visit(t)
   await t.until('!document.querySelector(".web-i,.toast")', 'the page in front')
@@ -155,14 +155,21 @@ async function native(t) {
     return [(r.left + r.width / 2) * devicePixelRatio, (r.top + r.height / 2) * devicePixelRatio]
   }
   const [dx, dy] = await page.run(`(${centre})(document.querySelector("#box"))`)
+  const box = () => click(t, x + left + dx, y + top + dy)
   const clickButton = async (selector, label) => {
     const [cx, cy] = await t.run(`(${centre})(${t.find(selector, label)})`)
     await click(t, x + cx, y + cy)
   }
   const [win] = desktop('xdotool', 'search', '--onlyvisible', '--pid', t.w.pid).split('\n')
   desktop('xdotool', 'windowfocus', win)
-  await click(t, x + left + dx, y + top + dy)
+  await box()
   await page.until('document.hasFocus() && document.activeElement.id === "box"', 'the real pointer in the page')
+  return { page, box, clickButton }
+}
+
+// On X11 the window sees a command at the press and the page sees the button at release.
+async function native(t) {
+  const { page, box, clickButton } = await real(t)
   await page.run(() => {
     window.visits = []
     addEventListener('popstate', e => visits.push(e.state))
@@ -190,7 +197,7 @@ async function native(t) {
     type('leaf')
     await t.until('document.querySelector(".web .finder small")?.innerText === "1 of 3"', 'the first leaf')
   }
-  await click(t, x + left + dx, y + top + dy)
+  await box()
   type('fern')
   await page.until('document.querySelector("#box").value === "fern"', 'typing in the site')
   for (const [how, word] of [['Escape', 'seed'], ['button', 'tree']]) {
@@ -210,7 +217,7 @@ async function native(t) {
   await t.wait(() => t.w.heard.includes('GET /step5'), 'F5 reloads the site after Find')
   await page.until('!window.visits && document.querySelector("#box")', 'a new document after F5')
   await loaded(t, page, '/step5')
-  await click(t, x + left + dx, y + top + dy)
+  await box()
   await open()
   await clickButton('aside[aria-label=Tasks] .nav', 'New task')
   await t.until('document.querySelector(".start textarea")', 'the new task takes the keyboard')
@@ -290,12 +297,40 @@ async function context(t) {
   page.close()
 }
 
+// A real keyboard layout, pressed by its keycodes: a Russian one says `л` for the key of Ctrl K.
+async function russian(t) {
+  const { page, box } = await real(t)
+  await page.run(() => { window.keys = []; addEventListener('keydown', e => { if (!['Control', 'Shift'].includes(e.key)) keys.push(e.key) }) })
+  const [k, r] = ['45', '27']
+  try {
+    for (const layout of ['us', 'ru', 'us']) {
+      desktop('setxkbmap', layout)
+      await box()
+      desktop('xdotool', 'key', k)
+      await page.until('keys.length', 'a letter in the page, ' + layout)
+      assert.deepEqual(await page.run('keys.splice(0)'), [layout === 'ru' ? 'л' : 'k'])
+      desktop('xdotool', 'key', 'ctrl+' + k)
+      await t.until('document.activeElement.matches(\'input[aria-label="Search"]\')', 'Jetto search from the page, ' + layout)
+      await t.key('Escape')
+      await t.until('!document.querySelector(\'input[aria-label="Search"]\')', 'search closed')
+      assert.deepEqual(await page.run('keys'), [], 'the page did not get the shortcut')
+    }
+    desktop('setxkbmap', 'ru')
+    await box()
+    const before = t.w.heard.filter(line => line === 'GET /cart').length
+    desktop('xdotool', 'key', 'ctrl+' + r)
+    await t.wait(() => t.w.heard.filter(line => line === 'GET /cart').length === before + 1, 'Ctrl R reloads the page')
+  } finally { desktop('setxkbmap', 'us') }
+  page.close()
+}
+
 export default [
   ['Find in a page from the keyboard and the menu', find, { web }],
   ['Jetto shortcuts in a text box of the page', keys, { web }],
   ['Reload, history, mouse buttons, zoom, tools and print in the page', browserKeys, { web }],
   ...(hosted && process.platform === 'linux' && process.env.DISPLAY ? [
     ['Side buttons and typing after Find in the browser tab on X11', native, { web }],
+    ['Shortcuts from the page on a Russian keyboard', russian, { web }],
   ] : []),
   ['Right clicking on text, a link and a picture in the tab', context, { web, env: { JETTO_TEST_TAB_SAVE: '1', JETTO_TEST_LANGUAGES: 'en-US' } }],
 ]

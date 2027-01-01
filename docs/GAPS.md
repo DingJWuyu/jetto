@@ -231,7 +231,7 @@ Agents can't change Jetto's own files, such as the list of what may run without 
 
 ## When something breaks, and keyboards
 - The main window can reload after a renderer crash. A renderer that hangs without crashing may still need a restart.
-- Shortcuts were tested with the signs that Russian, Ukrainian, Greek, Hebrew and Arabic keyboards send, not with such a keyboard.
+- Shortcuts were tested with the signs that Russian, Ukrainian, Greek, Hebrew and Arabic keyboards send. Only the Russian layout was tried as a layout of the system, on X11 and with a page of the browser tab in front.
 - `\(` and `$` formulas: a formula that can't be read shows as it was written. Macros of your own aren't there.
 - A table was not pasted in a real Excel or chat app.
 - `ui/test/back.mjs` (part "hand") fails on `claude/sidebar` too: Search ranks "Bring chats over" above "Hand over to another agent…" for the words "Hand over".

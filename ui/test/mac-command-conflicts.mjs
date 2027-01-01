@@ -104,7 +104,7 @@ test('capture pipeline preserves text, remaps non-Latin keys once and skips loca
   const { stripTypeScriptTypes } = await import('node:module')
   const source = file => readFileSync(new URL('../src/'+file,import.meta.url),'utf8')
   // Load just the original keyboard listeners. Supply a minimal event target instead of a document or desktop.
-  const latin = source('latin.ts').replace(/^import .*$/gm,'')
+  const latin = (source('latin-key.ts')+source('latin.ts')).replace(/^import .*$/gm,'')
   const theme = source('theme.ts').split("type Where = ")[1]
   const nav = source('nav.tsx').split('export function searchKeys()')[1].split('/// Small letters')[0]
   const body = stripTypeScriptTypes((latin+'\ntype Where = '+theme+'\nfunction searchKeys()'+nav+'\naddEventListener("keydown", translate); searchKeys()').replace(/^export /gm,''))
