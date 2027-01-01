@@ -164,13 +164,15 @@ export async function withWindow(web, use, env = {}, seed, { programs = process.
           spawnSync(engine, ['--stop'], { env: { ...all, JETTO_DATA: folder }, windowsHide: true, timeout: 20_000, stdio: 'ignore' })
         }
       },
-      // Several starts in the same moment on a folder of their own. All but one should end.
-      atOnce: async (folder, starts) => {
-        const copies = starts.map((args, i) => {
+      // Several starts on a folder of their own, in the same moment or `apart` ms from each other. All but one should end.
+      atOnce: async (folder, starts, apart = 0) => {
+        const copies = []
+        for (const [i, args] of starts.entries()) {
           const path = join(top, `at-once-${i}.log`)
           rmSync(path, { force: true })
-          return { path, child: spawn(program, ['--fake', ...args], { env: { ...all, JETTO_DATA: folder, JETTO_TEST_LOG: path }, windowsHide: !hosted, stdio: 'ignore' }) }
-        })
+          if (i && apart) await sleep(apart)
+          copies.push({ path, child: spawn(program, ['--fake', ...args], { env: { ...all, JETTO_DATA: folder, JETTO_TEST_LOG: path }, windowsHide: !hosted, stdio: 'ignore' }) })
+        }
         const ended = () => copies.filter(({ child }) => child.exitCode !== null || child.signalCode)
         const words = () => copies.map(({ path }) => read(path)).join('')
         try {

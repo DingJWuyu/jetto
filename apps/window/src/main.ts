@@ -276,6 +276,8 @@ function begin() {
     if (ending) return
     spelling(words)
     front = show(data, link, theme, login, pale, visible)
+    // While Windows makes the window it can already hand over another start.
+    if (visible) front()
   }).catch(unexpected)
 }
 

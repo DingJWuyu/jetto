@@ -137,6 +137,16 @@ export default [
     }
   }],
 
+  ['A click while a quiet start makes its window still shows it', async t => {
+    await ready(t)
+    // Windows hands over the second start in the middle of the work on the window. At these distances half of them met it.
+    for (const apart of [7, 21, 35, 49, 63, 77, 91, 105]) {
+      const { codes, log } = await t.w.atOnce(join(t.top, 'apart-' + apart), [['--tray'], []], apart)
+      assert.deepEqual(codes, [0], apart + ' ms\n' + log)
+      assert.ok(log.includes('Window shown.'), apart + ' ms\n' + log)
+    }
+  }],
+
   ['A quiet start waits in the tray until a regular second start', async t => {
     await hear(t, 'Quiet start.')
     assert.equal(line(t, 'Window shown.'), 0)
