@@ -266,7 +266,7 @@ export function lifetime(win: BrowserWindow, data: string, link: Link, chats: Re
     },
     updates(from: WebContents, what: unknown) {
       if (!what || typeof what !== 'object' || !('do' in what) || what.do !== 'state') drafts.reply(from, what)
-      return { version: app.getVersion(), can: false, on: false, doing: null, part: 0, ready: null, looked: null, problem: null, calm: null, done: null }
+      return { version: app.getVersion(), can: false, on: false, doing: null, part: 0, ready: null, looked: null, problem: null, kind: null, calm: null, done: null }
     },
   }
 }

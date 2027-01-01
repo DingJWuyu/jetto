@@ -36,11 +36,15 @@ const program = join(bin, 'jetto' + end)
 const engine = 'jetto-engine' + end
 rmSync(dest, { recursive: true, force: true })
 mkdirSync(dest, { recursive: true })
-// Keep the relative links inside Electron Framework.framework.
-cpSync(mac ? resolve(dirname(electron), '../..') : dirname(electron), bundle, { recursive: true, verbatimSymlinks: true })
-renameSync(join(bin, (mac ? 'Electron' : 'electron') + end), program)
+if (mac) {
+  const { prepare } = await import('../../packaging/mac/bundle.mjs')
+  prepare(bundle, electron)
+} else {
+  cpSync(dirname(electron), bundle, { recursive: true, verbatimSymlinks: true })
+  renameSync(join(bin, 'electron' + end), program)
+  rmSync(join(resources, 'default_app.asar'), { force: true })
+}
 copyFileSync(join(resolve(root, process.env.CARGO_TARGET_DIR ?? 'target'), 'release', engine), join(bin, engine))
-rmSync(join(resources, 'default_app.asar'), { force: true })
 if (words) {
   const { extract } = await import('@electron-internal/extract-zip')
   await extract(words, { dir: join(resources, 'dictionaries') })
@@ -71,17 +75,7 @@ await flipFuses(program, {
   version: FuseVersion.V1, [Fuse.RunAsNode]: false, [Fuse.EnableNodeOptionsEnvironmentVariable]: false,
   [Fuse.EnableNodeCliInspectArguments]: false, [Fuse.OnlyLoadAppFromAsar]: true, [Fuse.GrantFileProtocolExtraPrivileges]: false,
 })
-if (mac) {
-  const info = join(bundle, 'Contents/Info.plist')
-  for (const [key, value] of Object.entries({
-    NSMicrophoneUsageDescription: 'So you can speak a message instead of typing it. What you say is written down on this Mac. A website in the browser tab can use the microphone when you allow it.',
-    CFBundleIdentifier: 'dev.jetto.desktop', CFBundleName: 'Jetto', CFBundleDisplayName: 'Jetto',
-    NSCameraUsageDescription: 'A website in the browser tab can use the camera when you allow it.',
-    CFBundleExecutable: 'jetto', CFBundleShortVersionString: version, CFBundleVersion: version, LSMinimumSystemVersion: '13.3',
-  })) execFileSync('/usr/bin/plutil', ['-replace', key, '-string', value, info])
-  const sign = (...args: string[]) => execFileSync('/usr/bin/codesign', args, { stdio: 'inherit' })
-  sign('--force', '--sign', '-', join(bin, engine))
-  sign('--force', '--deep', '--sign', '-', bundle)
-  sign('--verify', '--deep', '--strict', bundle)
-}
+// Downloads get their signature only after bundle.mjs has added speech and the licence texts.
+if (mac && !process.argv.includes('--unsigned'))
+  execFileSync('/bin/bash', [join(root, 'packaging/mac/sign.sh'), bundle], { stdio: 'inherit' })
 console.log(`Built Jetto ${version} in target/${testing ? 'window-test' : 'window'}`)

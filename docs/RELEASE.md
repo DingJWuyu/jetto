@@ -186,6 +186,10 @@ Run `node packaging/test.mjs --electron` for the tests with stand-ins. They inte
 
 **Window packages** (`.github/workflows/window-packages.yml`) runs those tests for both layouts on Windows. It also installs and removes the real Electron package on a disposable account, checks speech and the normal window, then runs the open flows in an installed test build. Only the unsigned normal setup is kept, for seven days. Its byte count is in the job summary. Use the release workflow below for publishing.
 
+### Try the Electron downloads on Mac
+
+**Window packages** also builds [the Electron app](../packaging/mac/README.md) on Apple silicon and Intel. Each Mac signs the app ad hoc and tests the installed copies from its image and archive. The jobs record both sizes in bytes, with a limit of 160,000,000 each. A successful job keeps the normal downloads and checksums for seven days. The release workflow still builds the Tauri app.
+
 ## Build the release on GitHub
 
 The release installer can be built by **Actions → Windows release build** (`.github/workflows/release.yml`) instead of on a personal computer. It runs only when started by hand. A pushed `v1.2.3` tag starts it too, but only after the owner sets the repository variable `JETTO_BUILD_ON_TAG` to `true`; until then tag runs are skipped. The workflow:

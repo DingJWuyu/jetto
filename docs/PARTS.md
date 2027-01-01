@@ -120,6 +120,12 @@ At M4a five starts each in turn on a private Xvfb display with Openbox and stalo
 
 At M9, after typing a misspelt English word, the median of five starts was 384.15 MB for Electron and 462.45 MB for Tauri in the same turns. The 1360 by 860 windows took turns with fresh homes and data folders on a private 1600 by 1000 Xvfb display without a window manager. Ten seconds after typing, PSS included the engine and all descendants. The new window stayed below 423 MB in all five runs. The old window's figure here is well above the earlier readings, so this comparison says little about the cost of spelling itself.
 
+### The Electron downloads for Mac
+
+`apps/window/build.ts` gives the app and its four helpers their Jetto names before it sets the Electron switches. [The Mac builder](../packaging/mac/README.md) adds speech and notices, checks the files against the inputs, then signs the libraries, programs and bundles from the inside out. A copy that resolves the framework's relative links changes the bundle. The tests compare the links again after unpacking the archive and mounting the image.
+
+The launcher uses the bundled Electron framework. The engine and speech program still have to use system libraries alone. The three programs must run on macOS 13.3. That minimum in `Info.plist` lets macOS tell the user when their system is older, before Jetto starts.
+
 ## Desktop platform checks
 
 Linux account folders use device and inode identity when both exist. An absolute Linux path keeps its trailing spaces. Migration checks the expected file and folder types for accounts, recovery and automations. **Finding programs there** (`crates/computer/src/login.rs`): from the Dock or a menu PATH is short, so the engine asks the user's shell once for its PATH (`computer::begin`), and again when its settings changed (`computer::refresh` looks at their times). Nobody waits but `computer::settle`, 5 seconds at most, and `agents::ready` before an agent is looked for or started. The PATH of our own process never changes: `computer::folders` gives the merged one, and `computer::equip` gives it to every program we start, so a new place that starts programs has to call that. The order is that of the shell, unless a terminal started Jetto. `keep_out` holds for all that is added. The manual packaging trials live in packaging/mac and packaging/linux.
