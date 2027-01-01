@@ -1,7 +1,7 @@
 // The site sees the result of each answer. Only the test archive has Chromium's pretend camera.
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { assert, hosted, str } from './lib.mjs'
+import { assert, hosted, sleep, str } from './lib.mjs'
 import { go, item, loaded, openTab, press, tab, visit, web } from './tab.mjs'
 import { chord } from './tab-keys.mjs'
 import { reopen } from './tab-rest.mjs'
@@ -167,8 +167,24 @@ async function permissions(t) {
 
 const bill = 'apples 4\npears 6\n'
 let transfer, broken
+// Requests that wait until a test lets them go.
+const held = new Map()
+async function release(t, path) {
+  await t.wait(() => held.has(path), 'the server heard of ' + path)
+  const go = held.get(path)
+  held.delete(path)
+  go()
+}
 export function store(url, req, res, body) {
   const path = url.pathname
+  if (url.searchParams.has('hold') && !req.headers.authorization) {
+    url.searchParams.delete('hold')
+    held.set(path, () => {
+      const answer = store(url, req, res, body)
+      if (answer !== undefined) res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }).end(answer)
+    })
+    return
+  }
   if (path.startsWith('/members')) {
     const realm = path === '/members/other' ? 'Other' : 'Shop'
     if (req.headers.authorization !== 'Basic ' + Buffer.from('buyer:pears').toString('base64')) {
@@ -539,23 +555,79 @@ async function login(t) {
   page.close()
 }
 
-async function late(t) {
-  const { task, project } = await tab(t), page = await visit(t)
-  // The next page can't begin while this one is busy. Meanwhile the address after it asks for a name.
-  await page.run(() => { setTimeout(() => { for (const end = Date.now() + 3000; Date.now() < end;); }, 50) })
+// The page on screen can't make way for the next one while it waits for its own answer.
+const busy = page => page.run(() => {
+  setTimeout(() => {
+    const ask = new XMLHttpRequest()
+    ask.open('GET', '/busy?hold', false)
+    ask.send()
+  }, 50)
+})
+const now = (t, { task, project }) => t.run(args => window.jetto.call('browser', args), { task, project, what: { do: 'now' } })
+
+async function late(t, picture) {
+  const where = await tab(t), page = await visit(t)
+  if (picture) await page.run(() => { new Image().src = '/members/1?hold' })
+  await busy(page)
+  await t.wait(() => held.has('/busy'), 'the page on screen is busy')
   await go(t, t.w.at + '/next')
   await t.wait(() => t.w.heard.includes('GET /next'), 'the server heard of the next page')
-  await go(t, t.w.at + '/members')
+  await go(t, t.w.at + '/members?hold')
+  await t.wait(() => held.has('/members'), 'the server heard of the address after it')
+  if (picture) {
+    await release(t, '/members/1')
+    await question(t, 'Sign in to')
+  }
+  await release(t, '/members')
+  // The second request for one sign-in shows nothing new.
+  if (picture) await sleep(500)
   await question(t, 'Sign in to')
+  assert.equal((await now(t, where)).back, false, 'the next page is still on its way')
   page.close()
-  const now = () => t.run(args => window.jetto.call('browser', args), { task, project, what: { do: 'now' } })
-  await t.wait(async () => (await now()).back, 'the next page came after all')
+  await release(t, '/busy')
+  await t.wait(async () => (await now(t, where)).back, 'the next page came after all')
+  await sleep(300)
   await question(t, 'Sign in to')
   await signIn(t, 'pears')
-  const members = await t.w.page(x => x.url === t.w.at + '/members')
-  await loaded(t, members, '/members')
+  const members = await t.w.page(x => x.url === t.w.at + '/members?hold')
+  await loaded(t, members, '/members', '?hold')
   await empty(t)
   members.close()
+}
+
+async function gone(t) {
+  const where = await tab(t), page = await visit(t)
+  const frame = () => page.run(() => {
+    const box = document.createElement('iframe')
+    box.src = '/members/other?hold'
+    document.body.append(box)
+  })
+  await frame()
+  await go(t, t.w.at + '/next?hold')
+  await release(t, '/members/other')
+  await question(t, 'Sign in to')
+  await release(t, '/next')
+  await loaded(t, page, '/next', '?hold')
+  await empty(t)
+  await frame()
+  await go(t, t.w.at + '/members?hold')
+  await release(t, '/members/other')
+  await question(t, 'Sign in to')
+  await release(t, '/members')
+  await sleep(500)
+  await question(t, 'Sign in to')
+  await signIn(t, 'pears')
+  await loaded(t, page, '/members', '?hold')
+  await empty(t)
+  await item(t, 'Clear cookies')
+  await visit(t)
+  await page.run(() => history.pushState(1, '', '/cart?2'))
+  await go(t, t.w.at + '/members')
+  await question(t, 'Sign in to')
+  await t.click('.web-h .b', 'Back')
+  await t.wait(async () => !(await now(t, where)).loading, 'Back ended the visit')
+  await empty(t)
+  page.close()
 }
 
 async function together(t) {
@@ -626,6 +698,8 @@ export default [
   ] : []),
   ['A download left unanswered goes away at Quit', quitting, { web: store }],
   ['A website asks for a name and password', login, { web: store }],
-  ['A page that comes late leaves the sign-in of the next address alone', late, { web: store }],
+  ['A page that comes late leaves the sign-in of the next address alone', t => late(t), { web: store }],
+  ['A page that comes late leaves that sign-in alone when a picture asked for it first', t => late(t, true), { web: store }],
+  ['A sign-in goes away with the page that asked for it and lets the next one ask', gone, { web: store }],
   ['Concurrent requests for one sign-in share both Yes and No', together, { web: store }],
 ]

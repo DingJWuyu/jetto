@@ -74,6 +74,8 @@ export function questions(page: WebContents, data: string, send: Send, pressed: 
   let grants = new Set<string>(), refused = new Set<string>(), used = false
   const folders = new Map<string, Promise<boolean>>()
   let login: { key: string; replies: Reply[]; next: boolean } | undefined
+  // The address that the page itself is on its way to, as opposed to a frame in it.
+  let going: string | undefined
   let untilLogin = new AbortController()
   // All of them, and those with a place to go.
   const transfers = new Set<Transfer>(), accepted = new Set<Transfer>()
@@ -171,13 +173,16 @@ export function questions(page: WebContents, data: string, send: Send, pressed: 
       if (a?.yes && a.name !== undefined && a.password !== undefined) done(a.name, a.password)
       else done()
     }
+    const next = details.isRequestForNavigation && page.isLoadingMainFrame() && details.url === going
+    // The next document goes before what the one on screen still loads.
+    if (next && login && login.key !== key) stopLogin()
     if (login) {
-      if (login.key === key) login.replies.push(reply)
+      if (login.key === key) { login.replies.push(reply); login.next ||= next }
       else done()
       return
     }
     const replies = [reply]
-    login = { key, replies, next: details.isRequestForNavigation && page.isLoadingMainFrame() }
+    login = { key, replies, next }
     // Only a sign-in for the next document holds the debugger. A background request leaves the page usable.
     if (page.isLoadingMainFrame()) untilLogin.abort()
     ask({ what: 'login', from: url.origin }, answer => {
@@ -205,8 +210,13 @@ export function questions(page: WebContents, data: string, send: Send, pressed: 
   // An address can turn into a download. Only a committed document replaces the old one.
   page.on('did-navigate', reset)
   page.on('did-start-navigation', event => {
-    if (event.isMainFrame && !event.isSameDocument) stopLogin()
+    if (!event.isMainFrame || event.isSameDocument) return
+    stopLogin()
+    going = event.url
   })
+  page.on('did-redirect-navigation', event => { if (event.isMainFrame) going = event.url })
+  // Back to another place in the same document ends a visit without starting one.
+  page.on('did-stop-loading', () => { if (login?.next && !page.isLoadingMainFrame()) stopLogin() })
 
   const tab = {
     permission, allowed, granted, grant, wants, stopLogin, visible,

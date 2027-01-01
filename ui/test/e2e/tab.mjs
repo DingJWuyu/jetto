@@ -35,8 +35,8 @@ export async function visit(t, path = '/cart') {
   return page
 }
 
-export async function loaded(t, page, path) {
-  await t.until(`document.querySelector('.web-a input')?.value === ${str(t.w.at.slice(7) + path)} && !document.querySelector('.web-a[aria-busy=true]')`, 'the address of ' + path)
+export async function loaded(t, page, path, query = '') {
+  await t.until(`document.querySelector('.web-a input')?.value === ${str(t.w.at.slice(7) + path + query)} && !document.querySelector('.web-a[aria-busy=true]')`, 'the address of ' + path)
   await page.until(`location.pathname === ${str(path)} && !!document.querySelector('h1')`, 'the page in the tab')
 }
 
