@@ -87,7 +87,10 @@ export async function withElectron(web, use, env, seed, { programs, lost }) {
   try {
     mkdirSync(home, { mode: 0o700 })
     mkdirSync(data, { mode: 0o700 })
-    const { engineEnv, ...extra } = await seed?.({ top, data, bin }) ?? {}
+    server.listen(0, '127.0.0.1')
+    await once(server, 'listening')
+    const at = `http://127.0.0.1:${server.address().port}`
+    const { engineEnv, ...extra } = await seed?.({ top, data, bin, at }) ?? {}
     all = {
       ...process.env, HOME: home, USERPROFILE: home, XDG_CONFIG_HOME: join(home, 'config'), XDG_CACHE_HOME: join(home, 'cache'),
       GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: join(top, 'none'), JETTO_POS: hosted ? '20,40' : '-6000,60',
@@ -104,12 +107,10 @@ export async function withElectron(web, use, env, seed, { programs, lost }) {
         if (early.exitCode !== null || early.signalCode || Date.now() - start > 20_000) throw new Error('The engine did not start')
       }
     }
-    server.listen(0, '127.0.0.1')
-    await once(server, 'listening')
     let main
     try { main = await begin(all.JETTO_TEST_TRAY === '1' ? ['--tray'] : []) } catch (error) { await lost?.(logs); throw error }
     const w = {
-      top, data, logs, main, outside, engines, started, heard, at: `http://127.0.0.1:${server.address().port}`,
+      top, data, logs, main, outside, engines, started, heard, at,
       get bin() { return bin },
       get pid() { return child.pid },
       get exitCode() { return child.exitCode },

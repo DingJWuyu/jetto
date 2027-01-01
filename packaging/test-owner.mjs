@@ -23,7 +23,7 @@ const WORD = 'pretend Password 42', WRONG = 'another Password 17'
 /// What is out now, for the question whether this version is newer.
 const site = join(top, 'site'), server = (mkdirSync(site), await serve(site)); released(site, '0.1.2')
 const checkout = (name, version, first) => madeUp(join(top, name), version, first, server.at), releaseFolder = (name, root) => builtFolder(root, join(top, name))
-const source = (root) => readFileSync(join(root, 'apps/desktop/src/update/source.rs'), 'utf8')
+const source = (root) => readFileSync(join(root, 'apps/window/src/source.ts'), 'utf8')
 function node(root, script, args, pick, word = WORD) {
   const r = spawnSync(process.execPath, [join(root, 'packaging', script), ...args], { encoding: 'utf8', windowsHide: true, input: '', env: { ...process.env, JETTO_KEY_PASSWORD: word, JETTO_PICK: pick ?? '' } })
   return { good: r.status === 0, said: r.stdout + r.stderr, last: r.stdout.trim().split('\n\n').at(-1).trim() }
@@ -202,6 +202,15 @@ test('0.2.0 with the first key: SIGN.cmd asks once, and every file gets one list
   assert.deepEqual(readdirSync(join(d, 'signed')).filter((f) => f.endsWith('.txt')).sort(), ['linux-x64-appimage.txt', 'linux-x64-deb.txt', 'linux-x64.txt', 'macos-arm64.txt', 'macos-x64.txt', 'windows-x64.txt'])
   assert.equal(readdirSync(join(d, 'signed')).length, 12); for (const f of readdirSync(join(d, 'signed')).filter((f) => f.endsWith('.txt'))) assert.ok(signedBy(d, old.half, f), f)
 })
+test('the very first release is made ready only when the owner says that it is', () => {
+  const root = checkout('first of all', '0.2.0', old.half), d = releaseFolder('first of all release', root), ready = (...more) => node(root, 'owner.mjs', ['ready', d, ...more])
+  unlinkSync(join(site, 'windows-x64.txt'))
+  try {
+    const r = ready(); assert.ok(!r.good); assert.match(r.said, /it answers 404.*add --first-release/); assert.ok(!existsSync(join(d, 'SIGN.cmd')))
+    assert.ok(!ready('--first').good); assert.ok(ready('--first-release').good); assert.ok(existsSync(join(d, 'SIGN.cmd')))
+  } finally { released(site, '0.1.2') }
+  const late = ready('--first-release'); assert.ok(!late.good); assert.match(late.said, /0\.1\.2 is out already/)
+})
 test('0.2.0 with the first key: what changed after it was made ready isn’t signed', () => {
   const root = checkout('one key later', '0.2.0', old.half), d = releaseFolder('one key later release', root), ready = () => node(root, 'owner.mjs', ['ready', d])
   assert.ok(ready().good)
@@ -254,15 +263,15 @@ test('trust takes only a real key, once, and leaves nothing of the old key in th
     assert.ok(!node(root, 'release.mjs', ['trust', bad]).good, bad); assert.equal(source(root), before)
   }
   assert.ok(node(root, 'release.mjs', ['trust', fresh.half]).good)
-  assert.equal(source(root), before.replace(old.half, fresh.half).replace('LIST: &str = ".txt"', 'LIST: &str = ".2.txt"')); assert.ok(!source(root).includes(old.half))
+  assert.equal(source(root), before.replace(old.half, fresh.half).replace("LIST = '.txt'", "LIST = '.2.txt'")); assert.ok(!source(root).includes(old.half))
   assert.match(node(root, 'release.mjs', ['trust', stranger.half]).said, /doesn’t have the first key anymore/)
   assert.equal(node(root, 'release.mjs', ['which']).said, '0.2.0 OLD key, NEW key\n')
 })
 
 test('a key and a name of the list that don’t belong together stop before a password is asked', () => {
-  for (const [i, change] of [(s) => s.replace(old.half, fresh.half), (s) => s.replace('".txt"', '".2.txt"'), (s) => s.replace(`"${old.half}",`, `"${old.half}", "${fresh.half}",`)].entries()) {
+  for (const [i, change] of [(s) => s.replace(old.half, fresh.half), (s) => s.replace("'.txt'", "'.2.txt'"), (s) => s.replace(`'${old.half}'`, `'${old.half}', '${fresh.half}'`)].entries()) {
     const root = checkout(`bad${i}`, '0.2.0', old.half), after = change(source(root))
-    assert.notEqual(after, source(root)); writeFileSync(join(root, 'apps/desktop/src/update/source.rs'), after)
+    assert.notEqual(after, source(root)); writeFileSync(join(root, 'apps/window/src/source.ts'), after)
     assert.match(node(root, 'release.mjs', ['which']).said, /^Stopped: KEYS and LIST/)
   }
   // And the real one can be read. Before the first release it has no key.
@@ -270,13 +279,13 @@ test('a key and a name of the list that don’t belong together stop before a pa
 })
 
 test('trust puts in the first key of all, and a release then has one kind of list', () => {
-  const root = checkout('none yet', '0.2.0', old.half), none = (s) => s.replace(`&[\n    "${old.half}",\n]`, '&[]'), f = join(root, 'packaging/release.mjs')
+  const root = checkout('none yet', '0.2.0', old.half), none = (s) => s.replace(`['${old.half}']`, '[]'), f = join(root, 'packaging/release.mjs')
   writeFileSync(f, readFileSync(f, 'utf8').replace(/const OLD = '[0-9a-f]{128}'/, "const OLD = ''"))
-  const before = none(source(root)); assert.notEqual(before, source(root)); writeFileSync(join(root, 'apps/desktop/src/update/source.rs'), before)
+  const before = none(source(root)); assert.notEqual(before, source(root)); writeFileSync(join(root, 'apps/window/src/source.ts'), before)
   assert.match(node(root, 'release.mjs', ['which']).said, /^Stopped: this version has no update key yet/)
   assert.ok(!node(root, 'release.mjs', ['trust', 'ab'.repeat(64)]).good); assert.equal(source(root), before)
   assert.ok(node(root, 'release.mjs', ['trust', fresh.half]).good)
-  assert.equal(source(root), before.replace('&[]', `&[\n    "${fresh.half}",\n]`)); assert.equal(node(root, 'release.mjs', ['which']).said, '0.2.0 key\n')
+  assert.equal(source(root), before.replace(' = []', ` = ['${fresh.half}']`)); assert.equal(node(root, 'release.mjs', ['which']).said, '0.2.0 key\n')
 })
 
 test('the other tests of release.mjs also hold after a new key', () => {

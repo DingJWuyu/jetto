@@ -16,6 +16,7 @@ import { start } from './process.ts'
 import { type Question, quit } from './quitting.ts'
 import { commands, drive, trace } from './test.ts'
 import { tray } from './tray.ts'
+import { updatesFor } from './update-window.ts'
 import { waiting } from './waiting.ts'
 import type { windows } from './windows.ts'
 
@@ -33,6 +34,7 @@ function notifications(data: string, act: Act): Notifications {
 export function lifetime(win: BrowserWindow, data: string, link: Link, chats: ReturnType<typeof windows>, offscreen: boolean, visible: boolean,
     firstShow: () => () => void, over: () => Promise<void> | undefined) {
   const page = win.webContents, session = page.session
+  const updates = updatesFor(page, data, link)
   const drafts = new Drafts(() => [...chats.all.values()].filter(w => !w.page.isDestroyed()).map(w => w.page))
   let painted = false, ending = false, change = 0
   const desktop = offscreen ? undefined : notifications(data, what => {
@@ -281,8 +283,11 @@ export function lifetime(win: BrowserWindow, data: string, link: Link, chats: Re
       else trace('Quiet start.')
     },
     updates(from: WebContents, what: unknown) {
-      if (!what || typeof what !== 'object' || !('do' in what) || what.do !== 'state') drafts.reply(from, what)
-      return { version: app.getVersion(), can: false, on: false, doing: null, part: 0, ready: null, looked: null, problem: null, kind: null, calm: null, done: null }
+      if (what && typeof what === 'object' && 'do' in what && what.do === 'typed') {
+        drafts.reply(from, what)
+        return updates.answer({ do: 'state' })
+      }
+      return updates.answer(what)
     },
   }
 }

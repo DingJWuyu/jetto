@@ -8,7 +8,7 @@ on:
       flows:
         description: Flow files in ui/test/e2e, separated by commas
         required: true
-        default: open,place,controls,icon,drag,keys,paint,bars,recovery,backup,tauri,crash,return,stays,lifetime,tray,startup,waiting,attachments,dialogs,file-actions,files,edits,texts,visuals,frames,windows,chat-desktop,asks,autos,news,news-sound,notifications,speak,spelling,writing,tab,tab-guard,tab-rest,tab-keys,tab-workers,tab-place,tab-asks,tab-life,tab-point,tab-agent
+        default: open,place,controls,icon,drag,keys,paint,bars,recovery,backup,tauri,crash,return,stays,lifetime,tray,startup,waiting,attachments,dialogs,file-actions,files,edits,texts,visuals,frames,windows,chat-desktop,asks,autos,news,news-sound,notifications,speak,spelling,writing,tab,tab-guard,tab-rest,tab-keys,tab-workers,tab-place,tab-asks,tab-life,tab-point,tab-agent,news-of-jetto
 
 permissions:
   contents: read
@@ -94,6 +94,7 @@ jobs:
           npm --prefix ui test
       - name: Put the unpacked program together
         run: |
+          npm --prefix apps/window run pack
           npm --prefix apps/window run pack -- --test
           mkdir target/window-test/examples
           end=''
@@ -116,13 +117,13 @@ jobs:
           "$bin/python" -m pip install --disable-pip-version-check --quiet Pillow==13.0.0
       - name: Run the real window with a fresh data folder for each flow
         env:
-          FLOWS: ${{ inputs.flows || 'open,place,controls,icon,drag,keys,paint,bars,recovery,backup,tauri,crash,return,stays,lifetime,tray,startup,waiting,attachments,dialogs,file-actions,files,edits,texts,visuals,frames,windows,chat-desktop,asks,autos,news,news-sound,notifications,speak,spelling,writing,tab,tab-guard,tab-rest,tab-keys,tab-workers,tab-place,tab-asks,tab-life,tab-point,tab-agent' }}
+          FLOWS: ${{ inputs.flows || 'open,place,controls,icon,drag,keys,paint,bars,recovery,backup,tauri,crash,return,stays,lifetime,tray,startup,waiting,attachments,dialogs,file-actions,files,edits,texts,visuals,frames,windows,chat-desktop,asks,autos,news,news-sound,notifications,speak,spelling,writing,tab,tab-guard,tab-rest,tab-keys,tab-workers,tab-place,tab-asks,tab-life,tab-point,tab-agent,news-of-jetto' }}
           E2E_KEEP: '1'
           E2E_OUT: window-results
         run: |
           if [[ "$RUNNER_OS" == Linux ]]; then
-            sudo chown root:root target/window-test/chrome-sandbox
-            sudo chmod 4755 target/window-test/chrome-sandbox
+            sudo chown root:root target/window{,-test}/chrome-sandbox
+            sudo chmod 4755 target/window{,-test}/chrome-sandbox
             bash ui/test/window/linux.sh target/window-test "$FLOWS"
           else
             node ui/test/e2e/run.mjs target/window-test --electron --only "$FLOWS"

@@ -3,14 +3,14 @@
 //   node packaging/test-check-release.mjs
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { appendFileSync, copyFileSync, cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, unlinkSync, writeFileSync } from 'node:fs'
+import { appendFileSync, copyFileSync, cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, truncateSync, unlinkSync, writeFileSync } from 'node:fs'
 import { rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test, { after } from 'node:test'
 import { pathToFileURL } from 'node:url'
-import { gunzipSync, gzipSync } from 'node:zlib'
-import { checkout, commit, exe, git, hash, numbered, released, releaseFolder, serve } from './made-up-release.mjs'
+import { digest } from './release-file.mjs'
+import { bundle, checkout, commit, exe, git, hash, numbered, released, releaseFolder, serve } from './made-up-release.mjs'
 
 const top = mkdtempSync(join(tmpdir(), 'jetto-check-')), site = join(top, 'site'); mkdirSync(site)
 const server = await serve(site)
@@ -44,6 +44,24 @@ test('a whole release is right at every step', async () => {
   released(site, V); const no = tool(root, 'check-release.mjs', 'upload', good); assert.ok(!no.good); assert.match(no.said, /^NOT READY\n- Version 0\.2\.0 isn’t newer/)
 })
 
+test('a 160 MB package is signed by both keys and checked with the builds', async () => {
+  const dir = releaseFolder(root, join(top, 'big')), file = 'Jetto-linux-x64.tar.xz'
+  const build = join(dir, linux, file), manifest = join(dir, linux, 'linux-x64.unsigned.json'), sums = join(dir, linux, 'SHA256SUMS.txt')
+  const before = digest(build)
+  truncateSync(build, 160_000_000)
+  const after = digest(build)
+  writeFileSync(sums, readFileSync(sums, 'utf8').replace(before.sha256, after.sha256))
+  writeFileSync(manifest, JSON.stringify({ ...JSON.parse(readFileSync(manifest)), ...after }))
+  copyFileSync(build, join(dir, 'sign-in', file))
+  sign(root, dir)
+  assert.deepEqual(await check('signed', dir), [])
+  for (const end of ['.txt', '.2.txt']) {
+    const entry = JSON.parse(readFileSync(join(dir, 'signed', 'linux-x64' + end)).subarray(129))
+    assert.equal(entry.size, 160_000_000)
+    assert.equal(entry.sha256, after.sha256)
+  }
+})
+
 let n = 0
 /// One thing is changed in a copy of the good release, and this sentence comes. `f` gets the paths in it.
 const wrong = (name, stage, change, says) => test(name, async () => {
@@ -61,13 +79,15 @@ wrong('a build of another commit', 'sign-in', ({ p }) => renameSync(p(linux), p(
 wrong('two builds of one system', 'sign-in', ({ p }) => cpSync(p(win), p('builds/jetto-0.1.2-windows-x64-unsigned'), { recursive: true }), /builds has jetto-0\.1\.2-windows-x64-unsigned, which isn’t a build/)
 wrong('the Windows build is of another commit', 'sign-in', ({ edit }) => edit(`${win}/build-info.txt`, (t) => t.replace(HEAD, 'b'.repeat(40))), /Windows build is of another commit/)
 wrong('the Windows installer has another version inside', 'sign-in', ({ p }) => { for (const f of [`${win}/${setup}`, `sign-in/${setup}`]) writeFileSync(p(f), exe('0.1.2')) }, /has version 0\.1\.2 inside, and not 0\.2\.0/)
-wrong('the Windows build is from before the new key', 'sign-in', ({ edit }) => edit(`${win}/programs/jetto.exe`, (t) => t.replace(NEW, OLD)), /programs\/jetto\.exe doesn’t trust the new key only/)
-for (const [name, dir, file] of [['Mac', mac, 'Jetto-macos-x64.tar.gz'], ['Linux', linux, 'Jetto-linux-x64.tar.gz']]) {
-  wrong(`the ${name} build trusts another key`, 'sign-in', ({ p }) => writeFileSync(p(`${dir}/${file}`), gzipSync(`${OTHER} <string>${V}</string>`)), has(`${file} doesn’t trust the new key only`))
-  wrong(`the ${name} build still trusts the first key too`, 'sign-in', ({ p }) => writeFileSync(p(`${dir}/${file}`), gzipSync(`${NEW} ${OLD} <string>${V}</string>`)), has(`${file} doesn’t trust the new key only`))
-  wrong(`the ${name} archive can’t be unpacked`, 'sign-in', ({ p }) => writeFileSync(p(`${dir}/${file}`), 'broken'), has(`${file} can’t be unpacked`))
+for (const [name, dir] of [['Windows', win], ['Linux', linux]]) {
+  wrong(`the ${name} build trusts another key`, 'sign-in', ({ edit }) => edit(`${dir}/programs/app.asar`, t => t.replace(NEW, OTHER)), /programs\/app\.asar doesn’t trust the new key only/)
+  wrong(`the ${name} build still trusts the first key too`, 'sign-in', ({ edit }) => edit(`${dir}/programs/app.asar`, t => t + OLD), /programs\/app\.asar doesn’t trust the new key only/)
+  wrong(`the ${name} build has no app.asar`, 'sign-in', ({ drop }) => drop(`${dir}/programs/app.asar`), /has no programs\/app\.asar/)
 }
-wrong('the Mac build has another version inside', 'sign-in', ({ p }) => writeFileSync(p(`${mac}/Jetto-macos-arm64.tar.gz`), gzipSync(`${NEW} <string>0.1.2</string>`)), /Jetto-macos-arm64\.tar\.gz isn’t version 0\.2\.0/)
+for (const key of [OTHER, NEW + OLD]) wrong('the Mac build trusts ' + (key === OTHER ? 'another key' : 'the first key too'), 'sign-in', ({ p }) => writeFileSync(p(`${mac}/Jetto-macos-x64.tar.gz`), bundle(key, V)), /tar\.gz doesn’t trust the new key only/)
+wrong('the Mac archive can’t be unpacked', 'sign-in', ({ p }) => writeFileSync(p(`${mac}/Jetto-macos-x64.tar.gz`), 'broken'), /tar\.gz can’t be unpacked/)
+wrong('the Linux archive is in the old format', 'sign-in', ({ p }) => writeFileSync(p(`${linux}/Jetto-linux-x64.tar.xz`), Buffer.from('1f8b', 'hex')), /isn’t an xz archive/)
+wrong('the Mac build has another version inside', 'sign-in', ({ p }) => writeFileSync(p(`${mac}/Jetto-macos-arm64.tar.gz`), bundle(NEW, '0.1.2')), /Jetto-macos-arm64\.tar\.gz isn’t version 0\.2\.0/)
 wrong('the Linux build has another version', 'sign-in', ({ edit }) => edit(`${linux}/linux-x64.unsigned.json`, (t) => t.replace(V, '0.1.2')), /linux-x64\.unsigned\.json isn’t about/)
 for (const [dir, file] of [[win, setup], [mac, 'Jetto-macos-arm64.dmg'], [linux, rpm]]) {
   wrong(`a download is missing: ${file}`, 'sign-in', ({ drop }) => drop(`${dir}/${file}`), has(`${dir} has no ${file}.`))
@@ -76,7 +96,7 @@ for (const [dir, file] of [[win, setup], [mac, 'Jetto-macos-arm64.dmg'], [linux,
 wrong('a download is there twice', 'sign-in', ({ copy }) => copy(`${linux}/${deb}`, `${linux}/jetto_${V}_amd64 (1).deb`), /_amd64 \(1\)\.deb, which isn’t a part/)
 
 // ---------- before signing
-for (const f of [setup, 'Jetto-macos-arm64.tar.gz', 'Jetto-macos-x64.tar.gz', 'Jetto-linux-x64.tar.gz', 'Jetto-linux-x64.AppImage', 'Jetto-linux-x64.deb']) {
+for (const f of [setup, 'Jetto-macos-arm64.tar.gz', 'Jetto-macos-x64.tar.gz', 'Jetto-linux-x64.tar.xz', 'Jetto-linux-x64.AppImage', 'Jetto-linux-x64.deb']) {
   wrong(`a system is missing before signing: ${f}`, 'sign-in', ({ drop }) => drop(`sign-in/${f}`), has(`sign-in has no ${f}.`))
   wrong(`a file of another build before signing: ${f}`, 'sign-in', ({ more }) => more(`sign-in/${f}`), has(`sign-in/${f} isn’t the same file as builds/`))
 }
@@ -86,7 +106,14 @@ wrong('nothing in news.txt', 'sign-in', ({ p }) => writeFileSync(p('news.txt'), 
 wrong('news with a line that is too long', 'sign-in', ({ p }) => writeFileSync(p('news.txt'), 'x'.repeat(201)), /news\.txt needs 1 to 12 lines/)
 wrong('this version is out already', 'sign-in', () => released(site, V), /Version 0\.2\.0 isn’t newer than 0\.2\.0/)
 wrong('a newer version is out', 'upload', () => released(site, '0.10.0'), /Version 0\.2\.0 isn’t newer than 0\.10\.0/)
-wrong('nobody can say which version is out', 'sign-in', () => unlinkSync(join(site, 'windows-x64.txt')), /isn’t known which version is out now: it answers 404/)
+wrong('nobody can say which version is out', 'sign-in', () => unlinkSync(join(site, 'windows-x64.txt')), /isn’t known which version is out now: it answers 404.*add --first-release/)
+test('the first release is right when nothing is out, and only then', async () => {
+  released(site, '0.1.2'); unlinkSync(join(site, 'windows-x64.txt'))
+  for (const stage of ['sign-in', 'upload', 'draft']) { assert.deepEqual(await check(stage, good, { firstRelease: true }), [], stage); const r = tool(root, 'check-release.mjs', stage, good, '--first-release'); assert.ok(r.good, r.said) }
+  for (const stage of ['signed', 'published']) assert.ok(!tool(root, 'check-release.mjs', stage, good, '--first-release').good, stage)
+  released(site, '0.1.2'); assert.deepEqual(await check('sign-in', good, { firstRelease: true }), ['Version 0.1.2 is out already, so this isn’t the first release. Leave out --first-release.'])
+  writeFileSync(join(site, 'windows-x64.txt'), 'x'); assert.match((await check('sign-in', good, { firstRelease: true })).join(), /isn’t known which version is out now/)
+})
 
 // ---------- after signing
 for (const platform of ['windows-x64', 'macos-arm64', 'macos-x64', 'linux-x64', 'linux-x64-appimage', 'linux-x64-deb']) for (const end of ['.txt', '.2.txt']) {
@@ -125,15 +152,15 @@ const OLD_MAC = ['macos-arm64.txt', 'macos-x64.txt'], without = (dir, stage) => 
 function needs(dir, version) {
   const at = join(dir, mac)
   for (const a of ['arm64', 'x64']) {
-    const f = `Jetto-macos-${a}.tar.gz`, b = gzipSync(gunzipSync(readFileSync(join(at, f))).toString().replace('11.0.0', version)); for (const d of [at, join(dir, 'sign-in')]) writeFileSync(join(d, f), b)
+    const f = `Jetto-macos-${a}.tar.gz`, b = bundle(NEW, V, version); for (const d of [at, join(dir, 'sign-in')]) writeFileSync(join(d, f), b)
     const j = join(at, `macos-${a}.unsigned.json`); writeFileSync(j, JSON.stringify({ ...JSON.parse(readFileSync(j, 'utf8')), size: b.length, sha256: hash(b) }))
   }
   writeFileSync(join(at, 'SHA256SUMS.txt'), readdirSync(at).filter((n) => /\.(dmg|gz)$/.test(n)).map((n) => `${hash(readFileSync(join(at, n)))}  ${n}\n`).join(''))
   rmSync(join(dir, 'signed'), { recursive: true }); sign(root, dir); for (const f of readdirSync(join(dir, 'signed'))) copyFileSync(join(dir, 'signed', f), join(dir, 'upload', f)); sums(join(dir, 'upload'))
 }
 test('an app that needs a newer macOS isn’t given to copies that don’t look at that', async () => {
-  const dir = join(top, 'newer mac'); cpSync(good, dir, { recursive: true }); released(site, '0.1.2'); needs(dir, '13.3.0')
-  assert.deepEqual(await check('signed', dir), []); const said = await check('upload', dir); assert.equal(said.length, 2, said.join('\n')); for (const l of said) assert.match(l, /needs macOS 13\.3, and macos-(arm64|x64)\.txt gives it to copies/)
+  const dir = join(top, 'newer mac'); cpSync(good, dir, { recursive: true }); released(site, '0.1.2'); needs(dir, '14.0.0')
+  assert.deepEqual(await check('signed', dir), []); const said = await check('upload', dir); assert.equal(said.length, 2, said.join('\n')); for (const l of said) assert.match(l, /needs macOS 14\.0, and macos-(arm64|x64)\.txt gives it to copies/)
   without(dir, 'upload'); assert.deepEqual(await check('upload', dir, { noOldMac: true }), [])
 })
 test('the lists for old Macs are left out only when that is asked', async () => {
@@ -150,7 +177,7 @@ const checkouts = (name, change, says, version) => test(name, async () => {
   change(at); const said = await (await checker(at))('sign-in', dir); assert.ok(said.some((l) => says.test(l)), said.join('\n'))
 })
 const edit = (at, f, to) => writeFileSync(join(at, f), to(readFileSync(join(at, f), 'utf8')))
-checkouts('trust was forgotten', (at) => { edit(at, 'apps/desktop/src/update/source.rs', (t) => t.replace(NEW, OLD).replace('".2.txt"', '".txt"')); commit(at) }, /still trusts the first key/, '0.2.1')
+checkouts('trust was forgotten', (at) => { edit(at, 'apps/window/src/source.ts', (t) => t.replace(NEW, OLD).replace("'.2.txt'", "'.txt'")); commit(at) }, /still trusts the first key/, '0.2.1')
 checkouts('Cargo.lock has the version of before', (at) => { edit(at, 'Cargo.lock', (t) => t.replace(`name = "engine"\nversion = "${V}"`, 'name = "engine"\nversion = "0.1.2"')); commit(at) }, /Cargo\.lock has version 0\.1\.2 of engine/)
 checkouts('the version in Cargo.toml went up after the build', (at) => { numbered(at, '0.2.1'); commit(at) }, /builds has jetto-0\.2\.0-windows-x64-unsigned, which isn’t a build of Jetto 0\.2\.1/)
 checkouts('a commit came after the build', (at) => commit(at), /isn’t a build of Jetto 0\.2\.0 at commit/)
@@ -186,9 +213,9 @@ const wrongOne = (name, stage, change, says, how) => test(`one key: ${name}`, as
   const said = await checkOne(stage, dir, how); assert.ok(said.some((l) => says.test(l)), `${says} isn’t in:\n${said.join('\n')}`)
 })
 const change = (file, to) => writeFileSync(file, to(readFileSync(file, 'latin1')), 'latin1')
-wrongOne('the Windows build trusts another key', 'sign-in', (p) => change(p(`${win}/programs/jetto.exe`), (t) => t.replace(OLD, NEW)), /programs\/jetto\.exe doesn’t trust the first key/)
-wrongOne('the Mac build trusts another key', 'sign-in', (p) => writeFileSync(p(`builds/jetto-macos-${KEPT}/Jetto-macos-x64.tar.gz`), gzipSync(`${NEW} <string>${V}</string>`)), /Jetto-macos-x64\.tar\.gz doesn’t trust the first key/)
-wrongOne('the Linux build trusts another key', 'sign-in', (p) => writeFileSync(p(`builds/jetto-linux-x64-${KEPT}/Jetto-linux-x64.tar.gz`), gzipSync(`${OTHER} <string>${V}</string>`)), /Jetto-linux-x64\.tar\.gz doesn’t trust the first key/)
+wrongOne('the Windows build trusts another key', 'sign-in', (p) => change(p(`${win}/programs/app.asar`), (t) => t.replace(OLD, NEW)), /programs\/app\.asar doesn’t trust the first key/)
+wrongOne('the Mac build trusts another key', 'sign-in', (p) => writeFileSync(p(`builds/jetto-macos-${KEPT}/Jetto-macos-x64.tar.gz`), bundle(NEW, V)), /Jetto-macos-x64\.tar\.gz doesn’t trust the first key/)
+wrongOne('the Linux build trusts another key', 'sign-in', (p) => writeFileSync(p(`builds/jetto-linux-x64-${KEPT}/programs/app.asar`), OTHER), /programs\/app\.asar doesn’t trust the first key/)
 for (const platform of PLATFORMS) wrongOne(`a list is missing: ${platform}`, 'signed', (p) => unlinkSync(p(`signed/${platform}.txt`)), has(`signed has no ${platform}.txt.`))
 wrongOne('a list for the new key', 'signed', (p) => copyFileSync(p('signed/windows-x64.txt'), p('signed/windows-x64.2.txt')), /signed has windows-x64\.2\.txt, which isn’t a part/)
 wrongOne('a list signed with another key', 'signed', (p, dir) => { must(kept, 'release.mjs', 'sign-all', p('sign-in'), stranger, p('news.txt'), '--public', OTHER, '--out', p('again')); copyFileSync(p('again/macos-x64.txt'), p('signed/macos-x64.txt')) }, /macos-x64\.txt isn’t signed with the first key/)
@@ -196,7 +223,7 @@ wrongOne('a list was changed after signing', 'signed', (p) => change(p('signed/l
 wrongOne('the lists for a Mac aren’t in upload', 'upload', (p) => { for (const f of OLD_MAC) unlinkSync(p(`upload/${f}`)) }, /upload has no macos-arm64\.txt/)
 wrongOne('the lists for a Mac can’t be left out', 'upload', (p) => { for (const f of OLD_MAC) unlinkSync(p(`upload/${f}`)) }, /its own Macs read macos-arm64\.txt and macos-x64\.txt too/, { noOldMac: true })
 wrongOne('and then they still have to be there', 'upload', (p) => { for (const f of OLD_MAC) unlinkSync(p(`upload/${f}`)) }, /upload has no macos-x64\.txt/, { noOldMac: true })
-wrongOne('an app that doesn’t start on an old Mac', 'upload', (p) => change(p(`builds/jetto-macos-${KEPT}/Jetto-macos-x64.tar.gz`), () => gzipSync(`${OLD} <string>${V}</string><key>LSMinimumSystemVersion</key><string>13.3.0</string>`).toString('latin1')), /needs macOS 13\.3, and macos-x64\.txt gives it to copies .* It has to start on macOS 11\.$/)
+wrongOne('an app that doesn’t start on an old Mac', 'upload', (p) => writeFileSync(p(`builds/jetto-macos-${KEPT}/Jetto-macos-x64.tar.gz`), bundle(OLD, V, '14.0.0')), /needs macOS 14\.0, and macos-x64\.txt gives it to copies .* It has to start on macOS 13\.3\.$/)
 test('one key: another key signs nothing, and the way with two keys isn’t asked', () => {
   const dir = join(top, `one ${++n}`); cpSync(one, dir, { recursive: true }); rmSync(join(dir, 'signed'), { recursive: true })
   const r = signOne(dir, stranger); assert.ok(!r.good); assert.match(r.said, /isn’t in KEYS/); assert.ok(!readdirSync(dir).includes('signed'))

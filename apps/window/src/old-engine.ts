@@ -6,16 +6,10 @@ import { savedBy } from './format.ts'
 import { engineLives } from './locks.ts'
 import { ask, open } from './pipe.ts'
 import type { Pending } from './quitting.ts'
-
-export function version(text: string | undefined) {
-  if (text && /^\d{1,6}\.\d{1,6}\.\d{1,6}$/.test(text)) return text.split('.').map(Number)
-}
+import { newer } from './version.ts'
 
 function older(data: string, mine: string) {
-  const by = version(savedBy(data)), current = version(mine)
-  if (!by || !current) return false
-  for (let i = 0; i < 3; i++) if (by[i] !== current[i]) return by[i] < current[i]
-  return false
+  return newer(mine, savedBy(data))
 }
 
 // Ask on a separate pipe. The page keeps its snapshot and all its own replies.

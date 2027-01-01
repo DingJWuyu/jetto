@@ -10,7 +10,7 @@ import assert from 'node:assert/strict'
 
 const script = join(import.meta.dirname, 'release.mjs')
 // How the names of the lists end that this checkout makes.
-const LIST = /const LIST: &str = "([.\w]+)";/.exec(readFileSync(join(import.meta.dirname, '../apps/desktop/src/update/source.rs'), 'utf8'))[1]
+const LIST = /^export const LIST = '([.\w]+)'$/m.exec(readFileSync(join(import.meta.dirname, '../apps/window/src/source.ts'), 'utf8'))[1]
 const version = /^\[workspace\.package\]\n([^[]*)/m.exec(readFileSync(join(import.meta.dirname, '../Cargo.toml'), 'utf8').replaceAll('\r', ''))[1].match(/version\s*=\s*"([^"]+)"/)[1]
 const top = mkdtempSync(join(tmpdir(), 'jetto-sign-all-'))
 const env = { ...process.env, JETTO_KEY_PASSWORD: 'a test password only' }
@@ -34,7 +34,7 @@ const files = () => ({
   [`Jetto-${version}-setup.exe`]: exe(),
   'Jetto-macos-arm64.tar.gz': gz('arm'),
   'Jetto-macos-x64.tar.gz': gz('intel'),
-  'Jetto-linux-x64.tar.gz': gz('linux'),
+  'Jetto-linux-x64.tar.xz': Buffer.concat([Buffer.from('fd377a585a00', 'hex'), Buffer.alloc(32)]),
   'Jetto-linux-x64.AppImage': appimage(),
   'Jetto-linux-x64.deb': deb(),
 })
@@ -49,11 +49,11 @@ test('every platform gets its file and a list signed with the same key', () => {
   const from = folder('all'), out = join(top, 'out')
   const said = run('sign-all', from, join(top, 'key.pem'), news, '--public', key, '--out', out)
   assert.match(said, /Signed windows-x64, macos-arm64, macos-x64, linux-x64, linux-x64-appimage, linux-x64-deb\./)
-  const lists = { 'windows-x64': `Jetto-${version}-setup.exe`, 'macos-arm64': 'Jetto-macos-arm64.tar.gz', 'macos-x64': 'Jetto-macos-x64.tar.gz', 'linux-x64': 'Jetto-linux-x64.tar.gz', 'linux-x64-appimage': 'Jetto-linux-x64.AppImage', 'linux-x64-deb': 'Jetto-linux-x64.deb' }
+  const lists = { 'windows-x64': `Jetto-${version}-setup.exe`, 'macos-arm64': 'Jetto-macos-arm64.tar.gz', 'macos-x64': 'Jetto-macos-x64.tar.gz', 'linux-x64': 'Jetto-linux-x64.tar.xz', 'linux-x64-appimage': 'Jetto-linux-x64.AppImage', 'linux-x64-deb': 'Jetto-linux-x64.deb' }
   assert.equal(readdirSync(out).length, 12)
   for (const [platform, file] of Object.entries(lists)) {
     const text = readFileSync(join(out, platform + LIST))
-    // As update/release.rs reads it: 128 hex characters, a newline, and the signed JSON.
+    // As release.ts reads it: 128 hex characters, a newline, and the signed JSON.
     assert.equal(text[128], 10)
     const rest = text.subarray(129), body = JSON.parse(rest)
     assert.ok(verify('sha256', rest, { key: publicKey, dsaEncoding: 'ieee-p1363' }, Buffer.from(text.toString('ascii', 0, 128), 'hex')), platform)
@@ -80,6 +80,8 @@ test('the unsigned list of the Mac build must agree', () => {
 })
 
 test('it stops on a wrong file, another version, another key or a used folder', () => {
+  assert.match(fails('sign-all', folder('bad-xz', { 'Jetto-linux-x64.tar.xz': gz('wrong header') }), join(top, 'key.pem'), news, '--public', key, '--out', join(top, 'bad-format')), /isn’t what its name says/)
+  assert.match(fails('sign-all', folder('old-gz', { 'Jetto-linux-x64.tar.gz': gz('old format') }), join(top, 'key.pem'), news, '--public', key, '--out', join(top, 'old-format')), /isn’t a file of version/)
   assert.match(fails('sign-all', folder('fake', { 'Jetto-linux-x64.AppImage': gz('not an AppImage') }), join(top, 'key.pem'), news, '--public', key, '--out', join(top, 'o1')), /isn’t what its name says/)
   assert.match(fails('sign-all', folder('fake-deb', { 'Jetto-linux-x64.deb': gz('not a deb') }), join(top, 'key.pem'), news, '--public', key, '--out', join(top, 'o1d')), /isn’t what its name says/)
   assert.match(fails('sign-all', folder('stray-deb', { ...files(), 'Jetto-0.0.1.deb': deb() }), join(top, 'key.pem'), news, '--public', key, '--out', join(top, 'o2d')), /isn’t a file of version/)

@@ -367,6 +367,25 @@ jobs:
           retention-days: 7
           compression-level: 0
 
+  releases:
+    name: Release tools with made-up keys and packages (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - *checkout
+      - *node
+      - name: Make the keys, check the builds and sign every package
+        run: |
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            node packaging/test-owner.mjs
+          else
+            node --test packaging/test-owner.mjs packaging/test-check-release.mjs packaging/test-release-{all,day,path}.mjs
+          fi
+
   mac:
     name: Mac downloads and installed window (${{ matrix.arch }})
     strategy:

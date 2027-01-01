@@ -4,18 +4,21 @@
 
 ## Before the first release
 
-Jetto has no release, no update key and no public repository yet. `RELEASES` and `KEYS` in `apps/desktop/src/update/source.rs` and `REPO` in `ui/src/repo.ts` are empty. So no copy looks for a new version, and the app shows no link to GitHub for help or feedback. A build works without any of this. To give builds to others and let them update themselves:
+Jetto has no published release, update key or configured release address yet. `RELEASES` and `KEYS` in `apps/window/src/source.ts` and `REPO` in `ui/src/repo.ts` are empty. So no copy looks for a new version, and the app shows no link to GitHub for help or feedback. A build works without any of this. To give builds to others and let them update themselves:
 
 1. Make the key with `node packaging/release.mjs key <file>`, outside this folder. Keep it offline, with a backup.
 2. `node packaging/release.mjs trust <public half>` puts the public half in `KEYS`.
 3. Set `RELEASES` to `https://github.com/<owner>/<repository>/releases/latest/download/`, `REPO` in `ui/src/repo.ts` to `<owner>/<repository>`, and `REPO` in `packaging/mac/install.sh` to the same.
 4. In the commands below, replace `OWNER/jetto` with it.
+5. For the very first release add `--first-release` after the folder in `owner.mjs ready` and in the steps `upload` and `draft` of `check-release.mjs`. The check asks GitHub which version is out, and before the first one GitHub answers 404. A mistyped address gives the same answer, so look at `RELEASES` once more before.
 
 The workflows **Self-update**, **Self-update of this version** and **Real window** start from versions that are already out (`before`, `TAGS`). They can only pass once there are such versions here.
 
 The rest of this page comes from the project this one started from. It describes a change from a first update key to a second one, in 0.2.0 and 0.2.1. With one key, leave out what is said about the OLD key and about `--key`. None of it has been done for Jetto yet.
 
 ## Release day
+
+The signing tools now expect the Electron packages. The Windows and Linux builds must each include `programs/app.asar` and its entry in `SHA256SUMS.txt`. The checker looks for the verification key there. On a Mac it reads `Jetto.app/Contents/Resources/app.asar` and `Jetto.app/Contents/Info.plist` from the archive with the system's `tar`. The three release workflows below still build Tauri during the move. Only the tests with made-up builds exercise these steps for Electron so far.
 
 For 0.2.1, the next version and the first one with [the new key](#change-the-update-key). Later versions skip step 1, and `trust` in step 2. **Coordinator** is whoever runs the commands, in Git Bash on the owner's computer. **Owner** is the only one who has the keys and their passwords. `node packaging/test-release-day.mjs` runs the commands below, with keys, builds and a GitHub that are made up.
 
@@ -38,7 +41,7 @@ Its release day is the one below with `V=0.2.0`, except for this. `check-release
 ```bash
 # day 2
 node packaging/release.mjs trust "$PUBLIC"
-grep -c "$PUBLIC" apps/desktop/src/update/source.rs      # 1
+grep -c "$PUBLIC" apps/window/src/source.ts      # 1
 git commit -am "Trust the new update key"
 ```
 
@@ -81,7 +84,7 @@ gh attestation verify "$B/$WIN/Jetto-$V-setup.exe" --repo $R --signer-workflow $
 ```bash
 # day 6
 mkdir "$W/sign-in"
-cp "$B/$WIN/Jetto-$V-setup.exe" "$B/$MAC/"*.tar.gz "$B/$LINUX/"*.tar.gz "$B/$LINUX/"*.AppImage "$W/sign-in"
+cp "$B/$WIN/Jetto-$V-setup.exe" "$B/$MAC/"*.tar.gz "$B/$LINUX/"*.tar.xz "$B/$LINUX/"*.AppImage "$W/sign-in"
 cp "$B/$LINUX/jetto_${V}_amd64.deb" "$W/sign-in/Jetto-linux-x64.deb"
 node "$CODE/packaging/owner.mjs" ready "$W"
 ```
@@ -98,7 +101,7 @@ The folder `sign-in` has **6** files. `ready` checks all of it (see [the check](
 # day 8
 mkdir "$W/upload"
 cp "$W/signed/"* "$B/$MAC/"*.dmg "$B/$LINUX/"*.deb "$B/$LINUX/"*.rpm "$CODE/packaging/mac/install.sh" "$W/upload"
-(cd "$W/upload" && sha256sum *.exe *.gz *.AppImage *.deb *.rpm *.dmg install.sh | sed 's/ \*/  /' > SHA256SUMS.txt)
+(cd "$W/upload" && sha256sum *.exe *.gz *.xz *.AppImage *.deb *.rpm *.dmg install.sh | sed 's/ \*/  /' > SHA256SUMS.txt)
 node "$CODE/packaging/check-release.mjs" upload "$W"
 ls "$W/upload" | wc -l                                   # 24
 ```
@@ -154,7 +157,7 @@ gh release edit v0.2.0 --repo $R --latest
 
 1. Confirm the repository is the one you mean. Review public files, third-party rights and private vulnerability reporting.
 2. Check that `KEYS` beside it has the public verification key. Keep the matching private signing key offline with a separate backup. Keep the password separate from the key and both out of chats, Git, build logs and GitHub.
-3. Check that `RELEASES` in `apps/desktop/src/update/source.rs` points to the repository’s HTTPS address followed by `/releases/latest/download/`. Check `REPO` in `ui/src/repo.ts` too. Installed copies contact GitHub for updates by default.
+3. Check that `RELEASES` in `apps/window/src/source.ts` points to the repository’s HTTPS address followed by `/releases/latest/download/`. Check `REPO` in `ui/src/repo.ts` too. Installed copies contact GitHub for updates by default.
 4. Decide on Windows publisher signing. It is separate from signing updates. Windows may warn that the publisher is unknown on an unsigned download.
 
 ## Manual desktop checks
@@ -311,14 +314,14 @@ Check the signature verification succeeded, the reported version is <version> an
 
 ## Sign every platform at once
 
-macOS and Linux copies update themselves with the same trust model as Windows: one signed list per platform (two while [the key changes](#change-the-update-key)), signed offline with the **same** update key, checked by the app before anything is downloaded, and a SHA-256 checked before anything is installed. The key never goes to GitHub or CI. Only the public half is in `apps/desktop/src/update/source.rs`.
+macOS and Linux copies update themselves with the same trust model as Windows: one signed list per platform (two while [the key changes](#change-the-update-key)), signed offline with the **same** update key, checked by the app before anything is downloaded, and a SHA-256 checked before anything is installed. The key never goes to GitHub or CI. Only the public half is in `apps/window/src/source.ts`.
 
 | List | `what` in the list | File it names | Who reads it |
 | --- | --- | --- | --- |
 | `windows-x64.txt` | `jetto windows-x64` | `Jetto-<version>-setup.exe` | Windows |
 | `macos-arm64.txt` | `jetto macos-arm64` | `Jetto-macos-arm64.tar.gz` | Mac, Apple Silicon |
 | `macos-x64.txt` | `jetto macos-x64` | `Jetto-macos-x64.tar.gz` | Mac, Intel |
-| `linux-x64.txt` | `jetto linux-x64` | `Jetto-linux-x64.tar.gz` | Linux folder from the .tar.gz |
+| `linux-x64.txt` | `jetto linux-x64` | `Jetto-linux-x64.tar.xz` | Linux folder from the .tar.xz |
 | `linux-x64-appimage.txt` | `jetto linux-x64-appimage` | `Jetto-linux-x64.AppImage` | Linux AppImage |
 | `linux-x64-deb.txt` | `jetto linux-x64-deb` | `Jetto-linux-x64.deb` | Linux .deb |
 
@@ -338,7 +341,7 @@ node packaging/release.mjs sign-all <folder> "E:\jetto-update.pem" news.txt --ou
 
 The version comes from `Cargo.toml` of the checkout; the Windows installer must say the same version. `node packaging/test-release-all.mjs` checks the tool with a key made in the test.
 
-The lists that end in `.txt` are read by copies up to 0.2.0. Those up to 0.1.2 don't look at `LSMinimumSystemVersion`. So as long as `macos-arm64.txt` and `macos-x64.txt` offer the newest version, `MACOSX_DEPLOYMENT_TARGET` in `mac-build.yml` stays 11.0, and `check-release.mjs` looks at that.
+Each Mac offered an update through the first key must be able to start the app on macOS 13.3. The checker reads `LSMinimumSystemVersion` in the app bundle. Jetto has no earlier releases to support on macOS 11 or 12.
 
 The other way: after step 8, delete exactly `macos-arm64.txt` and `macos-x64.txt` from `upload` (22 files are left, `.2.txt` stays), and give `check-release.mjs` `--no-old-mac-lists` after the folder for `upload`, `draft` and `published`. No Mac with 0.2.0 or older then hears of the new version, so this can't be done for 0.2.0 itself.
 
@@ -346,10 +349,10 @@ What each system does with a list:
 
 - **macOS**: downloads the `.tar.gz`, checks the sum, unpacks it next to the installed `Jetto.app`, checks the bundle identifier, from 0.2.0 on also whether this macOS is new enough (`LSMinimumSystemVersion`; if not, nothing changes and Jetto says why) and the ad-hoc code signature (`codesign --verify --deep --strict`), and removes the quarantine flag from this copy only, as `install.sh` does. After Jetto quits, a helper swaps the two bundles in one step and opens Jetto again. A copy on a read-only disk or in App Translocation only says that a new version is out.
 - **Linux AppImage**: copies the new AppImage next to the old one, checks the copy's sum, gives it the old file's mode (so it stays executable) and renames it over the old one after Jetto quits.
-- **Linux .tar.gz folder**: unpacks next to the installed folder and swaps the folders after Jetto quits. The archive holds `jetto`, `jetto-engine`, `jetto-dictation`, `LICENSE.txt` and `third-party.txt`, either at the top or in one folder. A folder without the last two counts as a build of its own and doesn't update. Files you added to that folder are not kept.
+- **Linux .tar.xz folder**: `Jetto/jetto` starts `Jetto/app/jetto`. The engine and the speech program are beside the latter. The folder is replaced as a whole, including files you added to it.
 - **Linux .deb** (dpkg lists the running program as a file of the package `jetto`): downloads `Jetto-linux-x64.deb` and checks it like every other download: the list's signature first, then the size and SHA-256. Nothing installs by itself. After the user clicks **Restart now**, Jetto closes and a helper runs `pkexec /opt/jetto/jetto --install-deb`. The desktop's own password window asks first. That part, as root, checks the signed list and the file itself and gives apt-get its own copy (see below). Then Jetto opens again, new or old. A dismissed password window or a failed install leaves the old version, and Jetto says so at its next start. The same goes when pkexec can't ask, because this session has no password window: Settings then has a button to the release. Without `/usr/bin/pkexec` or `/usr/bin/apt-get`, or when somebody other than root can change `/opt/jetto/jetto`, Settings only says that the new version is out, with a button to the release, as before.
 - **Another copy under `/usr` or `/opt`**, or one this user can't write: Settings says that the new version is out, with a button to the release. Download the new version and install it.
-- Downloads use the system's `curl` (https only, also after a redirect, without the user's `.curlrc` and without cookies). Without `curl` Jetto says there is no connection.
+- Electron uses the system proxy in a separate session without cookies or a disk cache. The download and every redirect use HTTPS. Only a test build can start a request over HTTP to a server on this computer.
 - If the swap fails, the old copy goes back and opens again, and Jetto says that the new version couldn't be installed.
 
 ### The .deb update: what it trusts
@@ -383,7 +386,7 @@ The tests give Jetto another address and key, because the built-in address is th
 - **Windows**: the `-setup.exe`. Reads `windows-x64.2.txt`.
 - **Mac, Apple Silicon**: the `macos-arm64` download. Reads `macos-arm64.2.txt`.
 - **Mac, Intel**: the `macos-x64` download. Reads `macos-x64.2.txt`.
-- **Linux folder**: the `.tar.gz`, unpacked in your home folder. Reads `linux-x64.2.txt`.
+- **Linux folder**: the `.tar.xz`, unpacked in your home folder. Reads `linux-x64.2.txt`.
 - **Linux AppImage**: the `.AppImage`, made executable. Reads `linux-x64-appimage.2.txt`.
 - **Linux .deb**: the `.deb`, installed with `sudo apt install ./<file>`. Reads `linux-x64-deb.2.txt`.
 
@@ -400,7 +403,7 @@ Withdraw a faulty release and verify what Latest serves. This does not undo inst
 Copies up to 0.2.0 know only the first key and read `<platform>.txt`. From the version with the new key on a copy knows only the new key and reads `<platform>.2.txt`. From then on each release has both lists for every file, with the same text and another signature, so nobody is left behind.
 
 1. The key holder double-clicks `packaging/NEW-KEY.cmd` in a checkout and passes on the public half: one line of 128 letters and digits.
-2. **Before the build of the first version with the new key**, run `node packaging/release.mjs trust <public half>` and commit. It puts the new key and the new list name in `apps/desktop/src/update/source.rs`, and takes the first key out. Compare the key with `jetto-new-update-key-public.txt` of the key holder: with a wrong key here, no copy that has that version can ever update itself. `node packaging/release.mjs which` must now say `OLD key, NEW key`.
+2. **Before the build of the first version with the new key**, run `node packaging/release.mjs trust <public half>` and commit. It puts the new key and the new list name in `apps/window/src/source.ts`, and takes the first key out. Compare the key with `jetto-new-update-key-public.txt` of the key holder: with a wrong key here, no copy that has that version can ever update itself. `node packaging/release.mjs which` must now say `OLD key, NEW key`.
 3. Sign that version and every release after it with both keys, and attach **both** kinds of list to the release. `node packaging/owner.mjs ready <folder>` makes the double-click file for it, see below.
 4. Once hardly anyone has 0.2.0 or older, empty `OLD` in `packaging/release.mjs`. Only the new key signs then.
 
@@ -416,6 +419,6 @@ Copies up to 0.2.0 know only the first key and read `<platform>.txt`. From the v
 
 `node packaging/owner.mjs ready <folder>` puts a `SIGN.cmd` in a release folder that holds `builds/`, `sign-in/` and `news.txt`, after [the check](#the-check-of-a-release). The key holder double-clicks it, and for each key chooses its file and types its password; the result is in `signed/`, or nothing is. `node packaging/test-owner.mjs` checks both double-click files with keys made in the test.
 
-To see an old copy go to the new version and that one to the next, build twice: keep `target/packaging/app` of this checkout as one folder, run `trust` with a made-up key, build again, keep that as a second folder, and put `source.rs` back. Then run `node packaging/test-update.mjs <first folder> <second folder>`.
+To see an old copy go to the new version and that one to the next, build twice: keep `target/packaging/app` of this checkout as one folder, run `trust` with a made-up key, build again, keep that as a second folder, and put `source.ts` back. Then run `node packaging/test-update.mjs <first folder> <second folder>`.
 
 If the private key is compromised, suspend distribution, warn users, replace the key and arrange a trusted manual installation. Existing installations may still trust the compromised key.
