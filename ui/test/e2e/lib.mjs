@@ -108,6 +108,11 @@ export function helpers(w) {
     events: () => { const dir = join(w.data, 'chats'); return existsSync(dir) ? readdirSync(dir).flatMap((c) => { try { return readFileSync(join(dir, c, 'events.jsonl'), 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) } catch { return [] } }) : [] },
     /// Waits for a condition on the disk (or anything else in node).
     wait: async (f, what, ms = 20_000) => { for (const s = Date.now(); ; await sleep(50)) { const v = await f(); if (v) return v; if (Date.now() - s > ms) throw new Error('Waited too long for: ' + what) } },
+    /// Waits until the engine works on nothing. An answer is saved a moment before its chat counts as finished, and Quit asks until then.
+    calm: () => t.wait(async () => !(await w.main.run(() => new Promise((resolve) => {
+      const id = 800002, off = window.jetto.on('engine', (text) => { const m = JSON.parse(text); if (m.t === 'reply' && m.id === id) { off(); resolve(m.result.ok.calm.works.length) } })
+      window.jetto.send(JSON.stringify({ id, cmd: 'engine.calm', args: {} }))
+    }))), 'the engine at rest'),
     /// What list.jsonl says last about each task and project, by id.
     list: () => {
       const all = new Map(), walk = (x) => { if (!x || typeof x !== 'object') return; if (typeof x.id === 'string' && ('agent' in x || 'folder' in x)) all.set(x.id, { ...all.get(x.id), ...x }); else Object.values(x).forEach(walk) }

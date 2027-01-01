@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { tell, useOnce } from './ask'
-import { type At, hasSite, lastAt, openHere, openLink, sites, sWeb } from './browse'
+import { hasSite, lastAt, openHere, openLink, sites, sWeb } from './browse'
 import { B, Icon, Mark } from './kit/kit'
 import { shownText } from './shown'
 import { ask, shell, useSignal } from './store'
@@ -15,12 +15,13 @@ const alive = (p: Program) => p.state === 'running' || p.state === 'starting'
 const siteOf = (t: Task) => { const l = (t.programs ?? []).filter((p) => p.address); return l.find(alive) ?? l[0] }
 /// Where Run it goes: a website that runs, the page you saw last, or the first page of the project.
 function whereTo(t: Task): { url: string } | { path: string } | null {
-  const p = siteOf(t), last: At | undefined = lastAt(t.id), page = sites.get(t.id)?.find((x) => /\.html?$/i.test(x))
-  if (p?.address && alive(p)) return { url: p.address }
+  const p = siteOf(t), site = p?.address ? { url: p.address } : null
+  if (!shell()?.browser || (p && alive(p))) return site
+  const last = lastAt(t.id)
   if (last?.url) return { url: last.url }
   if (last?.path) return { path: last.path }
-  if (page) return { path: page }
-  return p?.address ? { url: p.address } : null
+  const page = sites.get(t.id)?.find((x) => /\.html?$/i.test(x))
+  return page ? { path: page } : site
 }
 /// One website that the agent started: then Run it is its only line in Review, with Stop or Start again beside it.
 export const oneRun = (t: Task) => { const l = t.programs ?? []; return l.length === 1 && !!l[0].address }

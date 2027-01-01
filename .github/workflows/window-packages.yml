@@ -244,23 +244,51 @@ jobs:
           stat -c '%n %U:%G %a' /opt
           sudo chmod 755 /opt
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends ./downloads/*.deb openbox xvfb xauth xdotool fuse3 desktop-file-utils python3-gi libglib2.0-bin
+          sudo apt-get install -y --no-install-recommends ./downloads/*.deb openbox xvfb xauth xdotool fuse3 desktop-file-utils python3-gi libglib2.0-bin pkexec apparmor imagemagick
           test "$(stat -c '%u:%g:%a' /opt/jetto/chrome-sandbox)" = 0:0:4755
           node packaging/speech.mjs check /opt/jetto/jetto-dictation
           xvfb-run -a dbus-run-session -- node packaging/linux/test-installed.mjs
       - name: Install the test build over it, answer and start through the real XDG entry
         run: |
           sudo dpkg -i tests/*.deb
+          xvfb-run -a -s '-screen 0 1600x1000x24' dbus-run-session -- node packaging/linux/test-sandbox.mjs normal /opt/jetto/jetto --electron
           E2E_OUT=linux-results/deb bash ui/test/window/linux.sh /opt/jetto open,startup
           sudo apt-get remove --yes jetto
           test ! -e /opt/jetto
+      - name: Let the system grant permission once, then refuse it on a different copy
+        env:
+          E2E_OUT: linux-results/sandbox
+        run: |
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          test "$(sysctl -n kernel.apparmor_restrict_unprivileged_userns)" = 1
+          chmod +x tests/Jetto-linux-x64.AppImage
+          tar -xJf tests/Jetto-linux-x64.tar.xz -C tests
+          file=/etc/polkit-1/rules.d/00-jetto-test.rules
+          trap 'sudo rm -f "$file"' EXIT
+          for result in YES NO; do
+            sudo tee "$file" >/dev/null <<RULE
+          polkit.addRule(function(action, subject) {
+            if (subject.user === "$USER" && action.id === "org.freedesktop.policykit.exec" &&
+                action.lookup("program") === "/bin/sh" &&
+                / jetto \\/etc\\/apparmor\\.d\\/dev\\.jetto\\.[0-9a-f]{8}$/.test(action.lookup("command_line")))
+              return polkit.Result.$result;
+          });
+          RULE
+            if [[ $result == YES ]]; then mode=allow; else mode=deny; fi
+            xvfb-run -a -s '-screen 0 1600x1000x24' dbus-run-session -- bash -ec '
+              openbox --sm-disable &
+              trap "kill $!" EXIT
+              node packaging/linux/test-sandbox.mjs "$1" tests --electron
+            ' bash "$mode"
+          done
       - name: Open through the archive launcher and the AppImage with user namespaces available
         run: |
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           folder=$(mktemp -d)
           tar -xJf tests/Jetto-linux-x64.tar.xz -C "$folder"
           E2E_OUT=linux-results/archive bash ui/test/window/linux.sh "$folder/Jetto" open,startup
-          chmod +x tests/Jetto-linux-x64.AppImage
+          xvfb-run -a -s '-screen 0 1600x1000x24' dbus-run-session -- \
+            node packaging/linux/test-sandbox.mjs normal "$folder/Jetto/jetto" tests/Jetto-linux-x64.AppImage --electron
           E2E_OUT=linux-results/image xvfb-run -a -s '-screen 0 1600x1000x24' dbus-run-session -- \
             node packaging/linux/test-appimage.mjs tests/Jetto-linux-x64.AppImage --electron
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

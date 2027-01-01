@@ -1,4 +1,5 @@
 """The menu entry that the AppImage and the unpacked archive make for one user."""
+import hashlib
 import os
 from pathlib import Path
 import re
@@ -64,7 +65,7 @@ class Menu(unittest.TestCase):
         place = self.folder('Jetto ü with spaces')
         (place / 'app').mkdir()
         shutil.copyfile(HERE / 'launcher.sh', place / 'jetto')
-        shutil.copyfile(HERE / 'portable.sh', place / 'app/portable.sh')
+        self.portable(place / 'app')
         exe = place / 'app/jetto'
         exe.write_text('#!/bin/sh\nprintf "%s\\n" "$@"\nexit 17\n')
         exe.chmod(0o755)
@@ -72,6 +73,76 @@ class Menu(unittest.TestCase):
         result = self.run_it(str(place / 'jetto'), *args)
         self.assertEqual(result.returncode, 17, result.stderr)
         self.assertEqual(result.stdout.splitlines(), list(args))
+
+    def portable(self, folder):
+        script = (HERE / 'portable.sh').read_text()
+        script = script.replace('/proc/sys/kernel/apparmor_restrict_unprivileged_userns', '"$HOME/restrict"')
+        (folder / 'portable.sh').write_text(script.replace('/etc/apparmor.d/', '$HOME/'))
+
+    def test_a_line_break_gets_directions_before_electron_tries_to_load_the_archive(self):
+        dialog = self.top / 'zenity'
+        dialog.write_text('#!/bin/sh\nprintf "%s\\n" "$*"\n')
+        dialog.chmod(0o755)
+        for name in ['my\napps', 'apps\r', 'apps\n']:
+            with self.subTest(name=name):
+                place = self.folder(name)
+                (place / 'app').mkdir()
+                shutil.copyfile(HERE / 'launcher.sh', place / 'jetto')
+                self.portable(place / 'app')
+                exe = place / 'app/jetto'
+                exe.write_text('#!/bin/sh\necho started\n')
+                exe.chmod(0o755)
+                result = self.run_it('sh', place / 'jetto', PATH=str(self.top) + ':' + os.environ['PATH'])
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn('Move Jetto to a path without line breaks', result.stderr)
+                self.assertIn(result.stderr.strip(), result.stdout)
+                self.assertNotIn('started', result.stdout)
+
+    def test_only_a_blocked_portable_copy_starts_without_the_sandbox(self):
+        tools = self.top / 'tools'
+        tools.mkdir()
+        # A real setuid helper belongs only on the disposable Ubuntu machine.
+        (tools / 'stat').write_text('#!/bin/sh\ntest "$1 $2" = "-Lc %u:%a" && cat "$3"\n')
+        (tools / 'stat').chmod(0o755)
+        setting = self.home / 'restrict'
+        image = self.top / 'My café *{.AppImage'
+        image.touch()
+        for starter, folder in [('launcher.sh', 'app'), ('AppRun', 'usr/lib/jetto')]:
+            with self.subTest(starter=starter):
+                place = self.top / ('My café *{' + starter)
+                lib = place / folder
+                lib.mkdir(parents=True)
+                self.portable(lib)
+                exe, helper = lib / 'jetto', lib / 'chrome-sandbox'
+                exe.write_text('#!/bin/sh\nprintf "%s\\n" "${JETTO_SANDBOX-unset}" "$@"\n')
+                exe.chmod(0o755)
+                launcher = place / 'start'
+                shutil.copyfile(HERE / starter, launcher)
+                path = image if starter == 'AppRun' else exe
+                profile = self.home / ('dev.jetto.' + hashlib.sha256(bytes(path)).hexdigest()[:8])
+
+                def check(blocked):
+                    args = ['--tray', 'a b', '', '*']
+                    result = self.run_it('sh', launcher, *args, PATH=str(tools) + ':' + os.environ['PATH'],
+                                         APPIMAGE=str(image), APPDIR=str(place), JETTO_SANDBOX='blocked')
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    prefix = ['blocked', '--no-sandbox'] if blocked else ['unset']
+                    self.assertEqual(result.stdout.splitlines(), prefix + args)
+
+                setting.unlink(missing_ok=True)
+                check(False)
+                setting.write_text('0\n')
+                check(False)
+                setting.write_text('1\n')
+                check(True)
+                for owner_mode in ('0:755', '1000:4755', '0:4777', '0:4755'):
+                    helper.write_text(owner_mode)
+                    check(owner_mode != '0:4755')
+                helper.unlink()
+                profile.touch()
+                check(False)
+                profile.unlink()
+                check(True)
 
     def test_both_launchers_name_all_missing_libraries_and_use_one_available_dialog(self):
         tools = self.top / 'tools'
