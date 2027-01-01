@@ -3,7 +3,7 @@ import { lstatSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import timers from 'node:timers/promises'
 import { lstat, rm } from '../disk.ts'
-import { moveDownload } from './destination.ts'
+import { moveDownload, type Older } from './destination.ts'
 
 // The first visit creates the folder. Quit takes it over and leaves it closed to new downloads.
 let folder: string | null | undefined
@@ -42,7 +42,7 @@ export function download(data: string, item: DownloadItem, end: (saved?: string 
   try { directory = mkdtempSync(join(folder, 'item-')) }
   catch { return }
   const file = join(directory, 'download')
-  let chosen: string | undefined, replace = false, complete = false, finished = false
+  let chosen: string | undefined, older: Older | undefined, complete = false, finished = false
   const copy = new AbortController()
   let moving: Promise<void> | undefined
   function clean() {
@@ -59,10 +59,10 @@ export function download(data: string, item: DownloadItem, end: (saved?: string 
   function cancel() { copy.abort(); finish(); return moving }
 
   function deliver(to: string) {
-    moving = move(file, to, replace, copy.signal).then(finish, () => finish(false)).finally(clean)
+    moving = move(file, to, older, copy.signal).then(finish, () => finish(false)).finally(clean)
   }
   async function save(to: string) {
-    try { await lstat(to); replace = true }
+    try { older = await lstat(to) }
     catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'ENOENT') return finish(false)
     }

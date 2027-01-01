@@ -1,7 +1,10 @@
 import { randomUUID } from 'node:crypto'
 import { basename, dirname, join, parse } from 'node:path'
 import { pipeline } from 'node:stream/promises'
-import { createReadStream, link, open, rename, unlink } from '../disk.ts'
+import { createReadStream, link, lstat, open, rename, unlink } from '../disk.ts'
+
+/// The file that the user agreed to replace, as it was then.
+export type Older = { mtimeMs: number; size: number }
 
 // A large copy can take minutes. Quit must be able to stop it and close both handles before removing the file.
 async function copyNew(from: string, path: string, signal: AbortSignal) {
@@ -15,7 +18,12 @@ async function copyNew(from: string, path: string, signal: AbortSignal) {
   }
 }
 
-export async function moveDownload(file: string, to: string, replace: boolean, signal: AbortSignal,
+async function unchanged(path: string, { mtimeMs, size }: Older) {
+  const now = await lstat(path).catch(() => undefined)
+  return now?.mtimeMs === mtimeMs && now.size === size
+}
+
+export async function moveDownload(file: string, to: string, older: Older | undefined, signal: AbortSignal,
     hardLink = link, copy = copyNew) {
   // On disks without hard links an empty file reserves the name for a rename.
   async function reserve(from: string, path: string) {
@@ -28,9 +36,10 @@ export async function moveDownload(file: string, to: string, replace: boolean, s
     }
   }
 
-  // A free name in the dialog can belong to someone else by the time the last byte arrives.
+  // A free name in the dialog can belong to someone else by the time the last byte arrives. The file to replace can be
+  // another one by then, too: a second download with the same name, or changes that the user has saved.
   async function put(from: string) {
-    if (replace) { await rename(from, to); return basename(to) }
+    if (older && await unchanged(to, older)) { await rename(from, to); return basename(to) }
     const { dir, name, ext } = parse(to)
     for (let n = 0; !signal.aborted; n++) {
       const path = n ? join(dir, name + ' (' + n + ')' + ext) : to

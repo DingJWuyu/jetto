@@ -443,6 +443,25 @@ async function collision(t) {
   await question(t, 'Saved report (2).txt')
 }
 
+async function replaced(t) {
+  const report = join(t.top, 'report.txt'), end = (transfer, byte) => transfer.end(Buffer.alloc(1000000 - bill.length, byte))
+  await tab(t)
+  const first = await slow(t, '/first')
+  await answer(t, 'Save as')
+  const second = await slow(t, '/second')
+  await answer(t, 'Save as')
+  assert.equal(readFileSync(report, 'utf8'), 'the old one')
+  end(second, 2)
+  await question(t, 'Saved report.txt')
+  assert.equal(readFileSync(report).at(-1), 2)
+  await answer(t, 'Close')
+  writeFileSync(report, 'changed by the user')
+  end(first, 1)
+  await question(t, 'Saved report (1).txt')
+  assert.equal(readFileSync(report, 'utf8'), 'changed by the user')
+  assert.equal(readFileSync(join(t.top, 'report (1).txt')).at(-1), 1)
+}
+
 // Xvfb has a second disk in memory. The final rename must replace the older file there, too.
 let other
 async function across(t) {
@@ -571,6 +590,11 @@ export default [
   } }],
   ['Two chats choose the same destination before either download ends', collision, { web: store, seed({ top }) {
     const report = join(top, 'report.txt')
+    return { JETTO_TEST_DIALOGS: str({ save: [report, report] }) }
+  } }],
+  ['A download replaces only the file that was there when it was agreed to', replaced, { web: store, seed({ top }) {
+    const report = join(top, 'report.txt')
+    writeFileSync(report, 'the old one')
     return { JETTO_TEST_DIALOGS: str({ save: [report, report] }) }
   } }],
   ...(process.platform === 'linux' && hosted ? [
