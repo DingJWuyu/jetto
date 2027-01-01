@@ -91,6 +91,7 @@ export function releases(name, run, { same, stranger, large, every = 60_000, spa
       if ((!isList && need !== file) || mode === (isList ? 'no list' : 'no package')) { res.writeHead(404).end(); return }
       if (mode === 'redirect') { res.writeHead(302, { location: 'http://' + req.headers.host + '/forbidden' }).end(); return }
       if (isList) {
+        if (mode === 'slow list') return
         // Even a cookie from the first request must not go back with the download.
         res.setHeader('Set-Cookie', 'test=ignored; Path=/')
         const dir = mode === 'stranger' ? foreign : mode === 'same' ? previous : latest

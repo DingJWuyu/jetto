@@ -15,6 +15,7 @@ import type { Do as PageDo, Heard } from './webpage'
 /// Refusals. A call that can fail rejects with the same value as before: a Problem of protocol.ts, a word or a sentence. Electron turns what
 /// is thrown across processes into a plain Error, so the main process answers with `Answer` and the preload script rejects with `no`.
 export type Answer<T> = { yes: T } | { no: unknown }
+export const maxDraftName = 255
 type Call<Args, Gives = void> = { args: Args; gives: Gives }
 
 /// Asked by the page, answered once.
@@ -74,8 +75,8 @@ export interface Calls {
   /// The window asks where to save a download. Only the Tauri window accepts a path in an answer.
   /// Closing Find can return focus to the visible page. Hiding the tab only clears the matches.
   browser: Call<{ task: string; project: string; what: PageDo }, unknown>
-  /// Every window answers `typed`. All else is for the main window.
-  updates: Call<UpdateDo, Updates>
+  /// Every window answers `typed`. Only the main window gets the state back and can make the other calls.
+  updates: Call<UpdateDo, Updates | undefined>
 }
 
 /// Said by the window program. Only the window that it is for hears it.
@@ -93,8 +94,9 @@ export interface Events {
   'jetto-go': { task?: string; auto?: string; new?: boolean; search?: boolean; view?: View }
   updates: Updates
   'updates-typed': number
-  /// The same question for the last time, because Jetto ends now.
+  /// Stop taking input before answering. Start again if Jetto stays open.
   'updates-last': number
+  'updates-thaw': null
   'backing-up': BackingUp
   dictation: Dictation
   'dictation-heard': { run: number; heard: Dictated }

@@ -95,12 +95,22 @@ export function request(folders: Folders, args: unknown): Calls['browser']['args
   return { task, project, what }
 }
 
+// The interface cannot hear keys in another renderer. Only their time matters for a restart of the whole app.
+let lastKey = -Infinity
+export const recentTabInput = () => performance.now() - lastKey < 60_000
+
 // Requests can overlap on a reconnect. A late release from the old engine cannot put the new one's page away.
 export class PageUses {
   private readonly ids = new Set<string>()
   since = 0
   stayed = false
   get active() { return !!this.ids.size }
+  press(type: string) {
+    if (type === 'mouseDown') return performance.now()
+    if (type !== 'keyDown' && type !== 'rawKeyDown') return
+    lastKey = performance.now()
+    return lastKey
+  }
   begin(id: string) {
     const first = !this.active
     if (first) {

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { Outcome } from '../../../ui/src/protocol.ts'
+import type { DraftCheck } from '../src/drafts.ts'
 import { Pending, quit, type Question } from '../src/quitting.ts'
 
 test('an update and repeated quits share one decision, and reconnect waits for cancellation', async () => {
@@ -25,12 +26,12 @@ test('an update and repeated quits share one decision, and reconnect waits for c
 
 const busy: Outcome = { err: { kind: 'other', text: 'A website still runs.', detail: null } }
 const done: Outcome = { ok: { is: 'done' } }
-type Saved = 'saved' | 'saving' | 'unknown'
-function steps(reply?: Outcome, checks: Saved[] = ['saved', 'saved'], yes = true) {
+function steps(reply?: Outcome, checks: DraftCheck[] = ['saved', 'saved'], yes = true) {
   const calls: string[] = [], questions: Question[] = []
   return {
     calls, questions,
-    check: async () => { calls.push('check'); return checks.shift()! },
+    check: async (last?: boolean) => { calls.push(last ? 'last' : 'check'); return checks.shift()! },
+    thaw: () => { calls.push('thaw') },
     stop: async () => { calls.push('stop'); return reply },
     ask: async (q: Question) => { calls.push(q.title); questions.push(q); return yes },
   }
@@ -40,14 +41,14 @@ test('only an explicit confirmation from the engine allows an update, after the 
   for (const result of [done, undefined]) {
     const s = steps(result)
     assert.equal(await quit(s), result ? 'stopped' : 'leave')
-    assert.deepEqual(s.calls, ['check', 'stop', 'check'])
+    assert.deepEqual(s.calls, ['check', 'stop', 'last'])
   }
 })
 
 test('a busy engine leaves the choice to the user, then a new draft can still prevent quit', async () => {
   const s = steps(busy, ['saved', 'saving'])
   assert.equal(await quit(s), 'cancel')
-  assert.deepEqual(s.calls, ['check', 'stop', 'Jetto', 'check', 'Jetto is still open'])
+  assert.deepEqual(s.calls, ['check', 'stop', 'Jetto', 'last', 'thaw', 'Jetto is still open'])
   assert.deepEqual(s.questions[0].buttons, ['Quit the window', 'Cancel'])
   assert.equal(s.questions[0].message, 'A website still runs.\n\nQuit anyway? Agents go on without the window, and you can open it again.')
   assert.equal(await quit(steps(busy)), 'leave')
@@ -66,7 +67,20 @@ test('a failed save blocks quitting. A missing reply allows leaving the engine u
     assert.deepEqual(s.calls, ['check', 'Quit without checking drafts?'])
     assert.deepEqual(s.questions[0].buttons, ['Quit anyway', 'Keep open'])
   }
-  assert.equal(await quit(steps(done, ['saved', 'unknown'])), 'discard')
+  const missing = steps(done, ['saved', 'unknown'])
+  assert.equal(await quit(missing), 'discard')
+  assert.deepEqual(missing.calls, ['check', 'stop', 'last', 'thaw', 'Quit without checking drafts?'])
+})
+
+test('at either check, leaving a file unsaved requires consent and skips the update', async () => {
+  const file = { file: 'notes.txt' }
+  for (const last of [false, true]) for (const yes of [true, false]) {
+    const s = steps(done, last ? ['saved', file] : [file], yes)
+    assert.equal(await quit(s), yes ? 'discard' : 'cancel')
+    assert.deepEqual(s.calls, last ? ['check', 'stop', 'last', 'thaw', 'Unsaved changes'] : ['check', 'Unsaved changes'])
+    assert.deepEqual(s.questions[0].buttons, ['Quit anyway', 'Keep open'])
+    assert.equal(s.questions[0].message, '“notes.txt” has changes that Jetto can’t save. The disk may be full.\n\nQuit anyway?')
+  }
 })
 
 test('signing out of a Mac asks only about work. An ordinary Dock quit still asks about a missing page', async () => {

@@ -1,0 +1,291 @@
+import assert from 'node:assert/strict'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { test, type TestContext } from 'node:test'
+import { setImmediate as turn } from 'node:timers/promises'
+import type { Calm, Outcome } from '../../../ui/src/protocol.ts'
+import type { Saved } from '../src/drafts.ts'
+import { Pending } from '../src/quitting.ts'
+import { day, load } from '../src/update-state.ts'
+import { Updater } from '../src/updates.ts'
+import { clocks } from './clocks.ts'
+import { signer } from './signer.ts'
+
+const owner = signer()
+const source = { at: 'https://versions.invalid/', platform: 'linux-x64', keys: [owner.point], every: 60_000 } as const
+const release = {
+  version: '1.2.3', file: 'Jetto-linux-x64.tar.xz', what: 'jetto linux-x64', news: ['Faster'],
+  size: 3, sha256: 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad',
+}
+const calm: Calm = { works: [], runs: [], waits: [], soon: false }
+const work = { ...calm, works: ['Apples'] }, website = { ...calm, runs: ['The shop'] }
+const saved = { any: false, now: false, saving: false }
+const click = { do: 'install', anyway: false }, cancel = { do: 'cancel' }, state = { do: 'state' }
+
+// Start at the saved offer and record what the window, engine and helper hear, in order.
+async function offer(t: TestContext, options: { admin?: boolean; tried?: number } = {}) {
+  const root = mkdtempSync(join(tmpdir(), 'jetto-restart-')), folder = join(root, 'update')
+  const file = join(folder, release.file)
+  mkdirSync(folder)
+  writeFileSync(file, 'abc')
+  writeFileSync(join(folder, 'ready.txt'), owner.list(release))
+  const tried = options.tried === undefined ? null : { at: options.tried, new: release }
+  writeFileSync(join(folder, 'state.json'), JSON.stringify({ looked: Date.now(), tried }))
+  const found = Promise.withResolvers<void>(), quitting = new Pending(), calls: string[] = []
+  const answers = {
+    calm: async (): Promise<Calm | undefined> => calm,
+    drafts: async (): Promise<Saved | undefined> => saved,
+    stop: async (): Promise<Outcome | undefined> => ({ ok: { is: 'done' } }),
+    refused: async () => false, starts: true, downloading: false,
+  }
+  const copy = options.admin ? { kind: 'deb', target: root, tools: { pkexec: '/bin/pkexec', apt: '/bin/apt-get' } } as const
+    : { kind: 'folder', target: root } as const
+  const u = new Updater(root, '1.0.0', copy, source, {
+    quitting, get: async () => assert.fail('the signed download is here'), tell: s => { if (s.ready) found.resolve() },
+    calm() { calls.push('calm'); return answers.calm() },
+    drafts(last) { assert.ok(quitting.taken); calls.push(last ? 'last' : 'drafts'); return answers.drafts() },
+    thaw() { assert.ok(quitting.taken); calls.push('thaw') },
+    downloading: () => answers.downloading,
+    begin(path, how) {
+      assert.ok(quitting.taken)
+      assert.equal(path, file)
+      assert.equal(load(folder).tried?.new.version, release.version)
+      calls.push(how)
+      if (answers.starts) return {
+        refused() { calls.push('refused?'); return answers.refused() },
+        async callOff() { assert.ok(quitting.taken); calls.push('called off') },
+      }
+    },
+    stop(cmd) { assert.ok(quitting.taken); calls.push(cmd); return answers.stop() },
+    end() { assert.ok(quitting.taken); calls.push('end') },
+  })
+  t.after(() => { u.close(); rmSync(root, { recursive: true, force: true }) })
+  await found.promise
+  return { u, answers, calls, quitting, tried: () => load(folder).tried }
+}
+
+test('a restart keeps the claim through both draft checks and the end', async t => {
+  for (const anyway of [false, true]) {
+    const { u, calls, quitting, tried } = await offer(t)
+    await u.answer({ ...click, anyway })
+    assert.deepEqual(calls, ['calm', 'drafts', 'open', anyway ? 'engine.stop' : 'engine.stopForUpdate', 'refused?', 'last', 'end'])
+    assert.equal(quitting.claim(), undefined)
+    assert.equal(tried()?.new.version, release.version)
+  }
+})
+
+test('a click during Quit leaves its claim alone. A missing engine, draft or helper leaves no claim', async t => {
+  const { u, answers, calls, quitting, tried } = await offer(t)
+  const release = quitting.claim()!
+  assert.equal((await u.answer(click)).kind, 'quitting')
+  assert.deepEqual(calls.splice(0), ['calm'])
+  assert.ok(quitting.taken)
+  release()
+  answers.calm = async () => undefined
+  assert.equal((await u.answer(click)).kind, 'engine')
+  assert.equal(quitting.taken, false)
+  answers.calm = async () => calm
+  answers.drafts = async () => undefined
+  assert.equal((await u.answer(click)).kind, 'drafts')
+  assert.equal(quitting.taken, false)
+  answers.drafts = async () => saved
+  answers.starts = false
+  assert.equal((await u.answer(click)).kind, 'start')
+  assert.deepEqual(calls, ['calm', 'drafts', 'calm', 'drafts', 'calm', 'drafts', 'open'])
+  assert.equal(quitting.taken, false)
+  assert.equal(tried(), null)
+})
+
+test('a lost stop reply and a website at the stop each call the helper off before releasing the claim', async t => {
+  for (const reply of [undefined, { ok: { is: 'calm', calm: website } } as const]) {
+    const { u, answers, calls, quitting, tried } = await offer(t)
+    answers.stop = async () => reply
+    const s = await u.answer(click)
+    assert.deepEqual(calls, ['calm', 'drafts', 'open', 'engine.stopForUpdate', 'called off'])
+    assert.equal(s.doing, reply ? null : 'waiting')
+    assert.deepEqual(s.calm, reply ? website : null)
+    assert.equal(quitting.taken, false)
+    assert.equal(tried(), null)
+  }
+})
+
+test('an early refusal keeps the time, but a late draft calls off the helper and clears it', async t => {
+  for (const refused of [true, false]) {
+    const { u, answers, calls, quitting, tried } = await offer(t)
+    let first = true
+    answers.drafts = async () => { const saving = !first; first = false; return { ...saved, saving } }
+    answers.refused = async () => refused
+    const s = await u.answer(click)
+    assert.equal(s.kind, refused ? 'install' : 'drafts')
+    assert.deepEqual(calls.slice(4), refused ? ['refused?'] : ['refused?', 'last', 'thaw', 'called off'])
+    assert.equal(quitting.taken, false)
+    assert.equal(!!tried(), refused)
+  }
+})
+
+test('Cancel at the last check thaws the pages. Ending the session keeps them frozen and calls off the helper', async t => {
+  for (const when of ['cancel', 'end during stop', 'end during check']) {
+    const { u, answers, calls, quitting, tried } = await offer(t)
+    const stopped = Promise.withResolvers<Outcome>(), last = Promise.withResolvers<Saved>()
+    answers.stop = () => stopped.promise
+    const clickDone = u.answer(click)
+    await turn()
+    assert.deepEqual(calls.slice(-2), ['open', 'engine.stopForUpdate'])
+    if (when === 'end during stop') u.close()
+    answers.drafts = () => last.promise
+    stopped.resolve({ ok: { is: 'done' } })
+    if (when !== 'end during stop') {
+      await turn()
+      assert.deepEqual(calls.slice(-2), ['refused?', 'last'])
+      if (when === 'cancel') await u.answer(cancel)
+      else u.close()
+    }
+    last.resolve(saved)
+    await clickDone
+    assert.equal(calls.at(-1), when === 'cancel' ? 'thaw' : 'called off')
+    assert.equal(calls.filter(call => call === 'called off').length, 1)
+    assert.equal(tried(), null)
+    assert.equal(quitting.taken, when !== 'cancel')
+  }
+})
+
+test('the same clock checks a wait every three seconds. Cancel invalidates its late answer and a fresh click can wait again', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const { u, answers, calls, quitting } = await offer(t)
+  answers.calm = async () => work
+  assert.equal((await u.answer(click)).doing, 'waiting')
+  assert.equal(quitting.taken, false)
+  const late = Promise.withResolvers<Saved>()
+  answers.calm = async () => calm
+  answers.drafts = () => late.promise
+  t.mock.timers.tick(2999)
+  await turn()
+  assert.deepEqual(calls.splice(0), ['calm', 'drafts'])
+  t.mock.timers.tick(1)
+  await turn()
+  assert.ok(quitting.taken)
+  assert.equal((await u.answer(cancel)).doing, null)
+  answers.calm = async () => work
+  answers.drafts = async () => saved
+  const fresh = u.answer(click)
+  late.resolve(saved)
+  assert.equal((await fresh).doing, 'waiting')
+  assert.deepEqual(calls.splice(0), ['calm', 'drafts', 'calm', 'drafts'])
+  assert.equal(quitting.taken, false)
+  answers.calm = async () => calm
+  const release = quitting.claim()!
+  t.mock.timers.tick(3000)
+  await turn()
+  assert.equal((await u.answer(state)).doing, 'waiting')
+  assert.deepEqual(calls.splice(0), ['calm'])
+  release()
+  t.mock.timers.tick(3000)
+  await turn()
+  assert.deepEqual(calls, ['calm', 'drafts', 'open', 'engine.stopForUpdate', 'refused?', 'drafts', 'last', 'end'])
+  assert.ok(quitting.taken)
+})
+
+test('typing during the stop postpones a waiting restart without freezing the page', async t => {
+  const { advance } = clocks(t)
+  const { u, calls, answers, quitting, tried } = await offer(t)
+  answers.calm = async () => work
+  assert.equal((await u.answer(click)).doing, 'waiting')
+  calls.length = 0
+  answers.calm = async () => calm
+  answers.drafts = async () => ({ ...saved, now: calls.includes('engine.stopForUpdate') })
+  await advance(3000)
+  assert.deepEqual(calls, ['calm', 'drafts', 'open', 'engine.stopForUpdate', 'refused?', 'drafts', 'called off'])
+  assert.equal((await u.answer(state)).doing, 'waiting')
+  assert.equal(tried(), null)
+  assert.equal(quitting.taken, false)
+})
+
+test('the tray needs ten uninterrupted ticks, no work or reminders, and no saved draft', async t => {
+  const { advance } = clocks(t)
+  const { u, calls, answers, quitting } = await offer(t)
+  const tick = source.every
+  u.away(true)
+  await advance(10 * tick - 1)
+  u.away(false)
+  await advance(2 * tick)
+  u.away(true)
+  await advance(10 * tick - 1)
+  assert.equal(calls.length, 0)
+  for (const busy of [work, website, { ...calm, waits: ['Apples'] }, { ...calm, soon: true }, undefined]) {
+    answers.calm = async () => busy
+    await advance(busy === work ? 1 : tick)
+    assert.deepEqual(calls.splice(0), ['calm'])
+  }
+  answers.calm = async () => calm
+  answers.downloading = true
+  await advance(tick)
+  assert.deepEqual(calls.splice(0), ['calm'], 'an accepted download of the browser tab')
+  answers.downloading = false
+  answers.drafts = async () => ({ ...saved, any: true })
+  await advance(tick)
+  assert.deepEqual(calls.splice(0), ['calm', 'drafts'])
+  assert.equal(quitting.taken, false)
+  answers.drafts = async () => saved
+  await advance(tick)
+  assert.deepEqual(calls, ['calm', 'drafts', 'tray', 'engine.stopForUpdate', 'refused?', 'drafts', 'last', 'end'])
+  assert.ok(quitting.taken)
+})
+
+test('coming back, switching off or a new draft calls off a quiet restart, even after the stop', async t => {
+  const { advance } = clocks(t)
+  for (const when of ['first', 'last', 'off', 'draft', 'typing', 'late draft', 'busy']) {
+    const { u, calls, answers, quitting, tried } = await offer(t)
+    u.away(true)
+    let check = 0
+    answers.drafts = async () => {
+      check++
+      if ((check === 1 && when === 'first') || (check === 3 && when === 'last')) u.away(false)
+      if (check === 2 && when === 'off') await u.answer({ do: 'on', on: false })
+      const any = (check === 2 && when === 'draft') || (check === 3 && when === 'late draft')
+      return { ...saved, any, now: check === 2 && when === 'typing' }
+    }
+    if (when === 'busy') answers.stop = async () => undefined
+    await advance(10 * source.every)
+    if (when === 'first') assert.deepEqual(calls, ['calm', 'drafts'])
+    else if (when === 'busy') assert.equal(calls.at(-1), 'called off')
+    else if (['off', 'draft', 'typing'].includes(when)) assert.deepEqual(calls.slice(-3), ['refused?', 'drafts', 'called off'])
+    else assert.deepEqual(calls.slice(-3), ['last', 'thaw', 'called off'])
+    assert.equal(tried(), null)
+    assert.equal(quitting.taken, false)
+    assert.equal((await u.answer(state)).doing, null)
+    u.close()
+  }
+})
+
+test('Quit rechecks the switch and the day of a failed try. A .deb needs a click even after the day', async t => {
+  const { advance } = clocks(t)
+  for (const why of ['admin', 'off', 'recent', 'future', 'old', 'ready']) {
+    const now = Date.now()
+    const tried = why === 'recent' ? now - day + 1 : why === 'future' ? now + 1 : why === 'old' ? now - day : undefined
+    const { u, calls, quitting } = await offer(t, { admin: why === 'admin', tried })
+    const release = quitting.claim()!
+    if (why === 'off') await u.answer({ do: 'on', on: false })
+    u.atQuit()
+    assert.deepEqual(calls, why === 'old' || why === 'ready' ? ['quit'] : [], why)
+    if (why === 'admin' || why === 'off') {
+      release()
+      u.away(true)
+      await advance(11 * source.every)
+      assert.equal(calls.length, 0)
+      await u.answer(click)
+      assert.ok(calls.includes('open'))
+    }
+    u.close()
+  }
+})
+
+test('a refused helper also defers a quiet retry until a day has passed', async t => {
+  const { advance } = clocks(t)
+  const { u, calls } = await offer(t, { tried: Date.now() - day + 12 * source.every })
+  u.away(true)
+  await advance(12 * source.every - 1)
+  assert.equal(calls.length, 0)
+  await advance(1)
+  assert.ok(calls.includes('tray'))
+})

@@ -192,8 +192,11 @@ function make(win: BrowserWindow, folders: Folders, offscreen: boolean, task: st
     }
     return null
   }
-  return { get win() { return place.win }, project, act, use, home }
+  return { get win() { return place.win }, get saving() { return saving }, project, act, use, home }
 }
+
+// A download that the user has accepted, in any chat.
+export const downloading = () => [...tabs.values()].some(tab => tab.saving)
 
 export function home(task: string, win: BrowserWindow, folders: Folders) {
   tabs.get(task)?.home(win, folders)

@@ -1,5 +1,6 @@
 // Quit, the end of a Mac session and an update share one decision. A cancelled quit lets the engine reconnect.
 import type { Outcome } from '../../../ui/src/protocol.ts'
+import type { DraftCheck } from './drafts.ts'
 
 export class Pending {
   private decision?: Promise<void>
@@ -24,14 +25,16 @@ export class Pending {
 
 export type Question = { line: string; title: string; message: string; buttons: string[] }
 type Steps = {
-  check: () => Promise<'saved' | 'saving' | 'unknown'>
+  check: (last?: boolean) => Promise<DraftCheck>
+  thaw: () => void
   stop: () => Promise<Outcome | undefined>
   ask: (question: Question) => Promise<boolean>
 }
 
-async function drafts({ check, ask }: Steps) {
-  const state = await check()
+async function drafts({ check, thaw, ask }: Steps, last = false) {
+  const state = await check(last)
   if (state === 'saved') return
+  if (last) thaw()
   if (state === 'saving') {
     await ask({
       line: 'quit blocked by draft', title: 'Jetto is still open', buttons: ['OK'],
@@ -39,9 +42,12 @@ async function drafts({ check, ask }: Steps) {
     })
     return 'cancel'
   }
-  const discard = await ask({
+  const discard = await ask(state === 'unknown' ? {
     line: 'quit blocked by draft', title: 'Quit without checking drafts?', buttons: ['Quit anyway', 'Keep open'],
     message: 'A window didn’t answer. Quitting may lose unsaved messages or attachments. Running agents can continue. The update will wait.',
+  } : {
+    line: 'quit blocked by draft', title: 'Unsaved changes', buttons: ['Quit anyway', 'Keep open'],
+    message: `“${state.file}” has changes that Jetto can’t save. The disk may be full.\n\nQuit anyway?`,
   })
   return discard ? 'discard' : 'cancel'
 }
@@ -69,5 +75,5 @@ export async function quit(steps: Steps, signingOut = false) {
   }
   if (signingOut) return 'leave'
   // A paste or another edit can arrive while we wait for the engine or the user.
-  return await drafts(steps) ?? (reply && 'ok' in reply && reply.ok.is === 'done' ? 'stopped' : 'leave')
+  return await drafts(steps, true) ?? (reply && 'ok' in reply && reply.ok.is === 'done' ? 'stopped' : 'leave')
 }

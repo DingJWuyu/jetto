@@ -307,10 +307,10 @@ test('a timed out quit cannot stop the next engine. Reconnecting waits for Cance
     link.attach(text => received.push(text))
     while (!received.length) await wait(5, undefined, { signal: t.signal })
     const cancel = link.quitting.claim()!
-    assert.equal(await link.stopEngine(15), undefined)
+    assert.equal(await link.stopEngine('engine.stopForUpdate', 15), undefined)
     link.send(JSON.stringify({ cmd: 'git.check', args: {}, id: 1 }))
     while (received.length < 2) await wait(5, undefined, { signal: t.signal })
-    assert.equal(await link.stopEngine(15), undefined)
+    assert.equal(await link.stopEngine('engine.stopForUpdate', 15), undefined)
     assert.equal(JSON.parse(received[1]).result.err.kind, 'engine_restarted')
     assert.equal(connections, 1)
     cancel()
@@ -338,7 +338,7 @@ test('Quit waits for the address of a live engine but never resends a stop on a 
   const cancel = link.quitting.claim()!
   try {
     try {
-      const waiting = link.stopEngine(1500)
+      const waiting = link.stopEngine('engine.stopForUpdate', 1500)
       address('first')
       assert.equal(await waiting, undefined)
       assert.deepEqual(calls, ['hello', 'engine.stopForUpdate'])

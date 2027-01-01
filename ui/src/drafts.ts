@@ -1,3 +1,6 @@
+import { maxDraftName } from './bridge'
+import { base } from './kit/more'
+import { shownName } from './shown'
 import { Signal, world } from './store'
 import type { Id, TextForm } from './types'
 
@@ -34,8 +37,16 @@ const put = (k: string) => holds(write(k))
 async function write(k: string) {
   clearTimeout(late.get(k)); late.delete(k)
   const d = all.get(k)
-  try { await change((s) => (d ? s.put({ ...d }, k) : s.delete(k))); lost.delete(k); if (drafts.bad) { drafts.bad = false; sDrafts.fire() } }
-  catch { if (d) lost.add(k); if (d && !drafts.bad) { drafts.bad = true; sDrafts.fire() } }
+  try {
+    await change((s) => (d ? s.put({ ...d }, k) : s.delete(k)))
+    lost.delete(k)
+    if (drafts.bad && !lost.size) { drafts.bad = false; sDrafts.fire() }
+  } catch {
+    // Save or Discard can have removed the draft while the write was on its way.
+    if (!d || !all.has(k)) return
+    lost.add(k)
+    if (!drafts.bad) { drafts.bad = true; sDrafts.fire() }
+  }
 }
 
 const kept = async () => { const db = await open(); return new Promise<Draft[]>((yes, no) => { const r = db.transaction('drafts').objectStore('drafts').getAll(); r.onsuccess = () => yes(r.result as Draft[]); r.onerror = () => no(r.error) }) }
@@ -72,17 +83,37 @@ export function keepDraft(d: Draft) {
   if (!late.has(k)) late.set(k, window.setTimeout(() => void put(k), 300))
   if (fresh) sDrafts.fire()
 }
-export function dropDraft(task: Id, path: string) { const k = key(task, path); if (all.delete(k)) { void put(k); sDrafts.fire() } }
+export function dropDraft(task: Id, path: string) {
+  const k = key(task, path)
+  if (all.delete(k)) { lost.delete(k); void put(k); sDrafts.fire() }
+}
 /// A file or a folder has another name now.
 export function moveDrafts(task: Id, from: string, to: string) {
   for (const d of draftsIn(task, from)) { const path = to + d.path.slice(from.length); dropDraft(task, d.path); keepDraft({ ...d, path }) }
 }
 /// Everything that still waits a moment, at once.
 export const flushDrafts = () => Promise.all([...late.keys()].map(put))
-/// Waits until all of it is in the database, before this page goes. False: some text of this task is only here.
-export async function settled(task?: Id) {
+async function drain() {
   while (busy.size || late.size) await Promise.allSettled([flushDrafts(), ...busy])
-  return !task || ![...lost].some((k) => k.startsWith(`${task} `))
+}
+/// False if text of this task (or any task when the whole app closes) is still only on this page.
+export async function settled(task?: Id) {
+  await drain()
+  const mine = (k: string) => task === undefined || k.startsWith(`${task} `)
+  const retry = [...lost].filter(mine)
+  if (!retry.length) return true
+  // The store may be working again, even without another edit.
+  await Promise.all(retry.map(put))
+  await drain()
+  return ![...lost].some(mine)
+}
+/// The chat can be closed or in the trash. Only the name belongs in the question about quitting.
+export async function unsavedFile() {
+  if (await settled()) return
+  for (const k of lost) {
+    const d = all.get(k)
+    if (d) return shownName(base(d.path)).slice(0, maxDraftName)
+  }
 }
 addEventListener('pagehide', () => void flushDrafts())
 document.addEventListener('visibilitychange', () => { if (document.hidden) void flushDrafts() })

@@ -274,6 +274,7 @@ async function appImage({ t, image, sourceImage, start, close, trace, kept, answ
   renameSync(image, moved)
   await answer(busy, true)
   await answer(elsewhere, true)
+  await t.until('!document.documentElement.inert', 'the text boxes after the last check')
   assert(!trace().includes('Window quitting.'))
   renameSync(moved, image)
   await finish()

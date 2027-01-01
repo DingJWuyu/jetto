@@ -1,5 +1,5 @@
 // The names in update/state.json are shared with the Tauri window.
-import { lstatSync } from 'node:fs'
+import { lstatSync, unlinkSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Kind, New } from '../../../ui/src/updates.ts'
 import { read } from './save.ts'
@@ -88,7 +88,9 @@ export function refused(folder: string, tried: string, current: string): Problem
     files: 'the new files couldn’t be written. The disk may be full, or a virus scanner was using them',
     folder: 'Jetto’s folder has something in it that setup doesn’t know or that another program is using',
   }
-  const word = read(join(folder, 'refused.txt'))?.toString().trim()
+  const path = join(folder, 'refused.txt')
+  const word = read(path)?.toString().trim()
+  try { unlinkSync(path) } catch { /* Setup need not leave a reason. */ }
   const why = word && Object.hasOwn(reasons, word) ? ', because ' + reasons[word] : ''
   return { kind: 'install', problem: `Jetto ${tried} couldn’t be installed${why}. You still have ${current}, and nothing changed.` }
 }

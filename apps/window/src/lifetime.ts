@@ -34,8 +34,8 @@ function notifications(data: string, act: Act): Notifications {
 export function lifetime(win: BrowserWindow, data: string, link: Link, chats: ReturnType<typeof windows>, offscreen: boolean, visible: boolean,
     firstShow: () => () => void, over: () => Promise<void> | undefined) {
   const page = win.webContents, session = page.session
-  const updates = updatesFor(page, data, link)
   const drafts = new Drafts(() => [...chats.all.values()].filter(w => !w.page.isDestroyed()).map(w => w.page))
+  const updates = updatesFor(page, data, link, drafts, end)
   let painted = false, ending = false, change = 0
   const desktop = offscreen ? undefined : notifications(data, what => {
     if (!ending && !win.isDestroyed()) act(what)
@@ -60,6 +60,10 @@ export function lifetime(win: BrowserWindow, data: string, link: Link, chats: Re
   }
   let save: (() => void) | undefined, go: Events['jetto-go'] | undefined
   let answer: ((yes: boolean) => void) | undefined, deadline: NodeJS.Timeout | undefined
+
+  function away() {
+    if (!ending) updates.away(painted && !win.isDestroyed() && !win.isVisible() && !chats.any())
+  }
 
   function front(where?: Events['jetto-go']) {
     if (ending || win.isDestroyed()) return
@@ -114,6 +118,7 @@ export function lifetime(win: BrowserWindow, data: string, link: Link, chats: Re
   function end(now = false) {
     if (ending) return
     ending = true
+    updates.close()
     const downloads = over()
     chats.end()
     save?.()
@@ -157,15 +162,31 @@ export function lifetime(win: BrowserWindow, data: string, link: Link, chats: Re
   async function request(signingOut = false, restart?: () => boolean) {
     // Before the first picture there is nothing to lose. Electron can hand us a signal from then as Quit.
     if (!painted) return end()
-    // Quit can still wait for an answer. The end of the session asks something else, after it.
+    // Claim as soon as the restart or Quit lets go. Waiting for the helper here lets the old engine reconnect.
+    const stopped = signingOut && updates.cancelRestart()
     if (signingOut && link.quitting.taken) await link.quitting.wait()
     const cancel = link.quitting.claim()
-    if (!cancel || ending) return
+    if (!cancel || ending) {
+      if (drive && !ending) trace('Quit already pending.')
+      return
+    }
     try {
-      const result = await quit({ check: () => drafts.check(), stop: () => link.stopEngine(), ask }, signingOut)
-      if (!ending && result !== 'cancel') {
-        if (drive && result === 'stopped') trace('Engine confirmed stop.')
-        if (!restart || restart()) end()
+      if (stopped) await stopped
+      const result = await quit({
+        check: last => drafts.check(last), thaw: () => { if (!ending) drafts.thaw() },
+        stop: () => { trace('Quit asks the engine to stop.'); return link.stopEngine() }, ask,
+      }, signingOut)
+      if (result !== 'cancel') {
+        const whole = result === 'stopped' && !ending && !deadline && !page.isDestroyed()
+        if (whole) trace('Engine confirmed stop.')
+        if (restart && !ending) {
+          // The last check of the drafts holds the text boxes.
+          if (!restart()) return drafts.thaw()
+        } else if (whole) {
+          // An update waits for the next Quit when Jetto only starts again with its protection.
+          updates.atQuit()
+        }
+        end()
       }
     } finally {
       if (!ending) {
@@ -179,16 +200,18 @@ export function lifetime(win: BrowserWindow, data: string, link: Link, chats: Re
     }
   }
 
-  function shutdown() {
+  function shutdown(signingOut = mac) {
     if (ending || deadline) return
     session.flushStorageData()
-    if (mac) {
+    if (signingOut) {
       // Electron routes the following terminate: through before-quit. Let that event wait for this one decision.
       deadline = setTimeout(() => end(), 25_000)
       void request(true)
     } else end()
   }
 
+  win.on('show', away)
+  win.on('hide', away)
   win.on('close', event => {
     event.preventDefault()
     if (ending) return
@@ -234,6 +257,7 @@ export function lifetime(win: BrowserWindow, data: string, link: Link, chats: Re
     const any = chats.any()
     if (any === separate) return
     separate = any
+    away()
     const items = any ? { front: chats.allFront, back: chats.allBack } : undefined
     icon.windows(items)
     Menu.setApplicationMenu(mac ? Menu.buildFromTemplate(macMenu(act, () => app.quit(), items)) : null)
@@ -253,6 +277,7 @@ export function lifetime(win: BrowserWindow, data: string, link: Link, chats: Re
       if (command === 'quit') app.quit()
       if (command === 'end') end()
       if (command === 'shutdown') powerMonitor.emit('shutdown')
+      if (command === 'sign-out') { shutdown(true); trace('Signing out.') }
       if (command === 'yes' || command === 'no') { answer?.(command === 'yes'); answer = undefined }
       if (command === 'tray') trace('Tray bounds ' + JSON.stringify(icon.bounds()))
     })
@@ -281,11 +306,13 @@ export function lifetime(win: BrowserWindow, data: string, link: Link, chats: Re
       painted = true
       if (visible) present()
       else trace('Quiet start.')
+      away()
     },
     updates(from: WebContents, what: unknown) {
       if (what && typeof what === 'object' && 'do' in what && what.do === 'typed') {
         drafts.reply(from, what)
-        return updates.answer({ do: 'state' })
+        if (from === page) return updates.answer({ do: 'state' })
+        return
       }
       return updates.answer(what)
     },

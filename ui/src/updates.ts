@@ -19,10 +19,10 @@ export type Updates = {
 }
 /// The kinds of apps/desktop/src/update.rs `Kind`.
 export type Kind = 'offline' | 'pending' | 'unlisted' | 'broken' | 'unsigned' | 'room' | 'save' | 'install' | 'drafts' | 'engine' | 'quitting' | 'gone' | 'changed' | 'start' | 'uninstalled' | 'manual'
-export type UpdateDo = { do: 'state' | 'look' | 'cancel' | 'seen' } | { do: 'on'; on: boolean } | { do: 'install'; anyway: boolean } | { do: 'typed'; probe?: number; any: boolean; now: boolean; saving?: boolean }
+export type UpdateDo = { do: 'state' | 'look' | 'cancel' | 'seen' } | { do: 'on'; on: boolean } | { do: 'install'; anyway: boolean } | { do: 'typed'; probe?: number; any: boolean; now: boolean; saving?: boolean; file?: string }
 
 let now: Updates | null = null, begun = false
-const s = new Signal(), hear = (u: Updates) => { now = u; s.fire() }
+const s = new Signal(), hear = (u: Updates | undefined) => { if (u) { now = u; s.fire() } }
 /// Text that isn't sent yet, in any chat. All windows keep it in the same place.
 export const unsentText = (of: Pick<Storage, 'length' | 'key' | 'getItem'> = localStorage) => Array.from({ length: of.length }, (_, i) => of.key(i) ?? '').some((k) => {
   if (!k.startsWith('draft:') || /:(texts|born)$/.test(k)) return false
@@ -30,10 +30,10 @@ export const unsentText = (of: Pick<Storage, 'length' | 'key' | 'getItem'> = loc
   return !!v && v !== 'null' && v !== '[]' && v.replace(/\\[nt]|["\s]/g, '') !== ''
 })
 export const update = (what: UpdateDo) => new Promise<void>((y) => withShell((l) => void (l.updates?.(what) ?? Promise.reject()).then(hear).catch(() => {}).then(() => y())))
-export function typed(probe?: number): UpdateDo {
+export function typed(probe?: number, file?: string): UpdateDo {
   // Flush debounced changes before checking storage. Files can still be arriving without a keystroke.
   const saving = savingDraft() || !editing.saved()
-  return { do: 'typed', probe, any: unsentText(), now: recentInput(), saving: saving || undefined }
+  return { do: 'typed', probe, any: unsentText(), now: recentInput(), saving: saving || undefined, file }
 }
 export function begin() {
   if (begun) return

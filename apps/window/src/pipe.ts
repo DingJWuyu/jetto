@@ -12,10 +12,11 @@ export function replyId(text: string) {
 }
 
 export type Pipe = { socket: Socket; incoming: AsyncGenerator<string> }
+export type Stop = 'engine.stop' | 'engine.stopForUpdate'
 export const slow = "Jetto's engine doesn't answer."
 
 // A private pipe has no page reading its snapshot and replies. Only this request can finish the wait.
-export async function ask(pipe: Pipe, id: number, cmd: 'engine.calm' | 'engine.stopForUpdate') {
+export async function ask(pipe: Pipe, id: number, cmd: 'engine.calm' | Stop) {
   const call: Request = { id, cmd, args: {} }
   pipe.socket.write(frame(JSON.stringify(call)))
   for (;;) {

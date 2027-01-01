@@ -10,6 +10,7 @@ import { test, type TestContext } from 'node:test'
 import type { Updates } from '../../../ui/src/updates.ts'
 import { download, free, newest, onDisk, shortOnSpace, tidy, whole } from '../src/download.ts'
 import { type Get, Miss } from '../src/fetch.ts'
+import { Pending } from '../src/quitting.ts'
 import { longestList } from '../src/release.ts'
 import { LIST, type Source } from '../src/source.ts'
 import { Updater } from '../src/updates.ts'
@@ -23,6 +24,11 @@ const release = {
 }
 const list = owner.list(release), signal = new AbortController().signal
 const nothing = () => {}
+const atRest = {
+  quitting: new Pending(), thaw: assert.fail, drafts: async () => ({ any: false, now: false, saving: false }),
+  calm: async () => ({ works: [], runs: [], waits: [], soon: false }),
+  stop: async () => assert.fail('no helper started'), downloading: () => false, end: assert.fail,
+}
 
 function data(t: TestContext) {
   const root = mkdtempSync(join(tmpdir(), 'jetto-download-'))
@@ -139,12 +145,12 @@ test('the first complete download stays available after a failed upgrade and is 
   }
   let complete = Promise.withResolvers<Updates>()
   const u = new Updater(root, '1.0.0', { kind: 'folder', target: root }, source, {
-    get, calm: async () => undefined, tell: s => { if (!s.doing && s.looked) complete.resolve(s) },
+    ...atRest, get, tell: s => { if (!s.doing && s.looked) complete.resolve(s) },
   })
   async function look(v: string) {
     version = v
     complete = Promise.withResolvers<Updates>()
-    u.answer({ do: 'look' })
+    await u.answer({ do: 'look' })
     const s = await complete.promise
     assert.deepEqual(s.ready, { version: release.version, news: release.news })
     return s.kind
@@ -156,8 +162,8 @@ test('the first complete download stays available after a failed upgrade and is 
   assert.equal(await look('1.2.4'), 'unsigned')
   assert.equal(requests, 2)
   assert.deepEqual(await onDisk(folder, source, '1.0.0'), { file, release })
-  assert.equal(u.answer({ do: 'install', anyway: false }).kind, 'start')
-  u.answer({ do: 'on', on: false })
+  assert.equal((await u.answer({ do: 'install', anyway: false })).kind, 'start')
+  await u.answer({ do: 'on', on: false })
 })
 
 test('switching off a transfer stops it at once and removes its partial file', async t => {
@@ -171,13 +177,13 @@ test('switching off a transfer stops it at once and removes its partial file', a
     throw new Miss('broken')
   }
   const u = new Updater(root, '1.0.0', { kind: 'folder', target: root }, source, {
-    get, calm: async () => undefined, tell: s => { if (!s.doing && !s.on) complete.resolve(s) },
+    ...atRest, get, tell: s => { if (!s.doing && !s.on) complete.resolve(s) },
   })
-  u.answer({ do: 'look' })
+  await u.answer({ do: 'look' })
   await part.promise
   assert.equal(readFileSync(join(folder, 'coming.part'), 'utf8'), 'a')
-  assert.equal(u.answer({ do: 'look' }).doing, 'getting')
-  u.answer({ do: 'on', on: false })
+  assert.equal((await u.answer({ do: 'look' })).doing, 'getting')
+  await u.answer({ do: 'on', on: false })
   const s = await complete.promise
   assert.equal(s.kind, null)
   assert.equal(s.ready, null)
@@ -213,13 +219,13 @@ test('running out of room while saving ready.txt leaves only the update state', 
   interruptList(t, folder, () => { throw Object.assign(new Error('full'), { code: 'ENOSPC' }) })
   const u = new Updater(root, '1.0.0', { kind: 'folder', target: root }, source, {
     get: async (url, take) => { await take(url.endsWith(LIST) ? list : Buffer.from('abc')) },
-    calm: async () => undefined, tell: s => { if (!s.doing && s.looked) complete.resolve(s) },
+    ...atRest, tell: s => { if (!s.doing && s.looked) complete.resolve(s) },
   })
-  u.answer({ do: 'look' })
+  await u.answer({ do: 'look' })
   const s = await complete.promise
   assert.equal(s.kind, 'room')
   assert.match(s.problem!, /not enough room/)
   assert.equal(s.ready, null)
   assert.deepEqual(readdirSync(folder), ['state.json'])
-  u.answer({ do: 'on', on: false })
+  await u.answer({ do: 'on', on: false })
 })

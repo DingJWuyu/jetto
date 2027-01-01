@@ -16,8 +16,10 @@ export function navigation({ task, place, page, uses, seen, ask }: Options) {
   const { visible } = place
   let input = -Infinity, permission = -Infinity, told = false
   page.on('input-event', (_event, event) => {
-    // The agent's script dispatches DOM events. Only a press in the view counts here.
-    if (['mouseDown', 'keyDown', 'rawKeyDown'].includes(event.type)) input = permission = performance.now()
+    // The agent's script dispatches DOM events, so every press in the view is the user's.
+    // A release belongs to the same gesture, even if the page opened a site on the press.
+    const at = uses.press(event.type)
+    if (at !== undefined) input = permission = at
   })
   page.on('did-navigate', () => { input = permission = -Infinity })
   function recent(at: number) { return performance.now() - at < 1000 && visible() }

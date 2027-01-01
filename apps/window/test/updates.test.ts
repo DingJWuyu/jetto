@@ -8,15 +8,20 @@ import { setImmediate as turn } from 'node:timers/promises'
 import type { Calm } from '../../../ui/src/protocol.ts'
 import type { Copy } from '../src/copy.ts'
 import { Miss } from '../src/fetch.ts'
+import { Pending } from '../src/quitting.ts'
 import type { Source } from '../src/source.ts'
 import { checked, clear, dailyWait, day, hour, type Kept, load } from '../src/update-state.ts'
 import { Updater } from '../src/updates.ts'
+import { clocks } from './clocks.ts'
 
 const empty = (): Kept => ({ off: false, looked: null, seen: null, tried: null, done: null })
 const place: Source = { at: 'https://versions.invalid/', platform: 'windows-x64', every: 60_000, keys: [] }
 const quiet: Calm = { works: [], runs: [], waits: [], soon: false }
 const state = { do: 'state' }, off = { do: 'on', on: false }
-const window = { get: async () => { throw new Miss('offline') }, calm: async () => quiet, tell() {} }
+const window = {
+  get: async () => { throw new Miss('offline') }, calm: async () => quiet, tell() {},
+  quitting: new Pending(), thaw: assert.fail, drafts: async () => undefined, stop: async () => assert.fail(), downloading: () => false, end: assert.fail,
+}
 
 function data(t: TestContext) {
   const root = mkdtempSync(join(tmpdir(), 'jetto-updates-'))
@@ -24,18 +29,6 @@ function data(t: TestContext) {
   const copy: Copy = { kind: 'windows', target: root }
   t.after(() => rmSync(root, { recursive: true, force: true }))
   return { root, folder, copy }
-}
-
-// A date correction and a sleeping computer change the date without ticking the running clock.
-function clocks(t: TestContext) {
-  let elapsed = 0, date = 100 * day
-  t.mock.timers.enable({ apis: ['setTimeout'] })
-  t.mock.method(performance, 'now', () => elapsed)
-  t.mock.method(Date, 'now', () => date + elapsed)
-  return {
-    moveDate(ms: number) { date += ms },
-    advance(ms: number) { elapsed += ms; t.mock.timers.tick(ms); return turn() },
-  }
 }
 
 test('a missing version list never says the copy is current', () => {
@@ -73,7 +66,7 @@ test('each failure sends a kind beside the words an older page reads', () => {
   }
 })
 
-test('the first answer distinguishes uninstalled, manual and administrator copies', t => {
+test('the first answer distinguishes uninstalled, manual and administrator copies', async t => {
   const { root, copy } = data(t)
   const deb = { kind: 'deb', target: root } as const
   const cases: [Copy, boolean, boolean][] = [
@@ -81,7 +74,7 @@ test('the first answer distinguishes uninstalled, manual and administrator copie
     [{ ...deb, tools: { apt: '/bin/apt-get', pkexec: '/bin/pkexec' } }, false, true],
   ]
   for (const [installed, manual, admin] of cases) {
-    const answer = new Updater(root, '0.2.0', installed, place, window).answer(state)
+    const answer = await new Updater(root, '0.2.0', installed, place, window).answer(state)
     assert.equal(answer.can, true)
     assert.equal(answer.manual, manual)
     assert.equal(answer.admin, admin)
@@ -89,12 +82,12 @@ test('the first answer distinguishes uninstalled, manual and administrator copie
   }
   for (const source of [place, undefined]) {
     const u = new Updater(root, '0.2.0', { kind: 'none' }, source, window)
-    const answer = u.answer({ do: 'look' })
+    const answer = await u.answer({ do: 'look' })
     assert.equal(answer.can, false)
     assert.equal(answer.doing, null)
     assert.equal(answer.problem, null)
     assert.equal(answer.kind, source ? 'uninstalled' : null)
-    for (const bad of [null, 'state', {}, { do: 'install' }, { do: 'on', on: 1 }, { do: 'other' }]) assert.throws(() => u.answer(bad))
+    for (const bad of [null, 'state', {}, { do: 'install' }, { do: 'on', on: 1 }, { do: 'other' }]) await assert.rejects(u.answer(bad))
   }
 })
 
@@ -109,7 +102,7 @@ test('a backup link to state.json leaves automatic checks off', async t => {
   const u = new Updater(root, '0.2.0', copy, place, {
     ...window, async calm() { asks++; return quiet },
   })
-  assert.equal(u.answer(state).on, false)
+  assert.equal((await u.answer(state)).on, false)
   await advance(day)
   assert.equal(asks, 0)
 })
@@ -119,15 +112,15 @@ test('a failed save can be retried with automatic checks still off', async t => 
   writeFileSync(folder, 'blocked')
   const u = new Updater(root, '0.2.0', copy, place, window)
   await turn()
-  const failed = u.answer(off)
+  const failed = await u.answer(off)
   assert.equal(failed.unsaved, true)
   assert.equal(failed.on, false)
   rmSync(folder)
-  const retry = u.answer(off)
+  const retry = await u.answer(off)
   assert.equal(retry.unsaved, false)
   assert.equal(retry.on, false)
   assert.deepEqual(load(folder), { ...empty(), off: true })
-  assert.equal(new Updater(root, '0.2.0', copy, place, window).answer(state).on, false)
+  assert.equal((await new Updater(root, '0.2.0', copy, place, window).answer(state)).on, false)
 })
 
 test('the last try leaves news or a reason, and only state.json remains', async t => {
@@ -140,14 +133,14 @@ test('the last try leaves news or a reason, and only state.json remains', async 
     writeFileSync(join(folder, 'state.json'), JSON.stringify({ tried: { at: 1, new: news }, off: true, seen: 2 }))
     const u = new Updater(root, installed ? '0.2.1' : '0.2.0', copy, place, window)
     await turn()
-    const s = u.answer(state)
+    const s = await u.answer(state)
     assert.equal(s.looked, 2)
     assert.equal(s.kind, installed ? null : 'install')
     if (!installed) assert.match(s.problem!, /because Jetto was still working\. You still have 0\.2\.0/)
     assert.deepEqual(s.done, installed ? news : null)
     assert.equal(load(folder).tried, null)
     assert.deepEqual(readdirSync(folder), ['state.json'])
-    u.answer({ do: 'seen' })
+    await u.answer({ do: 'seen' })
     assert.equal(load(folder).done, null)
   }
 })
@@ -170,7 +163,7 @@ test('one clock asks the engine when due, then waits an hour or a day', async t 
   assert.equal(checks, 0)
   await advance(place.every)
   assert.equal(checks, 1)
-  assert.equal(u.answer(state).problem, null)
+  assert.equal((await u.answer(state)).problem, null)
   await advance(hour - 1)
   assert.equal(asks, 3)
   await advance(1)
@@ -179,13 +172,13 @@ test('one clock asks the engine when due, then waits an hour or a day', async t 
   assert.equal(asks, 4)
   await advance(1)
   assert.equal(checks, 3)
-  u.answer(off)
+  await u.answer(off)
   await advance(day)
   assert.equal(asks, 5)
-  assert.equal(u.answer({ do: 'look' }).doing, 'looking')
+  assert.equal((await u.answer({ do: 'look' })).doing, 'looking')
   await turn()
   assert.equal(checks, 4)
-  assert.equal(u.answer(state).kind, 'unlisted')
+  assert.equal((await u.answer(state)).kind, 'unlisted')
   assert.equal(dailyWait(5, 10), 0, 'a clock put back cannot disable checks')
 })
 
@@ -204,12 +197,12 @@ test('a late answer from the engine cannot start a second check or undo Off', as
     power.emit('resume')
     await advance(1)
     assert.equal(questions, 1)
-    u.answer(click ? { do: 'look' } : off)
+    await u.answer(click ? { do: 'look' } : off)
     await turn()
     reply.resolve(quiet)
     await turn()
     assert.equal(checks, click ? 1 : 0)
-    u.answer(off)
+    await u.answer(off)
   }
 })
 
@@ -240,7 +233,7 @@ for (const jump of [-31 * day, -hour, 31 * day]) {
     assert.equal(checks, 2)
     assert.equal(asks, 2)
     assert.equal(load(join(root, 'update')).looked, Date.now())
-    u.answer(off)
+    await u.answer(off)
   })
 }
 
@@ -265,7 +258,7 @@ test('ten resumes after a long sleep bring an offline retry forward just once', 
   for (let i = 0; i < 10; i++) power.emit('resume')
   await advance(hour - 1)
   assert.equal(checks, 2)
-  u.answer(off)
+  await u.answer(off)
 })
 
 test('a sleep that ends within the hour counts toward the retry', async t => {
@@ -284,7 +277,7 @@ test('a sleep that ends within the hour counts toward the retry', async t => {
   assert.equal(checks, 1)
   await advance(1)
   assert.equal(checks, 2)
-  u.answer(off)
+  await u.answer(off)
 })
 
 test('checks that were switched off and on again start over', async t => {
@@ -297,15 +290,15 @@ test('checks that were switched off and on again start over', async t => {
   })
   await advance(3 * place.every)
   assert.equal(checks, 1)
-  u.answer(off)
-  u.answer({ do: 'on', on: true })
+  await u.answer(off)
+  await u.answer({ do: 'on', on: true })
   answers[0].resolve()
   await turn()
-  assert.equal(u.answer(state).looked, null)
+  assert.equal((await u.answer(state)).looked, null)
   assert.equal(load(folder).looked, null)
   await advance(1)
   assert.equal(checks, 2)
-  u.answer(off)
+  await u.answer(off)
   answers[1].resolve()
   await turn()
 })
@@ -324,7 +317,7 @@ test('a wait beyond the timer limit gets another timer before it asks the engine
   assert.equal(asks, 0)
   await advance(3 * every - 0x7fffffff)
   assert.equal(asks, 1)
-  u.answer(off)
+  await u.answer(off)
 })
 
 test('resume after a day checks a minute later if the engine is quiet', async t => {
@@ -351,7 +344,7 @@ test('resume after a day checks a minute later if the engine is quiet', async t 
   power.emit('resume')
   await advance(1)
   assert.equal(asks, 1)
-  u.answer(off)
+  await u.answer(off)
   moveDate(25 * hour)
   power.emit('resume')
   await advance(day)

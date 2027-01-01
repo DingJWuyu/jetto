@@ -1,17 +1,18 @@
 import './update.css'
 import { B, clock } from './kit/kit'
 import { Line, Switch } from './setkit'
-import { shell, useWorld } from './store'
+import { sAny, shell, useSignal, world } from './store'
 import { Bar, Notes, Orb, Problem, waitsForTask } from './update'
 import { installerAt, installNow, lookNow, looksWords, openNew, phaseOf, update, type Updates, updatesNow, useUpdates, whyOf } from './updates'
 
 /// Settings, General: which version this is, how it goes with a newer one, and what to do next.
 export function UpdateHeader() {
-  const u = useUpdates(), w = useWorld()
+  const u = useUpdates()
+  useSignal(sAny)
   if (!u) return null
   const phase = phaseOf(u), why = u.problem ? whyOf(u.problem, u) : null
   const busy = phase === 'looking' || phase === 'getting', ready = u.ready && (phase === 'ready' || phase === 'waiting' || phase === 'installing' || (why?.calm ?? false))
-  const works = [...w.tasks.values()].some(waitsForTask)
+  const works = phase === 'ready' && [...world.tasks.values()].some(waitsForTask)
   // One click restarts, as in the dialog. When a program an agent started would end, the dialog asks first.
   const restart = () => void installNow(false).then(() => { const n = updatesNow(); if (n?.calm?.runs.length && n.doing === null) openNew() })
   return <section className="set-version" aria-label="Updates" data-phase={phase}>
