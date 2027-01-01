@@ -33,25 +33,25 @@ node ui/test/e2e/run.mjs target/test-app --only open
 The last two commands make a separate test build and open it with a pretend agent and a fresh `JETTO_DATA` for each flow. See [the driver and the full suite](ui/test/e2e/README.md) for the extra pretend programs and desktop services.
 
 ## Light and fast
-Measure before and after a change that could affect these goals. Report any regression. Compare on the same machine with the baseline at `c2d56bd0`.
+Measure before and after a change that could affect these goals, both versions on the same machine with `ui/test/window/compare.mjs`. Report any regression. Where the old Tauri window missed a time on a machine, Jetto has to be at least as fast as that window was.
 
 | What | Goal |
 | --- | --- |
-| Open the app, ready to type | 1 second, or as fast as the baseline where it takes longer |
-| Switch between tasks | 50 ms, or as fast as the baseline where it takes longer |
-| Memory when idle | At most 1.5 times the baseline (423 MB on the owner's computer) |
+| Open the app, ready to type | 1 second |
+| Switch between tasks | 50 ms |
+| Memory when idle | At most 1.5 times the old window (423 MB on the owner's computer) |
 | Processor when nothing runs | Under 0.5% of one core, with focus elsewhere and in the tray |
 | Installer on each system | At most 160 MB |
-| With 5,000 old tasks | As fast as with 5, or as fast as the baseline where it slows down too |
+| With 5,000 old tasks | As fast as with 5 |
 
-[Measurements from 31 December 2026](docs/PARTS.md#light-and-fast). Each pair gives 5 and 5,000 tasks. Memory counts the whole app, with different counters on each system.
+[Measurements from 31 December 2026](docs/PARTS.md#light-and-fast), with those of the old window. Each pair gives 5 and 5,000 tasks. Memory counts the whole app, with different counters on each system.
 
 | System | Start (ms) | Switch (ms) | Memory (MiB) | Open (%) | Tray (%) |
 | --- | --- | --- | --- | --- | --- |
-| Linux, Xvfb | 310 / 367 | 33.05 / 33.35 | 343.46 / 480.80 | 0.216 / 0.299 | 0.116 / 0.249 |
-| Linux, Wayland | 414 / 471 | 36.50 / 42.10 | 375.21 / 500.13 | 0.183 / 0.250 | 0.100 / 0.200 |
-| Windows Server 2025 | 417 / 594 | 45.00 / 62.85 (over the 57.00 baseline) | 155.70 / 240.29 | 0.182 / 0.312 | 0.104 / 0.104 |
-| macOS 26 | The run was waiting for a machine at 20:35 UTC. | | | | |
+| Linux, Xvfb | 315 / 366 | 33.00 / 33.10 | 343.46 / 480.80 | 0.216 / 0.299 | 0.116 / 0.249 |
+| Linux, Wayland | 562 / 602 | 35.60 / 42.40 | 375.21 / 500.13 | 0.183 / 0.250 | 0.100 / 0.200 |
+| Windows Server 2025 | 390 / 595 | 45.10 / 62.05 (the old window took 61.35) | 155.70 / 240.29 | 0.182 / 0.312 | 0.104 / 0.104 |
+| macOS 26, virtual M1 | 1,589 / 1,567 (the old window took 3,521 / 2,699) | 33.60 / 41.50 | 171.69 / 301.89 | 0.304 / 0.416 | 0.126 / 0.241 |
 
 The Linux x64 AppImage was 156,146,168 bytes.
 

@@ -1,5 +1,5 @@
-// After each Vite build, before cargo build or pack: node ui/test/window/compare.mjs --prepare <ui/dist>
-// Then: node ui/test/window/compare.mjs <Tauri release> <Electron folder> [5|5000] [--once|--times|--focus]
+// Measures one version of Jetto against another. After each Vite build, before pack: node ui/test/window/compare.mjs --prepare <ui/dist>
+// Then: node ui/test/window/compare.mjs <window folder before> <window folder now> [5|5000] [--once|--times|--focus]
 import { strict as assert } from 'node:assert'
 import { execFileSync, spawn, spawnSync } from 'node:child_process'
 import { once } from 'node:events'
@@ -9,12 +9,11 @@ import { join, resolve } from 'node:path'
 import { createInterface } from 'node:readline'
 import { setTimeout as wait } from 'node:timers/promises'
 
-// The ordinary Electron build deliberately has no debugging port. Give both release pages the same
-// small driver at build time. The existing offscreen Save as records the proposed name in outside.txt.
+// The ordinary build deliberately has no debugging port. Give both pages the same small driver at build time. The existing offscreen Save as records the proposed name in outside.txt.
 async function measure() {
-  const call = (key, ...args) => window.jetto ? window.jetto.call(key, ...args) : window.__TAURI_INTERNALS__.invoke(key, ...args)
+  const call = (key, ...args) => window.jetto.call(key, ...args)
   const data = await call('data_folder')
-  if (!/[\\/]jetto-compare-\w+[\\/](Tauri|Electron)$/.test(data)) return
+  if (!/[\\/]jetto-compare-\w+[\\/](Before|Now)$/.test(data)) return
   const tell = name => call('save_text', { name: 'compare ' + name, text: '' })
   const twoFrames = () => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))
   const $ = s => document.querySelector(s)
@@ -94,8 +93,7 @@ async function measure() {
     next.click()
     await until('New task', () => $('.start textarea'))
     await twoFrames()
-    if (window.jetto) await call('window', { do: 'close' })
-    else await call('plugin:window|close', { label: 'main' })
+    await call('window', { do: 'close' })
   } catch (error) { await tell('failed ' + error.message) }
 }
 
@@ -115,15 +113,16 @@ if (process.argv[2] === '--prepare') {
 
 const args = process.argv.slice(2)
 const mode = args.at(-1)?.startsWith('--') ? args.pop() : ''
-const [old, current, which] = args
-if (!old || !current || args.length > 3 || (which && !['5', '5000'].includes(which)) || !['', '--once', '--times', '--focus'].includes(mode))
-  throw Error('Use compare.mjs <Tauri release> <Electron folder> [5|5000] [--once|--times|--focus]')
+const [before, now, which] = args
+if (!before || !now || args.length > 3 || (which && !['5', '5000'].includes(which)) || !['', '--once', '--times', '--focus'].includes(mode))
+  throw Error('Use compare.mjs <window folder before> <window folder now> [5|5000] [--once|--times|--focus]')
 const mac = process.platform === 'darwin', windows = process.platform === 'win32', end = windows ? '.exe' : ''
 const quick = mode === '--times', focus = mode === '--focus', turns = focus || mode === '--once' ? 1 : 5
 if (focus && (process.platform !== 'linux' || process.env.WAYLAND_DISPLAY)) throw Error('--focus needs a private X server')
 const hosted = process.env.GITHUB_ACTIONS === 'true' && process.env.RUNNER_ENVIRONMENT === 'github-hosted'
 if (!hosted && process.env.JETTO_COMPARE_DISPLAY !== '1') throw Error('Use a private display and set JETTO_COMPARE_DISPLAY=1')
-const bins = { Tauri: resolve(old), Electron: resolve(current, mac ? 'Jetto.app/Contents/MacOS' : '.') }
+const programs = folder => resolve(folder, mac ? 'Jetto.app/Contents/MacOS' : '.')
+const bins = { Before: programs(before), Now: programs(now) }
 const python = windows ? 'python' : 'python3', counter = join(import.meta.dirname, 'compare-data.py')
 const helper = (action, arg, value) => {
   const text = execFileSync(python, ['-I', counter, action, String(arg), String(value)],
@@ -180,7 +179,7 @@ async function turn(top, name, count, warm) {
     GIT_CONFIG_GLOBAL: join(home, 'none'), GIT_CONFIG_NOSYSTEM: '1', ...(windows && { LOCALAPPDATA: home }),
   }
   const args = ['--fake']
-  if (process.platform === 'linux' && env.WAYLAND_DISPLAY && name === 'Electron') args.push('--ozone-platform=wayland')
+  if (process.platform === 'linux' && env.WAYLAND_DISPLAY) args.push('--ozone-platform=wayland')
   // Restore Xvfb's initial PointerRoot focus. The previous idle sample set it to None.
   if (process.platform === 'linux' && !env.WAYLAND_DISPLAY) run('xdotool', 'windowfocus', '1')
   // A hidden page can draw two frames before the system shows the window.
@@ -287,7 +286,7 @@ for (const count of which ? [+which] : focus ? [5] : [5, 5000]) {
   const top = mkdtempSync(join(realpathSync(mac ? '/tmp' : tmpdir()), quick ? 'jetto-compare-quick' : 'jetto-compare-'))
   try {
     helper('make', join(top, 'seed'), count)
-    const all = { Tauri: [], Electron: [] }
+    const all = { Before: [], Now: [] }
     for (let round = 0; round <= turns; round++) {
       for (const name of Object.keys(bins)) {
         const row = await turn(top, name, count, !round)

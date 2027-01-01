@@ -2,6 +2,10 @@ name: Window comparison
 
 on:
   workflow_dispatch:
+    inputs:
+      before:
+        description: A commit, tag or branch to compare this one with
+        required: true
 
 permissions:
   contents: read
@@ -19,7 +23,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 135
     env:
-      BASE: c2d56bd0d28440b67ece840a04eb07231da2ff84
+      BEFORE: ${{ inputs.before }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -40,40 +44,6 @@ jobs:
             python -m pip install --disable-pip-version-check --quiet psutil==7.2.2
             powershell -NoProfile -Command 'Set-DisplayResolution -Width 1920 -Height 1080 -Force' || true
           fi
-      - name: Find the old release for this copy of the measuring script
-        id: old
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: target/before
-          key: tauri-compare-${{ matrix.os }}-${{ runner.arch }}-${{ env.BASE }}-${{ hashFiles('ui/test/window/compare.mjs') }}
-      - name: Build the old interface, window and engine together
-        if: steps.old.outputs.cache-hit != 'true'
-        run: |
-          git fetch --no-tags --depth=1 origin "$BASE"
-          git worktree add --detach "$RUNNER_TEMP/old" "$BASE"
-          here=$PWD
-          cd "$RUNNER_TEMP/old"
-          npm --prefix ui ci --no-audit --no-fund
-          npm --prefix ui run build
-          node "$here/ui/test/window/compare.mjs" --prepare ui/dist
-          rustup toolchain install "$(grep '^channel =' rust-toolchain.toml | cut -d '"' -f 2)" --profile minimal
-          CARGO_TARGET_DIR=target-old cargo build --release --locked -j 4 -p engine -p jetto --bins
-          mkdir -p "$here/target/before"
-          end=''
-          if [[ "$RUNNER_OS" == Windows ]]; then end=.exe; fi
-          cp "target-old/release/jetto$end" "target-old/release/jetto-engine$end" "$here/target/before/"
-      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        if: steps.old.outputs.cache-hit != 'true'
-        with:
-          path: target/before
-          key: ${{ steps.old.outputs.cache-primary-key }}
-      - name: Prepare the current interface
-        run: |
-          npm --prefix ui ci --no-audit --no-fund
-          npm --prefix apps/window ci --no-audit --no-fund
-          for n in 1 2 3; do node apps/window/node_modules/electron/install.js && break; sleep 10; done
-          npm --prefix ui run build
-          node ui/test/window/compare.mjs --prepare ui/dist
       - name: Find the current engine
         id: current
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -90,10 +60,40 @@ jobs:
         with:
           path: *engine
           key: ${{ steps.current.outputs.cache-primary-key }}
-      - name: Pack the ordinary window and compare the two releases
+      # The copy for the comparison gets the measuring script of this commit, also when its own is older.
+      - name: Pack both versions with the same measuring script
         run: |
-          npm --prefix apps/window run pack
-          node ui/test/window/compare.mjs target/before target/window
+          here=$PWD
+          pack() {
+            npm --prefix ui ci --no-audit --no-fund
+            npm --prefix apps/window ci --no-audit --no-fund
+            for attempt in 1 2 3; do
+              node apps/window/node_modules/electron/install.js && break
+              if [[ $attempt == 3 ]]; then return 1; fi
+              sleep 10
+            done
+            npm --prefix ui run build
+            node "$here/ui/test/window/compare.mjs" --prepare ui/dist
+            npm --prefix apps/window run pack
+          }
+          pack
+          git fetch --no-tags --depth=1 origin "$BEFORE"
+          git worktree add --detach "$RUNNER_TEMP/before" FETCH_HEAD
+          end=''
+          if [[ "$RUNNER_OS" == Windows ]]; then end=.exe; fi
+          if git diff --quiet HEAD FETCH_HEAD -- crates Cargo.lock Cargo.toml rust-toolchain.toml .cargo fixtures catalogue; then
+            mkdir -p "$RUNNER_TEMP/before/target/release"
+            cp "target/release/jetto-engine$end" "$RUNNER_TEMP/before/target/release/"
+          fi
+          cd "$RUNNER_TEMP/before"
+          if [[ ! -f "target/release/jetto-engine$end" ]]; then
+            rustup toolchain install "$(grep '^channel =' rust-toolchain.toml | cut -d '"' -f 2)" --profile minimal
+            cargo build --release --locked -j 4 -p engine --bin jetto-engine
+          fi
+          pack
+      - name: Compare the two
+        run: |
+          node ui/test/window/compare.mjs "$RUNNER_TEMP/before/target/window" target/window
           cat compare.tsv >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
