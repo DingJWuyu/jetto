@@ -4,6 +4,7 @@ import { lstatSync, mkdirSync, readdirSync, unlinkSync } from 'node:fs'
 import { open, statfs, unlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { type Get, Miss } from './fetch.ts'
+import { working } from './locks.ts'
 import { longestList, readRelease, type Release } from './release.ts'
 import { read, renameWhenFree } from './save.ts'
 import { LIST, type Source } from './source.ts'
@@ -20,7 +21,8 @@ export function tidy(folder: string, keep?: string) {
   try {
     if (!lstatSync(folder).isDirectory()) return
     for (const name of readdirSync(folder)) {
-      if (name === 'state.json' || (keep && (name === keep || name === 'ready.txt'))) continue
+      // Without its lock a helper is invisible, and the next start would open the copy that it is about to replace.
+      if (name === 'state.json' || name === working || (keep && (name === keep || name === 'ready.txt'))) continue
       try { unlinkSync(join(folder, name)) } catch { /* It may be in use. */ }
     }
   } catch { /* No downloads here. */ }
@@ -63,7 +65,7 @@ export async function whole({ release, file }: Ready) {
   } catch { return false }
 }
 
-export async function onDisk(folder: string, source: Source, mine: string) {
+export function savedRelease(folder: string, source: Source, mine: string) {
   const path = join(folder, 'ready.txt')
   let list: Buffer | undefined
   try {
@@ -73,7 +75,13 @@ export async function onDisk(folder: string, source: Source, mine: string) {
   } catch { return }
   const release = list && readRelease(list, source.platform, source.keys)
   if (!release || !newer(release.version, mine)) return
-  const ready = { release, file: join(folder, release.file) }
+  return { release, list: list!, file: join(folder, release.file) }
+}
+
+export async function onDisk(folder: string, source: Source, mine: string) {
+  const saved = savedRelease(folder, source, mine)
+  if (!saved) return
+  const ready = { release: saved.release, file: saved.file }
   if (await whole(ready)) return ready
 }
 

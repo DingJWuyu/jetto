@@ -1,3 +1,5 @@
+// These modes finish before a profile, a setting or a display is needed.
+import './helper.ts'
 import { app, BrowserWindow, dialog, nativeTheme, protocol, screen, session, shell, systemPreferences } from 'electron'
 import { closeSync, existsSync, writeSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -10,6 +12,7 @@ import { dataFolder, noAccess, profile, StartupError } from './data.ts'
 import { dialogs } from './dialogs.ts'
 import { fileActions } from './file-actions.ts'
 import { icons, lightTaskbar } from './icons.ts'
+import { waitForUpdate } from './install.ts'
 import { lifetime } from './lifetime.ts'
 import { Link } from './link.ts'
 import { WindowInUse, windowLock } from './locks.ts'
@@ -202,7 +205,9 @@ function show(data: string, link: Link, theme: ReturnType<typeof appearance>, lo
 }
 
 function begin() {
-  const data = dataFolder(process.env), login = startup(data)
+  const data = dataFolder(process.env)
+  if (process.platform !== 'win32' && waitForUpdate(data)) process.exit(0)
+  const login = startup(data)
   login.follow()
   const here = profile(data)
   app.setPath('userData', here)

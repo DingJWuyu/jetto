@@ -1,37 +1,41 @@
 #!/bin/bash
-# Builds and packs this checkout for a test of the update, as linux-build.yml and mac-build.yml do. Only on a machine of GitHub.
-#   bash packaging/pack-for-test.sh <new folder> [<arch> <triple>]    the two only on a Mac
-# Can be used twice in one job, for two versions.
+# Build both sides of a real update in this checkout. Only the two test copies trust the key of this job.
 set -euo pipefail
-[ "${GITHUB_ACTIONS:-}" = true ] || { echo 'Only on a machine of GitHub.' >&2; exit 1; }
+[[ ${GITHUB_ACTIONS:-} == true && ${RUNNER_ENVIRONMENT:-} == github-hosted ]] || exit 1
 cd "$(dirname "$0")/.."
-new=$1; mkdir "$new"
-work=$(mktemp -d "$RUNNER_TEMP/jetto.XXXXXXXX")
-# The page has the version inside too.
-[ -d ui/node_modules ] || npm --prefix ui ci --no-audit --no-fund
-npm --prefix ui run build
-if [ "$(uname)" = Darwin ]; then
-  arch=$2 triple=$3
-  # The same lowest macOS as the downloads.
-  MACOSX_DEPLOYMENT_TARGET=$(sed -n "s/^      MACOSX_DEPLOYMENT_TARGET: '\(.*\)'$/\1/p" .github/workflows/mac-build.yml)
-  test -n "$MACOSX_DEPLOYMENT_TARGET"; export MACOSX_DEPLOYMENT_TARGET
-  cargo build --release --locked -j 4 -p engine -p jetto --target "$triple"
-  node packaging/speech.mjs build --target "$triple"
-  node packaging/mac/bundle.mjs build --reviewed --applications --with "target/$triple/release" --out "$work/Jetto.app"
-  bash packaging/mac/package.sh "$work/Jetto.app" "$arch" "$new"
-  # Under the name that install.sh reads.
-  cp "$new/SHA256SUMS-$arch.txt" "$new/SHA256SUMS.txt"
-else
-  cargo build --release --locked -j 4 -p engine -p jetto
-  node packaging/speech.mjs build
-  cargo metadata --offline --locked --format-version 1 --features dictation/speech \
-    --filter-platform x86_64-unknown-linux-gnu > "$work/metadata.json"
-  python3 -I -B -S packaging/linux/package.py target/release "$work/metadata.json" "$work/Jetto"
-  url=$(sed -n 's/^  APPIMAGE_RUNTIME_URL: //p' .github/workflows/linux-build.yml)
-  sum=$(sed -n 's/^  APPIMAGE_RUNTIME_SHA256: //p' .github/workflows/linux-build.yml)
-  curl --proto '=https' --tlsv1.2 -fsSL --retry 3 -o "$work/runtime" "$url"
-  echo "$sum  $work/runtime" | sha256sum --check --strict
-  version=$(sed -n '/^\[workspace.package\]/,/^$/s/^version = "\(.*\)"/\1/p' Cargo.toml)
-  SOURCE_DATE_EPOCH=$(git log -1 --format=%ct) bash packaging/linux/bundle.sh "$work/Jetto" "$version" "$work/runtime" "$new"
-  mv "$new/jetto_${version}_amd64.deb" "$new/Jetto-linux-x64.deb"
+export RUSTFLAGS="--remap-path-prefix=$HOME=~ --remap-path-prefix=$GITHUB_WORKSPACE=/workspace"
+export SOURCE_DATE_EPOCH
+SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)
+export JETTO_TEST_KEYS="$RUNNER_TEMP/keys"
+node packaging/test-self-update.mjs trust "$JETTO_TEST_KEYS"
+if [[ $RUNNER_OS == Linux ]]; then
+  curl --proto '=https' --tlsv1.2 -fsSL --retry 3 -o "$RUNNER_TEMP/runtime" \
+    https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-x86_64
+  echo "2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d  $RUNNER_TEMP/runtime" | sha256sum --check --strict
 fi
+
+for side in before after; do
+  dir="$RUNNER_TEMP/$side"
+  mkdir -p "$dir/downloads"
+  if [[ $side == after ]]; then node packaging/test-self-update.mjs number; fi
+  npm --prefix ui run build
+  if [[ $side == after || ! -f target/release/jetto-engine ]]; then
+    cargo build --release --locked -j 4 -p engine
+  fi
+  # The speech program has no part in the version handshake.
+  if [[ ! -f target/release/jetto-dictation ]]; then node packaging/speech.mjs build; fi
+  if [[ $RUNNER_OS == macOS ]]; then
+    node apps/window/build.ts --unsigned --test
+    cp target/release/jetto-dictation target/window-test/
+    node packaging/mac/bundle.mjs build --electron --reviewed --applications --with target/window-test --out "$dir/Jetto.app"
+    bash packaging/mac/sign.sh "$dir/Jetto.app"
+    bash packaging/mac/package.sh "$dir/Jetto.app" "$ARCH" "$dir/downloads" --signed
+  else
+    version=$(sed -n '/^\[workspace.package\]/,/^$/s/^version = "\(.*\)"/\1/p' Cargo.toml)
+    node apps/window/build.ts --test
+    python3 -I -B -S packaging/linux/package.py --electron target/window-test target/release/jetto-dictation "$dir/Jetto"
+    bash packaging/linux/bundle.sh --electron --fast "$dir/Jetto" "$version" "$RUNNER_TEMP/runtime" "$dir/downloads"
+    mv "$dir/downloads/jetto_${version}_amd64.deb" "$dir/downloads/Jetto-linux-x64.deb"
+  fi
+done
+echo "JETTO_TEST_KEYS=$JETTO_TEST_KEYS" >> "$GITHUB_ENV"

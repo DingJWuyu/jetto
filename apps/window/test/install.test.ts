@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { closeSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test, type TestContext } from 'node:test'
-import { setImmediate as turn } from 'node:timers/promises'
+import { setImmediate as turn, setTimeout as sleep } from 'node:timers/promises'
 import type { Calm, Outcome } from '../../../ui/src/protocol.ts'
 import type { Saved } from '../src/drafts.ts'
+import { begin, type How, reopen, reopenCommand, waitForUpdate } from '../src/install.ts'
+import { windowLock, working } from '../src/locks.ts'
 import { Pending } from '../src/quitting.ts'
 import { day, load } from '../src/update-state.ts'
 import { Updater } from '../src/updates.ts'
@@ -23,6 +25,122 @@ const work = { ...calm, works: ['Apples'] }, website = { ...calm, runs: ['The sh
 const saved = { any: false, now: false, saving: false }
 const click = { do: 'install', anyway: false }, cancel = { do: 'cancel' }, state = { do: 'state' }
 
+const unix = { skip: process.platform === 'win32' }
+
+test('macOS opens the bundle through Launch Services, with arguments for a quiet start', () => {
+  const bundle = { kind: 'bundle', target: '/Applications/My Jetto.app' } as const
+  const file = '/usr/bin/open'
+  assert.deepEqual(reopenCommand(bundle, false), { file, args: ['-n', bundle.target] })
+  assert.deepEqual(reopenCommand(bundle, true), { file, args: ['-n', bundle.target, '--args', '--tray'] })
+  const env = { JETTO_DATA: '/tmp/test home', JETTO_POS: '20,40', JETTO_TEST_LOG: '/tmp/log', JETTO_FAKE_SPEED: '20',
+    JETTO_UPDATES: 'http://127.0.0.1:1234/ key 250', JETTO_OTHER: 'private', HOME: '/tmp' }
+  assert.deepEqual(reopenCommand(bundle, true, env), { file, args: [
+    '-n', '--env', 'JETTO_DATA=/tmp/test home', '--env', 'JETTO_POS=20,40', '--env', 'JETTO_TEST_LOG=/tmp/log',
+    '--env', 'JETTO_FAKE_SPEED=20', '--env', 'JETTO_UPDATES=http://127.0.0.1:1234/ key 250',
+    bundle.target, '--args', '--tray', '--fake',
+  ] })
+  assert.deepEqual(reopenCommand(bundle, false, { JETTO_DATA: '/tmp/test' }), {
+    file, args: ['-n', '--env', 'JETTO_DATA=/tmp/test', bundle.target, '--args', '--fake'],
+  })
+})
+
+test('a bundle that Launch Services refuses still opens, away from a folder that may be gone', unix, async t => {
+  const home = mkdtempSync(join(tmpdir(), 'jetto-refused-')), target = join(home, 'Jetto.app')
+  const folder = join(target, 'Contents/MacOS'), out = join(home, 'out')
+  t.after(() => rmSync(home, { recursive: true, force: true }))
+  mkdirSync(folder, { recursive: true })
+  // Without Info.plist Launch Services finds no program in this app. Under a name without .app it would open the folder in the Finder
+  // and report success. Linux has no Launch Services at all.
+  writeFileSync(join(folder, 'jetto'), `#!/bin/sh\n{ pwd; echo "$@"; } > '${out}.new'\nmv '${out}.new' '${out}'\n`, { mode: 0o755 })
+  reopen({ kind: 'bundle', target } as const, true)
+  while (!existsSync(out)) await sleep(20, undefined, { signal: t.signal })
+  assert.equal(readFileSync(out, 'utf8'), '/\n--tray\n')
+})
+
+test('a second start waits up to two minutes for the lock even after sleep or without a saved try', unix, t => {
+  const data = mkdtempSync(join(tmpdir(), 'jetto-second-')), folder = join(data, 'update')
+  t.after(() => rmSync(data, { recursive: true, force: true }))
+  mkdirSync(folder)
+  let elapsed = 0
+  t.mock.method(performance, 'now', () => elapsed)
+  t.mock.method(Atomics, 'wait', () => { elapsed += 60_000; return 'timed-out' })
+  const lock = windowLock(folder, working)
+  try {
+    const path = join(folder, 'state.json')
+    writeFileSync(path, JSON.stringify({ tried: { at: Date.now() - 10 * 60_000, new: release } }))
+    assert.equal(waitForUpdate(data), true)
+    assert.equal(elapsed, 120_000)
+    rmSync(path)
+    assert.equal(waitForUpdate(data), true)
+    assert.equal(elapsed, 240_000)
+  } finally { closeSync(lock) }
+  assert.ok(existsSync(join(folder, working)))
+  assert.equal(waitForUpdate(data), false)
+  assert.equal(elapsed, 240_000)
+})
+
+// The process gives us its group but stays silent on the reply pipe. Hold back even its exit notification.
+async function stuck(t: TestContext, how: How, reply = false) {
+  const target = mkdtempSync(join(tmpdir(), 'jetto-helper-')), program = join(target, 'jetto')
+  const kill = process.kill.bind(process), wait = setTimeout
+  writeFileSync(program, '#!/bin/sh\necho $$ > "$0.pid"\n' + (reply ? 'echo waiting\n' : '') + 'exec sleep 60\n', { mode: 0o755 })
+  const { advance } = clocks(t)
+  const helper = begin('download', how, release, { kind: 'folder', target })!
+  let pid = 0
+  for (let n = 0; n < 200 && !pid; n++) {
+    if (existsSync(program + '.pid')) pid = Number(readFileSync(program + '.pid', 'utf8'))
+    if (!pid) await new Promise(done => wait(done, 10))
+  }
+  assert.ok(pid > 1)
+  t.after(() => {
+    try { kill(-pid, 'SIGKILL') } catch { /* The helper already left. */ }
+    rmSync(target, { recursive: true, force: true })
+  })
+  const signals = t.mock.method(process, 'kill', () => true)
+  return { helper, advance, pid, sent: () => signals.mock.calls.map(call => call.arguments) }
+}
+
+for (const [how, limit] of [['quit', 10_000], ['open', 300_000], ['tray', 300_000]] as const) {
+  test('a silent helper gives up on ' + how + ' and stops its whole group', unix, async t => {
+    const { helper, advance, pid, sent } = await stuck(t, how)
+    let ready
+    void helper.prepared!.then(value => { ready = value })
+    await advance(limit - 1)
+    assert.equal(ready, undefined)
+    assert.deepEqual(sent(), [])
+    await advance(1)
+    assert.equal(ready, false)
+    assert.deepEqual(sent(), [[-pid, 'SIGKILL']])
+    assert.equal(await helper.refused(), true)
+  })
+}
+
+test('Cancel gives the helper two seconds to leave and two more after stopping its group', unix, async t => {
+  const { helper, advance, pid, sent } = await stuck(t, 'open')
+  let done = false
+  void helper.callOff().then(() => { done = true })
+  await advance(1999)
+  assert.deepEqual(sent(), [])
+  await advance(1)
+  assert.deepEqual(sent(), [[-pid, 'SIGKILL']])
+  await advance(1999)
+  assert.equal(done, false)
+  await advance(1)
+  assert.ok(done)
+  assert.equal(await helper.prepared, false)
+  await advance(300_000)
+  assert.equal(sent().length, 1)
+})
+
+test('after permission neither the timer nor a late Cancel ends the helper', unix, async t => {
+  const { helper, advance, sent } = await stuck(t, 'quit', true)
+  assert.ok(await helper.prepared)
+  helper.commit!()
+  void helper.callOff()
+  await advance(300_000)
+  assert.deepEqual(sent(), [])
+})
+
 // Start at the saved offer and record what the window, engine and helper hear, in order.
 async function offer(t: TestContext, options: { admin?: boolean; tried?: number } = {}) {
   const root = mkdtempSync(join(tmpdir(), 'jetto-restart-')), folder = join(root, 'update')
@@ -37,7 +155,7 @@ async function offer(t: TestContext, options: { admin?: boolean; tried?: number 
     calm: async (): Promise<Calm | undefined> => calm,
     drafts: async (): Promise<Saved | undefined> => saved,
     stop: async (): Promise<Outcome | undefined> => ({ ok: { is: 'done' } }),
-    refused: async () => false, starts: true, downloading: false,
+    refused: async () => false, starts: true, downloading: false, prepared: undefined as Promise<boolean> | undefined,
   }
   const copy = options.admin ? { kind: 'deb', target: root, tools: { pkexec: '/bin/pkexec', apt: '/bin/apt-get' } } as const
     : { kind: 'folder', target: root } as const
@@ -53,6 +171,8 @@ async function offer(t: TestContext, options: { admin?: boolean; tried?: number 
       assert.equal(load(folder).tried?.new.version, release.version)
       calls.push(how)
       if (answers.starts) return {
+        prepared: answers.prepared,
+        commit: answers.prepared && (() => calls.push('commit')),
         refused() { calls.push('refused?'); return answers.refused() },
         async callOff() { assert.ok(quitting.taken); calls.push('called off') },
       }
@@ -62,8 +182,45 @@ async function offer(t: TestContext, options: { admin?: boolean; tried?: number 
   })
   t.after(() => { u.close(); rmSync(root, { recursive: true, force: true }) })
   await found.promise
-  return { u, answers, calls, quitting, tried: () => load(folder).tried }
+  return { u, folder, answers, calls, quitting, tried: () => load(folder).tried }
 }
+
+test('the old engine works until preparation succeeds and the last draft precedes permission', async t => {
+  for (const action of ['ready', 'cancel', 'refuse']) {
+    const { u, answers, calls, folder, tried } = await offer(t)
+    const pending = Promise.withResolvers<boolean>()
+    answers.prepared = pending.promise
+    const done = u.answer(click)
+    await turn()
+    assert.deepEqual(calls, ['calm', 'drafts', 'open'])
+    if (action === 'cancel') await u.answer(cancel)
+    if (action === 'refuse') writeFileSync(join(folder, 'refused.txt'), 'start')
+    pending.resolve(action !== 'refuse')
+    const result = await done
+    if (action === 'ready') assert.deepEqual(calls.slice(3), ['engine.stopForUpdate', 'refused?', 'last', 'commit', 'end'])
+    if (action === 'cancel') {
+      assert.deepEqual(calls.slice(3), ['called off'])
+      assert.equal(tried(), null)
+    }
+    if (action === 'refuse') {
+      assert.equal(result.kind, 'install')
+      assert.match(result.problem!, /start on this computer/)
+      assert.equal(tried()?.told, true)
+      assert.equal(calls.length, 3)
+    }
+  }
+})
+
+test('a refusal during Quit survives until the next window can show it', async t => {
+  const { u, answers, calls, quitting, tried } = await offer(t)
+  answers.prepared = Promise.resolve(false)
+  quitting.claim()
+  await u.atQuit()
+  u.close()
+  assert.deepEqual(calls, ['quit'])
+  assert.equal(tried()?.new.version, release.version)
+  assert.equal(tried()?.told, undefined)
+})
 
 test('a restart keeps the claim through both draft checks and the end', async t => {
   for (const anyway of [false, true]) {
@@ -196,6 +353,26 @@ test('typing during the stop postpones a waiting restart without freezing the pa
   answers.drafts = async () => ({ ...saved, now: calls.includes('engine.stopForUpdate') })
   await advance(3000)
   assert.deepEqual(calls, ['calm', 'drafts', 'open', 'engine.stopForUpdate', 'refused?', 'drafts', 'called off'])
+  assert.equal((await u.answer(state)).doing, 'waiting')
+  assert.equal(tried(), null)
+  assert.equal(quitting.taken, false)
+})
+
+test('typing while the helper unpacks postpones a waiting restart before the engine stops', async t => {
+  const { advance } = clocks(t)
+  const { u, calls, answers, quitting, tried } = await offer(t)
+  answers.calm = async () => work
+  assert.equal((await u.answer(click)).doing, 'waiting')
+  calls.length = 0
+  answers.calm = async () => calm
+  const unpacked = Promise.withResolvers<boolean>()
+  answers.prepared = unpacked.promise
+  await advance(3000)
+  assert.deepEqual(calls, ['calm', 'drafts', 'open'])
+  answers.drafts = async () => ({ ...saved, now: true })
+  unpacked.resolve(true)
+  await turn()
+  assert.deepEqual(calls.slice(3), ['drafts', 'called off'])
   assert.equal((await u.answer(state)).doing, 'waiting')
   assert.equal(tried(), null)
   assert.equal(quitting.taken, false)

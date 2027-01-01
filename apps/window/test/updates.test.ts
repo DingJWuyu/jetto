@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
-import { linkSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { linkSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test, type TestContext } from 'node:test'
@@ -10,7 +10,7 @@ import type { Copy } from '../src/copy.ts'
 import { Miss } from '../src/fetch.ts'
 import { Pending } from '../src/quitting.ts'
 import type { Source } from '../src/source.ts'
-import { checked, clear, dailyWait, day, hour, type Kept, load } from '../src/update-state.ts'
+import { checked, clear, dailyWait, day, hour, type Kept, load, refused } from '../src/update-state.ts'
 import { Updater } from '../src/updates.ts'
 import { clocks } from './clocks.ts'
 
@@ -121,6 +121,26 @@ test('a failed save can be retried with automatic checks still off', async t => 
   assert.equal(retry.on, false)
   assert.deepEqual(load(folder), { ...empty(), off: true })
   assert.equal((await new Updater(root, '0.2.0', copy, place, window).answer(state)).on, false)
+})
+
+test('setup and the helper leave only known reasons, which are read once', t => {
+  const { folder } = data(t)
+  mkdirSync(folder)
+  const read = () => refused(folder, '0.2.1', '0.2.0')
+  const none = read()
+  const setup = readFileSync(new URL('../../../packaging/setup.nsi', import.meta.url), 'utf8')
+  const words = new Set([...setup.matchAll(/(?:!insertmacro Tell|StrCpy \$Refused) "([^"$]+)"/g)].map(m => m[1]))
+  assert.ok(words.size >= 6)
+  for (const word of [...words, 'permission', 'data', 'foreign', 'archive', 'incomplete', 'start', 'mac', 'quarantine', 'signature', 'password', 'deb']) {
+    writeFileSync(join(folder, 'refused.txt'), word + '\n')
+    const why = read()
+    assert.equal(why.kind, 'install')
+    assert.match(why.problem!, /couldn’t be installed, because .+\. You still have 0\.2\.0/, word)
+    assert.deepEqual(read(), none)
+  }
+  writeFileSync(join(folder, 'refused.txt'), '<b>hello</b>')
+  assert.deepEqual(read(), none)
+  assert.deepEqual(readdirSync(folder), [])
 })
 
 test('the last try leaves news or a reason, and only state.json remains', async t => {

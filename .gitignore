@@ -1,6 +1,7 @@
 /target
 /apps/desktop/gen/
 node_modules
+__pycache__/
 dist
 *.log
 .DS_Store

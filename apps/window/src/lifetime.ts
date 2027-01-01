@@ -184,7 +184,7 @@ export function lifetime(win: BrowserWindow, data: string, link: Link, chats: Re
           if (!restart()) return drafts.thaw()
         } else if (whole) {
           // An update waits for the next Quit when Jetto only starts again with its protection.
-          updates.atQuit()
+          await updates.atQuit()
         }
         end()
       }

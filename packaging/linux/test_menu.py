@@ -61,11 +61,15 @@ class Menu(unittest.TestCase):
         self.assertEqual(self.run_it('sh', str(place / 'add-to-menu')).returncode, 1)
         self.assertEqual(list(self.home.iterdir()), [])
 
-    def test_the_archive_launcher_keeps_the_arguments_and_exit_status(self):
+    def archive(self):
         place = self.folder('Jetto ü with spaces')
         (place / 'app').mkdir()
         shutil.copyfile(HERE / 'launcher.sh', place / 'jetto')
         self.portable(place / 'app')
+        return place
+
+    def test_the_archive_launcher_keeps_the_arguments_and_exit_status(self):
+        place = self.archive()
         exe = place / 'app/jetto'
         exe.write_text('#!/bin/sh\nprintf "%s\\n" "$@"\nexit 17\n')
         exe.chmod(0o755)
@@ -73,6 +77,59 @@ class Menu(unittest.TestCase):
         result = self.run_it(str(place / 'jetto'), *args)
         self.assertEqual(result.returncode, 17, result.stderr)
         self.assertEqual(result.stdout.splitlines(), list(args))
+        self.assertFalse((self.home / '.jetto').exists())
+
+    @unittest.skipUnless(shutil.which('flock'), 'needs flock')
+    def test_the_launcher_waits_before_loading_the_old_program(self):
+        import fcntl
+        place = self.archive()
+        launcher, program = place / 'jetto', place / 'app/jetto'
+        for data in [self.home / '.jetto', self.top / 'another home']:
+            env = {'HOME': str(self.home), 'PATH': os.environ['PATH']}
+            if data.parent != self.home:
+                env['JETTO_DATA'] = str(data)
+            lock = data / 'update/working.lock'
+            lock.parent.mkdir(parents=True)
+            program.write_text('#!/bin/sh\necho old\n')
+            program.chmod(0o755)
+            with lock.open('w') as held:
+                fcntl.flock(held, fcntl.LOCK_EX)
+                for mode in ('--version', '--finish-update'):
+                    self.assertEqual(subprocess.check_output([launcher, mode], env=env, timeout=5), b'old\n')
+                with subprocess.Popen([launcher, '--tray'], env=env, stdout=subprocess.PIPE) as child:
+                    try:
+                        with self.assertRaises(subprocess.TimeoutExpired):
+                            child.wait(timeout=0.3)
+                        program.write_text('#!/bin/sh\necho new\n')
+                    finally:
+                        fcntl.flock(held, fcntl.LOCK_UN)
+                    self.assertEqual(child.communicate(timeout=5)[0], b'new\n')
+
+    @unittest.skipUnless(shutil.which('flock'), 'needs flock')
+    def test_a_start_from_the_folder_that_the_update_exchanges_opens_the_new_program(self):
+        import fcntl
+        lock = self.home / '.jetto/update/working.lock'
+        lock.parent.mkdir(parents=True)
+        for command in ['./jetto', None]:
+            with self.subTest(command=command):
+                place, old = self.archive(), self.top / 'old'
+                launcher, program = place / 'jetto', place / 'app/jetto'
+                launcher.chmod(0o755)
+                program.write_text('#!/bin/sh\necho old\n')
+                program.chmod(0o755)
+                with lock.open('w') as held:
+                    fcntl.flock(held, fcntl.LOCK_EX)
+                    with subprocess.Popen([command or launcher], cwd=place, env={'HOME': str(self.home), 'PATH': os.environ['PATH']},
+                                          stdout=subprocess.PIPE, stderr=subprocess.PIPE) as child:
+                        with self.assertRaises(subprocess.TimeoutExpired):
+                            child.wait(timeout=0.3)
+                        place.rename(old)
+                        shutil.copytree(old, place)
+                        program.write_text('#!/bin/sh\nreadlink -f . && echo new\n')
+                        shutil.rmtree(old)
+                        fcntl.flock(held, fcntl.LOCK_UN)
+                        self.assertEqual(child.communicate(timeout=5)[0], b'/\nnew\n')
+                shutil.rmtree(place)
 
     def portable(self, folder):
         script = (HERE / 'portable.sh').read_text()
@@ -122,12 +179,13 @@ class Menu(unittest.TestCase):
                 profile = self.home / ('dev.jetto.' + hashlib.sha256(bytes(path)).hexdigest()[:8])
 
                 def check(blocked):
-                    args = ['--tray', 'a b', '', '*']
-                    result = self.run_it('sh', launcher, *args, PATH=str(tools) + ':' + os.environ['PATH'],
-                                         APPIMAGE=str(image), APPDIR=str(place), JETTO_SANDBOX='blocked')
-                    self.assertEqual(result.returncode, 0, result.stderr)
-                    prefix = ['blocked', '--no-sandbox'] if blocked else ['unset']
-                    self.assertEqual(result.stdout.splitlines(), prefix + args)
+                    # The updater looks for its mode in the first argument.
+                    for args in (['--tray', 'a b', '', '*'], ['--finish-update', '0.3.0', 'abc', '--open'], ['--version']):
+                        result = self.run_it('sh', launcher, *args, PATH=str(tools) + ':' + os.environ['PATH'],
+                                             APPIMAGE=str(image), APPDIR=str(place), JETTO_SANDBOX='blocked')
+                        self.assertEqual(result.returncode, 0, result.stderr)
+                        self.assertEqual(result.stdout.splitlines(),
+                                         ['blocked', *args, '--no-sandbox'] if blocked else ['unset', *args])
 
                 setting.unlink(missing_ok=True)
                 check(False)
@@ -179,6 +237,11 @@ class Menu(unittest.TestCase):
                         self.assertIn(result.stderr.strip(), message)
                     else:
                         self.assertEqual(result.stdout, '')
+                    for mode in ('--version', '--finish-update'):
+                        silent = self.run_it('/bin/sh', self.home / 'start', mode, PATH=str(tools))
+                        self.assertEqual(silent.returncode, 127)
+                        self.assertEqual(silent.stderr, result.stderr)
+                        self.assertEqual(silent.stdout, '', 'an update check must not open a dialog')
             if dialog:
                 (tools / dialog).unlink()
 

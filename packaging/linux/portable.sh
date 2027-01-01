@@ -13,7 +13,7 @@ sandbox_blocked() {
 check_program() {
   # Electron rejects a line break in the name of app.asar before any of our code runs.
   case $1 in *'
-'*|*"$(printf '\r')"*) cannot_start 'Move Jetto to a path without line breaks and open it again.' ;; esac
+'*|*"$(printf '\r')"*) cannot_start 'Move Jetto to a path without line breaks and open it again.' "${2:-}" ;; esac
   separator=
   missing=$(LC_ALL=C ldd "$1" 2>/dev/null | while read -r name arrow path; do
     if [ "$arrow" = '=>' ] && [ "$path" = 'not found' ]; then
@@ -22,12 +22,14 @@ check_program() {
     fi
   done)
   [ -n "$missing" ] || return 0
-  cannot_start "Jetto can't start. This system is missing $missing. Install these libraries with your system's package manager."
+  cannot_start "Jetto can't start. This system is missing $missing. Install these libraries with your system's package manager." "${2:-}"
 }
 
 cannot_start() {
   message=$1
   printf '%s\n' "$message" >&2
+  # The running window explains a refused update. No dialog should hold up its helper.
+  case ${2:-} in --version | --finish-update) exit 127 ;; esac
   if command -v zenity >/dev/null; then zenity --error --title=Jetto --text="$message"
   elif command -v kdialog >/dev/null; then kdialog --title Jetto --error "$message"
   elif command -v notify-send >/dev/null; then notify-send Jetto "$message"

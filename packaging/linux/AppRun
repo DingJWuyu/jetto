@@ -14,8 +14,11 @@ esac
 if [ -f "$lib/portable.sh" ]; then
   # shellcheck disable=SC1091 # Only the Electron AppImage includes this file.
   . "$lib/portable.sh"
-  check_program "$lib/jetto"
-  if sandbox_blocked "${APPIMAGE:-$lib/jetto}" "$lib/chrome-sandbox"; then set -- --no-sandbox "$@"; fi
+  check_program "$lib/jetto" "${1:-}"
+  # The updater reads its two modes from the first argument, so this one goes to the end.
+  if sandbox_blocked "${APPIMAGE:-$lib/jetto}" "$lib/chrome-sandbox"; then set -- "$@" --no-sandbox; fi
+  # These two modes start no engine in this mount. The caller waits for this program itself.
+  case ${1:-} in --version | --finish-update) exec "$lib/jetto" "$@" ;; esac
 fi
 "$lib/jetto" "$@"
 status=$?

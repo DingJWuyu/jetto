@@ -21,8 +21,19 @@ test('the names of the jobs are those that it looks for, and both files name the
 })
 test('nothing waits for a kind that never comes', () => {
   assert.doesNotMatch(flow('mac-runner'), /matrix/, 'who needs the choice would wait for every kind')
-  for (const name of ['mac-build', 'mac-trial', 'real-window', 'self-update', 'self-update-next']) {
+  for (const name of ['mac-build', 'mac-trial', 'real-window']) {
     assert.match(flow(name), /uses: \.\/\.github\/workflows\/mac-free\.yml/, name); assert.match(flow(name), /uses: \.\/\.github\/workflows\/mac-runner\.yml/, name)
     assert.doesNotMatch(flow(name), /needs: (free|\[[^\]]*\bfree\b)/, `${name} waits for all kinds`)
   }
+})
+test('each Mac updates its own installed bundle without waiting for the other processor', () => {
+  const job = flow('window-packages').split('\n  mac:\n')[1].split(/\n  [\w-]+:\n/)[0]
+  assert.match(job, /- os: macos-26\s+arch: arm64/)
+  assert.match(job, /- os: macos-15-intel\s+arch: x64/)
+  assert.match(job, /runs-on: \$\{\{ matrix\.os \}\}/)
+  const steps = job.split('\n      - ')
+  const build = steps.findIndex(step => step.includes('bash packaging/pack-for-test.sh'))
+  const update = steps.findIndex(step => step.includes('node packaging/test-self-update.mjs app '))
+  assert.ok(build > 0 && update > build, 'The key folder written to GITHUB_ENV is available in the next step.')
+  assert.doesNotMatch(job, /needs:/)
 })
