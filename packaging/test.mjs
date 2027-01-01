@@ -1,55 +1,102 @@
 // Tests the installer: node packaging/test.mjs
 // It runs in a temporary folder with stand-ins for the programs, and never touches the registry, the start menu or your chats.
+// --electron          runs the same tests on a payload with resources and locales
+// --open <setup-try.exe>  runs the open flows against the installed Electron test build on GitHub
 // --real <setup.exe>  installs the real one for this account, and removes it and its data again. Only on GitHub's computers.
 import './test-downgrade.mjs'
 import { execFileSync, spawn, spawnSync } from 'node:child_process'
 import assert from 'node:assert/strict'
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmdirSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmdirSync, rmSync, statSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import { answers } from './speech.mjs'
+import { recovery } from './test-recovery.mjs'
+import { installedFiles, normalWindow, shortcuts, signIn, signInEntry } from './test-installed.mjs'
 
 const here = import.meta.dirname, root = join(here, '..')
 const wait = (ms) => new Promise((r) => setTimeout(r, ms))
 const until = async (f, what, s = 30) => { for (const end = Date.now() + s * 1000; !f();) { if (Date.now() > end) throw new Error(`Waited too long: ${what}`); await wait(100) } }
 // NSIS reads the folder from the end of the line, without quotes.
-const start = (file, args = []) => { const p = spawn(file, args, { windowsHide: true, windowsVerbatimArguments: true, argv0: `"${file}"`, stdio: 'ignore', env }); p.end = new Promise((r) => p.on('exit', r)); return p }
+const start = (file, args = [], environment = env) => { const p = spawn(file, args, { windowsHide: true, windowsVerbatimArguments: true, argv0: `"${file}"`, stdio: 'ignore', env: environment }); p.end = new Promise((r) => p.on('exit', r)); return p }
 const step = async (name, f) => { const t = Date.now(); await f(); console.log(`ok  ${name} (${((Date.now() - t) / 1000).toFixed(1)} s)`) }
 
+const electron = process.argv.includes('--electron')
 let env = process.env
 const programs = ['jetto.exe', 'jetto-engine.exe', 'jetto-dictation.exe']
-const real = process.argv.indexOf('--real')
-if (real > 0) {
+const real = process.argv.indexOf('--real'), open = process.argv.indexOf('--open')
+if (real > 0 || open > 0) {
   if (!process.env.GITHUB_ACTIONS) { console.error('This installs Jetto and deletes its data. It only runs on GitHub\'s computers.'); process.exit(1) }
-  await realTest(resolve(process.argv[real + 1])); process.exit(0)
+  if (open > 0) await openTest(resolve(process.argv[open + 1]))
+  else await realTest(resolve(process.argv[real + 1]))
+  process.exit(0)
 }
 
 // A space, an accent and an & on purpose. Node's rmSync does nothing in such a folder and doesn't say so, hence unlinkSync.
 const top = join(mkdtempSync(join(tmpdir(), 'jetto-setup-')), 'a é & b')
 const dir = join(top, 'program'), data = join(top, 'data'), project = join(top, 'my project'), busy = join(top, 'busy')
 const running = []
+const copy = (from, to) => { mkdirSync(dirname(to), { recursive: true }); copyFileSync(from, to) }
+function standIn(top, version) {
+  const csc = join(process.env.WINDIR, 'Microsoft.NET/Framework64/v4.0.30319/csc.exe')
+  const d = join(top, `v${version}`), source = join(top, 'stand-in.cs')
+  mkdirSync(d)
+  writeFileSync(source, readFileSync(join(here, 'stand-in.cs'), 'utf8').replace('0.0.0.0', version))
+  execFileSync(csc, ['/nologo', '/target:winexe', `/out:${join(d, 'jetto.exe')}`, source], { windowsHide: true })
+  for (const name of programs.slice(1)) copyFileSync(join(d, 'jetto.exe'), join(d, name))
+  writeFileSync(join(d, 'third-party.txt'), 'Stand-in notices')
+  return d
+}
+function build(from, number, data, useElectron) {
+  execFileSync(process.execPath, [join(here, 'build.mjs'), '--with', from, '--try', data, '--version', number, ...(useElectron ? ['--electron'] : [])],
+    { windowsHide: true, stdio: ['ignore', 'ignore', 'inherit'] })
+  return join(root, 'target/packaging/Jetto-' + number + '-setup-try.exe')
+}
+function contents(folder) {
+  return readdirSync(folder, { withFileTypes: true }).flatMap(entry => {
+    if (!entry.isDirectory()) return [entry.name]
+    const below = contents(join(folder, entry.name))
+    return below.length ? below.map(name => join(entry.name, name)) : [entry.name]
+  }).sort()
+}
 try {
   for (const d of [top, project]) mkdirSync(d, { recursive: true })
-  const csc = join(process.env.WINDIR, 'Microsoft.NET/Framework64/v4.0.30319/csc.exe')
-  const standIn = (version) => {
-    const d = join(top, `v${version}`), source = join(d, 'stand-in.cs')
-    mkdirSync(d)
-    writeFileSync(source, readFileSync(join(here, 'stand-in.cs'), 'utf8').replace('0.0.0.0', version))
-    execFileSync(csc, ['/nologo', '/target:winexe', `/out:${join(d, 'jetto.exe')}`, source], { windowsHide: true })
-    for (const name of programs.slice(1)) copyFileSync(join(d, 'jetto.exe'), join(d, name))
-    return d
-  }
   const version = /\nversion = "(\d+\.\d+\.\d+)/.exec(readFileSync(join(root, 'Cargo.toml'), 'utf8').replace(/\r/g, ''))[1]
-  const now = standIn(`${version}.0`), before = standIn('0.0.1.0'), later = standIn('99.0.0.0')
-  execFileSync(process.execPath, [join(here, 'build.mjs'), '--with', now, '--try', data], { windowsHide: true, stdio: ['ignore', 'ignore', 'inherit'] })
-  const setup = join(root, `target/packaging/Jetto-${version}-setup-try.exe`)
+  const now = standIn(top, `${version}.0`), before = standIn(top, '0.0.1.0'), later = standIn(top, '99.0.0.0')
+  const extra = electron ? ['LICENSE', 'LICENSES.chromium.html', 'locales\\de.pak', 'locales\\en-GB.pak', 'resources\\app.asar', 'resources\\dictionaries\\COPYING', 'resources\\dictionaries\\de.bdic'] : []
+  for (const name of extra) {
+    const file = join(now, name)
+    mkdirSync(dirname(file), { recursive: true })
+    writeFileSync(file, 'Stand-in ' + name)
+  }
+  if (electron) await step('a local path inside app.asar stops the build without printing it', async () => {
+    const file = join(now, 'resources/app.asar'), before = readFileSync(file)
+    writeFileSync(file, JSON.stringify({ source: join(now, 'private.ts') }))
+    const result = spawnSync(process.execPath, [join(here, 'build.mjs'), '--electron', '--with', now, '--try', data],
+      { windowsHide: true, encoding: 'utf8' })
+    assert.equal(result.status, 1)
+    assert.match(result.stderr, /app\.asar contains a local build path/)
+    assert(!(result.stdout + result.stderr).includes('private.ts'))
+    writeFileSync(file, before)
+  })
+  const smaller = join(top, 'smaller.exe')
+  if (electron) {
+    const german = join(now, 'locales/de.pak')
+    renameSync(german, join(top, 'de.pak'))
+    copyFileSync(build(now, version, data, true), smaller)
+    renameSync(join(top, 'de.pak'), german)
+  }
+  const setup = build(now, version, data, electron)
 
+  const installIn = (which, folder, cut = '') => start(which, ['/S', '/D=' + folder],
+    { ...process.env, JETTO_TEST_CUT_AFTER: cut }).end
+  const interrupt = async (folder, cut) => assert.equal(await installIn(setup, folder, cut), 88, 'cut at ' + cut)
   const install = (...more) => start(setup, ['/S', ...more, `/D=${dir}`])
   const uninstall = (more = '') => start(join(dir, 'uninstall.exe'), ['/S', more])
   const same = (a, b) => readFileSync(a).equals(readFileSync(b))
   const put = (from) => { for (const f of programs) copyFileSync(join(from, f), join(dir, f)) }
   const is = (from) => programs.every((f) => same(join(from, f), join(dir, f)))
-  const all = ['LICENSE.txt', ...programs, 'third-party.txt', 'uninstall.exe'].sort()
+  const order = ['jetto-engine.exe', 'uninstall.exe', 'LICENSE.txt', 'third-party.txt', 'jetto-dictation.exe', ...extra, ...(electron ? ['jetto-files.txt'] : []), 'jetto.exe']
+  const all = [...order].sort()
   // The stand-in works until `busy` is gone.
   const work = async (name, file = join(dir, name === 'window' ? 'jetto.exe' : 'jetto-engine.exe'), where = data) => {
     writeFileSync(busy, '')
@@ -75,15 +122,104 @@ try {
     const fresh = join(top, 'Programs', 'Jetto')
     assert(!existsSync(data) && !existsSync(fresh))
     assert.equal(await start(setup, ['/S', `/D=${fresh}`]).end, 0)
-    assert(all.every((f) => existsSync(join(fresh, f))))
+    assert.deepEqual(contents(fresh), all)
+    if (electron) assert.deepEqual(readFileSync(join(fresh, 'jetto-files.txt'), 'utf8').trimEnd().split(/\r?\n/), ['Jetto files 1', ...order])
+  })
+  await step('a failed unpack removes the partial installation and keeps a pre-existing empty folder', async () => {
+    const folder = join(top, 'out of space')
+    const attempt = () => start(setup, ['/S', '/D=' + folder], { ...process.env, JETTO_TEST_ABORT_UNPACK: '1' }).end
+    assert.equal(await attempt(), 5)
+    assert(!existsSync(folder))
+    mkdirSync(folder)
+    assert.equal(await attempt(), 5)
+    assert.deepEqual(contents(folder), [])
   })
   writeFileSync(join(project, 'mine.txt'), 'mine'); makeData()
+
+  if (electron) {
+    const previous = build(before, '0.0.1', data, false)
+    await recovery({ top, setup, smaller, previous, contents, start, step, order, running, until, install: installIn })
+    await step('the six-file Tauri setup can be upgraded and cannot silently downgrade Electron', async () => {
+      const folder = join(top, 'from Tauri')
+      const putHere = file => start(file, ['/S', '/UPDATE', '/D=' + folder]).end
+      assert.equal(await putHere(previous), 0)
+      assert.deepEqual(contents(folder), ['LICENSE.txt', ...programs, 'third-party.txt', 'uninstall.exe'].sort())
+      const other = join(folder, 'resources/app.asar')
+      mkdirSync(dirname(other))
+      writeFileSync(other, 'mine')
+      assert.equal(await putHere(setup), 6)
+      assert.equal(readFileSync(other, 'utf8'), 'mine')
+      unlinkSync(other)
+      assert.equal(await putHere(setup), 0)
+      assert.deepEqual(contents(folder), all)
+      assert.equal(await putHere(previous), 4)
+      for (const name of all) assert(same(join(top, 'Programs', 'Jetto', name), join(folder, name)), name)
+    })
+    await step('only earlier files absent from the new list go, and only after a successful swap', async () => {
+      const folder = join(top, 'earlier files'), list = join(folder, 'jetto-files.txt'), retired = join(folder, 'resources/retired/old.pak')
+      const update = () => start(setup, ['/S', '/D=' + folder]).end
+      assert.equal(await update(), 0)
+      mkdirSync(dirname(retired))
+      writeFileSync(retired, 'old')
+      const mine = join(top, 'outside.txt'), inside = join(folder, 'locales/mine.txt')
+      writeFileSync(mine, 'mine')
+      writeFileSync(inside, 'keep')
+      symlinkSync(project, join(folder, 'linked'), 'junction')
+      const more = ['resources\\retired\\old.pak', '..\\outside.txt', '../outside.txt', mine, 'linked\\mine.txt', 'locales\\*.txt', 'locales\\mine.txt:stream', '\\outside.txt']
+      writeFileSync(list, readFileSync(list, 'utf8') + more.join('\r\n') + '\r\n')
+      const locked = join(folder, 'resources/app.asar'), held = join(top, 'held')
+      writeFileSync(locked, 'earlier archive')
+      writeFileSync(join(folder, 'locales/de.pak'), 'earlier translation')
+      const hold = start(join(now, 'jetto.exe'), ['--hold', '"' + locked + '"', '"' + held + '"']); running.push(hold)
+      await until(() => existsSync(held), 'the archive is held')
+      try { assert.equal(await update(), 5) } finally { unlinkSync(held); await hold.end }
+      assert.equal(readFileSync(retired, 'utf8'), 'old')
+      assert.equal(readFileSync(locked, 'utf8'), 'earlier archive')
+      assert.equal(readFileSync(join(folder, 'locales/de.pak'), 'utf8'), 'earlier translation')
+      assert.equal(await update(), 0)
+      assert(!existsSync(dirname(retired)))
+      assert.equal(readFileSync(mine, 'utf8'), 'mine')
+      assert.equal(readFileSync(inside, 'utf8'), 'keep')
+      assert.equal(readFileSync(join(project, 'mine.txt'), 'utf8'), 'mine')
+      unlinkSync(join(folder, 'linked'))
+      for (const name of all) assert(same(join(top, 'Programs', 'Jetto', name), join(folder, name)), name)
+    })
+    await step('a retry finishes retiring files after the last move and before cleanup', async () => {
+      const folder = join(top, 'after the last move'), list = join(folder, 'jetto-files.txt')
+      assert.equal(await installIn(setup, folder), 0)
+      const retired = join(folder, 'locales/retired.pak')
+      writeFileSync(retired, 'old')
+      writeFileSync(list, readFileSync(list, 'utf8') + 'locales\\retired.pak\r\n')
+      await interrupt(folder, 'jetto.exe')
+      assert(existsSync(retired))
+      assert.equal(await installIn(setup, folder), 0)
+      assert(!existsSync(retired))
+      assert.deepEqual(contents(folder), all)
+    })
+    await step('uninstall keeps a foreign file in locales and leaves a replaced resources folder alone', async () => {
+      writeFileSync(join(project, 'app.asar'), 'mine')
+      const folder = join(top, 'foreign')
+      assert.equal(await start(setup, ['/S', '/D=' + folder]).end, 0)
+      const mine = join(folder, 'locales/mine.txt')
+      writeFileSync(mine, 'mine')
+      // An edited installed list must not control the uninstaller.
+      writeFileSync(join(folder, 'jetto-files.txt'), 'locales\\mine.txt\r\n')
+      renameSync(join(folder, 'resources'), join(top, 'replaced-resources'))
+      symlinkSync(project, join(folder, 'resources'), 'junction')
+      start(join(folder, 'uninstall.exe'), ['/S'])
+      await until(() => !existsSync(join(folder, 'jetto.exe')), 'the window is gone')
+      assert.equal(readFileSync(mine, 'utf8'), 'mine')
+      assert.equal(readFileSync(join(project, 'app.asar'), 'utf8'), 'mine')
+      assert.deepEqual(contents(folder), ['locales\\mine.txt', 'resources'])
+      unlinkSync(join(folder, 'resources'))
+    })
+  }
 
   for (const blocked of ['folder', 'marker', 'leftover', 'unpack']) await step(`an update restarts the previous tray app after blocked staging: ${blocked}`, async () => {
     const folder = join(top, 'blocked-' + blocked), fresh = join(folder, '.jetto-new')
     const began = join(data, 'began'), held = join(top, 'held')
     mkdirSync(folder)
-    for (const f of all) copyFileSync(join(f.startsWith('jetto') ? before : join(top, 'Programs', 'Jetto'), f), join(folder, f))
+    for (const f of all) copy(join(programs.includes(f) ? before : join(top, 'Programs', 'Jetto'), f), join(folder, f))
     const originals = all.map(f => readFileSync(join(folder, f)))
     let hold
     if (blocked === 'folder') writeFileSync(fresh, 'mine')
@@ -107,6 +243,7 @@ try {
       await until(() => existsSync(began) && readFileSync(began, 'utf8') === '--fake --tray', 'old tray app restarted', 5)
       unlinkSync(began)
       assert.deepEqual(all.map(f => readFileSync(join(folder, f))), originals)
+      if (blocked === 'unpack') assert.deepEqual(contents(folder), all)
       if (blocked === 'folder') assert.equal(readFileSync(fresh, 'utf8'), 'mine')
     } finally {
       env = process.env
@@ -120,7 +257,7 @@ try {
       for (const backup of [false, true]) {
         const folder = join(top, backup ? 'pending-recovery' : 'unknown-owner')
         mkdirSync(folder)
-        for (const f of all) copyFileSync(join(top, 'Programs', 'Jetto', f), join(folder, f))
+        for (const f of all) copy(join(top, 'Programs', 'Jetto', f), join(folder, f))
         if (backup) mkdirSync(join(folder, '.jetto-old'))
         else writeFileSync(join(folder, 'uninstall.exe'), 'unrelated')
         writeFileSync(join(folder, '.jetto-new'), 'mine')
@@ -157,12 +294,9 @@ try {
   })
   await step('retry recognises files moved during a first install, but leaves changed files alone', async () => {
     const original = join(top, 'Programs', 'Jetto')
-    const order = ['jetto-engine.exe', 'uninstall.exe', 'LICENSE.txt', 'third-party.txt', 'jetto-dictation.exe', 'jetto.exe']
     for (let moved = 0; moved < order.length; moved++) {
-      const folder = join(top, 'cut ' + moved), fresh = join(folder, '.jetto-new')
-      mkdirSync(fresh, { recursive: true }); mkdirSync(join(folder, '.jetto-old'))
-      writeFileSync(join(fresh, 'installing'), 'Jetto setup')
-      order.forEach((f, i) => copyFileSync(join(original, f), join(i < moved ? folder : fresh, f)))
+      const folder = join(top, 'cut ' + moved)
+      await interrupt(folder, moved === 0 ? 'before' : order[moved - 1])
       const retry = () => start(setup, ['/S', `/D=${folder}`]).end
       if (moved === 3) {
         const file = join(folder, 'LICENSE.txt'), changed = readFileSync(file)
@@ -170,35 +304,27 @@ try {
         writeFileSync(file, changed)
         assert.equal(await retry(), 6)
         assert(readFileSync(file).equals(changed))
-        copyFileSync(join(original, 'LICENSE.txt'), file)
+        copy(join(original, 'LICENSE.txt'), file)
       }
       assert.equal(await retry(), 0, `after moving ${moved} files`)
-      assert.deepEqual(readdirSync(folder).sort(), all)
+      assert.deepEqual(contents(folder), all)
       for (const name of all) assert(same(join(original, name), join(folder, name)), name)
     }
   })
   await step('a first install can be interrupted again during recovery', async () => {
-    const folder = join(top, 'two cuts'), fresh = join(folder, '.jetto-new'), old = join(folder, '.jetto-old')
-    const original = join(top, 'Programs', 'Jetto'), engine = 'jetto-engine.exe'
-    mkdirSync(fresh, { recursive: true }); mkdirSync(old)
-    writeFileSync(join(fresh, 'installing'), 'Jetto setup')
+    const folder = join(top, 'two cuts'), original = join(top, 'Programs', 'Jetto')
+    await interrupt(folder, 'jetto-engine.exe')
     writeFileSync(join(folder, 'mine.txt'), 'keep this')
-    for (const f of all) copyFileSync(join(original, f), join(f === engine ? folder : fresh, f))
-    const retry = () => start(setup, ['/S', `/D=${folder}`]).end
-    const cut = join(data, 'cut-before-swap')
-    writeFileSync(cut, '')
-    try { assert.equal(await retry(), 88) } finally { unlinkSync(cut) }
-    assert.equal(await retry(), 0, 'third attempt should finish')
-    assert.deepEqual(readdirSync(folder).sort(), [...all, 'mine.txt'].sort())
+    await interrupt(folder, 'before')
+    assert.equal(await installIn(setup, folder), 0, 'third attempt should finish')
+    assert.deepEqual(contents(folder), [...all, 'mine.txt'].sort())
     assert.equal(readFileSync(join(folder, 'mine.txt'), 'utf8'), 'keep this')
     for (const f of all) assert(same(join(original, f), join(folder, f)), f)
   })
   await step('a locked staging file during first-install recovery can be retried', async () => {
     const folder = join(top, 'locked retry'), fresh = join(folder, '.jetto-new')
     const original = join(top, 'Programs', 'Jetto'), held = join(top, 'held-retry')
-    mkdirSync(fresh, { recursive: true }); mkdirSync(join(folder, '.jetto-old'))
-    writeFileSync(join(fresh, 'installing'), 'Jetto setup')
-    for (const f of all) copyFileSync(join(original, f), join(f === 'jetto-engine.exe' ? folder : fresh, f))
+    await interrupt(folder, 'jetto-engine.exe')
     const retry = () => start(setup, ['/S', `/D=${folder}`]).end
     const file = join(fresh, 'third-party.txt')
     const lock = start(join(now, 'jetto.exe'), ['--hold', `"${file}"`, `"${held}"`]); running.push(lock)
@@ -209,36 +335,31 @@ try {
     } finally { unlinkSync(held); assert.equal(await lock.end, 0) }
     assert(same(file, join(original, 'third-party.txt')))
     assert.equal(await retry(), 0)
-    assert.deepEqual(readdirSync(folder).sort(), all)
+    assert.deepEqual(contents(folder), all)
     for (const f of all) assert(same(join(original, f), join(folder, f)), f)
   })
   await step('a different setup leaves an interrupted first install intact and can update it once complete', async () => {
-    const folder = join(top, 'earlier setup'), fresh = join(folder, '.jetto-new'), old = join(folder, '.jetto-old')
-    const engine = 'jetto-engine.exe', pending = ['uninstall.exe', 'LICENSE.txt', 'third-party.txt', 'jetto-dictation.exe', 'jetto.exe']
-    const source = (f) => f.startsWith('jetto') ? join(before, f) : join(top, 'Programs', 'Jetto', f)
-    mkdirSync(fresh, { recursive: true }); mkdirSync(old)
-    writeFileSync(join(fresh, 'installing'), 'Jetto setup')
-    copyFileSync(source(engine), join(folder, engine))
-    for (const f of pending) copyFileSync(source(f), join(fresh, f))
-    const update = () => start(setup, ['/S', '/UPDATE', `/D=${folder}`]).end
+    const folder = join(top, 'earlier setup')
+    for (const f of extra) copy(join(now, f), join(before, f))
+    const earlier = build(before, '0.0.1', data, electron)
+    assert.equal(await installIn(earlier, folder, 'jetto-engine.exe'), 88)
+    const snapshot = () => contents(folder).map(name => {
+      const file = join(folder, name)
+      return [name, statSync(file).isFile() ? readFileSync(file) : null]
+    })
+    const original = snapshot()
+    const update = () => start(setup, ['/S', '/UPDATE', '/D=' + folder]).end
     assert.equal(await update(), 6)
-    assert.deepEqual(readdirSync(folder).sort(), ['.jetto-new', '.jetto-old', engine])
-    assert.deepEqual(readdirSync(old), [])
-    assert.deepEqual(readdirSync(fresh).sort(), [...pending, 'installing'].sort())
-    assert.equal(readFileSync(join(fresh, 'installing'), 'utf8'), 'Jetto setup')
-    assert(same(source(engine), join(folder, engine)))
-    for (const f of pending) assert(same(source(f), join(fresh, f)), f)
-    // Finish the earlier swap using its staged files, with the window last.
-    for (const f of pending) { copyFileSync(join(fresh, f), join(folder, f)); unlinkSync(join(fresh, f)) }
-    unlinkSync(join(fresh, 'installing')); rmdirSync(fresh); rmdirSync(old)
+    assert.deepEqual(snapshot(), original)
+    assert.equal(await installIn(earlier, folder), 0)
     assert.equal(await update(), 0)
-    assert.deepEqual(readdirSync(folder).sort(), all)
+    assert.deepEqual(contents(folder), all)
     for (const f of all) assert(same(join(top, 'Programs', 'Jetto', f), join(folder, f)), f)
   })
   await step('an update leaves a portable pair of programs alone without restarting them', async () => {
     const folder = join(top, 'portable'), pair = ['jetto-engine.exe', 'jetto.exe'], began = join(data, 'began')
     mkdirSync(folder)
-    for (const f of pair) copyFileSync(join(before, f), join(folder, f))
+    for (const f of pair) copy(join(before, f), join(folder, f))
     env = { ...process.env, JETTO_DATA: data }
     try {
       assert.equal(await start(setup, ['/S', '/UPDATE', '/R', `/D=${folder}`]).end, 6)
@@ -250,18 +371,19 @@ try {
   })
   await step('a first install leaves conflicting files and recovery folders alone', async () => {
     for (const name of [...all, '.jetto-old', '.jetto-new']) {
-      const folder = join(top, 'occupied ' + name)
+      const folder = join(top, 'occupied ' + name.replaceAll('\\', '-'))
       mkdirSync(folder)
       if (name.startsWith('.')) mkdirSync(join(folder, name))
       const file = name.startsWith('.') ? join(folder, name, 'LICENSE.txt') : join(folder, name)
+      mkdirSync(dirname(file), { recursive: true })
       writeFileSync(file, 'mine')
       assert.equal(await start(setup, ['/S', `/D=${folder}`]).end, 6, name)
-      assert.deepEqual(readdirSync(folder), [name])
+      assert.deepEqual(name.startsWith('.') ? readdirSync(folder) : contents(folder), [name])
       assert.equal(readFileSync(file, 'utf8'), 'mine')
     }
     const other = join(top, 'other program')
     mkdirSync(other)
-    for (const name of all) copyFileSync(join(before, 'jetto.exe'), join(other, name))
+    for (const name of all) copy(join(before, 'jetto.exe'), join(other, name))
     assert.equal(await start(setup, ['/S', `/D=${other}`]).end, 6)
     for (const name of all) assert(same(join(before, 'jetto.exe'), join(other, name)))
     assert.equal(await start(setup, ['/S', `/D=${join(data, 'chats')}`]).end, 6)
@@ -279,7 +401,7 @@ try {
     assert.equal(readFileSync(sentinel, 'utf8'), 'mine')
     for (const link of links) if (existsSync(link)) unlinkSync(link)
   })
-  await step('a first install puts 6 files in the folder', async () => { assert.equal(await install().end, 0); assert.deepEqual(readdirSync(dir).sort(), all); assert(is(now)) })
+  await step('a first install puts ' + all.length + ' files in the folder', async () => { assert.equal(await install().end, 0); assert.deepEqual(contents(dir), all); assert(is(now)) })
   await step('an installed copy gives no permission to overwrite unmarked staging folders', async () => {
     const old = join(dir, '.jetto-old'), fresh = join(dir, '.jetto-new')
     mkdirSync(old); mkdirSync(fresh)
@@ -291,7 +413,7 @@ try {
     }
     unlinkSync(join(old, 'LICENSE.txt')); unlinkSync(join(fresh, 'installing'))
     rmdirSync(old); rmdirSync(fresh)
-    assert.deepEqual(readdirSync(dir).sort(), all)
+    assert.deepEqual(contents(dir), all)
   })
   await step('an inaccessible lock stops setup until it can check again', async () => {
     put(before)
@@ -324,13 +446,13 @@ try {
   })
   await step('an update of a version without the program for speech brings it', async () => {
     put(before); unlinkSync(join(dir, 'jetto-dictation.exe'))
-    assert.equal(await install().end, 0); assert(is(now)); assert.deepEqual(readdirSync(dir).sort(), all)
+    assert.equal(await install().end, 0); assert(is(now)); assert.deepEqual(contents(dir), all)
     // And when it can't finish, the old version stays as it was, without it.
     put(before); unlinkSync(join(dir, 'jetto-dictation.exe'))
     const held = join(top, 'held'), hold = start(join(now, 'jetto.exe'), ['--hold', `"${join(dir, 'third-party.txt')}"`, `"${held}"`]); running.push(hold)
     await until(() => existsSync(held), 'the file is held')
     try { assert.equal(await install().end, 5) } finally { unlinkSync(held); await hold.end }
-    assert.deepEqual(readdirSync(dir).sort(), all.filter((f) => f !== 'jetto-dictation.exe'))
+    assert.deepEqual(contents(dir), all.filter((f) => f !== 'jetto-dictation.exe'))
     assert.equal(await install().end, 0); assert(is(now))
   })
   await step('it gives up with code 3 and changes nothing', async () => {
@@ -344,22 +466,18 @@ try {
     const held = join(top, 'held'), hold = start(join(now, 'jetto.exe'), ['--hold', `"${join(dir, 'third-party.txt')}"`, `"${held}"`]); running.push(hold)
     await until(() => existsSync(held), 'the file is held')
     assert.equal(await install().end, 5); assert(is(before)); unlinkSync(held); assert.equal(await hold.end, 0)
-    assert.equal(readFileSync(join(dir, 'third-party.txt'), 'utf8'), 'old'); assert.deepEqual(readdirSync(dir).sort(), all)
+    assert.equal(readFileSync(join(dir, 'third-party.txt'), 'utf8'), 'old'); assert.deepEqual(contents(dir), all)
   })
   await step('a setup that was cut off halfway is repaired by the next one', async () => {
-    mkdirSync(join(dir, '.jetto-new'))
-    writeFileSync(join(dir, '.jetto-new/installing'), 'Jetto setup')
-    mkdirSync(join(dir, '.jetto-old')); copyFileSync(join(before, 'jetto.exe'), join(dir, '.jetto-old/jetto.exe')); unlinkSync(join(dir, 'jetto.exe'))
-    assert.equal(await install().end, 0); assert(is(now)); assert.deepEqual(readdirSync(dir).sort(), all)
+    await interrupt(dir, 'before')
+    unlinkSync(join(dir, 'jetto.exe'))
+    assert.equal(await install().end, 0); assert(is(now)); assert.deepEqual(contents(dir), all)
   })
   await step('a failed restore keeps the backup and can be retried', async () => {
     put(before)
     const old = join(dir, '.jetto-old'), fresh = join(dir, '.jetto-new')
-    mkdirSync(old); mkdirSync(fresh)
-    writeFileSync(join(fresh, 'installing'), 'Jetto setup')
-    copyFileSync(join(now, 'jetto.exe'), join(fresh, 'jetto.exe'))
-    writeFileSync(join(old, 'LICENSE.txt'), 'original')
-    writeFileSync(join(dir, 'LICENSE.txt'), 'replacement')
+    writeFileSync(join(dir, 'LICENSE.txt'), 'original')
+    await interrupt(dir, 'LICENSE.txt')
     const held = join(top, 'held'), hold = start(join(now, 'jetto.exe'), ['--hold', `"${join(dir, 'LICENSE.txt')}"`, `"${held}"`]); running.push(hold)
     await until(() => existsSync(held), 'the replacement file is held')
     env = { ...process.env, JETTO_DATA: data }
@@ -367,7 +485,13 @@ try {
     await wait(500)
     assert(!existsSync(join(data, 'began')), 'failed recovery must not start a mixed install')
     assert.equal(readFileSync(join(old, 'LICENSE.txt'), 'utf8'), 'original')
-    assert(same(join(fresh, 'jetto.exe'), join(now, 'jetto.exe')))
+    assert(same(join(fresh, electron ? '.window' : 'jetto.exe'), join(now, 'jetto.exe')))
+    if (electron) {
+      assert.equal(statSync(join(fresh, 'jetto.exe')).size, 0, 'Tauri still sees a pending swap')
+      assert(existsSync(join(fresh, '.record')))
+      assert(existsSync(join(fresh, '.backed')))
+      assert(!existsSync(join(fresh, '.undone')))
+    }
     assert(existsSync(join(fresh, 'installing')))
     unlinkSync(held); assert.equal(await hold.end, 0)
     // Hold a later file during the next swap so we can inspect the restored version.
@@ -377,7 +501,7 @@ try {
     assert.equal(readFileSync(join(dir, 'LICENSE.txt'), 'utf8'), 'original')
     assert(is(before))
     unlinkSync(held); assert.equal(await laterFile.end, 0)
-    assert.equal(await install().end, 0); assert(is(now)); assert.deepEqual(readdirSync(dir).sort(), all)
+    assert.equal(await install().end, 0); assert(is(now)); assert.deepEqual(contents(dir), all)
   })
   await step('on a disk without hard links a failed copy leaves the old files', async () => {
     put(before)
@@ -390,7 +514,7 @@ try {
       assert.equal(await install().end, 5); assert(is(before))
       unlinkSync(held); assert.equal(await hold.end, 0)
       assert.equal(readFileSync(file, 'utf8'), 'original')
-      assert.deepEqual(readdirSync(dir).sort(), all)
+      assert.deepEqual(contents(dir), all)
       assert.equal(await install().end, 0); assert(is(now))
     } finally { env = process.env }
   })
@@ -402,7 +526,7 @@ try {
     put(later); await came(['/TRAY'], 4, '--fake --tray'); assert(is(later))
     put(before); const held = join(top, 'held'), hold = start(join(now, 'jetto.exe'), ['--hold', `"${join(dir, 'third-party.txt')}"`, `"${held}"`]); running.push(hold)
     await until(() => existsSync(held), 'the file is held'); await came([], 5, '--fake'); assert(is(before)); unlinkSync(held); await hold.end
-    assert.deepEqual(readdirSync(dir).sort(), all); env = process.env
+    assert.deepEqual(contents(dir), all); env = process.env
   })
   await step('an update that is refused opens the old version again and leaves the reason', async () => {
     env = { ...process.env, JETTO_DATA: data }
@@ -411,7 +535,7 @@ try {
     const back = async (reason) => {
       await until(() => existsSync(began), 'the old version is opened again: ' + reason, 5)
       assert.equal(readFileSync(began, 'utf8'), '--fake --tray'); assert.equal(readFileSync(why, 'utf8'), reason)
-      unlinkSync(began); unlinkSync(why); assert.deepEqual(readdirSync(dir).sort(), all)
+      unlinkSync(began); unlinkSync(why); assert.deepEqual(contents(dir), all)
     }
     const update = () => install('/UPDATE', '/R', '/TRAY')
     mkdirSync(join(data, 'update'))
@@ -443,14 +567,12 @@ try {
     } finally { env = process.env; rmdirSync(join(data, 'update')) }
   })
   await step('after a cut in the middle the next setup starts from whole files', async () => {
-    // Two of the new files were in place already.
-    put(before); for (const d of ['.jetto-old', '.jetto-new']) mkdirSync(join(dir, d))
-    writeFileSync(join(dir, '.jetto-new/installing'), 'Jetto setup')
-    copyFileSync(join(before, 'jetto-engine.exe'), join(dir, '.jetto-old/jetto-engine.exe')); copyFileSync(join(now, 'jetto-engine.exe'), join(dir, 'jetto-engine.exe')); copyFileSync(join(now, 'jetto.exe'), join(dir, '.jetto-new/jetto.exe'))
+    put(before)
+    await interrupt(dir, 'uninstall.exe')
     // And now it can't be changed, so what comes back has to be the old version, both of them.
     const held = join(top, 'held'), hold = start(join(now, 'jetto.exe'), ['--hold', `"${join(dir, 'third-party.txt')}"`, `"${held}"`]); running.push(hold)
     await until(() => existsSync(held), 'the file is held'); assert.equal(await install().end, 5); assert(is(before)); unlinkSync(held); await hold.end
-    assert.equal(await install().end, 0); assert(is(now)); assert.deepEqual(readdirSync(dir).sort(), all)
+    assert.equal(await install().end, 0); assert(is(now)); assert.deepEqual(contents(dir), all)
   })
   await step('uninstalling waits for an agent, and keeps the chats and files that aren\'t ours', async () => {
     writeFileSync(join(data, 'startup.txt'), 'x'); mkdirSync(join(data, 'update')); writeFileSync(join(data, 'update/setup.exe'), 'x')
@@ -462,11 +584,13 @@ try {
     try { uninstall() } finally { env = process.env }
     await wait(3000); assert(existsSync(join(dir, 'jetto.exe'))); assert.equal(w.exitCode, null)
     unlinkSync(busy); assert.equal(await w.end, 0)
-    await until(() => !existsSync(join(dir, 'uninstall.exe')), 'the program is gone'); await wait(1000)
+    await until(() => !existsSync(join(dir, 'uninstall.exe')), 'the program is gone')
+    // These go after the program, each by a program of Windows that a busy computer can start late.
+    for (const fetched of ['update', 'dictation']) await until(() => !existsSync(join(data, fetched)), 'what was fetched is gone: ' + fetched)
+    await wait(1000)
     assert.deepEqual(readdirSync(dir), ['theirs.txt']); assert(existsSync(chats)); unlinkSync(join(dir, 'theirs.txt'))
     assert.equal(readFileSync(join(alternate, 'startup.txt'), 'utf8'), 'keep')
-    assert(!existsSync(join(data, 'startup.txt')), 'it doesn\'t start with Windows anymore'); assert(!existsSync(join(data, 'update')), 'a new version that was fetched')
-    assert(!existsSync(join(data, 'dictation')), 'what was fetched to write down speech')
+    assert(!existsSync(join(data, 'startup.txt')), 'it doesn\'t start with Windows anymore')
   })
   const aside = join(data, 'aside'), film = join(aside, '1/17-0/film.mov')
   const makeHeld = () => { mkdirSync(join(aside, 'list'), { recursive: true }); mkdirSync(join(film, '..'), { recursive: true }); writeFileSync(film, 'film'); writeFileSync(join(aside, 'list/17-0.json'), '{}') }
@@ -509,18 +633,57 @@ async function realTest(setup) {
   const listed = () => spawnSync('reg.exe', ['query', 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Jetto'], { windowsHide: true }).status === 0
   assert(!existsSync(data), 'Jetto was used on this computer')
   await step('install', async () => { assert.equal(await start(setup, ['/S']).end, 0); assert(existsSync(link)); assert(listed()) })
+  if (electron) {
+    await step('the Start menu and matching pin share the window ID, and another pin stays untouched',
+      () => shortcuts(dir, link, () => start(setup, ['/S']).end))
+    await step('the installed files, licences, Windows version, icon and DLL imports', () => installedFiles(dir))
+    await step('the normal program starts its engine, keeps debugging and Node off and ends on --uninstall', () => normalWindow(dir, until))
+  }
   await step('the installed program for speech starts and answers', () => answers(join(dir, 'jetto-dictation.exe')))
   await step('an update stops an engine where no agent works, at once', async () => {
     const engine = start(join(dir, 'jetto-engine.exe'), ['--fake', '--idle', '600'])
     await until(() => existsSync(join(data, 'engine.address')), 'the engine is ready')
+    // Unpacking Electron alone takes 20 seconds on a slow machine. The idle time is 600.
     const t = Date.now(), p = start(setup, ['/S'])
-    assert.equal(await engine.end, 0); assert.equal(await p.end, 0); assert(Date.now() - t < 20000, 'it should not wait for the idle time')
+    assert.equal(await engine.end, 0); assert.equal(await p.end, 0); assert(Date.now() - t < 120_000, 'it should not wait for the idle time')
   })
+  if (electron) await step('Windows starts the installed copy at sign-in', () => signIn(dir, until))
+  const activator = /activator = '(.+)'/.exec(readFileSync(join(root, 'apps/window/src/notify-win.ts'), 'utf8'))[1]
+  const registry = (...args) => spawnSync('reg.exe', args, { windowsHide: true }).status
+  const server = 'HKCU\\Software\\Classes\\CLSID\\' + activator
+  if (electron) assert.equal(registry('add', server + '\\LocalServer32', '/ve', '/d', join(dir, 'jetto.exe'), '/f'), 0)
   await step('uninstall keeps the data', async () => {
     start(join(dir, 'uninstall.exe'), ['/S']); await until(() => !existsSync(dir) && !listed() && !existsSync(link), 'it is gone'); assert(existsSync(data))
+    if (electron) {
+      assert.equal(signInEntry(), null, 'uninstall removed the entry for sign-in')
+      assert.equal(registry('query', server), 1, 'uninstall removed the server for notifications')
+    }
   })
   await step('uninstall with the data', async () => {
     assert.equal(await start(setup, ['/S']).end, 0); start(join(dir, 'uninstall.exe'), ['/S', '/DELETECHATS'])
     await until(() => !existsSync(dir) && !existsSync(data), 'everything is gone')
   })
+}
+
+async function openTest(setup) {
+  const top = mkdtempSync(join(tmpdir(), 'jetto-open-')), dir = join(top, 'Jetto')
+  try {
+    const previous = build(standIn(top, '0.0.1.0'), '0.0.1', join(top, 'data'), false)
+    const install = file => start(file, ['/S', '/UPDATE', '/D=' + dir]).end
+    await step('upgrade a six-file installation, refuse the older setup and keep the installed test build', async () => {
+      assert.equal(await install(previous), 0)
+      assert.deepEqual(contents(dir), ['LICENSE.txt', ...programs, 'third-party.txt', 'uninstall.exe'].sort())
+      assert.equal(await install(setup), 0)
+      assert.equal(await install(previous), 4)
+      assert(existsSync(join(dir, 'resources/app.asar')))
+    })
+    execFileSync(process.execPath, [join(root, 'ui/test/e2e/run.mjs'), dir, '--electron', '--only', 'open'],
+      { windowsHide: true, stdio: 'inherit' })
+  } finally {
+    if (existsSync(join(dir, 'uninstall.exe'))) {
+      start(join(dir, 'uninstall.exe'), ['/S'])
+      await until(() => !existsSync(dir), 'the test build is gone')
+    }
+    rmSync(top, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 })
+  }
 }

@@ -28,8 +28,10 @@ jobs:
           package-manager-cache: false
       - name: Use the same Rust toolchain as Checks
         run: rustup toolchain install 1.97.0 --profile minimal && rustup default 1.97.0
-      - name: Get the licence files shipped with interface packages
-        run: npm --prefix ui ci --ignore-scripts --no-audit --no-fund
+      - name: Get the licence files shipped with the packages of the interface and the window
+        run: |
+          npm --prefix ui ci --ignore-scripts --no-audit --no-fund
+          npm --prefix apps/window ci --ignore-scripts --no-audit --no-fund
       - name: Licences, and the list is up to date
         run: node packaging/licences.mjs --check
       - name: Check Linux package contents and licence texts
@@ -38,7 +40,9 @@ jobs:
         run: node --test packaging/mac/test-notices.mjs
       - name: Weaknesses in npm packages
         if: ${{ !cancelled() }}
-        run: npm --prefix ui audit --audit-level=moderate
+        run: |
+          npm --prefix ui audit --audit-level=moderate && found=0 || found=1
+          npm --prefix apps/window audit --audit-level=moderate && exit $found
       - name: Weaknesses in Rust packages
         if: ${{ !cancelled() }}
         working-directory: ${{ runner.temp }}

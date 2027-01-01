@@ -26,7 +26,7 @@ The Windows app uses unchanged [MPL-2.0](https://www.mozilla.org/en-US/MPL/2.0/)
 | WebView2 loader, inside `webview2-com-sys` | [Microsoft](https://www.nuget.org/packages/Microsoft.Web.WebView2) | BSD-3-Clause |
 | The installer's own code | [NSIS](https://nsis.sourceforge.io/License) | zlib. Its LZMA part is CPL 1.0, with an exception for installers |
 
-WebView2 itself is not in the installer. Windows 11 already has it.
+The Tauri setup uses the WebView2 runtime installed on Windows. The Electron setup includes Electron's `LICENSE` and `LICENSES.chromium.html` beside `jetto.exe`. When the spelling dictionaries are present, their notices are in `resources/dictionaries`.
 
 ## Product names and logos
 
@@ -34,7 +34,7 @@ Jetto is independent. A licence for an icon drawing does not grant trademark per
 
 ## Package inventory
 
-The list covers the default Rust features and the interface lockfile. The optional HEIC decoder and its extra dependencies are disabled in the beta and excluded from this list.
+The list covers the Rust workspace with speech enabled and the npm lockfiles of the interface and the Electron window. The optional HEIC decoder and its extra dependencies are disabled in the beta and excluded from this list.
 
 <!-- Made by packaging/licences.mjs. Change nothing below this line. -->
 
@@ -667,3 +667,86 @@ The list covers the default Rust features and the interface lockfile. The option
 | [tinyglobby](https://www.npmjs.com/package/tinyglobby) 0.2.17 | MIT |
 | [typescript](https://www.npmjs.com/package/typescript) 7.0.2 | Apache-2.0 |
 | [vite](https://www.npmjs.com/package/vite) 8.4.3 | MIT |
+
+### Electron window
+
+**In the app on all three systems: 1**
+
+| Package | Licence |
+| --- | --- |
+| [electron](https://www.npmjs.com/package/electron) 45.8.2 | MIT |
+
+**Only for building and testing: 70**
+
+| Package | Licence |
+| --- | --- |
+| [@electron-internal/extract-zip](https://www.npmjs.com/package/@electron-internal/extract-zip) 1.0.11 | MIT |
+| [@electron/asar](https://www.npmjs.com/package/@electron/asar) 4.3.4 | MIT |
+| [@electron/fuses](https://www.npmjs.com/package/@electron/fuses) 2.1.3 | MIT |
+| [@electron/get](https://www.npmjs.com/package/@electron/get) 5.1.1 | MIT |
+| [@esbuild/aix-ppc64](https://www.npmjs.com/package/@esbuild/aix-ppc64) 0.28.2 | MIT |
+| [@esbuild/android-arm](https://www.npmjs.com/package/@esbuild/android-arm) 0.28.2 | MIT |
+| [@esbuild/android-arm64](https://www.npmjs.com/package/@esbuild/android-arm64) 0.28.2 | MIT |
+| [@esbuild/android-x64](https://www.npmjs.com/package/@esbuild/android-x64) 0.28.2 | MIT |
+| [@esbuild/darwin-arm64](https://www.npmjs.com/package/@esbuild/darwin-arm64) 0.28.2 | MIT |
+| [@esbuild/darwin-x64](https://www.npmjs.com/package/@esbuild/darwin-x64) 0.28.2 | MIT |
+| [@esbuild/freebsd-arm64](https://www.npmjs.com/package/@esbuild/freebsd-arm64) 0.28.2 | MIT |
+| [@esbuild/freebsd-x64](https://www.npmjs.com/package/@esbuild/freebsd-x64) 0.28.2 | MIT |
+| [@esbuild/linux-arm](https://www.npmjs.com/package/@esbuild/linux-arm) 0.28.2 | MIT |
+| [@esbuild/linux-arm64](https://www.npmjs.com/package/@esbuild/linux-arm64) 0.28.2 | MIT |
+| [@esbuild/linux-ia32](https://www.npmjs.com/package/@esbuild/linux-ia32) 0.28.2 | MIT |
+| [@esbuild/linux-loong64](https://www.npmjs.com/package/@esbuild/linux-loong64) 0.28.2 | MIT |
+| [@esbuild/linux-mips64el](https://www.npmjs.com/package/@esbuild/linux-mips64el) 0.28.2 | MIT |
+| [@esbuild/linux-ppc64](https://www.npmjs.com/package/@esbuild/linux-ppc64) 0.28.2 | MIT |
+| [@esbuild/linux-riscv64](https://www.npmjs.com/package/@esbuild/linux-riscv64) 0.28.2 | MIT |
+| [@esbuild/linux-s390x](https://www.npmjs.com/package/@esbuild/linux-s390x) 0.28.2 | MIT |
+| [@esbuild/linux-x64](https://www.npmjs.com/package/@esbuild/linux-x64) 0.28.2 | MIT |
+| [@esbuild/netbsd-arm64](https://www.npmjs.com/package/@esbuild/netbsd-arm64) 0.28.2 | MIT |
+| [@esbuild/netbsd-x64](https://www.npmjs.com/package/@esbuild/netbsd-x64) 0.28.2 | MIT |
+| [@esbuild/openbsd-arm64](https://www.npmjs.com/package/@esbuild/openbsd-arm64) 0.28.2 | MIT |
+| [@esbuild/openbsd-x64](https://www.npmjs.com/package/@esbuild/openbsd-x64) 0.28.2 | MIT |
+| [@esbuild/openharmony-arm64](https://www.npmjs.com/package/@esbuild/openharmony-arm64) 0.28.2 | MIT |
+| [@esbuild/sunos-x64](https://www.npmjs.com/package/@esbuild/sunos-x64) 0.28.2 | MIT |
+| [@esbuild/win32-arm64](https://www.npmjs.com/package/@esbuild/win32-arm64) 0.28.2 | MIT |
+| [@esbuild/win32-ia32](https://www.npmjs.com/package/@esbuild/win32-ia32) 0.28.2 | MIT |
+| [@esbuild/win32-x64](https://www.npmjs.com/package/@esbuild/win32-x64) 0.28.2 | MIT |
+| [@isaacs/nonrecursive-glob-match](https://www.npmjs.com/package/@isaacs/nonrecursive-glob-match) 1.1.14 | BlueOak-1.0.0 |
+| [@types/node](https://www.npmjs.com/package/@types/node) 24.19.5 | MIT |
+| [@typescript/typescript-aix-ppc64](https://www.npmjs.com/package/@typescript/typescript-aix-ppc64) 7.0.2 | Apache-2.0 |
+| [@typescript/typescript-darwin-arm64](https://www.npmjs.com/package/@typescript/typescript-darwin-arm64) 7.0.2 | Apache-2.0 |
+| [@typescript/typescript-darwin-x64](https://www.npmjs.com/package/@typescript/typescript-darwin-x64) 7.0.2 | Apache-2.0 |
+| [@typescript/typescript-freebsd-arm64](https://www.npmjs.com/package/@typescript/typescript-freebsd-arm64) 7.0.2 | Apache-2.0 |
+| [@typescript/typescript-freebsd-x64](https://www.npmjs.com/package/@typescript/typescript-freebsd-x64) 7.0.2 | Apache-2.0 |
+| [@typescript/typescript-linux-arm](https://www.npmjs.com/package/@typescript/typescript-linux-arm) 7.0.2 | Apache-2.0 |
+| [@typescript/typescript-linux-arm64](https://www.npmjs.com/package/@typescript/typescript-linux-arm64) 7.0.2 | Apache-2.0 |
+| [@typescript/typescript-linux-loong64](https://www.npmjs.com/package/@typescript/typescript-linux-loong64) 7.0.2 | Apache-2.0 |
+| [@typescript/typescript-linux-mips64el](https://www.npmjs.com/package/@typescript/typescript-linux-mips64el) 7.0.2 | Apache-2.0 |
+| [@typescript/typescript-linux-ppc64](https://www.npmjs.com/package/@typescript/typescript-linux-ppc64) 7.0.2 | Apache-2.0 |
+| [@typescript/typescript-linux-riscv64](https://www.npmjs.com/package/@typescript/typescript-linux-riscv64) 7.0.2 | Apache-2.0 |
+| [@typescript/typescript-linux-s390x](https://www.npmjs.com/package/@typescript/typescript-linux-s390x) 7.0.2 | Apache-2.0 |
+| [@typescript/typescript-linux-x64](https://www.npmjs.com/package/@typescript/typescript-linux-x64) 7.0.2 | Apache-2.0 |
+| [@typescript/typescript-netbsd-arm64](https://www.npmjs.com/package/@typescript/typescript-netbsd-arm64) 7.0.2 | Apache-2.0 |
+| [@typescript/typescript-netbsd-x64](https://www.npmjs.com/package/@typescript/typescript-netbsd-x64) 7.0.2 | Apache-2.0 |
+| [@typescript/typescript-openbsd-arm64](https://www.npmjs.com/package/@typescript/typescript-openbsd-arm64) 7.0.2 | Apache-2.0 |
+| [@typescript/typescript-openbsd-x64](https://www.npmjs.com/package/@typescript/typescript-openbsd-x64) 7.0.2 | Apache-2.0 |
+| [@typescript/typescript-sunos-x64](https://www.npmjs.com/package/@typescript/typescript-sunos-x64) 7.0.2 | Apache-2.0 |
+| [@typescript/typescript-win32-arm64](https://www.npmjs.com/package/@typescript/typescript-win32-arm64) 7.0.2 | Apache-2.0 |
+| [@typescript/typescript-win32-x64](https://www.npmjs.com/package/@typescript/typescript-win32-x64) 7.0.2 | Apache-2.0 |
+| [balanced-match](https://www.npmjs.com/package/balanced-match) 4.0.4 | MIT |
+| [brace-expansion](https://www.npmjs.com/package/brace-expansion) 5.1.6 | MIT |
+| [debug](https://www.npmjs.com/package/debug) 4.4.3 | MIT |
+| [env-paths](https://www.npmjs.com/package/env-paths) 3.0.0 | MIT |
+| [esbuild](https://www.npmjs.com/package/esbuild) 0.28.2 | MIT |
+| [glob](https://www.npmjs.com/package/glob) 15.0.20 | BlueOak-1.0.0 |
+| [graceful-fs](https://www.npmjs.com/package/graceful-fs) 4.2.12 | BlueOak-1.0.0 |
+| [minimatch](https://www.npmjs.com/package/minimatch) 11.0.31 | BlueOak-1.0.0 |
+| [ms](https://www.npmjs.com/package/ms) 2.1.3 | MIT |
+| [path-scurry](https://www.npmjs.com/package/path-scurry) 4.1.8 | BlueOak-1.0.0 |
+| [pe-library](https://www.npmjs.com/package/pe-library) 2.0.3 | MIT |
+| [progress](https://www.npmjs.com/package/progress) 2.0.3 | MIT |
+| [resedit](https://www.npmjs.com/package/resedit) 3.1.1 | MIT |
+| [semver](https://www.npmjs.com/package/semver) 7.8.6 | ISC |
+| [sumchecker](https://www.npmjs.com/package/sumchecker) 3.0.1 | Apache-2.0 |
+| [typescript](https://www.npmjs.com/package/typescript) 7.0.2 | Apache-2.0 |
+| [undici](https://www.npmjs.com/package/undici) 7.30.5 | MIT |
+| [undici-types](https://www.npmjs.com/package/undici-types) 7.24.6 | MIT |
