@@ -20,6 +20,10 @@ on:
       - '!**/*.md'
       - 'crates/engine/src/plugins/skills/ready/**'
       - 'THIRD_PARTY.md'
+      # The rehearsal of a release runs the commands of RELEASE, and a test compares the oldest macOS in the other two.
+      - 'docs/RELEASE.md'
+      - 'README.md'
+      - 'docs/guide/faq.md'
   pull_request:
     paths: *sources
   workflow_dispatch:
