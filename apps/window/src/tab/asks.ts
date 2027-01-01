@@ -196,6 +196,7 @@ export function questions(page: WebContents, data: string, send: Send, pressed: 
     grants = new Set()
     refused = new Set()
     used = false
+    if (login) login.here = false
     // A download goes on while another page loads, and so does the question about it. A busy page can arrive after the user
     // has typed the next address. The sign-in for that one stays.
     for (const [id, { ask }] of [...waiting]) {

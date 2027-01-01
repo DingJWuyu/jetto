@@ -208,7 +208,8 @@ export function store(url, req, res, body) {
     else { res.write(bill); transfer = res }
     return
   }
-  return web(url, req, res, body) + '<a id="bill" href="/bill">Bill</a><a id="slow" href="/slow">Slow</a><a id="broken" href="/broken">Broken</a>'
+  const places = url.searchParams.has('places') ? '<script>onmousedown = () => { history.pushState(1, "", "/next?second"); navigator.sendBeacon("/placed") }</script>' : ''
+  return places + web(url, req, res, body) + '<a id="bill" href="/bill">Bill</a><a id="slow" href="/slow">Slow</a><a id="broken" href="/broken">Broken</a>'
 }
 
 const words = path => readFileSync(path, 'utf8')
@@ -570,8 +571,8 @@ async function late(t, picture) {
   if (picture) await page.run(() => { new Image().src = '/members/1?hold' })
   await busy(page)
   await t.wait(() => held.has('/busy'), 'the page on screen is busy')
-  await go(t, t.w.at + '/next')
-  await t.wait(() => t.w.heard.includes('GET /next'), 'the server heard of the next page')
+  await go(t, t.w.at + '/next?places')
+  await t.wait(() => t.w.heard.includes('GET /next?places'), 'the server heard of the next page')
   await go(t, t.w.at + '/members?hold')
   await t.wait(() => held.has('/members'), 'the server heard of the address after it')
   if (picture) {
@@ -583,11 +584,21 @@ async function late(t, picture) {
   if (picture) await sleep(500)
   await question(t, 'Sign in to')
   assert.equal((await now(t, where)).back, false, 'the next page is still on its way')
-  page.close()
+  if (!picture) page.close()
   await release(t, '/busy')
   await t.wait(async () => (await now(t, where)).back, 'the next page came after all')
   await sleep(300)
   await question(t, 'Sign in to')
+  if (picture) {
+    // The page with the picture is gone. Once Back ends the visit too, nobody waits for the sign-in.
+    void page.mouse(200, 300, 'click').catch(() => {})
+    await t.wait(() => t.w.heard.includes('POST /placed'), 'a second place in the next page')
+    await t.click('.web-h .b', 'Back')
+    await t.wait(async () => !(await now(t, where)).loading, 'Back ended the visit')
+    await empty(t)
+    page.close()
+    return
+  }
   await signIn(t, 'pears')
   const members = await t.w.page(x => x.url === t.w.at + '/members?hold')
   await loaded(t, members, '/members', '?hold')
