@@ -1,5 +1,5 @@
 // First start, a new task with a folder, a streamed answer, Stop, and two agents working at the same time.
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { assert, shop, sleep, str } from './lib.mjs'
 
@@ -74,11 +74,16 @@ export default [
       await t.model(agent, 'Recording'); await t.say(text)
       await t.until(`!!document.querySelector('.title h1') && document.querySelector('.title h1').innerText.length > 0`, 'the task'); return t.task()
     }
-    const a = await start('Test agent', 'hello from the first'), b = await start('Claude', 'hello from the second')
+    // The first works until the second has answered, however slow the computer is.
+    const gate = join(t.data, 'wait-for-desk')
+    writeFileSync(gate, '')
+    const a = await start('Test agent', 'first: npm test\nsay: hello from the first'), b = await start('Claude', 'hello from the second')
     assert.notEqual(a, b)
     const kinds = t.list(); assert.equal(kinds.get(a)?.agent, 'fake', str(kinds.get(a))); assert.equal(kinds.get(b)?.agent, 'claude', 'the second has the other agent')
-    await t.wait(() => t.events().some((e) => e.task === b && e.type === 'turn.started'), 'the second works')
-    assert.ok(!t.events().some((e) => e.task === a && e.type === 'turn.done'), 'while the first still works')
+    await t.wait(() => t.events().some((e) => e.task === b && e.type === 'turn.done'), 'the second answered', 60_000)
+    assert.ok(t.events().some((e) => e.task === a && e.type === 'turn.started'), 'the first works')
+    assert.ok(!t.events().some((e) => e.task === a && e.type === 'turn.done'), 'and still does')
+    rmSync(gate)
     const ev = await t.wait(() => { const ev = t.events(); return [a, b].every((x) => ev.some((e) => e.task === x && e.type === 'turn.done')) && ev }, 'both answered', 60_000)
     for (const x of [a, b]) assert.equal(new Set(ev.filter((e) => e.task === x).map((e) => e.chat)).size, 1, 'each task in its own chat')
     assert.notEqual(ev.find((e) => e.task === a).chat, ev.find((e) => e.task === b).chat)
@@ -87,5 +92,5 @@ export default [
     await t.run(`document.querySelector(${str(`.nav.task[data-key="${a}"]`)}).click()`)
     await t.until(`document.querySelector('.nav.task.on')?.dataset.key === ${str(a)} && [...document.querySelectorAll('.r-me, .bubble')].some((e) => e.innerText.includes('hello from the first'))`, 'the first chat')
     assert.ok(!(await t.run(`[...document.querySelectorAll('.r-me, .bubble')].some((e) => e.innerText.includes('hello from the second'))`)), 'without the other one')
-  }, { env: { JETTO_FAKE_SPEED: '1' } }],
+  }, { env: { JETTO_FAKE_SPEED: '1', JETTO_FAKE_COMMAND_GATE: '1' } }],
 ]
