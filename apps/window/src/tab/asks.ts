@@ -73,7 +73,7 @@ export function questions(page: WebContents, data: string, send: Send, pressed: 
   const waiting = new Map<number, { ask: Ask; reply: Reply; choosing?: boolean; transfer?: Transfer }>()
   let grants = new Set<string>(), refused = new Set<string>(), used = false
   const folders = new Map<string, Promise<boolean>>()
-  let login: { key: string; replies: Reply[] } | undefined
+  let login: { key: string; replies: Reply[]; next: boolean } | undefined
   let untilLogin = new AbortController()
   // All of them, and those with a place to go.
   const transfers = new Set<Transfer>(), accepted = new Set<Transfer>()
@@ -177,7 +177,7 @@ export function questions(page: WebContents, data: string, send: Send, pressed: 
       return
     }
     const replies = [reply]
-    login = { key, replies }
+    login = { key, replies, next: details.isRequestForNavigation && page.isLoadingMainFrame() }
     // Only a sign-in for the next document holds the debugger. A background request leaves the page usable.
     if (page.isLoadingMainFrame()) untilLogin.abort()
     ask({ what: 'login', from: url.origin }, answer => {
@@ -190,8 +190,11 @@ export function questions(page: WebContents, data: string, send: Send, pressed: 
     grants = new Set()
     refused = new Set()
     used = false
-    // A download goes on while another page loads, and so does the question about it.
-    for (const [id, { ask }] of [...waiting]) if (ask.what !== 'save') over(id)
+    // A download goes on while another page loads, and so does the question about it. A busy page can arrive after the user
+    // has typed the next address. The sign-in for that one stays.
+    for (const [id, { ask }] of [...waiting]) {
+      if (ask.what !== 'save' && !(ask.what === 'login' && login?.next)) over(id)
+    }
   }
   function stopLogin() {
     for (const [id, { ask }] of waiting) if (ask.what === 'login') over(id)
@@ -251,6 +254,7 @@ export function questions(page: WebContents, data: string, send: Send, pressed: 
     },
     close() {
       requests.delete(page)
+      stopLogin()
       reset()
       for (const transfer of [...transfers]) transfer.cancel()
     },

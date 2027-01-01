@@ -539,6 +539,25 @@ async function login(t) {
   page.close()
 }
 
+async function late(t) {
+  const { task, project } = await tab(t), page = await visit(t)
+  // The next page can't begin while this one is busy. Meanwhile the address after it asks for a name.
+  await page.run(() => { setTimeout(() => { for (const end = Date.now() + 3000; Date.now() < end;); }, 50) })
+  await go(t, t.w.at + '/next')
+  await t.wait(() => t.w.heard.includes('GET /next'), 'the server heard of the next page')
+  await go(t, t.w.at + '/members')
+  await question(t, 'Sign in to')
+  page.close()
+  const now = () => t.run(args => window.jetto.call('browser', args), { task, project, what: { do: 'now' } })
+  await t.wait(async () => (await now()).back, 'the next page came after all')
+  await question(t, 'Sign in to')
+  await signIn(t, 'pears')
+  const members = await t.w.page(x => x.url === t.w.at + '/members')
+  await loaded(t, members, '/members')
+  await empty(t)
+  members.close()
+}
+
 async function together(t) {
   const { task } = await tab(t)
   const page = await visit(t)
@@ -607,5 +626,6 @@ export default [
   ] : []),
   ['A download left unanswered goes away at Quit', quitting, { web: store }],
   ['A website asks for a name and password', login, { web: store }],
+  ['A page that comes late leaves the sign-in of the next address alone', late, { web: store }],
   ['Concurrent requests for one sign-in share both Yes and No', together, { web: store }],
 ]
