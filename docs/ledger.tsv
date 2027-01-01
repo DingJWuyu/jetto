@@ -88,9 +88,9 @@ apps/desktop/src/link.rs::a_backup_is_waited_for_and_its_failure_is_the_last_wor
 apps/desktop/src/link.rs::quit_timeout_cannot_stop_a_new_engine	M4	apps/window/src/link.ts, stopEngine stays with one pipe	Window on WML, engine.test.ts, a late reply after the timeout and a replacement engine	-
 apps/desktop/src/link.rs::stalled_handshake_retries_without_starting_another_engine	M1	apps/window/src/engine.ts, findEngine	Window on WML, engine.test.ts, a missing engine, a stalled hello and a refusal are distinct	-
 apps/desktop/src/link.rs::handshake_accepts_an_answer_but_distinguishes_a_missing_engine	M1	apps/window/src/engine.ts, open	Window on WML, engine.test.ts, hello uses version two and reads the secret again for each connection	-
-apps/desktop/src/link.rs::automation_changes_reach_desktop_notifications_without_a_task	M8	-	-	-
+apps/desktop/src/link.rs::automation_changes_reach_desktop_notifications_without_a_task	M8	apps/window/src/link.ts and src/news.ts	Window on WML, engine.test.ts, automation changes reach desktop notifications without a task	-
 apps/desktop/src/link.rs::one_reading_of_the_first_list_learns_projects_and_task_folders	M5	apps/window/src/folders.ts and link.ts	Window on WML, engine.test.ts changes projects and tasks on the same pipe	-
-apps/desktop/src/link.rs::only_the_main_pipe_announces_quick_answers_after_reconnect	M8	-	-	-
+apps/desktop/src/link.rs::only_the_main_pipe_announces_quick_answers_after_reconnect	M8	apps/window/src/link.ts and src/news.ts	Window on WML, engine.test.ts, only the main pipe announces quick answers after reconnect	-
 apps/desktop/src/link.rs::a_detached_page_uses_the_folder_on_its_own_pipe	M11	-	-	-
 apps/desktop/src/link.rs::a_disconnected_page_stays_closed_after_reconnect	M11	-	-	-
 apps/desktop/src/link.rs::page_results_stay_with_their_original_pipe	M11	-	-	-
@@ -143,30 +143,30 @@ apps/desktop/src/mac_window.rs	M2	apps/window/src/controls.ts, src/icons.ts and 
 apps/desktop/src/mac_window.rs::a_double_click_does_what_the_mac_is_set_to	M2	apps/window/src/window.ts, native title with drag regions in ui/src/electron.css	Window on Mac, drag.mjs double clicks with Minimize, None, Maximize and Fill in the process defaults	-
 apps/desktop/src/mac_window.rs::the_dock_icon_has_an_empty_edge_and_multiplied_colours	M2	apps/window/src/icon.ts, bitmap	Window on WML, icon.test.ts, the Dock has an empty margin and the colours include alpha	-
 apps/desktop/src/main.rs	M1	apps/window/src/main.ts, src/data.ts, src/window.ts and src/screen.ts, startup and frame, with src/lifetime.ts for close and quit	Window on WML, open.mjs, place.mjs, paint.mjs, bars.mjs and data.test.ts, lifetime.mjs and tray.mjs	-
-apps/desktop/src/news.rs	M8	-	-	-
+apps/desktop/src/news.rs	M8	apps/window/src/news.ts, src/words.ts, src/outside.ts and src/lifetime.ts	Window on WML, news.test.ts, words.test.ts, outside.test.ts, news.mjs and waiting.mjs, including the plain page	-
 apps/desktop/src/news.rs::a_no_on_macos_is_not_the_same_as_no_notification_centre	M8	-	-	-
-apps/desktop/src/news.rs::scheduled_arrival_review_and_cancellation_have_no_answer_to_announce	M8	-	-	-
-apps/desktop/src/news.rs::a_first_message_that_waits_for_the_internet_is_no_answer	M8	-	-	-
-apps/desktop/src/news.rs::scheduled_retry_can_fail_again_before_the_agent_reads_anything	M8	-	-	-
-apps/desktop/src/news.rs::scheduled_retry_ignores_other_chats_and_stale_or_cancelled_drafts	M8	-	-	-
-apps/desktop/src/news.rs::scheduled_answer_after_a_missed_working_state_sounds_once	M8	-	-	-
-apps/desktop/src/news.rs::scheduled_result_requests_sound_once_in_the_windows_notice	M8	-	-	-
-apps/desktop/src/news.rs::reconnect_keeps_the_notice_but_silences_a_repeated_sound	M8	-	-	-
-apps/desktop/src/news.rs::fast_answers_match_only_their_own_main_turn_across_batches	M8	-	-	-
-apps/desktop/src/news.rs::importing_a_batch_of_old_chats_is_not_a_batch_of_answers	M8	-	-	-
-apps/desktop/src/news.rs::old_tasks_do_not_allocate_sound_history	M8	-	-	-
-apps/desktop/src/news.rs::only_news_is_told	M8	-	-	-
-apps/desktop/src/news.rs::an_automation_says_what_no_task_says	M8	-	-	-
-apps/desktop/src/news.rs::notifications_are_xml_that_holds_anything	M8	-	-	-
-apps/desktop/src/news.rs::cards_match_the_windows_notification_and_route_clicks	M8	-	-	-
-apps/desktop/src/news.rs::a_button_answers_only_its_own_question_and_once	M8	-	-	-
-apps/desktop/src/news.rs::work_in_your_own_folder_is_simply_done	M8	-	-	-
-apps/desktop/src/news.rs::a_finished_chat_names_its_agent	M8	-	-	-
+apps/desktop/src/news.rs::scheduled_arrival_review_and_cancellation_have_no_answer_to_announce	M8	apps/window/src/news.ts	Window on WML, news.test.ts, scheduled arrival review and cancellation have no answer to announce	-
+apps/desktop/src/news.rs::a_first_message_that_waits_for_the_internet_is_no_answer	M8	apps/window/src/news.ts	Window on WML, news.test.ts, a first message that waits for the internet is no answer	-
+apps/desktop/src/news.rs::scheduled_retry_can_fail_again_before_the_agent_reads_anything	M8	apps/window/src/news.ts	Window on WML, news.test.ts, scheduled retry can fail again before the agent reads anything	-
+apps/desktop/src/news.rs::scheduled_retry_ignores_other_chats_and_stale_or_cancelled_drafts	M8	apps/window/src/news.ts	Window on WML, news.test.ts, scheduled retry ignores other chats and stale or cancelled drafts	-
+apps/desktop/src/news.rs::scheduled_answer_after_a_missed_working_state_sounds_once	M8	apps/window/src/news.ts	Window on WML, news.test.ts, scheduled answer after a missed working state sounds once	-
+apps/desktop/src/news.rs::scheduled_result_requests_sound_once_in_the_windows_notice	M8	apps/window/src/outside.ts and src/words.ts	Window on WML, outside.test.ts, scheduled result requests sound once in the Windows notice	-
+apps/desktop/src/news.rs::reconnect_keeps_the_notice_but_silences_a_repeated_sound	M8	apps/window/src/news.ts	Window on WML, news.test.ts, reconnect keeps the notice but silences a repeated sound	-
+apps/desktop/src/news.rs::fast_answers_match_only_their_own_main_turn_across_batches	M8	apps/window/src/news.ts	Window on WML, news.test.ts, fast answers match only their own main turn across batches	-
+apps/desktop/src/news.rs::importing_a_batch_of_old_chats_is_not_a_batch_of_answers	M8	apps/window/src/news.ts	Window on WML, news.test.ts, importing a batch of old chats is not a batch of answers	-
+apps/desktop/src/news.rs::old_tasks_do_not_allocate_sound_history	M8	apps/window/src/news.ts	Window on WML, news.test.ts, old tasks do not allocate sound history	-
+apps/desktop/src/news.rs::only_news_is_told	M8	apps/window/src/news.ts	Window on WML, news.test.ts, only news is told	-
+apps/desktop/src/news.rs::an_automation_says_what_no_task_says	M8	apps/window/src/news.ts	Window on WML, news.test.ts, an automation says what no task says	-
+apps/desktop/src/news.rs::notifications_are_xml_that_holds_anything	M8	apps/window/src/words.ts	Window on WML, words.test.ts, notifications are XML that holds anything	-
+apps/desktop/src/news.rs::cards_match_the_windows_notification_and_route_clicks	M8	apps/window/src/words.ts	Window on WML, words.test.ts, cards match the Windows notification and route clicks	-
+apps/desktop/src/news.rs::a_button_answers_only_its_own_question_and_once	M8	apps/window/src/words.ts	Window on WML, words.test.ts, a button answers only its own question and once	-
+apps/desktop/src/news.rs::work_in_your_own_folder_is_simply_done	M8	apps/window/src/news.ts	Window on WML, news.test.ts, work in your own folder is simply done	-
+apps/desktop/src/news.rs::a_finished_chat_names_its_agent	M8	apps/window/src/news.ts	Window on WML, news.test.ts, a finished chat names its agent	-
 apps/desktop/src/news.rs::the_number_can_be_read	M4	apps/window/src/badge.ts, the circle and digits in the tray and Windows overlay	Window on WML, waiting.test.ts, the number can be read, with two digits at most, and leaves the other corner of the icon untouched	-
-apps/desktop/src/news.rs::allow_only_for_what_can_be_read_whole	M8	-	-	-
-apps/desktop/src/news/history.rs	M8	-	-	-
-apps/desktop/src/news/history.rs::reconnects_suppress_only_the_exact_occurrence	M8	-	-	-
-apps/desktop/src/news/history.rs::completed_task_ids_can_be_retired_without_scanning_the_rest	M8	-	-	-
+apps/desktop/src/news.rs::allow_only_for_what_can_be_read_whole	M8	apps/window/src/news.ts	Window on WML, words.test.ts, allow only for what can be read whole	-
+apps/desktop/src/news/history.rs	M8	apps/window/src/history.ts	Window on WML, history.test.ts and news.test.ts, new occurrences, replays and removal	-
+apps/desktop/src/news/history.rs::reconnects_suppress_only_the_exact_occurrence	M8	apps/window/src/history.ts	Window on WML, history.test.ts, reconnects suppress only the exact occurrence	-
+apps/desktop/src/news/history.rs::completed_task_ids_can_be_retired_without_scanning_the_rest	M8	apps/window/src/history.ts	Window on WML, history.test.ts, completed task ids can be retired without scanning the rest	-
 apps/desktop/src/old_engine.rs	M3	apps/window/src/old-engine.ts and src/pipe.ts	Window on WML, old-engine.test.ts with a real pipe and lock	-
 apps/desktop/src/old_engine.rs::an_older_engine_with_nothing_to_do_makes_room	M3	apps/window/test/old-engine.test.ts	Window on WML, idle and the lock released	-
 apps/desktop/src/old_engine.rs::one_that_works_is_used_and_ends_when_it_is_done	M3	apps/window/test/old-engine.test.ts	Window on WML, busy and available until a later yes	-
@@ -198,18 +198,18 @@ apps/desktop/src/see.rs::sound_and_film_come_in_parts	M6	apps/window/test/see.te
 apps/desktop/src/see.rs::a_pdf_comes_whole_or_says_why	M6	apps/window/test/see.test.ts	Window on WML, the exact bytes and the reasons for refusing a missing, empty, oversized or misnamed PDF	-
 apps/desktop/src/see/page.js	M6	apps/window/src/see/page.js	Window on WML, files.mjs and frames.mjs. Local Linux, see.mjs uses this script in the demo	-
 apps/desktop/src/see/policy.txt	M6	apps/window/src/see/policy.txt and html.ts	Window on WML, see.test.ts and the connection counters in files.mjs and frames.mjs	-
-apps/desktop/src/shell.rs	M4	apps/window/src/tray.ts, src/waiting.ts, src/outside.ts, src/lifetime.ts and src/quitting.ts (notifications in M8)	Window on WML, tray.mjs, waiting.mjs, lifetime.mjs and outside.test.ts, first close, menus, count and quit	-
+apps/desktop/src/shell.rs	M4	apps/window/src/tray.ts, src/waiting.ts, src/outside.ts, src/lifetime.ts src/quitting.ts and src/words.ts (system alerts in M8b)	Window on WML, tray.mjs, waiting.mjs, lifetime.mjs news.mjs and outside.test.ts, first close, menus, count, notification actions and quit	-
 apps/desktop/src/shell.rs::quitting_without_a_stop_confirmation_skips_update	M4	apps/window/src/quitting.ts, only a confirmed stop after the second check returns stopped	Window on WML, quitting.test.ts and engine.test.ts, timeout and busy work	-
-apps/desktop/src/shell.rs::a_title_never_becomes_an_option_of_osascript	M8	-	-	-
-apps/desktop/src/shell.rs::the_page_hears_what_no_notification_says	M8	-	-	-
+apps/desktop/src/shell.rs::a_title_never_becomes_an_option_of_osascript	M8	apps/window/src/words.ts	Window on WML, words.test.ts, a title never becomes an option of osascript	-
+apps/desktop/src/shell.rs::the_page_hears_what_no_notification_says	M8	apps/window/src/news.ts	Window on WML, words.test.ts, the page hears what no notification says	-
 apps/desktop/src/sound.rs	M6	apps/window/src/pictures.ts, part and servePicture	Window on WML, files.test.ts checks the speech player at pic:	-
 apps/desktop/src/sound.rs::a_player_gets_the_part_it_asks_for	M6	apps/window/test/files.test.ts	Window on WML, the speech player gets full, partial and suffix ranges and rejects invalid ranges	-
-apps/desktop/src/sounds.rs	M8	-	-	-
-apps/desktop/src/sounds.rs::master_alone_and_old_preferences_never_enable_events	M8	-	-	-
-apps/desktop/src/sounds.rs::mute_is_saved_without_changing_the_visible_notice_or_buttons	M8	-	-	-
-apps/desktop/src/sounds.rs::a_peer_already_muted_before_a_stale_window_lost_access	M8	-	-	-
-apps/desktop/src/sounds.rs::saved_mute_survives_reload_without_enabling_other_profiles_or_replays	M8	-	-	-
-apps/desktop/src/sounds.rs::damaged_or_unreadable_preferences_keep_the_notice_quiet	M8	-	-	-
+apps/desktop/src/sounds.rs	M8	apps/window/src/sounds.ts, src/play.ts and ui/src/link.ts	Window on WML, sounds.test.ts and news-sound.mjs, saved choices and one sound request for the group	-
+apps/desktop/src/sounds.rs::master_alone_and_old_preferences_never_enable_events	M8	apps/window/src/sounds.ts	Window on WML, sounds.test.ts, master alone and old preferences never enable events	-
+apps/desktop/src/sounds.rs::mute_is_saved_without_changing_the_visible_notice_or_buttons	M8	apps/window/src/sounds.ts	Window on WML, sounds.test.ts, mute is saved without changing the visible notice or buttons	-
+apps/desktop/src/sounds.rs::a_peer_already_muted_before_a_stale_window_lost_access	M8	apps/window/src/sounds.ts	Window on WML, sounds.test.ts, a peer already muted before a stale window lost access	-
+apps/desktop/src/sounds.rs::saved_mute_survives_reload_without_enabling_other_profiles_or_replays	M8	apps/window/src/sounds.ts	Window on WML, sounds.test.ts, saved mute survives reload without enabling other profiles or replays	-
+apps/desktop/src/sounds.rs::damaged_or_unreadable_preferences_keep_the_notice_quiet	M8	apps/window/src/sounds.ts	Window on WML, sounds.test.ts, damaged or unreadable preferences keep the notice quiet	-
 apps/desktop/src/spelling.rs	M9	-	-	-
 apps/desktop/src/spelling.rs::the_best_of_each_language_comes_first	M9	-	-	-
 apps/desktop/src/spelling.rs::windows_knows_better	M9	-	-	-
@@ -408,8 +408,8 @@ ui/test/window/look.py	M1	ui/test/window/electron.mjs and kit.mjs, CDP and priva
 ui/test/window/mac-drive.m	M1	ui/test/window/electron.mjs and kit.mjs, CDP and private profiles	Window on WML, open.mjs, real input and frames	-
 ui/test/window/webkit.mjs	M1	ui/test/window/electron.mjs and kit.mjs, CDP and private profiles	Window on WML, open.mjs, real input and frames	-
 ui/test/window/windows.mjs	M7	ui/test/e2e/windows.mjs and chat-desktop.mjs (browser tab in M10)	Window on WML, two windows, one answer, draft, deletion, pin, restart and tray. Weston on Linux	-
-ui/test/e2e/asks.mjs	M8	-	-	-
-ui/test/e2e/autos.mjs	M8	-	-	-
+ui/test/e2e/asks.mjs	M8	ui/test/e2e/asks.mjs and news.mjs	Window on WML, accept and decline, refusal by an ACP agent and one answer per notification button	-
+ui/test/e2e/autos.mjs	M8	ui/test/e2e/autos.mjs	Window on WML, automation fires once on the pretend clock and keeps its run	-
 ui/test/e2e/basics.mjs	M1	ui/test/e2e/open.mjs, first start and the visible answer	Window on WML, open.mjs	-
 ui/test/e2e/edits.mjs	M7	ui/test/e2e/edits.mjs, shared with the old window	Window on WML, saving with a clash and switching branches	-
 ui/test/e2e/files.mjs	M5	ui/test/e2e/files.mjs, file-actions.mjs, attachments.mjs and dialogs.mjs	Window on WML, the task picture, file actions and attachments in M5. In M6 the PDF, recorded sound and film, web pages, Office documents and a picture	-

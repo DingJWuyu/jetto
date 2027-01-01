@@ -136,6 +136,8 @@ export default [
   ['Quit saves the last letter and stops the idle engine', async t => {
     const [first] = t.w.engines()
     assert.ok(first && engineLives(t.data))
+    // A window that nobody has seen yet ends at once and leaves the engine.
+    await hear(t, 'Window shown.')
     await t.say(draft, { send: false })
     t.w.control('quit')
     await waitForExit(t)

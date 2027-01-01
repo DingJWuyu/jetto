@@ -2,7 +2,7 @@ import type { BrowserWindow, IpcMainEvent, IpcMainInvokeEvent, WebContents, WebF
 import { isAbsolute } from 'node:path'
 import type { Answer, Calls, Events } from '../../../ui/src/bridge.ts'
 import type { Problem } from '../../../ui/src/protocol.ts'
-import { allowed, isCall, isEvent, origin, Refusal, type Role, unavailable } from './contract.ts'
+import { allowed, isCall, isEvent, origin, PlainRefusal, Refusal, type Role, unavailable } from './contract.ts'
 import type { Link } from './link.ts'
 import { dropped } from './pictures.ts'
 
@@ -41,16 +41,12 @@ export function bridge(win: BrowserWindow, data: string, link: Link, role: Role,
     },
     data_folder: () => data,
     ...desktop,
-    notification_sounds: args => {
-      if (object(args) && args.edit === null) return null
-      throw unavailable
-    },
     dictation: args => {
       if (!object(args) || !object(args.what) || args.what.do !== 'state') throw unavailable
       return { can: false, settings: false, models: [], mic: false, getting: null, trouble: null }
     },
   }
-  const refused = (e: unknown) => ({ no: e instanceof Refusal ? e.problem : unavailable })
+  const refused = (e: unknown) => ({ no: e instanceof Refusal ? e.problem : e instanceof PlainRefusal ? e.message : unavailable })
   const missing: Problem = { kind: 'other', text: unavailable, detail: null }
   win.on('enter-full-screen', () => { if (!win.isDestroyed()) tell(page, 'full_screen', true) })
   win.on('leave-full-screen', () => { if (!win.isDestroyed()) tell(page, 'full_screen', false) })

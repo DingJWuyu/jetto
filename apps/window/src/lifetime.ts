@@ -1,11 +1,13 @@
-import { app, type BrowserWindow, dialog, Menu, powerMonitor, type WebContents } from 'electron'
+import { app, type BrowserWindow, dialog, Menu, powerMonitor, shell, type WebContents } from 'electron'
 import { setTimeout as wait } from 'node:timers/promises'
 import type { Events } from '../../../ui/src/bridge.ts'
 import { tell } from './bridge.ts'
 import { Drafts } from './drafts.ts'
 import type { Link } from './link.ts'
 import { macMenu } from './menus.ts'
+import { inside, News } from './news.ts'
 import { outside } from './outside.ts'
+import { play } from './play.ts'
 import { type Question, quit } from './quitting.ts'
 import { commands, drive, trace } from './test.ts'
 import { tray } from './tray.ts'
@@ -18,9 +20,24 @@ export function lifetime(win: BrowserWindow, data: string, link: Link, chats: Re
     firstShow: () => () => void, over: () => void) {
   const page = win.webContents, session = page.session
   const drafts = new Drafts(() => [...chats.all.values()].filter(w => !w.page.isDestroyed()).map(w => w.page))
-  const { note, firstClose } = outside(data, offscreen)
-  const icon = tray(() => [...chats.all.values()].map(w => w.win), where => chats.go(where?.task ?? null, where), () => app.quit(), offscreen)
-  link.observe = waiting(tasks => offscreen ? note('waiting ' + tasks.length) : icon.waiting(tasks))
+  const { note, firstClose, sounds, announce, actions } = outside(data, offscreen)
+  const act = actions(chats.go, (task, question, choice) => link.answer(task, question, choice))
+  const icon = tray(() => [...chats.all.values()].map(w => w.win), act, () => app.quit(), offscreen)
+  const count = waiting(tasks => offscreen ? note('waiting ' + tasks.length) : icon.waiting(tasks))
+  const news = new News()
+  link.observe = push => {
+    if (ending || win.isDestroyed()) return
+    for (const notice of news.announcements(push)) {
+      const looking = offscreen || notice.kind === 'over' ? 'away' : chats.looking(notice.task)
+      if (looking === 'away') announce(notice)
+      if (drive && looking === 'chat') trace('News already in the chat window.')
+      if (looking === 'main') {
+        const event = inside(notice)
+        if (event) tell(page, 'jetto-news', event)
+      }
+    }
+    count(push)
+  }
   let painted = false, ending = false, change = 0
   let save: (() => void) | undefined, go: Events['jetto-go'] | undefined
   let answer: ((yes: boolean) => void) | undefined, deadline: NodeJS.Timeout | undefined
@@ -161,7 +178,7 @@ export function lifetime(win: BrowserWindow, data: string, link: Link, chats: Re
   })
   if (mac) app.on('activate', (_, any) => {
     trace('Dock reopen.')
-    if (!any || !win.isVisible() || win.isMinimized()) front()
+    if (!ending && !win.isDestroyed() && (!any || !win.isVisible() || win.isMinimized())) act('open|')
   })
   if (process.platform === 'win32') {
     win.on('query-session-end', () => {
@@ -194,9 +211,9 @@ export function lifetime(win: BrowserWindow, data: string, link: Link, chats: Re
     const any = chats.any()
     if (any === separate) return
     separate = any
-    const actions = any ? { front: chats.allFront, back: chats.allBack } : undefined
-    icon.windows(actions)
-    Menu.setApplicationMenu(mac ? Menu.buildFromTemplate(macMenu(front, () => app.quit(), actions)) : null)
+    const items = any ? { front: chats.allFront, back: chats.allBack } : undefined
+    icon.windows(items)
+    Menu.setApplicationMenu(mac ? Menu.buildFromTemplate(macMenu(act, () => app.quit(), items)) : null)
   }
   menus()
   if (drive) {
@@ -207,6 +224,7 @@ export function lifetime(win: BrowserWindow, data: string, link: Link, chats: Re
       win.on('blur', () => trace('Window lost focus.'))
     }
     commands(command => {
+      if (command.startsWith('act ') && !ending) act(command.slice(4))
       if (command === 'quit') app.quit()
       if (command === 'end') end()
       if (command === 'shutdown') powerMonitor.emit('shutdown')
@@ -217,6 +235,8 @@ export function lifetime(win: BrowserWindow, data: string, link: Link, chats: Re
   void begin()
   return {
     front, menus, number: icon.number,
+    notification_sounds: (args: unknown) => sounds.notification_sounds(args),
+    news_sound: (args: unknown) => sounds.news_sound(args, () => { void play(offscreen, () => shell.beep()) }),
     colour: offscreen || mac ? undefined : icon.colour,
     ready() {
       painted = true
